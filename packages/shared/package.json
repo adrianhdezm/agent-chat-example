@@ -1,0 +1,24 @@
+{
+  "name": "@agent-chat/shared",
+  "version": "0.0.0",
+  "description": "The chat protocol: the schemas and types the server and the web client both use.",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -b",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@agent-chat/eslint-config": "workspace:*",
+    "@agent-chat/typescript-config": "workspace:*",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  }
+}

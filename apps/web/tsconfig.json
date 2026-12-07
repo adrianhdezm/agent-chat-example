@@ -1,0 +1,8 @@
+{
+  "files": [],
+  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.test.json" }, { "path": "./tsconfig.node.json" }],
+  "compilerOptions": {
+    // Only for the shadcn CLI, which resolves the aliases in components.json from here.
+    "paths": { "~/*": ["./src/*"] }
+  }
+}

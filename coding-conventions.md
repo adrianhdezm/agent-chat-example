@@ -1,0 +1,301 @@
+# Coding Conventions
+
+How this project is built and how to change it: an agent chat (React, Express, WebSocket, Claude Agent SDK) monorepo project, following the
+`consult-stack-knowledge` docs it was built from. It is the working guide for everyone who changes the code, people and agents
+alike. The code follows every rule here; a change that breaks one changes this file in the same commit.
+
+## Contents
+
+- [Code style](#code-style)
+- [pnpm](#pnpm)
+- [TypeScript](#typescript)
+- [REST API](#rest-api)
+- [UI components](#ui-components)
+- [Testing](#testing)
+- [Node](#node)
+- [Node + TypeScript](#node--typescript)
+- [Express](#express)
+- [Tailwind](#tailwind)
+- [shadcn](#shadcn)
+- [Pino](#pino)
+- [Express + Pino](#express--pino)
+- [ESLint](#eslint)
+- [TypeScript + ESLint](#typescript--eslint)
+- [Prettier](#prettier)
+- [ESLint + Prettier](#eslint--prettier)
+- [Vitest](#vitest)
+- [Vite](#vite)
+- [This project](#this-project)
+
+## Code style
+
+- **Comments explain why, and only where the code cannot**; doc comments on exports say what the thing is or does; never
+  restate the code.
+- **Named exports only**, except where a tool requires a default export (a file a tool loads by convention, as its
+  technology doc says).
+- **Split a function or file when a size limit fires**; never raise the limit.
+- **Every suppression says why**, next to where it applies, as narrowly as possible.
+- **Handle absence; never assert it away.**
+- **Narrow with checks instead of casting**; tests may assert.
+- **Closed sets are literal values**, never a separate runtime construct.
+- **An intentionally unused name starts with `_`.**
+- **`Promise.all` for independent async work**; `for … of` with `await` only where order matters.
+
+## pnpm
+
+- **pnpm only**: `pnpm add`, `pnpm exec`, `pnpm dlx`; never npm, npx or yarn. The version is the root
+  `packageManager` field.
+- **Approve install scripts in `pnpm-workspace.yaml`'s `allowBuilds`** when a new dependency asks: `true` if it must be
+  built, `false` if it may be skipped.
+- **In a workspace, the catalog holds only what two or more packages share at the same range**; everything else is a
+  direct dependency of the package that uses it.
+- **Held-back versions stay held until their reason goes**, each where its own doc says why.
+- **Script names are the same everywhere**: `dev`, `build`, `typecheck`, `lint`, `test`, `format`, `format:check`.
+  Never name a script after a pnpm command (`up`, `update`, `add`, `install`, `deploy`).
+
+## TypeScript
+
+- **`pnpm typecheck` is the type check**: `tsc -b` over every project, after generating the types the code imports.
+- **TypeScript is pinned exactly** on 6.0.x; move it only when every tool that reads it accepts the new version.
+- **Each runtime is its own project.** A new config file goes into `tsconfig.node.json`'s `include`; a new folder of
+  sources goes into the project of the runtime that runs it.
+- **`array[0]` is `T | undefined`**; handle it, and never silence it with a non-null assertion (`!`).
+- **Type guards over type assertions** (`as`) in sources; tests may assert.
+- **`import type` for types**, so nothing type-only reaches the output.
+- **No `enum`, `namespace`, parameter properties or `import x = require()`**: use `as const` objects and unions.
+- **Never write a type that mirrors a generated file**: infer it.
+
+## REST API
+
+- **Resources are plural nouns and methods carry the verb**: `GET` list and read, `POST` create (201), `PATCH` partial
+  update, `DELETE` (204, no body).
+- **Every error answers `{ status: 'error', message }`** from one error handler; a client error's message is shown, an
+  unexpected one's hidden and logged.
+- **Every input is validated at the edge against a strict schema**; anything unknown is a 400.
+- **Handlers validate, call the data layer and shape the answer**; a missing resource is a 404.
+- **Every list speaks one format**: `?filter=<json>&sortField=…&sortDirection=ASC|DESC&page=…&pageSize=…` in,
+  `{ items, total, page, pageSize, totalPages }` out.
+- **Dates travel as ISO-8601 strings, ids are UUIDs, absence is `null`.**
+- **A change to the API's types changes its clients' types in the same commit.**
+- **A new route gets a handler test and a case in its resource's API test.**
+
+## UI components
+
+- **Two tiers**: design-system primitives in `components/ui/`, generic and free of app wording; app components in
+  `components/`, in the app's words. A piece named for a resource or a flow is an app component.
+- **A new need is a new app component over the same primitive**, never a new input on the primitive.
+- **Pages use primitives for generic controls and app components for app pieces**, and repeat no primitive's markup.
+- **Imports go one way**: pages → app components → primitives.
+- **Add a primitive when the app first needs it**; a native element that needs only styling stays native.
+- **Styles come from the theme's tokens**, never raw values; no per-component stylesheets.
+- **Every screen has its empty, loading and error states.**
+- **Every input, select and textarea has a `name` and a label**; free-text inputs that are not personal data set
+  `autocomplete="off"`; a custom control is labelled through `aria-labelledby`.
+- **Accessible names are a test contract**; renaming one changes its tests.
+- **Each behaviour is tested where it lives**: primitive, app component or page.
+
+## Testing
+
+- **Test a behaviour once, at the cheapest tier that can see it**; a higher tier covers only what the lower one cannot
+  see.
+- **No test for wiring without logic, or for what the compiler enforces**; a caller tests its own branches, not its
+  callee's rules.
+- **One top-level group per file, named for the module; each case a present-tense behaviour sentence; one behaviour per
+  case**, cases that differ only in data table-driven.
+- **Arrange, act, assert**, marked once a phase has more than one line.
+- **Fakes are small and hand-written; shared ones live in the test utilities.**
+- **Each test owns its data**: cleared before each test, seeded with fixed timestamps; end to end on its own database
+  and ports, through the real API, with unique names.
+- **Integration tests run on the production engine.**
+- **UI tests query by role and accessible name.**
+- **`test` runs the fast tier only**; run the slower tier that covers a change before merging it.
+
+## Node
+
+- **Node 24 or newer.** ([Node.js release schedule](https://github.com/nodejs/release#release-schedule))
+- **The environment comes from the root `.env`** (git-ignored; `.env.example` is committed and lists every variable).
+  A missing `.env` or a missing required variable fails at start; there are no fallback values for configuration.
+- **The entry point is the only file with side effects**; everything else exports, and is tested through its exports.
+
+## Node + TypeScript
+
+- **Code Node runs as TypeScript imports with the `.ts` extension**, keeps type imports in their own `import type`
+  statement, and avoids syntax Node cannot strip.
+- **Code compiled by `tsc` for Node imports with the `.js` extension.**
+
+## Express
+
+### Architecture
+
+```
+request ─► request log ─► cors ─► express.json() ─► route ─► controller
+errors:  next(err) ─► notFoundHandler ─► errorHandler ─► { status: 'error', message }
+```
+
+- **`server.ts` is the composition root**: it builds the context, starts the listener and shuts down cleanly.
+- **`app.ts` is a pure factory**: the context goes on `app.locals.context` once, handlers mount directly on the app
+  (no routers), and nothing in it reads the environment.
+
+### Building blocks
+
+| Block      | Lives in                                       | Is                                              | Must not                                                   |
+| ---------- | ---------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------- |
+| controller | `controllers/<resource>.controller.ts`         | one exported `async (req, res, next)` per route | reach a dependency except through `req.app.locals.context` |
+| middleware | `middlewares/<name>.middleware.ts`             | `errorHandler` (terminal) and `notFoundHandler` | call a DAO                                                 |
+| context    | `models/app-context.model.ts` + `express.d.ts` | `AppContext` and its typing on `Express.Locals` | —                                                          |
+| helper     | `helpers/<name>.helper.ts`                     | transport-agnostic functions                    | take an Express `Request`                                  |
+| model      | `models/<name>.model.ts`                       | types and error classes                         | contain logic                                              |
+
+### Controllers and errors
+
+- **Every handler has one shape**: `async (req, res, next): Promise<void>` with `try { … } catch (err) { next(err) }`.
+- **Every input is validated inline with `safeParse`**; a failure throws `createError(400, …, { expose: true, cause })`.
+  There are no shared validation helpers, so each handler shows every error it can produce.
+- **Errors leave a handler only through `next(err)`**; `errorHandler` writes `{ status: 'error', message }`, the message
+  only when the error is exposed.
+- **Naming**: handlers are verb + resource (`listEntities`, `getEntity`), never `entityController`; middlewares end in
+  `Handler`. Folders are plural, files keep the singular suffix (`controllers/entity.controller.ts`).
+
+### Testing the API
+
+- **Unit tests call handlers and middlewares as functions**, with a mock request (a stub context on
+  `req.app.locals.context`), a spy response and a spy next from the test utilities. They assert the response or the
+  error passed to `next`, and what the DAO received; every 400 also asserts the DAO was never called. No app, no
+  server.
+- **API tests serve the real app on an ephemeral port**, on the real DAO and a real database, and drive it over
+  `fetch`: every route's happy path, the errors only the real stack produces, and what `app.ts` adds
+  (malformed JSON → 400, over 100 kB → 413, an unmatched path → 404 in the standard shape).
+
+## Tailwind
+
+- **Tailwind utilities only**: no per-component `.css` or `.scss` files; the global stylesheet is the only one.
+- **The theme's tokens are CSS variables in the global stylesheet**; utilities read them, components never set raw
+  colours.
+
+## shadcn
+
+- **Primitives from a registry come through `pnpm dlx shadcn@4 add`**, never copied by hand, `npx` or a local binary.
+- **The root `tsconfig.json` keeps the `paths` the CLI reads.**
+- **After every `add`, the files are under `components/ui/`**; a stray `~` or `@` folder is a bug.
+- **Whether an added primitive may be edited is the registry's integration's call.**
+
+## Pino
+
+- **One logger in `src/logger.ts`**, writing JSON to stdout; nothing else creates one.
+- **The level comes from `LOG_LEVEL`**: `debug` by default, `info` in production, `silent` in tests.
+- **Errors are logged as `{ err }`** with a short message.
+- **Pretty output is a pipe in the `dev` script only**, never an import or a transport.
+
+## Express + Pino
+
+- **Every request is logged by `pino-http`**, the first middleware, on the one logger.
+- **Errors are logged once, by `errorHandler`, through `req.log`**: 5xx at `error`, 4xx at `warn`.
+
+## ESLint
+
+- **`pnpm lint` reports code problems**; formatting is not its job.
+- **Always braces** (`curly`), even around a one-line body.
+- **Size guardrails warn** (complexity 10, depth 4, 75 lines per function, 20 statements, 4 parameters, 400 lines per
+  file, 3 nested callbacks): split rather than raise the limit.
+- **An override is per folder or file pattern, with a comment saying why**, never a blanket `eslint-disable` at the top
+  of a file. A single-line disable names the rule and carries its reason.
+- **Generated and vendored code is ignored**, never patched with overrides.
+- **A deprecated import is forbidden with `no-restricted-imports`**, its `message` naming the replacement.
+
+## TypeScript + ESLint
+
+- **Lint runs with type information.** A new file must belong to a TypeScript project, or ESLint reports it.
+- **TypeScript moves only when typescript-eslint's peer range accepts the new version.**
+- **No non-null assertions, type-only imports marked `type`, unused names prefixed `_`**: the shared typed rules enforce
+  them.
+
+## Prettier
+
+- **Prettier formats everything**: run `pnpm format` before committing; `pnpm format:check` fails on anything it would
+  change. Single quotes, 140 columns, no trailing commas.
+- **Never format by hand** or reformat a file you are not changing.
+- **Generated and vendored files are ignored**, never reformatted.
+
+## ESLint + Prettier
+
+- **Formatting problems never reach `pnpm lint`**: `eslint-config-prettier` sits between the presets and the shared
+  rules.
+
+## Vitest
+
+### Writing a test
+
+- **One top-level `describe` per file, named for the module under test** (`describe('entity.controller')`,
+  `describe('cn')`); nested `describe`s group functions or behaviours, and hooks sit inside the top-level one.
+- **`it` takes the behaviour sentence**: `it('forwards a 400 for an unknown param without reaching the DAO')`.
+- **`// Arrange`, `// Act`, `// Assert` comments** once a phase has more than one line.
+- **Import from `vitest`** (`describe`, `it`, `expect`, `vi`); no globals.
+- **`vi.fn()` only where a call or its arguments matter**; cases that differ only in data are one `it.each`.
+
+## Vite
+
+- **One `vite.config.ts` for the app**; tools with their own config never load it as it is.
+- **Aliases live in the `tsconfig` `paths`** and reach Vite through `resolve.tsconfigPaths`.
+- **Plugin order is deliberate**: the runtime's first, the framework's last.
+
+## This project
+
+Written by hand, for what no house doc covers; keep it when the rest is assembled again.
+
+### Layout
+
+| Package           | Is                                                            | May import |
+| ----------------- | ------------------------------------------------------------- | ---------- |
+| `config/eslint`     | the ESLint configs the others extend                        | nothing here |
+| `config/typescript` | the TypeScript configs the others extend                    | nothing here |
+| `packages/shared` | the chat protocol: zod schemas and the types inferred from them | `config/*` |
+| `apps/server`     | the REST API, the WebSocket server and the agents             | `shared`, `config/*` |
+| `apps/web`        | the React client                                              | `shared`, `config/*` |
+
+- **A change to what travels between client and server starts in `packages/shared`**; neither app declares its own copy.
+- **Both sides parse what they receive** with the shared schemas, over HTTP and over the WebSocket.
+
+### Shared configs
+
+- **Tooling configs are packages under `config/`**, one per tool; `packages/` holds only code the apps run.
+- **A rule for every package goes in `config/eslint`, a compiler option in `config/typescript`**; one that only a single package needs stays in
+  that package's own `eslint.config.js` or tsconfig.
+- **Pick the variant by where the code runs**: `base` (no runtime), `node` or `react`, as
+  `@agent-chat/eslint-config/<variant>` and `@agent-chat/typescript-config/<variant>.json`.
+- **ESLint plugins are dependencies of `config/eslint` only.** A package lists the two config packages, `eslint` and
+  `typescript`.
+- **Paths stay in the package**: `include` and `tsBuildInfoFile` in a shared tsconfig would point into `config/typescript`.
+
+### The web client
+
+- **The agent's text is shown through `components/markdown.tsx` only.** It treats that text as untrusted: HTML stays text,
+  links open in a new tab, and an image becomes a link, because loading it could carry data away. Keep it so.
+- **`components/ui/`, `hooks/use-highlighted-code.ts` and `lib/highlighter.tsx` come from the shadcn CLI**, in the
+  `base-nova` style, and are the project's code once added. `ui/input-group.tsx` is edited (what dims it, and what a click
+  beside the text focuses): do not add it again over the edits.
+- **Colours are the tokens in `src/app.css`**, and dark mode follows the system, with no theme class or provider.
+- **Imports use `~/`**, without extensions. The root `tsconfig.json` repeats `paths` for the shadcn CLI.
+
+### The agent
+
+- **Only `agent/claude-agent.ts` and `agent/agent-event-reader.ts` import the Agent SDK.** Everything else sees the
+  `Agent` interface, so tests drive a `FakeAgent` and need no API key.
+- **Stop means stopped**: it interrupts the turn, which ends a foreground command, and stops each background command, which
+  an interrupt leaves running. If the agent does not settle in time its process is ended. Keep all three.
+- **A tool call is `running` until its work ends**, not until the SDK answers the call: a background command answers at
+  once, and its end comes as a task notification, possibly after the turn.
+- **A new tool goes in `TOOLS`**, with its wording in the client's `lib/tool-title.ts`. `TOOLS` is both what the agent has and what runs without asking. Nobody can answer a
+  permission prompt, so anything else is refused (`dontAsk`).
+- **Requests are checked with `isLocalRequest`**, HTTP and WebSocket alike. The agent has Bash, so a website that could
+  open the socket could run commands. Never add `cors()` or listen on another address without adding authentication.
+
+### Departures from the sections above
+
+- **The server runs as TypeScript, not compiled**: it ships no image, and Node can then import `packages/shared` as it is.
+  Imports end in `.ts`.
+- **`GET /api/chats` and `GET /api/chats/:id/messages` answer plain arrays**, without the list params and envelope: the
+  store is in memory and the client shows everything.
+- **One `.prettierrc` at the root** formats the whole repo.
+- **`src/typeset.css` is a second stylesheet**, imported by `src/app.css`: it styles the HTML Markdown produces, which has no
+  class names to put utilities on. It is shadcn/typeset, copied from adrianhdezm/chatbot-template.
+- **ESLint stays on major 9** until `eslint-plugin-react` and `eslint-plugin-jsx-a11y` accept 10.

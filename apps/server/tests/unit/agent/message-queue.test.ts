@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+
+import { MessageQueue } from '../../../src/agent/message-queue.ts';
+
+describe('message-queue', () => {
+  it('yields what was pushed before and while reading, then ends when closed', async () => {
+    // Arrange
+    const queue = new MessageQueue<number>();
+    const read: number[] = [];
+    queue.push(1);
+    queue.push(2);
+
+    // Act
+    const reading = (async () => {
+      for await (const item of queue) {
+        read.push(item);
+      }
+    })();
+    await Promise.resolve();
+    queue.push(3);
+    queue.close();
+    await reading;
+
+    // Assert
+    expect(read).toEqual([1, 2, 3]);
+  });
+});
