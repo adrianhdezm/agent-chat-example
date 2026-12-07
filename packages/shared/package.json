@@ -1,7 +1,7 @@
 {
   "name": "@agent-chat/shared",
   "version": "0.0.0",
-  "description": "The chat protocol: the schemas and types the server and the web client both use.",
+  "description": "The task protocol: the schemas and types the server and the web client both use.",
   "private": true,
   "type": "module",
   "exports": "./src/index.ts",

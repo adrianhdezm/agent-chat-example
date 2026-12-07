@@ -1,8 +1,8 @@
-import type { ChatMessage, ServerEvent } from '@agent-chat/shared';
+import type { ServerEvent, TaskMessage } from '@agent-chat/shared';
 
 import { logger } from '../logger.ts';
 import type { Agent, AgentEvent, EndedToolStatus, StartAgent } from '../models/agent.model.ts';
-import type { ChatStore, NewChatMessage } from './chat-store.ts';
+import type { NewTaskMessage, TaskStore } from './task-store.ts';
 
 /** How long a stopped agent has to settle before its process is ended instead. */
 const STOP_TIMEOUT_MS = 5000;
@@ -13,13 +13,13 @@ interface Draft {
   messageId: string | undefined;
 }
 
-/** Receives every event of the chat it is subscribed to. */
+/** Receives every event of the task it is subscribed to. */
 export type Subscriber = (event: ServerEvent) => void;
 
-/** One chat's conversation with its agent, which starts with the first message and then stays up between turns. */
-export class ChatSession {
-  readonly #chatId: string;
-  readonly #store: ChatStore;
+/** One task's conversation with its agent, which starts with the first message and then stays up between turns. */
+export class TaskSession {
+  readonly #taskId: string;
+  readonly #store: TaskStore;
   readonly #startAgent: StartAgent;
   readonly #subscribers = new Set<Subscriber>();
   /** The message of each tool call still running, by the SDK's id for the call. */
@@ -32,8 +32,8 @@ export class ChatSession {
   /** Set from a stop until everything has ended. */
   #stopTimeout: NodeJS.Timeout | undefined;
 
-  constructor(chatId: string, store: ChatStore, startAgent: StartAgent) {
-    this.#chatId = chatId;
+  constructor(taskId: string, store: TaskStore, startAgent: StartAgent) {
+    this.#taskId = taskId;
     this.#store = store;
     this.#startAgent = startAgent;
   }
@@ -41,8 +41,8 @@ export class ChatSession {
   /** Sends the conversation so far, then every new event. */
   subscribe(subscriber: Subscriber): void {
     this.#subscribers.add(subscriber);
-    const messages = [...this.#store.getMessages(this.#chatId)];
-    subscriber({ type: 'history', chatId: this.#chatId, messages, isRunning: this.#isRunning });
+    const messages = [...this.#store.getMessages(this.#taskId)];
+    subscriber({ type: 'history', taskId: this.#taskId, messages, isRunning: this.#isRunning });
   }
 
   unsubscribe(subscriber: Subscriber): void {
@@ -59,7 +59,7 @@ export class ChatSession {
     try {
       this.#ensureAgent().send(content);
     } catch (err) {
-      logger.error({ err, chatId: this.#chatId }, 'agent did not start');
+      logger.error({ err, taskId: this.#taskId }, 'agent did not start');
       this.#endTurn('The agent could not be started');
     }
     return true;
@@ -72,20 +72,20 @@ export class ChatSession {
       return;
     }
     this.#stopTimeout = setTimeout(() => {
-      logger.warn({ chatId: this.#chatId }, 'agent did not stop in time');
+      logger.warn({ taskId: this.#taskId }, 'agent did not stop in time');
       agent.close();
     }, STOP_TIMEOUT_MS);
     agent.stop().catch((err: unknown) => {
-      logger.warn({ err, chatId: this.#chatId }, 'agent refused to stop');
+      logger.warn({ err, taskId: this.#taskId }, 'agent refused to stop');
     });
   }
 
-  /** Ends the agent, mid-turn if need be, and tells whoever still has the chat open. */
+  /** Ends the agent, mid-turn if need be, and tells whoever still has the task open. */
   close(): void {
     this.#isClosed = true;
     clearTimeout(this.#stopTimeout);
     this.#agent?.close();
-    this.#broadcast({ type: 'error', chatId: this.#chatId, message: 'This chat was closed' });
+    this.#broadcast({ type: 'error', taskId: this.#taskId, message: 'This task was closed' });
     this.#subscribers.clear();
   }
 
@@ -108,7 +108,7 @@ export class ChatSession {
       }
     } catch (err) {
       if (!this.#isClosed) {
-        logger.error({ err, chatId: this.#chatId }, 'agent failed');
+        logger.error({ err, taskId: this.#taskId }, 'agent failed');
       }
     }
     if (!this.#isClosed) {
@@ -177,10 +177,10 @@ export class ChatSession {
     if (messageId === undefined) {
       this.#draft.messageId = this.#add({ role: 'assistant', content: text });
     } else if (hadText) {
-      this.#store.setText(this.#chatId, messageId, text);
-      this.#broadcast({ type: 'text_delta', chatId: this.#chatId, messageId, delta });
+      this.#store.setText(this.#taskId, messageId, text);
+      this.#broadcast({ type: 'text_delta', taskId: this.#taskId, messageId, delta });
     } else {
-      this.#broadcastUpdate(this.#store.setText(this.#chatId, messageId, text));
+      this.#broadcastUpdate(this.#store.setText(this.#taskId, messageId, text));
     }
   }
 
@@ -190,7 +190,7 @@ export class ChatSession {
     if (messageId === undefined) {
       this.#add({ role: 'assistant', content: text });
     } else {
-      this.#broadcastUpdate(this.#store.setText(this.#chatId, messageId, text));
+      this.#broadcastUpdate(this.#store.setText(this.#taskId, messageId, text));
     }
   }
 
@@ -203,12 +203,12 @@ export class ChatSession {
     // The SDK answers a call cut off by a stop with an error meant for the model.
     const wasStopped = this.#stopTimeout !== undefined && status === 'failed';
     const end = wasStopped ? ({ status: 'stopped', output: null } as const) : { status, output };
-    this.#broadcastUpdate(this.#store.endToolUse(this.#chatId, messageId, end));
+    this.#broadcastUpdate(this.#store.endToolUse(this.#taskId, messageId, end));
   }
 
   #endTurn(error: string | null): void {
     this.#isRunning = false;
-    this.#broadcast({ type: 'result', chatId: this.#chatId, error });
+    this.#broadcast({ type: 'result', taskId: this.#taskId, error });
   }
 
   #settleStop(): void {
@@ -219,15 +219,15 @@ export class ChatSession {
   }
 
   /** Stores a message, tells everyone, and returns its id. */
-  #add(message: NewChatMessage): string {
-    const added = this.#store.addMessage(this.#chatId, message);
-    this.#broadcast({ type: 'message', chatId: this.#chatId, message: added });
+  #add(message: NewTaskMessage): string {
+    const added = this.#store.addMessage(this.#taskId, message);
+    this.#broadcast({ type: 'message', taskId: this.#taskId, message: added });
     return added.id;
   }
 
-  #broadcastUpdate(message: ChatMessage | undefined): void {
+  #broadcastUpdate(message: TaskMessage | undefined): void {
     if (message) {
-      this.#broadcast({ type: 'message_updated', chatId: this.#chatId, message });
+      this.#broadcast({ type: 'message_updated', taskId: this.#taskId, message });
     }
   }
 

@@ -1,6 +1,6 @@
 # Coding Conventions
 
-How this project is built and how to change it: an agent chat (React, Express, WebSocket, Claude Agent SDK) monorepo project, following the
+How this project is built and how to change it: an agent tasks app (React, Express, WebSocket, Claude Agent SDK) monorepo project, following the
 `consult-stack-knowledge` docs it was built from. It is the working guide for everyone who changes the code, people and agents
 alike. The code follows every rule here; a change that breaks one changes this file in the same commit.
 
@@ -248,7 +248,7 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 | ----------------------- | --------------------------------------------------------------- | --------------------- |
 | `apps/server`           | the REST API, the WebSocket server and the agents               | `shared`, `tooling/*` |
 | `apps/web`              | the React client                                                | `shared`, `tooling/*` |
-| `packages/shared`       | the chat protocol: zod schemas and the types inferred from them | `tooling/*`           |
+| `packages/shared`       | the task protocol: zod schemas and the types inferred from them | `tooling/*`           |
 | `tooling/eslint-config` | the ESLint configs the others extend                            | `tooling/tsconfig`    |
 | `tooling/tsconfig`      | the compiler options the others extend                          | nothing here          |
 
@@ -321,7 +321,7 @@ Boundaries, enforced by `no-restricted-imports` in the package's `eslint.config.
 
 - **The server runs as TypeScript, not compiled**: it ships no image, and Node can then import `packages/shared` as it is.
   Imports end in `.ts`.
-- **`GET /api/chats` and `GET /api/chats/:id/messages` answer plain arrays**, without the list params and envelope: the
+- **`GET /api/tasks` and `GET /api/tasks/:id/messages` answer plain arrays**, without the list params and envelope: the
   store is in memory and the client shows everything.
 - **One `.prettierrc` at the root** formats the whole repo.
 - **`src/typeset.css` is a second stylesheet**, imported by `src/app.css`: it styles the HTML Markdown produces, which has no

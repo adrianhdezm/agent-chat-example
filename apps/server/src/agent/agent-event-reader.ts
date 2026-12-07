@@ -57,7 +57,7 @@ function resultError(message: SDKResultMessage): string | null {
   return message.errors.join('\n') || 'The agent failed';
 }
 
-/** Reduces one agent's SDK messages to what a chat shows, keeping track of its open tool calls and background commands. */
+/** Reduces one agent's SDK messages to what a task shows, keeping track of its open tool calls and background commands. */
 export class AgentEventReader {
   readonly #openToolUseIds = new Set<string>();
   readonly #tasks = new Map<string, Task>();

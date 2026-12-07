@@ -1,12 +1,12 @@
 import { z } from 'zod';
 
-export const chatSchema = z.object({
+export const taskSchema = z.object({
   id: z.uuid(),
   title: z.string(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime()
 });
-export type Chat = z.infer<typeof chatSchema>;
+export type Task = z.infer<typeof taskSchema>;
 
 export const toolInputSchema = z.record(z.string(), z.unknown());
 export type ToolInput = z.infer<typeof toolInputSchema>;
@@ -15,10 +15,10 @@ export type ToolInput = z.infer<typeof toolInputSchema>;
 export const toolStatusSchema = z.enum(['running', 'done', 'failed', 'stopped']);
 export type ToolStatus = z.infer<typeof toolStatusSchema>;
 
-const messageBase = z.object({ id: z.uuid(), chatId: z.uuid(), timestamp: z.iso.datetime() });
+const messageBase = z.object({ id: z.uuid(), taskId: z.uuid(), timestamp: z.iso.datetime() });
 
-/** One entry of a conversation. A tool call is an entry too, so reopening a chat shows what the agent did. */
-export const chatMessageSchema = z.discriminatedUnion('role', [
+/** One entry of a conversation. A tool call is an entry too, so reopening a task shows what the agent did. */
+export const taskMessageSchema = z.discriminatedUnion('role', [
   messageBase.extend({ role: z.literal('user'), content: z.string() }),
   messageBase.extend({ role: z.literal('assistant'), content: z.string() }),
   messageBase.extend({
@@ -30,8 +30,8 @@ export const chatMessageSchema = z.discriminatedUnion('role', [
     output: z.string().nullable()
   })
 ]);
-export type ChatMessage = z.infer<typeof chatMessageSchema>;
-export type ToolUseMessage = Extract<ChatMessage, { role: 'tool_use' }>;
+export type TaskMessage = z.infer<typeof taskMessageSchema>;
+export type ToolUseMessage = Extract<TaskMessage, { role: 'tool_use' }>;
 
-/** The body of `POST /api/chats`. */
-export const createChatSchema = z.strictObject({ title: z.string().trim().min(1).max(200).optional() });
+/** The body of `POST /api/tasks`. */
+export const createTaskSchema = z.strictObject({ title: z.string().trim().min(1).max(200).optional() });

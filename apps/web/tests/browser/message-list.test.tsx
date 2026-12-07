@@ -2,17 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
 
-import type { ChatMessage } from '@agent-chat/shared';
+import type { TaskMessage } from '@agent-chat/shared';
 
 import { MessageList } from '~/components/message-list';
 import { type Conversation, noConversation } from '~/lib/conversation';
 
 import { StubContexts } from '../utils/stub-contexts';
 
-function reply(index: number): ChatMessage {
+function reply(index: number): TaskMessage {
   return {
     id: String(index),
-    chatId: 'a',
+    taskId: 'a',
     role: 'assistant',
     timestamp: '2026-01-01T00:00:00Z',
     content: `Reply ${String(index)}\n\n${'Some text. '.repeat(40)}`
@@ -20,7 +20,7 @@ function reply(index: number): ChatMessage {
 }
 
 function conversationOf(count: number): Conversation {
-  return { ...noConversation, chatId: 'a', messages: Array.from({ length: count }, (_, index) => reply(index)) };
+  return { ...noConversation, taskId: 'a', messages: Array.from({ length: count }, (_, index) => reply(index)) };
 }
 
 function Screen({ count }: { readonly count: number }) {
@@ -37,7 +37,7 @@ describe('message-list', () => {
   const viewport = () => page.getByRole('region', { name: 'Conversation' }).element();
   const distanceToEnd = () => viewport().scrollHeight - viewport().clientHeight - viewport().scrollTop;
 
-  it('opens a chat at its end and follows a new message', async () => {
+  it('opens a task at its end and follows a new message', async () => {
     const screen = await render(<Screen count={10} />);
     await expect.poll(distanceToEnd).toBeLessThan(5);
 

@@ -1,2 +1,2 @@
-export * from './chat.ts';
+export * from './task.ts';
 export * from './events.ts';

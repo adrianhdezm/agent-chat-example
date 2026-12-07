@@ -1,4 +1,4 @@
-import { type Chat, chatSchema } from '@agent-chat/shared';
+import { type Task, taskSchema } from '@agent-chat/shared';
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(`/api${path}`, init);
@@ -8,18 +8,18 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
   return response;
 }
 
-export async function fetchChats(): Promise<Chat[]> {
-  const response = await request('/chats');
+export async function fetchTasks(): Promise<Task[]> {
+  const response = await request('/tasks');
   const body: unknown = await response.json();
-  return chatSchema.array().parse(body);
+  return taskSchema.array().parse(body);
 }
 
-export async function createChat(): Promise<Chat> {
-  const response = await request('/chats', { method: 'POST' });
+export async function createTask(): Promise<Task> {
+  const response = await request('/tasks', { method: 'POST' });
   const body: unknown = await response.json();
-  return chatSchema.parse(body);
+  return taskSchema.parse(body);
 }
 
-export async function deleteChat(chatId: string): Promise<void> {
-  await request(`/chats/${chatId}`, { method: 'DELETE' });
+export async function deleteTask(taskId: string): Promise<void> {
+  await request(`/tasks/${taskId}`, { method: 'DELETE' });
 }
