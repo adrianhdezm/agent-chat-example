@@ -6,6 +6,8 @@ export interface Conversation {
   readonly messages: readonly ChatMessage[];
   readonly isLoading: boolean;
   readonly isRunning: boolean;
+  /** The message the agent is writing right now; null while it thinks or works. */
+  readonly writingId: string | null;
   readonly error: string | null;
 }
 
@@ -19,24 +21,53 @@ export function hasRunningTool({ messages }: Pick<Conversation, 'messages'>): bo
   return messages.some((message) => message.role === 'tool_use' && message.status === 'running');
 }
 
-export const noConversation: Conversation = { chatId: null, messages: [], isLoading: false, isRunning: false, error: null };
+export const noConversation: Conversation = {
+  chatId: null,
+  messages: [],
+  isLoading: false,
+  isRunning: false,
+  writingId: null,
+  error: null
+};
+
+function appendText(messages: readonly ChatMessage[], messageId: string, delta: string): readonly ChatMessage[] {
+  return messages.map((message) =>
+    message.id === messageId && message.role === 'assistant' ? { ...message, content: message.content + delta } : message
+  );
+}
 
 function receive(state: Conversation, event: ServerEvent): Conversation {
   // An event of the chat that was open a moment ago can still arrive; an error without a chat is about this one.
   if (event.type === 'connected' || (event.chatId !== null && event.chatId !== state.chatId)) {
     return state;
   }
+  return receiveForOpenChat(state, event);
+}
+
+function receiveForOpenChat(state: Conversation, event: Exclude<ServerEvent, { type: 'connected' }>): Conversation {
   switch (event.type) {
     case 'history':
-      return { ...state, messages: event.messages, isLoading: false, isRunning: event.isRunning, error: null };
+      return { ...state, messages: event.messages, isLoading: false, isRunning: event.isRunning, writingId: null, error: null };
     case 'message':
-      return { ...state, messages: [...state.messages, event.message], isRunning: true, error: null };
+      return {
+        ...state,
+        messages: [...state.messages, event.message],
+        isRunning: true,
+        writingId: event.message.role === 'assistant' ? event.message.id : null,
+        error: null
+      };
+    case 'text_delta':
+      return { ...state, messages: appendText(state.messages, event.messageId, event.delta), writingId: event.messageId };
     case 'message_updated':
-      return { ...state, messages: state.messages.map((message) => (message.id === event.message.id ? event.message : message)) };
+      return {
+        ...state,
+        messages: state.messages.map((message) => (message.id === event.message.id ? event.message : message)),
+        writingId: event.message.id === state.writingId ? null : state.writingId
+      };
     case 'result':
-      return { ...state, isRunning: false, error: event.error };
+      return { ...state, isRunning: false, writingId: null, error: event.error };
     case 'error':
-      return { ...state, isLoading: false, isRunning: false, error: event.message };
+      return { ...state, isLoading: false, isRunning: false, writingId: null, error: event.message };
   }
 }
 

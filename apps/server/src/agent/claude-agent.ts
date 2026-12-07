@@ -35,6 +35,7 @@ export function createClaudeAgentStarter(cwd: string): StartAgent {
         model: MODEL,
         maxTurns: 100,
         systemPrompt: SYSTEM_PROMPT,
+        includePartialMessages: true,
         // `tools` is what the agent has, `allowedTools` what runs unasked; `dontAsk` refuses the rest, as nobody can answer.
         tools: TOOLS,
         allowedTools: TOOLS,

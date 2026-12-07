@@ -116,6 +116,80 @@ describe('chat-session', () => {
     expect(events.at(-1)).toEqual({ type: 'result', chatId: id, error: 'The agent could not be started' });
   });
 
+  describe('a reply as it is written', () => {
+    const delta = (text: string) => ({ type: 'text_delta', delta: text }) as const;
+
+    it('adds a message with the first words, sends each piece after, and ends with the whole text', async () => {
+      // Arrange
+      const { agents, chatId, events, session, store } = setUp();
+      session.send('hi');
+
+      // Act
+      agents[0]?.emit({ type: 'text_start' }, delta('\n'), delta('Hel'), delta('lo'), { type: 'text', text: 'Hello' });
+      await vi.waitFor(() => {
+        expect(events.at(-1)?.type).toBe('message_updated');
+      });
+
+      // Assert
+      const messageId = store.getMessages(chatId)[1]?.id;
+      expect(events.slice(-3)).toEqual([
+        { type: 'message', chatId, message: expect.objectContaining({ id: messageId, role: 'assistant', content: '\nHel' }) as unknown },
+        { type: 'text_delta', chatId, messageId, delta: 'lo' },
+        { type: 'message_updated', chatId, message: expect.objectContaining({ id: messageId, content: 'Hello' }) as unknown }
+      ]);
+    });
+
+    it('gives whoever joins midway the text so far', async () => {
+      // Arrange
+      const { agents, chatId, events, session } = setUp();
+      session.send('hi');
+      agents[0]?.emit({ type: 'text_start' }, delta('Hel'), delta('lo'));
+      await vi.waitFor(() => {
+        expect(events.at(-1)?.type).toBe('text_delta');
+      });
+
+      // Act
+      const joined: ServerEvent[] = [];
+      session.subscribe((event) => joined.push(event));
+
+      // Assert
+      expect(joined).toMatchObject([{ type: 'history', chatId, isRunning: true, messages: [{}, { content: 'Hello' }] }]);
+    });
+
+    it('replaces the words of an attempt the model gave up on', async () => {
+      // Arrange
+      const { agents, chatId, events, session, store } = setUp();
+      session.send('hi');
+
+      // Act
+      agents[0]?.emit({ type: 'text_start' }, delta('Half a'), { type: 'text_start' }, delta('Who'), delta('le'));
+      await vi.waitFor(() => {
+        expect(events.at(-1)).toMatchObject({ type: 'text_delta', delta: 'le' });
+      });
+
+      // Assert
+      expect(store.getMessages(chatId).slice(1)).toMatchObject([{ content: 'Whole' }]);
+    });
+
+    it('starts a new message for the words after a tool call', async () => {
+      // Arrange
+      const { agents, chatId, session, store } = setUp();
+      session.send('hi');
+
+      // Act
+      agents[0]?.emit(
+        ...[{ type: 'text_start' } as const, delta('Looking.'), { type: 'text', text: 'Looking.' } as const],
+        { type: 'tool_start', toolUseId: 't1', toolName: 'Bash', toolInput: {} },
+        ...[{ type: 'text_start' } as const, delta('Found it.')]
+      );
+
+      // Assert
+      await vi.waitFor(() => {
+        expect(store.getMessages(chatId).slice(1)).toMatchObject([{ content: 'Looking.' }, { role: 'tool_use' }, { content: 'Found it.' }]);
+      });
+    });
+  });
+
   describe('stop', () => {
     const toolStart = { type: 'tool_start', toolUseId: 't1', toolName: 'Bash', toolInput: { command: 'make' } } as const;
 

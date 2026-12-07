@@ -1,4 +1,10 @@
-import type { SDKAssistantMessage, SDKMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import type {
+  SDKAssistantMessage,
+  SDKMessage,
+  SDKPartialAssistantMessage,
+  SDKResultMessage,
+  SDKUserMessage
+} from '@anthropic-ai/claude-agent-sdk';
 
 import { toolInputSchema } from '@agent-chat/shared';
 
@@ -26,6 +32,16 @@ function outputOf({ content }: ToolResultBlock): string | null {
   return output.length > MAX_OUTPUT_LENGTH ? `${output.slice(0, MAX_OUTPUT_LENGTH)}\n... (shortened)` : output;
 }
 
+function readStreamEvent({ event }: SDKPartialAssistantMessage): AgentEvent[] {
+  if (event.type === 'content_block_start' && event.content_block.type === 'text') {
+    return [{ type: 'text_start' }];
+  }
+  if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
+    return [{ type: 'text_delta', delta: event.delta.text }];
+  }
+  return [];
+}
+
 function resultError(message: SDKResultMessage): string | null {
   // Stopped on request, which the SDK reports as an error.
   if (message.terminal_reason === 'aborted_streaming' || message.terminal_reason === 'aborted_tools') {
@@ -48,6 +64,8 @@ export class AgentEventReader {
 
   read(message: SDKMessage): AgentEvent[] {
     switch (message.type) {
+      case 'stream_event':
+        return readStreamEvent(message);
       case 'assistant':
         return this.#readAssistant(message);
       case 'user':

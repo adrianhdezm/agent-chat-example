@@ -273,6 +273,8 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 - **`components/ui/`, `hooks/use-highlighted-code.ts` and `lib/highlighter.tsx` come from the shadcn CLI**, in the
   `base-nova` style, and are the project's code once added. `ui/input-group.tsx` is edited (what dims it, and what a click
   beside the text focuses): do not add it again over the edits.
+- **A reply renders the list again with every piece of text**, so what shows a finished message is memoised and the reducer
+  keeps the objects of the messages it does not change.
 - **Colours are the tokens in `src/app.css`**, and dark mode follows the system, with no theme class or provider.
 - **Imports use `~/`**, without extensions. The root `tsconfig.json` repeats `paths` for the shadcn CLI.
 
@@ -282,6 +284,8 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
   `Agent` interface, so tests drive a `FakeAgent` and need no API key.
 - **Stop means stopped**: it interrupts the turn, which ends a foreground command, and stops each background command, which
   an interrupt leaves running. If the agent does not settle in time its process is ended. Keep all three.
+- **The store holds a reply as it grows**, so a client that joins or reconnects midway gets the text so far in `history`. The
+  pieces only save sending it whole each time: the finished text always follows and has the last word.
 - **A tool call is `running` until its work ends**, not until the SDK answers the call: a background command answers at
   once, and its end comes as a task notification, possibly after the turn.
 - **A new tool goes in `TOOLS`**, with its wording in the client's `lib/tool-title.ts`. `TOOLS` is both what the agent has and what runs without asking. Nobody can answer a

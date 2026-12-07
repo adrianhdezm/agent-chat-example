@@ -74,6 +74,26 @@ describe('chat-window', () => {
     await expect.element(page.getByText('a.txt')).toBeVisible();
   });
 
+  it('says the agent is thinking only while it is not writing', async () => {
+    // Arrange
+    const writing: Conversation = {
+      ...conversation,
+      messages: [...conversation.messages, { ...base, id: '3', role: 'assistant', content: 'There is' }],
+      isRunning: true,
+      writingId: '3'
+    };
+    const props = { title: 'Files', isConnected: true, onSend: vi.fn(), onStop: vi.fn() };
+
+    // Act
+    const screen = await render(<ChatWindow {...props} conversation={writing} />);
+
+    // Assert
+    await expect.element(page.getByText('There is')).toBeVisible();
+    expect(page.getByText('Thinking...').query()).toBeNull();
+    await screen.rerender(<ChatWindow {...props} conversation={{ ...writing, writingId: null }} />);
+    await expect.element(page.getByText('Thinking...')).toBeVisible();
+  });
+
   it('offers Stop in place of Send while the agent replies', async () => {
     // Arrange
     const onStop = vi.fn();

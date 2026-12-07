@@ -15,7 +15,7 @@ describe('conversation', () => {
   it('shows nothing of the previous chat while the next one loads', () => {
     const state = conversationReducer({ ...open, messages: [message], isRunning: true, error: 'x' }, { type: 'open', chatId: 'b' });
 
-    expect(state).toEqual({ chatId: 'b', messages: [], isLoading: true, isRunning: false, error: null });
+    expect(state).toEqual({ chatId: 'b', messages: [], isLoading: true, isRunning: false, writingId: null, error: null });
   });
 
   it('ignores a message of another chat', () => {
@@ -33,6 +33,24 @@ describe('conversation', () => {
     const after = receive(during, { type: 'result', chatId: 'a', error: null });
 
     expect([during.isRunning, after.isRunning]).toEqual([true, false]);
+  });
+
+  it('grows a message while the agent writes it, and takes the whole text at the end', () => {
+    const started = receive({ ...open, isRunning: true }, { type: 'message', chatId: 'a', message });
+    const growing = receive(started, { type: 'text_delta', chatId: 'a', messageId: 'm1', delta: ' there' });
+    const whole = receive(growing, { type: 'message_updated', chatId: 'a', message: { ...message, content: 'hi there!' } });
+
+    expect(started.writingId).toBe('m1');
+    expect(growing).toMatchObject({ messages: [{ content: 'hi there' }], writingId: 'm1' });
+    expect(whole).toMatchObject({ messages: [{ content: 'hi there!' }], writingId: null, isRunning: true });
+  });
+
+  it('goes on writing when a background command ends meanwhile', () => {
+    const tool: ChatMessage = { ...message, id: 't1', role: 'tool_use', toolName: 'Bash', toolInput: {}, status: 'done', output: null };
+
+    const state = receive({ ...open, messages: [tool, message], writingId: 'm1' }, { type: 'message_updated', chatId: 'a', message: tool });
+
+    expect(state.writingId).toBe('m1');
   });
 
   it('updates a tool call in place without taking the agent for busy', () => {

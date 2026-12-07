@@ -60,16 +60,25 @@ export class ChatStore {
     return added;
   }
 
+  /** Replaces what the agent said, as it goes on writing; undefined when the chat has no such message. */
+  setText(chatId: string, messageId: string, content: string): ChatMessage | undefined {
+    return this.#replace(chatId, messageId, (message) => (message.role === 'assistant' ? { ...message, content } : undefined));
+  }
+
   /** Records how a tool call ended; undefined when the chat has no such call. */
   endToolUse(chatId: string, messageId: string, end: Pick<ToolUseMessage, 'status' | 'output'>): ChatMessage | undefined {
+    return this.#replace(chatId, messageId, (message) => (message.role === 'tool_use' ? { ...message, ...end } : undefined));
+  }
+
+  #replace(chatId: string, messageId: string, change: (message: ChatMessage) => ChatMessage | undefined): ChatMessage | undefined {
     const messages = this.#entries.get(chatId)?.messages ?? [];
-    const index = messages.findIndex(({ id }) => id === messageId);
+    // From the end, where the message being written is.
+    const index = messages.findLastIndex(({ id }) => id === messageId);
     const message = messages[index];
-    if (message?.role !== 'tool_use') {
-      return undefined;
+    const changed = message && change(message);
+    if (changed) {
+      messages[index] = changed;
     }
-    const ended: ChatMessage = { ...message, ...end };
-    messages[index] = ended;
-    return ended;
+    return changed;
   }
 }

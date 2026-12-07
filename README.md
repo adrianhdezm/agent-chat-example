@@ -42,17 +42,18 @@ The model, tools and system prompt are in [apps/server/src/agent/claude-agent.ts
 | `GET /api/chats/:id/messages` | read its messages, tool calls included     |
 | `GET /health`                 | check the server is up                     |
 
-| WebSocket, at `/ws`       |                                                                  |
-| ------------------------- | ---------------------------------------------------------------- |
-| client: `subscribe`       | follow a chat, leaving the one before; answered with `history`   |
-| client: `chat`            | send a message to a chat's agent                                 |
-| client: `stop`            | stop the agent's turn and its background commands                |
-| server: `connected`       | the connection is ready                                          |
-| server: `history`         | the chat so far, and whether its agent is working                |
-| server: `message`         | one new entry: from the user, from the assistant, or a tool call |
-| server: `message_updated` | a tool call ended: done, failed or stopped, with its output      |
-| server: `result`          | the agent finished its turn, with the reason if it failed        |
-| server: `error`           | a request was refused                                            |
+| WebSocket, at `/ws`       |                                                                          |
+| ------------------------- | ------------------------------------------------------------------------ |
+| client: `subscribe`       | follow a chat, leaving the one before; answered with `history`           |
+| client: `chat`            | send a message to a chat's agent                                         |
+| client: `stop`            | stop the agent's turn and its background commands                        |
+| server: `connected`       | the connection is ready                                                  |
+| server: `history`         | the chat so far, and whether its agent is working                        |
+| server: `message`         | one new entry: from the user, a tool call, or the first words of a reply |
+| server: `text_delta`      | the next piece of the reply being written                                |
+| server: `message_updated` | an entry as it now is: a finished reply, or a tool call that ended       |
+| server: `result`          | the agent finished its turn, with the reason if it failed                |
+| server: `error`           | a request was refused                                                    |
 
 The schemas are in [packages/shared/src](packages/shared/src).
 

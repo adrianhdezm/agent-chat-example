@@ -40,6 +40,27 @@ describe('agent-event-reader', () => {
     ]);
   });
 
+  it('passes on text as it is written, and nothing of thinking or tool input', () => {
+    // Arrange
+    const events = [
+      { type: 'message_start' },
+      { type: 'content_block_start', content_block: { type: 'thinking' } },
+      { type: 'content_block_delta', delta: { type: 'thinking_delta', thinking: 'hm' } },
+      { type: 'content_block_start', content_block: { type: 'text', text: '' } },
+      { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Hel' } },
+      { type: 'content_block_delta', delta: { type: 'text_delta', text: 'lo' } },
+      { type: 'content_block_stop' },
+      { type: 'content_block_start', content_block: { type: 'tool_use', id: 't1' } },
+      { type: 'content_block_delta', delta: { type: 'input_json_delta', partial_json: '{' } }
+    ];
+
+    // Act
+    const read = readAll(new AgentEventReader(), ...events.map((event) => ({ type: 'stream_event', event })));
+
+    // Assert
+    expect(read).toEqual([{ type: 'text_start' }, { type: 'text_delta', delta: 'Hel' }, { type: 'text_delta', delta: 'lo' }]);
+  });
+
   it('leaves a failed request to the result that repeats it', () => {
     const message = {
       type: 'assistant',

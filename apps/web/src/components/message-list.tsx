@@ -25,7 +25,7 @@ function ConversationItem({ group }: { readonly group: MessageGroup }) {
  * and stays put once the reader scrolls up.
  */
 export function MessageList({ conversation }: { readonly conversation: Conversation }) {
-  const { messages, isLoading, isRunning, error } = conversation;
+  const { messages, isLoading, isRunning, writingId, error } = conversation;
 
   if (isLoading) {
     return <p className="flex-1 p-8 text-center text-muted-foreground">Loading...</p>;
@@ -40,7 +40,7 @@ export function MessageList({ conversation }: { readonly conversation: Conversat
             {groupMessages(messages).map((group) => (
               <ConversationItem key={'role' in group ? group.id : group[0]?.id} group={group} />
             ))}
-            {isRunning && !hasRunningTool(conversation) && (
+            {isRunning && writingId === null && !hasRunningTool(conversation) && (
               <MessageScrollerItem messageId="running">
                 <p className="w-fit shimmer text-sm text-muted-foreground motion-reduce:shimmer-none">Thinking...</p>
               </MessageScrollerItem>
