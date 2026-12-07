@@ -155,3 +155,13 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# The folder the chat agent works in
+/workspace/
+
+# Vitest browser mode
+.vitest/
+.vitest-attachments/
+__screenshots__/
+
+.DS_Store

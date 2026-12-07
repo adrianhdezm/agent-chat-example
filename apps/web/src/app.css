@@ -1,0 +1,99 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import './typeset.css';
+
+@theme inline {
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--background);
+  --color-card-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--muted);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--muted);
+  --color-accent-foreground: var(--foreground);
+  --color-success: var(--success);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--border);
+  --color-ring: var(--ring);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted-foreground: var(--sidebar-muted-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+}
+
+:root {
+  color-scheme: light dark;
+
+  --radius: 0.625rem;
+
+  --background: var(--color-white);
+  --foreground: var(--color-gray-900);
+  /* The primitives that mix this colour in do it by name. */
+  --secondary: var(--muted);
+  --muted: var(--color-gray-100);
+  --muted-foreground: var(--color-gray-600);
+  --border: var(--color-gray-300);
+  --ring: var(--color-blue-500);
+  --primary: var(--color-blue-600);
+  --primary-foreground: var(--color-white);
+  --success: var(--color-green-700);
+  --destructive: var(--color-red-700);
+
+  --sidebar: var(--color-gray-900);
+  --sidebar-foreground: var(--color-white);
+  --sidebar-muted-foreground: var(--color-gray-400);
+  --sidebar-accent: var(--color-gray-700);
+  --sidebar-border: var(--color-gray-700);
+}
+
+/* Dark mode follows the system, as Tailwind's own `dark:` variant does. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: var(--color-gray-950);
+    --foreground: var(--color-gray-100);
+    --muted: var(--color-gray-800);
+    --muted-foreground: var(--color-gray-400);
+    --border: var(--color-gray-700);
+    --success: var(--color-green-400);
+    --destructive: var(--color-red-400);
+  }
+}
+
+.typeset-chat {
+  --typeset-font-heading: var(--font-sans);
+  --typeset-size: 0.9375rem;
+  --typeset-leading: 1.65;
+  --typeset-flow: 1em;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+}

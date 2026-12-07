@@ -1,0 +1,12 @@
+{
+  "name": "@agent-chat/tsconfig",
+  "version": "0.0.0",
+  "description": "The TypeScript configs every package extends.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./base.json": "./base.json",
+    "./node.json": "./node.json",
+    "./react.json": "./react.json"
+  }
+}

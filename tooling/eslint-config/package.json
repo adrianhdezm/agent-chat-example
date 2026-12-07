@@ -1,0 +1,32 @@
+{
+  "name": "@agent-chat/eslint-config",
+  "version": "0.0.0",
+  "description": "The ESLint configs every package extends.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./base": "./src/base.ts",
+    "./node": "./src/node.ts",
+    "./react": "./src/react.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -b",
+    "lint": "eslint . --max-warnings 0"
+  },
+  "dependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "catalog:",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "typescript-eslint": "^8.74.0"
+  },
+  "devDependencies": {
+    "@agent-chat/tsconfig": "workspace:*",
+    "@types/eslint-plugin-jsx-a11y": "^6.10.1",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}
