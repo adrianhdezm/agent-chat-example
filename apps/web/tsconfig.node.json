@@ -1,9 +1,12 @@
 {
-  "extends": "@agent-chat/typescript-config/node.json",
+  "extends": "@agent-chat/tsconfig/node.json",
   "compilerOptions": {
+    // For eslint.config.js, the one file that is not TypeScript.
+    "allowJs": true,
+    "checkJs": true,
     "module": "ESNext",
     "moduleResolution": "bundler",
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo"
   },
-  "include": ["vite.config.ts", "vitest.config.ts"]
+  "include": ["eslint.config.js", "vite.config.ts", "vitest.config.ts"]
 }

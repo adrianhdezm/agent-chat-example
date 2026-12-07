@@ -1,5 +1,5 @@
 {
-  "extends": "@agent-chat/typescript-config/base.json",
+  "extends": "@agent-chat/tsconfig/base.json",
   "compilerOptions": {
     // No runtime's globals: this code runs on Node and in the browser.
     "types": [],

@@ -41,10 +41,6 @@ function receive(state: Conversation, event: ServerEvent): Conversation {
   if (event.type === 'connected' || (event.chatId !== null && event.chatId !== state.chatId)) {
     return state;
   }
-  return receiveForOpenChat(state, event);
-}
-
-function receiveForOpenChat(state: Conversation, event: Exclude<ServerEvent, { type: 'connected' }>): Conversation {
   switch (event.type) {
     case 'history':
       return { ...state, messages: event.messages, isLoading: false, isRunning: event.isRunning, writingId: null, error: null };

@@ -10,12 +10,14 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
 
 export async function fetchChats(): Promise<Chat[]> {
   const response = await request('/chats');
-  return chatSchema.array().parse(await response.json());
+  const body: unknown = await response.json();
+  return chatSchema.array().parse(body);
 }
 
 export async function createChat(): Promise<Chat> {
   const response = await request('/chats', { method: 'POST' });
-  return chatSchema.parse(await response.json());
+  const body: unknown = await response.json();
+  return chatSchema.parse(body);
 }
 
 export async function deleteChat(chatId: string): Promise<void> {

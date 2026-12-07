@@ -1,7 +1,10 @@
 {
-  "extends": "@agent-chat/typescript-config/node.json",
+  "extends": "@agent-chat/tsconfig/node.json",
   "compilerOptions": {
+    // For eslint.config.js, the one file that is not TypeScript.
+    "allowJs": true,
+    "checkJs": true,
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo"
   },
-  "include": ["tests/**/*.ts"]
+  "include": ["eslint.config.js", "tests/**/*.ts"]
 }

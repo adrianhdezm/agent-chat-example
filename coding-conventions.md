@@ -244,27 +244,43 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 
 ### Layout
 
-| Package           | Is                                                            | May import |
-| ----------------- | ------------------------------------------------------------- | ---------- |
-| `config/eslint`     | the ESLint configs the others extend                        | nothing here |
-| `config/typescript` | the TypeScript configs the others extend                    | nothing here |
-| `packages/shared` | the chat protocol: zod schemas and the types inferred from them | `config/*` |
-| `apps/server`     | the REST API, the WebSocket server and the agents             | `shared`, `config/*` |
-| `apps/web`        | the React client                                              | `shared`, `config/*` |
+| Package                 | Is                                                              | May import            |
+| ----------------------- | --------------------------------------------------------------- | --------------------- |
+| `apps/server`           | the REST API, the WebSocket server and the agents               | `shared`, `tooling/*` |
+| `apps/web`              | the React client                                                | `shared`, `tooling/*` |
+| `packages/shared`       | the chat protocol: zod schemas and the types inferred from them | `tooling/*`           |
+| `tooling/eslint-config` | the ESLint configs the others extend                            | `tooling/tsconfig`    |
+| `tooling/tsconfig`      | the compiler options the others extend                          | nothing here          |
 
 - **A change to what travels between client and server starts in `packages/shared`**; neither app declares its own copy.
 - **Both sides parse what they receive** with the shared schemas, over HTTP and over the WebSocket.
 
-### Shared configs
+### Tooling
 
-- **Tooling configs are packages under `config/`**, one per tool; `packages/` holds only code the apps run.
-- **A rule for every package goes in `config/eslint`, a compiler option in `config/typescript`**; one that only a single package needs stays in
-  that package's own `eslint.config.js` or tsconfig.
+- **Tooling is packages under `tooling/`**, one per tool, each in the folder its package is named for; `packages/` holds only
+  code the apps run.
+- **The ESLint config is code like any other**: TypeScript that Node runs as it is, type-checked, and linted by its own
+  rules. So is every `eslint.config.js`, through its package's `tsconfig.node.json`.
+- **A rule for every package goes in `tooling/eslint-config`, a compiler option in `tooling/tsconfig`**; one that only a
+  single package needs stays in that package's own `eslint.config.js` or tsconfig.
 - **Pick the variant by where the code runs**: `base` (no runtime), `node` or `react`, as
-  `@agent-chat/eslint-config/<variant>` and `@agent-chat/typescript-config/<variant>.json`.
-- **ESLint plugins are dependencies of `config/eslint` only.** A package lists the two config packages, `eslint` and
+  `@agent-chat/eslint-config/<variant>` and `@agent-chat/tsconfig/<variant>.json`.
+- **ESLint plugins are dependencies of `tooling/eslint-config` only.** A package lists the two tooling packages, `eslint` and
   `typescript`.
-- **Paths stay in the package**: `include` and `tsBuildInfoFile` in a shared tsconfig would point into `config/typescript`.
+- **Paths stay in the package**: `include` and `tsBuildInfoFile` in a shared tsconfig would point into `tooling/tsconfig`.
+
+Rules beyond the house ones, for every package:
+
+- **A warning fails `pnpm lint`** (`--max-warnings 0`): fix it, or silence that line with the reason.
+- **No `as` in sources**, except `as const`: narrow with a check, or parse with a schema. Tests may assert.
+- **One class per file.**
+- **Await into a named const, then pass the const**, and name what a `for … of` iterates when a call with arguments builds
+  it, so each step can be seen and debugged. Tests are exempt.
+
+Boundaries, enforced by `no-restricted-imports` in the package's `eslint.config.js`:
+
+- **In `apps/server`, only `agent/claude-agent.ts` and `agent/agent-event-reader.ts` import the Agent SDK.**
+- **In `apps/web`, only `components/markdown.tsx` imports `react-markdown`**, and nothing uses `dangerouslySetInnerHTML`.
 
 ### The web client
 
@@ -302,4 +318,6 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 - **One `.prettierrc` at the root** formats the whole repo.
 - **`src/typeset.css` is a second stylesheet**, imported by `src/app.css`: it styles the HTML Markdown produces, which has no
   class names to put utilities on. It is shadcn/typeset, copied from adrianhdezm/chatbot-template.
+- **Complexity warns at 15, not 10**: ESLint counts every case, `??` and `?.`, so a flat `switch` passes 10 while it is the
+  easiest form to read. Split a function by meaning, never only to bring the count down.
 - **ESLint stays on major 9** until `eslint-plugin-react` and `eslint-plugin-jsx-a11y` accept 10.

@@ -8,13 +8,13 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc -b",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "test": "vitest run --project unit",
     "test:browser": "vitest run --project browser"
   },
   "devDependencies": {
     "@agent-chat/eslint-config": "workspace:*",
-    "@agent-chat/typescript-config": "workspace:*",
+    "@agent-chat/tsconfig": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "catalog:",
     "@types/react": "^19.3.3",

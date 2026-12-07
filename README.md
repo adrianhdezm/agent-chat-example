@@ -23,9 +23,8 @@ To run the built app from the server alone, use `pnpm build`, then `pnpm start`,
 ```
 apps/server       Express REST API, WebSocket server, Claude agents
 apps/web          React, Vite and Tailwind client
-config/eslint     the ESLint configs every package extends
-config/typescript the TypeScript configs every package extends
 packages/shared   the protocol: zod schemas and types both apps use
+tooling/          the ESLint and TypeScript configs every package extends
 workspace/        where the agent works (git-ignored)
 ```
 

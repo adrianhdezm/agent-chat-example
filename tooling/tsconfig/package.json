@@ -1,5 +1,5 @@
 {
-  "name": "@agent-chat/typescript-config",
+  "name": "@agent-chat/tsconfig",
   "version": "0.0.0",
   "description": "The TypeScript configs every package extends.",
   "private": true,

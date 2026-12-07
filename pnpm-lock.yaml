@@ -223,10 +223,10 @@ importers:
     devDependencies:
       '@agent-chat/eslint-config':
         specifier: workspace:*
-        version: link:../../config/eslint
-      '@agent-chat/typescript-config':
+        version: link:../../tooling/eslint-config
+      '@agent-chat/tsconfig':
         specifier: workspace:*
-        version: link:../../config/typescript
+        version: link:../../tooling/tsconfig
       '@types/express':
         specifier: ^5.0.6
         version: 5.0.6
@@ -296,10 +296,10 @@ importers:
     devDependencies:
       '@agent-chat/eslint-config':
         specifier: workspace:*
-        version: link:../../config/eslint
-      '@agent-chat/typescript-config':
+        version: link:../../tooling/eslint-config
+      '@agent-chat/tsconfig':
         specifier: workspace:*
-        version: link:../../config/typescript
+        version: link:../../tooling/tsconfig
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
@@ -343,7 +343,32 @@ importers:
         specifier: ^2.3.0
         version: 2.3.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2)
 
-  config/eslint:
+  packages/shared:
+    dependencies:
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@agent-chat/eslint-config':
+        specifier: workspace:*
+        version: link:../../tooling/eslint-config
+      '@agent-chat/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/tsconfig
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      eslint:
+        specifier: 'catalog:'
+        version: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
+  tooling/eslint-config:
     dependencies:
       '@eslint/js':
         specifier: ^9.39.5
@@ -366,39 +391,24 @@ importers:
       globals:
         specifier: ^17.15.0
         version: 17.15.0
-      typescript:
-        specifier: 'catalog:'
-        version: 6.0.3
       typescript-eslint:
         specifier: ^8.74.0
         version: 8.74.0(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
-
-  config/typescript: {}
-
-  packages/shared:
-    dependencies:
-      zod:
-        specifier: 'catalog:'
-        version: 4.6.7
     devDependencies:
-      '@agent-chat/eslint-config':
+      '@agent-chat/tsconfig':
         specifier: workspace:*
-        version: link:../../config/eslint
-      '@agent-chat/typescript-config':
-        specifier: workspace:*
-        version: link:../../config/typescript
+        version: link:../tsconfig
+      '@types/eslint-plugin-jsx-a11y':
+        specifier: ^6.10.1
+        version: 6.10.1(jiti@2.7.0)(supports-color@7.2.0)
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.4
-      eslint:
-        specifier: 'catalog:'
-        version: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
-      vitest:
-        specifier: 'catalog:'
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
+  tooling/tsconfig: {}
 
 packages:
 
@@ -1063,6 +1073,9 @@ packages:
 
   '@types/deep-eql@4.0.2':
     resolution: {integrity: sha512-c9h9dVVMigMPc4bwTvC5dxqtqJZwQPePsWjPlpSOnojbor6pGqdk541lfA7AqFQr5pB1BRdq0juY9db81BwyFw==}
+
+  '@types/eslint-plugin-jsx-a11y@6.10.1':
+    resolution: {integrity: sha512-5RtuPVe0xz8BAhrkn2oww6Uw885atf962Q4fqZo48QdO3EQA7oCEDSXa6optgJ1ZMds3HD9ITK5bfm4AWuoXFQ==}
 
   '@types/estree-jsx@1.0.5':
     resolution: {integrity: sha512-52CcUVNFyfb1A2ALocQw/Dd1BQFNmSdkuC3BkZ6iqhdMfQz7JWOFRuJFloOzjk+6WijU56m9oKXFAXc7o3Towg==}
@@ -4441,6 +4454,13 @@ snapshots:
       '@types/ms': 2.1.0
 
   '@types/deep-eql@4.0.2': {}
+
+  '@types/eslint-plugin-jsx-a11y@6.10.1(jiti@2.7.0)(supports-color@7.2.0)':
+    dependencies:
+      eslint: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
+    transitivePeerDependencies:
+      - jiti
+      - supports-color
 
   '@types/estree-jsx@1.0.5':
     dependencies:

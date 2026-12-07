@@ -1,5 +1,5 @@
 {
-  "extends": "@agent-chat/typescript-config/react.json",
+  "extends": "@agent-chat/tsconfig/react.json",
   "compilerOptions": {
     "paths": { "~/*": ["./src/*"] },
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo"

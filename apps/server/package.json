@@ -8,12 +8,12 @@
     "dev": "node --env-file=../../.env --watch src/server.ts | pino-pretty --colorize --singleLine --translateTime 'HH:MM:ss.l' --ignore pid,hostname,req.headers,res.headers",
     "start": "NODE_ENV=production node --env-file=../../.env src/server.ts",
     "typecheck": "tsc -b",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "test": "vitest run"
   },
   "devDependencies": {
     "@agent-chat/eslint-config": "workspace:*",
-    "@agent-chat/typescript-config": "workspace:*",
+    "@agent-chat/tsconfig": "workspace:*",
     "@types/express": "^5.0.6",
     "@types/http-errors": "^2.0.5",
     "@types/node": "catalog:",
