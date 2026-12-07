@@ -1,31 +1,34 @@
 import { ArrowUpIcon, SquareIcon } from 'lucide-react';
-import { type KeyboardEvent, type SubmitEvent, useState } from 'react';
+import { type KeyboardEvent, type SubmitEvent, useReducer } from 'react';
 
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from '~/components/ui/input-group';
+import { useConversation } from '~/contexts/conversation-context';
+import { hasRunningTool } from '~/lib/conversation';
 
-interface MessageComposerProps {
-  readonly isConnected: boolean;
-  /** Whether the agent is on a turn, when there is nothing to send and Stop takes Send's place. */
-  readonly isReplying: boolean;
-  /** Whether the agent is free to take a message; typing the next one is always possible. */
-  readonly canSend: boolean;
-  /** Whether there is something to stop: the turn, or a background command that outlived it. */
-  readonly canStop: boolean;
-  readonly onSend: (content: string) => void;
-  readonly onStop: () => void;
+type DraftAction = { readonly type: 'edited'; readonly text: string } | { readonly type: 'sent' };
+
+function draftReducer(_draft: string, action: DraftAction): string {
+  return action.type === 'edited' ? action.text : '';
 }
 
-/** The message box: Enter sends, Shift+Enter starts a new line. */
-export function MessageComposer({ isConnected, isReplying, canSend, canStop, onSend, onStop }: MessageComposerProps) {
-  const [draft, setDraft] = useState('');
+/**
+ * The message box: Enter sends, Shift+Enter starts a new line. Typing the next message is always possible, and while the
+ * agent replies Stop takes Send's place. The draft stays in here, so that typing does not render the conversation again.
+ */
+export function MessageComposer() {
+  const { conversation, isConnected, send, stop } = useConversation();
+  const [draft, dispatch] = useReducer(draftReducer, '');
+  const { isLoading, isRunning } = conversation;
+  // A background command can outlive the agent's turn, and is there to stop too.
+  const canStop = isConnected && (isRunning || hasRunningTool(conversation));
   const content = draft.trim();
-  const isSendable = canSend && content !== '';
+  const isSendable = isConnected && !isLoading && !isRunning && content !== '';
 
   const handleSubmit = (event: SubmitEvent): void => {
     event.preventDefault();
     if (isSendable) {
-      onSend(content);
-      setDraft('');
+      send(content);
+      dispatch({ type: 'sent' });
     }
   };
 
@@ -47,19 +50,19 @@ export function MessageComposer({ isConnected, isReplying, canSend, canStop, onS
           rows={1}
           value={draft}
           onChange={(event) => {
-            setDraft(event.target.value);
+            dispatch({ type: 'edited', text: event.target.value });
           }}
           onKeyDown={handleKeyDown}
           placeholder={isConnected ? 'Type a message...' : 'Connecting...'}
           className="max-h-48 min-h-11 px-3 py-3"
         />
         <InputGroupAddon align="inline-end" className="self-end">
-          {(isReplying || canStop) && (
-            <InputGroupButton variant="outline" size="icon-sm" aria-label="Stop" disabled={!canStop} onClick={onStop}>
+          {(isRunning || canStop) && (
+            <InputGroupButton variant="outline" size="icon-sm" aria-label="Stop" disabled={!canStop} onClick={stop}>
               <SquareIcon className="fill-current" />
             </InputGroupButton>
           )}
-          {!isReplying && (
+          {!isRunning && (
             <InputGroupButton type="submit" variant="default" size="icon-sm" aria-label="Send" disabled={!isSendable}>
               <ArrowUpIcon />
             </InputGroupButton>

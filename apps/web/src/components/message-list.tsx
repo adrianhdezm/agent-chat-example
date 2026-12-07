@@ -8,7 +8,8 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport
 } from '~/components/ui/message-scroller';
-import { type Conversation, hasRunningTool } from '~/lib/conversation';
+import { useConversation } from '~/contexts/conversation-context';
+import { hasRunningTool } from '~/lib/conversation';
 import { type MessageGroup, groupMessages } from '~/lib/message-groups';
 
 function ConversationItem({ group }: { readonly group: MessageGroup }) {
@@ -24,7 +25,8 @@ function ConversationItem({ group }: { readonly group: MessageGroup }) {
  * The conversation, with what the agent is doing now or why it stopped. It follows new messages while the end is in view,
  * and stays put once the reader scrolls up.
  */
-export function MessageList({ conversation }: { readonly conversation: Conversation }) {
+export function MessageList() {
+  const { conversation } = useConversation();
   const { messages, isLoading, isRunning, writingId, error } = conversation;
 
   if (isLoading) {

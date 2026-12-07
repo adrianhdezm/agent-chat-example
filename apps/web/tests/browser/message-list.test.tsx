@@ -7,6 +7,8 @@ import type { ChatMessage } from '@agent-chat/shared';
 import { MessageList } from '~/components/message-list';
 import { type Conversation, noConversation } from '~/lib/conversation';
 
+import { StubContexts } from '../utils/stub-contexts';
+
 function reply(index: number): ChatMessage {
   return {
     id: String(index),
@@ -24,7 +26,9 @@ function conversationOf(count: number): Conversation {
 function Screen({ count }: { readonly count: number }) {
   return (
     <div className="flex h-100 flex-col">
-      <MessageList conversation={conversationOf(count)} />
+      <StubContexts open={{ conversation: conversationOf(count) }}>
+        <MessageList />
+      </StubContexts>
     </div>
   );
 }

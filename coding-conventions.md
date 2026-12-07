@@ -284,6 +284,14 @@ Boundaries, enforced by `no-restricted-imports` in the package's `eslint.config.
 
 ### The web client
 
+- **No `useState`: state is a `useReducer`**, with a context when several components need it. Each change is then a named
+  action, and the reducer is a plain function with a unit test. Lint refuses `useState`, except in the files from shadcn.
+- **Shared state lives in `contexts/`**: `<name>-context.ts` has the context and the hook that reads it, and
+  `<name>-provider.tsx` the reducer, the effects and the requests. The reducer itself is in `lib/`. Components read what they
+  need through the hook instead of having it passed down.
+- **State one component uses stays in it**, in a `useReducer` of its own. The message draft does: in a context, each
+  keystroke would render the conversation again.
+- **Component tests stub the contexts** with `tests/utils/stub-contexts.tsx`, so they need no server.
 - **The agent's text is shown through `components/markdown.tsx` only.** It treats that text as untrusted: HTML stays text,
   links open in a new tab, and an image becomes a link, because loading it could carry data away. Keep it so.
 - **`components/ui/`, `hooks/use-highlighted-code.ts` and `lib/highlighter.tsx` come from the shadcn CLI**, in the
