@@ -1,4 +1,4 @@
-import { ChatMessage } from '~/components/chat-message';
+import { TaskMessage } from '~/components/task-message';
 import { ToolUseTrace } from '~/components/tool-use-trace';
 import {
   MessageScroller,
@@ -16,7 +16,7 @@ function ConversationItem({ group }: { readonly group: MessageGroup }) {
   const first = 'role' in group ? group : group[0];
   return (
     <MessageScrollerItem messageId={first?.id} scrollAnchor={first?.role === 'user'}>
-      {'role' in group ? <ChatMessage message={group} /> : <ToolUseTrace messages={group} />}
+      {'role' in group ? <TaskMessage message={group} /> : <ToolUseTrace messages={group} />}
     </MessageScrollerItem>
   );
 }

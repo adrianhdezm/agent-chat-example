@@ -156,7 +156,7 @@ vite.config.ts.timestamp-*
 .nx/workspace-data
 .nx/migrate-runs
 
-# The folder the chat agent works in
+# The folder the task agents work in
 /workspace/
 
 # Vitest browser mode

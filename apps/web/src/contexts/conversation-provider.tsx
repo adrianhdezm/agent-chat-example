@@ -5,8 +5,8 @@ import { useWebSocket } from 'react-use-websocket/dist/lib/use-websocket';
 
 import { type ClientEvent, type ServerEvent, serverEventSchema } from '@agent-chat/shared';
 
-import { useChats } from '~/contexts/chats-context';
 import { ConversationContext } from '~/contexts/conversation-context';
+import { useTasks } from '~/contexts/tasks-context';
 import { conversationReducer, noConversation } from '~/lib/conversation';
 
 const RECONNECT_MS = 3000;
@@ -24,11 +24,11 @@ function readServerEvent(data: unknown): ServerEvent | undefined {
   }
 }
 
-/** Holds the open chat, live over the WebSocket, and refreshes the chat list when something may have changed it. */
+/** Holds the open task, live over the WebSocket, and refreshes the task list when something may have changed it. */
 export function ConversationProvider({ children }: { readonly children: ReactNode }) {
-  const { refresh } = useChats();
+  const { refresh } = useTasks();
   const [conversation, dispatch] = useReducer(conversationReducer, noConversation);
-  const { chatId } = conversation;
+  const { taskId } = conversation;
 
   const { sendJsonMessage, readyState } = useWebSocket(socketUrl(), {
     shouldReconnect: () => true,
@@ -58,30 +58,30 @@ export function ConversationProvider({ children }: { readonly children: ReactNod
   );
 
   useEffect(() => {
-    if (isConnected && chatId !== null) {
-      sendEvent({ type: 'subscribe', chatId });
+    if (isConnected && taskId !== null) {
+      sendEvent({ type: 'subscribe', taskId });
     }
-  }, [isConnected, chatId, sendEvent]);
+  }, [isConnected, taskId, sendEvent]);
 
   const open = useCallback((next: string | null) => {
-    dispatch({ type: 'open', chatId: next });
+    dispatch({ type: 'open', taskId: next });
   }, []);
 
   const send = useCallback(
     (content: string) => {
-      if (chatId !== null && isConnected) {
+      if (taskId !== null && isConnected) {
         dispatch({ type: 'send' });
-        sendEvent({ type: 'chat', chatId, content });
+        sendEvent({ type: 'send', taskId, content });
       }
     },
-    [chatId, isConnected, sendEvent]
+    [taskId, isConnected, sendEvent]
   );
 
   const stop = useCallback(() => {
-    if (chatId !== null) {
-      sendEvent({ type: 'stop', chatId });
+    if (taskId !== null) {
+      sendEvent({ type: 'stop', taskId });
     }
-  }, [chatId, sendEvent]);
+  }, [taskId, sendEvent]);
 
   const value = useMemo(() => ({ conversation, isConnected, open, send, stop }), [conversation, isConnected, open, send, stop]);
 

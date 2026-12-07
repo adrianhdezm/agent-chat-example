@@ -1,19 +1,19 @@
-import { ChatList } from '~/components/chat-list';
-import { ChatWindow } from '~/components/chat-window';
-import { ChatsProvider } from '~/contexts/chats-provider';
+import { TaskList } from '~/components/task-list';
+import { TaskWindow } from '~/components/task-window';
 import { ConversationProvider } from '~/contexts/conversation-provider';
+import { TasksProvider } from '~/contexts/tasks-provider';
 
 export function App() {
   return (
-    <ChatsProvider>
+    <TasksProvider>
       <ConversationProvider>
         <div className="flex h-dvh">
           <div className="w-64 shrink-0">
-            <ChatList />
+            <TaskList />
           </div>
-          <ChatWindow />
+          <TaskWindow />
         </div>
       </ConversationProvider>
-    </ChatsProvider>
+    </TasksProvider>
   );
 }

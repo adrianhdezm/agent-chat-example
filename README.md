@@ -1,6 +1,6 @@
 # agent-chat-example
 
-A chat app over the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview): a React client, and an Express and WebSocket server that runs one agent per chat. It is modelled on Anthropic's [simple-chatapp](https://github.com/anthropics/claude-agent-sdk-demos/tree/main/simple-chatapp) demo, rebuilt as a pnpm monorepo.
+An agent task app over the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview): a React client, and an Express and WebSocket server that runs one agent per task. It is modelled on Anthropic's [simple-chatapp](https://github.com/anthropics/claude-agent-sdk-demos/tree/main/simple-chatapp) demo, rebuilt as a pnpm monorepo.
 
 > **The agent can run commands on your machine.** It has Bash and file tools that run without asking. It starts in `workspace/`, but that folder is not a sandbox. The server only listens on localhost and refuses requests from other websites. Do not expose it to a network.
 
@@ -34,20 +34,20 @@ The model, tools and system prompt are in [apps/server/src/agent/claude-agent.ts
 
 | REST                          |                                            |
 | ----------------------------- | ------------------------------------------ |
-| `GET /api/chats`              | list chats, the most recently active first |
-| `POST /api/chats`             | create a chat, with an optional `title`    |
-| `GET /api/chats/:id`          | read a chat                                |
-| `DELETE /api/chats/:id`       | delete a chat and stop its agent           |
-| `GET /api/chats/:id/messages` | read its messages, tool calls included     |
+| `GET /api/tasks`              | list tasks, the most recently active first |
+| `POST /api/tasks`             | create a task, with an optional `title`    |
+| `GET /api/tasks/:id`          | read a task                                |
+| `DELETE /api/tasks/:id`       | delete a task and stop its agent           |
+| `GET /api/tasks/:id/messages` | read its messages, tool calls included     |
 | `GET /health`                 | check the server is up                     |
 
 | WebSocket, at `/ws`       |                                                                          |
 | ------------------------- | ------------------------------------------------------------------------ |
-| client: `subscribe`       | follow a chat, leaving the one before; answered with `history`           |
-| client: `chat`            | send a message to a chat's agent                                         |
+| client: `subscribe`       | follow a task, leaving the one before; answered with `history`           |
+| client: `send`            | send a message to a task's agent                                         |
 | client: `stop`            | stop the agent's turn and its background commands                        |
 | server: `connected`       | the connection is ready                                                  |
-| server: `history`         | the chat so far, and whether its agent is working                        |
+| server: `history`         | the task so far, and whether its agent is working                        |
 | server: `message`         | one new entry: from the user, a tool call, or the first words of a reply |
 | server: `text_delta`      | the next piece of the reply being written                                |
 | server: `message_updated` | an entry as it now is: a finished reply, or a tool call that ended       |
@@ -67,6 +67,6 @@ The schemas are in [packages/shared/src](packages/shared/src).
 
 ## Limits
 
-- Chats live in memory and are gone when the server stops. The SDK keeps its own transcripts under `~/.claude/projects/`.
-- There are no accounts: whoever uses this machine's browser sees every chat.
-- Each chat keeps its agent process running until the chat is deleted or the server stops.
+- Tasks live in memory and are gone when the server stops. The SDK keeps its own transcripts under `~/.claude/projects/`.
+- There are no accounts: whoever uses this machine's browser sees every task.
+- Each task keeps its agent process running until the task is deleted or the server stops.
