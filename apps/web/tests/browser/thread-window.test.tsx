@@ -2,16 +2,16 @@ import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { page, userEvent } from 'vitest/browser';
 
-import { TaskWindow } from '~/components/task-window';
+import { ThreadWindow } from '~/components/thread-window';
 import type { OpenConversation } from '~/contexts/conversation-context';
 import { type Conversation, noConversation } from '~/lib/conversation';
 
 import { StubContexts } from '../utils/stub-contexts';
 
-const base = { taskId: 'a', timestamp: '2026-01-01T00:00:00Z' };
+const base = { threadId: 'a', timestamp: '2026-01-01T00:00:00Z' };
 const conversation: Conversation = {
   ...noConversation,
-  taskId: 'a',
+  threadId: 'a',
   messages: [
     { ...base, id: '1', role: 'user', content: 'list files' },
     { ...base, id: '2', role: 'tool_use', toolName: 'Bash', toolInput: { command: 'ls' }, status: 'done', output: 'a.txt' }
@@ -21,12 +21,12 @@ const conversation: Conversation = {
 function Screen(open: Partial<OpenConversation>) {
   return (
     <StubContexts open={{ conversation, ...open }}>
-      <TaskWindow />
+      <ThreadWindow />
     </StubContexts>
   );
 }
 
-describe('task-window', () => {
+describe('thread-window', () => {
   it('sends the trimmed draft with Enter and clears it', async () => {
     // Arrange
     const send = vi.fn();

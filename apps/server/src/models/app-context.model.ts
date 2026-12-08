@@ -1,8 +1,8 @@
-import type { TaskSessions } from '../task/task-sessions.ts';
-import type { TaskStore } from '../task/task-store.ts';
+import type { ThreadSessions } from '../thread/thread-sessions.ts';
+import type { ThreadStore } from '../thread/thread-store.ts';
 
 /** What the HTTP handlers and the WebSocket server use, built once by `server.ts`. */
 export interface AppContext {
-  readonly store: TaskStore;
-  readonly sessions: TaskSessions;
+  readonly store: ThreadStore;
+  readonly sessions: ThreadSessions;
 }

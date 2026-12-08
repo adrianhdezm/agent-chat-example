@@ -5,7 +5,7 @@ import type { Conversation } from '~/lib/conversation';
 export interface OpenConversation {
   readonly conversation: Conversation;
   readonly isConnected: boolean;
-  readonly open: (taskId: string | null) => void;
+  readonly open: (threadId: string | null) => void;
   readonly send: (content: string) => void;
   /** Stops the agent's turn and its background commands. */
   readonly stop: () => void;
@@ -13,7 +13,7 @@ export interface OpenConversation {
 
 export const ConversationContext = createContext<OpenConversation | null>(null);
 
-/** The open task, from the nearest `ConversationProvider`. */
+/** The open thread, from the nearest `ConversationProvider`. */
 export function useConversation(): OpenConversation {
   const conversation = useContext(ConversationContext);
   if (!conversation) {

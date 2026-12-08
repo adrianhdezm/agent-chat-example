@@ -1,7 +1,7 @@
 {
   "name": "agent-chat-example",
   "version": "0.0.0",
-  "description": "An agent task app over the Claude Agent SDK: a React client, an Express and WebSocket server, and the protocol they share.",
+  "description": "A conversational agent app over the Claude Agent SDK: a React client, an Express and WebSocket server, and the protocol they share.",
   "private": true,
   "type": "module",
   "license": "MIT",

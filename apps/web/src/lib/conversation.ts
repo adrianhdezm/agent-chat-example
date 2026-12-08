@@ -1,9 +1,9 @@
-import type { ServerEvent, TaskMessage } from '@agent-chat/shared';
+import type { ServerEvent, ThreadMessage } from '@agent-chat/shared';
 
-/** The open task as the screen shows it. It is loading until the server sends its history. */
+/** The open thread as the screen shows it. It is loading until the server sends its history. */
 export interface Conversation {
-  readonly taskId: string | null;
-  readonly messages: readonly TaskMessage[];
+  readonly threadId: string | null;
+  readonly messages: readonly ThreadMessage[];
   readonly isLoading: boolean;
   readonly isRunning: boolean;
   /** The message the agent is writing right now; null while it thinks or works. */
@@ -12,7 +12,7 @@ export interface Conversation {
 }
 
 export type ConversationAction =
-  | { readonly type: 'open'; readonly taskId: string | null }
+  | { readonly type: 'open'; readonly threadId: string | null }
   | { readonly type: 'send' }
   | { readonly type: 'receive'; readonly event: ServerEvent };
 
@@ -22,7 +22,7 @@ export function hasRunningTool({ messages }: Pick<Conversation, 'messages'>): bo
 }
 
 export const noConversation: Conversation = {
-  taskId: null,
+  threadId: null,
   messages: [],
   isLoading: false,
   isRunning: false,
@@ -30,15 +30,15 @@ export const noConversation: Conversation = {
   error: null
 };
 
-function appendText(messages: readonly TaskMessage[], messageId: string, delta: string): readonly TaskMessage[] {
+function appendText(messages: readonly ThreadMessage[], messageId: string, delta: string): readonly ThreadMessage[] {
   return messages.map((message) =>
     message.id === messageId && message.role === 'assistant' ? { ...message, content: message.content + delta } : message
   );
 }
 
 function receive(state: Conversation, event: ServerEvent): Conversation {
-  // An event of the task that was open a moment ago can still arrive; an error without a task is about this one.
-  if (event.type === 'connected' || (event.taskId !== null && event.taskId !== state.taskId)) {
+  // An event of the thread that was open a moment ago can still arrive; an error without a thread is about this one.
+  if (event.type === 'connected' || (event.threadId !== null && event.threadId !== state.threadId)) {
     return state;
   }
   switch (event.type) {
@@ -70,7 +70,7 @@ function receive(state: Conversation, event: ServerEvent): Conversation {
 export function conversationReducer(state: Conversation, action: ConversationAction): Conversation {
   switch (action.type) {
     case 'open':
-      return { ...noConversation, taskId: action.taskId, isLoading: action.taskId !== null };
+      return { ...noConversation, threadId: action.threadId, isLoading: action.threadId !== null };
     case 'send':
       return { ...state, isRunning: true, error: null };
     case 'receive':

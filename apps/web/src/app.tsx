@@ -1,19 +1,19 @@
-import { TaskList } from '~/components/task-list';
-import { TaskWindow } from '~/components/task-window';
+import { ThreadList } from '~/components/thread-list';
+import { ThreadWindow } from '~/components/thread-window';
 import { ConversationProvider } from '~/contexts/conversation-provider';
-import { TasksProvider } from '~/contexts/tasks-provider';
+import { ThreadsProvider } from '~/contexts/threads-provider';
 
 export function App() {
   return (
-    <TasksProvider>
+    <ThreadsProvider>
       <ConversationProvider>
         <div className="flex h-dvh">
           <div className="w-64 shrink-0">
-            <TaskList />
+            <ThreadList />
           </div>
-          <TaskWindow />
+          <ThreadWindow />
         </div>
       </ConversationProvider>
-    </TasksProvider>
+    </ThreadsProvider>
   );
 }

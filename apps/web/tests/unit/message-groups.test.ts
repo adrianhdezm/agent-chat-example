@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import type { TaskMessage } from '@agent-chat/shared';
+import type { ThreadMessage } from '@agent-chat/shared';
 
 import { groupMessages } from '~/lib/message-groups';
 
-const base = { taskId: 'a', timestamp: '2026-01-01T00:00:00Z' };
-const text = (id: string): TaskMessage => ({ ...base, id, role: 'assistant', content: id });
-const tool = (id: string): TaskMessage => ({
+const base = { threadId: 'a', timestamp: '2026-01-01T00:00:00Z' };
+const text = (id: string): ThreadMessage => ({ ...base, id, role: 'assistant', content: id });
+const tool = (id: string): ThreadMessage => ({
   ...base,
   id,
   role: 'tool_use',
