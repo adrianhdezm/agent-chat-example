@@ -5,8 +5,8 @@ import { type ClientEvent, type ServerEvent, clientEventSchema } from '@agent-ch
 
 import { isLocalRequest } from '../helpers/local-request.helper.ts';
 import { logger } from '../logger.ts';
-import type { TaskSession } from './task-session.ts';
-import type { TaskSessions } from './task-sessions.ts';
+import type { ConversationSession } from './conversation-session.ts';
+import type { ConversationSessions } from './conversation-sessions.ts';
 
 const HEARTBEAT_MS = 30_000;
 const MAX_PAYLOAD_BYTES = 1024 * 1024;
@@ -21,9 +21,9 @@ function readClientEvent(data: RawData): ClientEvent | undefined {
   }
 }
 
-/** Connects one client, which follows one task at a time: opening another leaves the one before. */
-function handleConnection(socket: WebSocket, sessions: TaskSessions): void {
-  let current: TaskSession | undefined;
+/** Connects one client, which follows one conversation at a time: opening another leaves the one before. */
+function handleConnection(socket: WebSocket, sessions: ConversationSessions): void {
+  let current: ConversationSession | undefined;
 
   const send = (event: ServerEvent): void => {
     if (socket.readyState === WebSocket.OPEN) {
@@ -31,7 +31,7 @@ function handleConnection(socket: WebSocket, sessions: TaskSessions): void {
     }
   };
 
-  const follow = (session: TaskSession): void => {
+  const follow = (session: ConversationSession): void => {
     current?.unsubscribe(send);
     current = session;
     session.subscribe(send);
@@ -40,12 +40,12 @@ function handleConnection(socket: WebSocket, sessions: TaskSessions): void {
   socket.on('message', (data) => {
     const event = readClientEvent(data);
     if (!event) {
-      send({ type: 'error', taskId: null, message: 'Invalid message' });
+      send({ type: 'error', conversationId: null, message: 'Invalid message' });
       return;
     }
-    const session = sessions.open(event.taskId);
+    const session = sessions.open(event.conversationId);
     if (!session) {
-      send({ type: 'error', taskId: event.taskId, message: 'Task not found' });
+      send({ type: 'error', conversationId: event.conversationId, message: 'Conversation not found' });
       return;
     }
     if (event.type === 'stop') {
@@ -56,7 +56,7 @@ function handleConnection(socket: WebSocket, sessions: TaskSessions): void {
       follow(session);
     }
     if (event.type === 'send' && !session.send(event.content)) {
-      send({ type: 'error', taskId: event.taskId, message: 'The agent is still working on your last message' });
+      send({ type: 'error', conversationId: event.conversationId, message: 'The agent is still working on your last message' });
     }
   });
   socket.on('close', () => current?.unsubscribe(send));
@@ -85,8 +85,8 @@ function startHeartbeat(wss: WebSocketServer): NodeJS.Timeout {
   }, HEARTBEAT_MS);
 }
 
-/** Serves the task protocol at `/ws` on the HTTP server. */
-export function createTaskSocket(server: Server, sessions: TaskSessions): WebSocketServer {
+/** Serves the conversation protocol at `/ws` on the HTTP server. */
+export function createConversationSocket(server: Server, sessions: ConversationSessions): WebSocketServer {
   const wss = new WebSocketServer({
     server,
     path: '/ws',

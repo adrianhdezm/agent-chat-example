@@ -1,4 +1,4 @@
-import { TaskMessage } from '~/components/task-message';
+import { ConversationMessage } from '~/components/conversation-message';
 import { ToolUseTrace } from '~/components/tool-use-trace';
 import {
   MessageScroller,
@@ -8,15 +8,15 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport
 } from '~/components/ui/message-scroller';
-import { useConversation } from '~/contexts/conversation-context';
-import { hasRunningTool } from '~/lib/conversation';
+import { useOpenConversation } from '~/contexts/open-conversation-context';
+import { hasRunningTool } from '~/lib/conversation-view';
 import { type MessageGroup, groupMessages } from '~/lib/message-groups';
 
 function ConversationItem({ group }: { readonly group: MessageGroup }) {
   const first = 'role' in group ? group : group[0];
   return (
     <MessageScrollerItem messageId={first?.id} scrollAnchor={first?.role === 'user'}>
-      {'role' in group ? <TaskMessage message={group} /> : <ToolUseTrace messages={group} />}
+      {'role' in group ? <ConversationMessage message={group} /> : <ToolUseTrace messages={group} />}
     </MessageScrollerItem>
   );
 }
@@ -26,8 +26,8 @@ function ConversationItem({ group }: { readonly group: MessageGroup }) {
  * and stays put once the reader scrolls up.
  */
 export function MessageList() {
-  const { conversation } = useConversation();
-  const { messages, isLoading, isRunning, writingId, error } = conversation;
+  const { view } = useOpenConversation();
+  const { messages, isLoading, isRunning, writingId, error } = view;
 
   if (isLoading) {
     return <p className="flex-1 p-8 text-center text-muted-foreground">Loading...</p>;
@@ -42,7 +42,7 @@ export function MessageList() {
             {groupMessages(messages).map((group) => (
               <ConversationItem key={'role' in group ? group.id : group[0]?.id} group={group} />
             ))}
-            {isRunning && writingId === null && !hasRunningTool(conversation) && (
+            {isRunning && writingId === null && !hasRunningTool(view) && (
               <MessageScrollerItem messageId="running">
                 <p className="w-fit shimmer text-sm text-muted-foreground motion-reduce:shimmer-none">Thinking...</p>
               </MessageScrollerItem>

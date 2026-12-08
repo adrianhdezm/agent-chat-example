@@ -1,12 +1,12 @@
 import { z } from 'zod';
 
-export const taskSchema = z.object({
+export const conversationSchema = z.object({
   id: z.uuid(),
   title: z.string(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime()
 });
-export type Task = z.infer<typeof taskSchema>;
+export type Conversation = z.infer<typeof conversationSchema>;
 
 export const toolInputSchema = z.record(z.string(), z.unknown());
 export type ToolInput = z.infer<typeof toolInputSchema>;
@@ -15,10 +15,10 @@ export type ToolInput = z.infer<typeof toolInputSchema>;
 export const toolStatusSchema = z.enum(['running', 'done', 'failed', 'stopped']);
 export type ToolStatus = z.infer<typeof toolStatusSchema>;
 
-const messageBase = z.object({ id: z.uuid(), taskId: z.uuid(), timestamp: z.iso.datetime() });
+const messageBase = z.object({ id: z.uuid(), conversationId: z.uuid(), timestamp: z.iso.datetime() });
 
-/** One entry of a conversation. A tool call is an entry too, so reopening a task shows what the agent did. */
-export const taskMessageSchema = z.discriminatedUnion('role', [
+/** One entry of a conversation. A tool call is an entry too, so reopening a conversation shows what the agent did. */
+export const conversationMessageSchema = z.discriminatedUnion('role', [
   messageBase.extend({ role: z.literal('user'), content: z.string() }),
   messageBase.extend({ role: z.literal('assistant'), content: z.string() }),
   messageBase.extend({
@@ -30,8 +30,8 @@ export const taskMessageSchema = z.discriminatedUnion('role', [
     output: z.string().nullable()
   })
 ]);
-export type TaskMessage = z.infer<typeof taskMessageSchema>;
-export type ToolUseMessage = Extract<TaskMessage, { role: 'tool_use' }>;
+export type ConversationMessage = z.infer<typeof conversationMessageSchema>;
+export type ToolUseMessage = Extract<ConversationMessage, { role: 'tool_use' }>;
 
-/** The body of `POST /api/tasks`. */
-export const createTaskSchema = z.strictObject({ title: z.string().trim().min(1).max(200).optional() });
+/** The body of `POST /api/conversations`. */
+export const createConversationSchema = z.strictObject({ title: z.string().trim().min(1).max(200).optional() });

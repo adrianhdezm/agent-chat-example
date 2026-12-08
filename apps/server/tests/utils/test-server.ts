@@ -2,15 +2,15 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { createApp } from '../../src/app.ts';
-import { TaskSessions } from '../../src/task/task-sessions.ts';
-import { createTaskSocket } from '../../src/task/task-socket.ts';
-import { TaskStore } from '../../src/task/task-store.ts';
+import { ConversationSessions } from '../../src/conversation/conversation-sessions.ts';
+import { createConversationSocket } from '../../src/conversation/conversation-socket.ts';
+import { ConversationStore } from '../../src/conversation/conversation-store.ts';
 import { type FakeAgent, fakeStarter } from './fake-agent.ts';
 
 export interface TestServer {
   readonly baseUrl: string;
   readonly wsUrl: string;
-  readonly store: TaskStore;
+  readonly store: ConversationStore;
   readonly agents: FakeAgent[];
   readonly close: () => Promise<void>;
 }
@@ -18,10 +18,10 @@ export interface TestServer {
 /** The real app and WebSocket server on an ephemeral port, with fake agents. */
 export async function startTestServer(): Promise<TestServer> {
   const { agents, startAgent } = fakeStarter();
-  const store = new TaskStore();
-  const sessions = new TaskSessions(store, startAgent);
+  const store = new ConversationStore();
+  const sessions = new ConversationSessions(store, startAgent);
   const server = createServer(createApp({ store, sessions }));
-  const wss = createTaskSocket(server, sessions);
+  const wss = createConversationSocket(server, sessions);
   await new Promise<void>((resolve) => {
     server.listen(0, '127.0.0.1', resolve);
   });

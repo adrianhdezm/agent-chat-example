@@ -8,7 +8,7 @@ describe('app', () => {
   it('opens on the welcome screen, with no server to answer', async () => {
     await render(<App />);
 
-    await expect.element(page.getByRole('heading', { name: 'Welcome to Simple Tasks' })).toBeVisible();
-    await expect.element(page.getByRole('button', { name: 'New Task' })).toBeVisible();
+    await expect.element(page.getByRole('heading', { name: 'Welcome to Simple Conversations' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'New Conversation' })).toBeVisible();
   });
 });

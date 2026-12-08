@@ -2,8 +2,8 @@ import { ArrowUpIcon, SquareIcon } from 'lucide-react';
 import { type KeyboardEvent, type SubmitEvent, useReducer } from 'react';
 
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from '~/components/ui/input-group';
-import { useConversation } from '~/contexts/conversation-context';
-import { hasRunningTool } from '~/lib/conversation';
+import { useOpenConversation } from '~/contexts/open-conversation-context';
+import { hasRunningTool } from '~/lib/conversation-view';
 
 type DraftAction = { readonly type: 'edited'; readonly text: string } | { readonly type: 'sent' };
 
@@ -16,11 +16,11 @@ function draftReducer(_draft: string, action: DraftAction): string {
  * agent replies Stop takes Send's place. The draft stays in here, so that typing does not render the conversation again.
  */
 export function MessageComposer() {
-  const { conversation, isConnected, send, stop } = useConversation();
+  const { view, isConnected, send, stop } = useOpenConversation();
   const [draft, dispatch] = useReducer(draftReducer, '');
-  const { isLoading, isRunning } = conversation;
+  const { isLoading, isRunning } = view;
   // A background command can outlive the agent's turn, and is there to stop too.
-  const canStop = isConnected && (isRunning || hasRunningTool(conversation));
+  const canStop = isConnected && (isRunning || hasRunningTool(view));
   const content = draft.trim();
   const isSendable = isConnected && !isLoading && !isRunning && content !== '';
 

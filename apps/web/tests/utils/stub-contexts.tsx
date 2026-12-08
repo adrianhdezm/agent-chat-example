@@ -1,19 +1,19 @@
 import type { ReactNode } from 'react';
 
-import { ConversationContext, type OpenConversation } from '~/contexts/conversation-context';
-import { type Tasks, TasksContext } from '~/contexts/tasks-context';
-import { noConversation } from '~/lib/conversation';
-import { emptyTaskList } from '~/lib/task-list';
+import { type Conversations, ConversationsContext } from '~/contexts/conversations-context';
+import { type OpenConversation, OpenConversationContext } from '~/contexts/open-conversation-context';
+import { emptyConversationList } from '~/lib/conversation-list';
+import { noConversationView } from '~/lib/conversation-view';
 
-const stubTasks: Tasks = {
-  ...emptyTaskList,
+const stubConversations: Conversations = {
+  ...emptyConversationList,
   refresh: () => Promise.resolve(),
   create: () => Promise.resolve(undefined),
   remove: () => Promise.resolve(false)
 };
 
-const stubConversation: OpenConversation = {
-  conversation: noConversation,
+const stubOpenConversation: OpenConversation = {
+  view: noConversationView,
   isConnected: true,
   open: () => undefined,
   send: () => undefined,
@@ -21,16 +21,16 @@ const stubConversation: OpenConversation = {
 };
 
 interface StubContextsProps {
-  readonly tasks?: Partial<Tasks>;
+  readonly conversations?: Partial<Conversations>;
   readonly open?: Partial<OpenConversation>;
   readonly children: ReactNode;
 }
 
 /** The contexts the components read, without a server: connected and empty, except for what the test passes. */
-export function StubContexts({ tasks, open, children }: StubContextsProps) {
+export function StubContexts({ conversations, open, children }: StubContextsProps) {
   return (
-    <TasksContext value={{ ...stubTasks, ...tasks }}>
-      <ConversationContext value={{ ...stubConversation, ...open }}>{children}</ConversationContext>
-    </TasksContext>
+    <ConversationsContext value={{ ...stubConversations, ...conversations }}>
+      <OpenConversationContext value={{ ...stubOpenConversation, ...open }}>{children}</OpenConversationContext>
+    </ConversationsContext>
   );
 }

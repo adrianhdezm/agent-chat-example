@@ -1,8 +1,14 @@
 import express, { type Express } from 'express';
 import { pinoHttp } from 'pino-http';
 
+import {
+  createConversation,
+  deleteConversation,
+  getConversation,
+  listConversationMessages,
+  listConversations
+} from './controllers/conversation.controller.ts';
 import { getHealth } from './controllers/health.controller.ts';
-import { createTask, deleteTask, getTask, listTaskMessages, listTasks } from './controllers/task.controller.ts';
 import { logger } from './logger.ts';
 import { errorHandler } from './middlewares/error.middleware.ts';
 import { localOnlyHandler } from './middlewares/local-only.middleware.ts';
@@ -19,11 +25,11 @@ export function createApp(context: AppContext, webRoot?: string): Express {
   app.use(express.json());
 
   app.get('/health', getHealth);
-  app.get('/api/tasks', listTasks);
-  app.post('/api/tasks', createTask);
-  app.get('/api/tasks/:id', getTask);
-  app.delete('/api/tasks/:id', deleteTask);
-  app.get('/api/tasks/:id/messages', listTaskMessages);
+  app.get('/api/conversations', listConversations);
+  app.post('/api/conversations', createConversation);
+  app.get('/api/conversations/:id', getConversation);
+  app.delete('/api/conversations/:id', deleteConversation);
+  app.get('/api/conversations/:id/messages', listConversationMessages);
 
   if (webRoot !== undefined) {
     app.use(express.static(webRoot));

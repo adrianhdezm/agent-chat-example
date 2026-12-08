@@ -1,7 +1,7 @@
 {
   "name": "web",
   "version": "0.0.0",
-  "description": "The React task client.",
+  "description": "The React conversation client.",
   "private": true,
   "type": "module",
   "scripts": {

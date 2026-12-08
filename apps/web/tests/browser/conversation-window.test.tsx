@@ -2,16 +2,16 @@ import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { page, userEvent } from 'vitest/browser';
 
-import { TaskWindow } from '~/components/task-window';
-import type { OpenConversation } from '~/contexts/conversation-context';
-import { type Conversation, noConversation } from '~/lib/conversation';
+import { ConversationWindow } from '~/components/conversation-window';
+import type { OpenConversation } from '~/contexts/open-conversation-context';
+import { type ConversationView, noConversationView } from '~/lib/conversation-view';
 
 import { StubContexts } from '../utils/stub-contexts';
 
-const base = { taskId: 'a', timestamp: '2026-01-01T00:00:00Z' };
-const conversation: Conversation = {
-  ...noConversation,
-  taskId: 'a',
+const base = { conversationId: 'a', timestamp: '2026-01-01T00:00:00Z' };
+const view: ConversationView = {
+  ...noConversationView,
+  conversationId: 'a',
   messages: [
     { ...base, id: '1', role: 'user', content: 'list files' },
     { ...base, id: '2', role: 'tool_use', toolName: 'Bash', toolInput: { command: 'ls' }, status: 'done', output: 'a.txt' }
@@ -20,13 +20,13 @@ const conversation: Conversation = {
 
 function Screen(open: Partial<OpenConversation>) {
   return (
-    <StubContexts open={{ conversation, ...open }}>
-      <TaskWindow />
+    <StubContexts open={{ view, ...open }}>
+      <ConversationWindow />
     </StubContexts>
   );
 }
 
-describe('task-window', () => {
+describe('conversation-window', () => {
   it('sends the trimmed draft with Enter and clears it', async () => {
     // Arrange
     const send = vi.fn();
@@ -61,7 +61,7 @@ describe('task-window', () => {
   it('keeps the draft while the agent is working', async () => {
     // Arrange
     const send = vi.fn();
-    await render(<Screen conversation={{ ...conversation, isRunning: true }} send={send} />);
+    await render(<Screen view={{ ...view, isRunning: true }} send={send} />);
     const input = page.getByRole('textbox', { name: 'Message' });
 
     // Act
@@ -85,27 +85,27 @@ describe('task-window', () => {
 
   it('says the agent is thinking only while it is not writing', async () => {
     // Arrange
-    const writing: Conversation = {
-      ...conversation,
-      messages: [...conversation.messages, { ...base, id: '3', role: 'assistant', content: 'There is' }],
+    const writing: ConversationView = {
+      ...view,
+      messages: [...view.messages, { ...base, id: '3', role: 'assistant', content: 'There is' }],
       isRunning: true,
       writingId: '3'
     };
 
     // Act
-    const screen = await render(<Screen conversation={writing} />);
+    const screen = await render(<Screen view={writing} />);
 
     // Assert
     await expect.element(page.getByText('There is')).toBeVisible();
     expect(page.getByText('Thinking...').query()).toBeNull();
-    await screen.rerender(<Screen conversation={{ ...writing, writingId: null }} />);
+    await screen.rerender(<Screen view={{ ...writing, writingId: null }} />);
     await expect.element(page.getByText('Thinking...')).toBeVisible();
   });
 
   it('offers Stop in place of Send while the agent replies', async () => {
     // Arrange
     const stop = vi.fn();
-    await render(<Screen conversation={{ ...conversation, isRunning: true }} stop={stop} />);
+    await render(<Screen view={{ ...view, isRunning: true }} stop={stop} />);
     expect(page.getByRole('button', { name: 'Send' }).query()).toBeNull();
 
     // Act
@@ -116,11 +116,11 @@ describe('task-window', () => {
   });
 
   it('offers Stop beside Send while only a background command runs', async () => {
-    const messages = conversation.messages.map((message) =>
+    const messages = view.messages.map((message) =>
       message.role === 'tool_use' ? { ...message, status: 'running' as const, output: null } : message
     );
 
-    await render(<Screen conversation={{ ...conversation, messages }} />);
+    await render(<Screen view={{ ...view, messages }} />);
 
     await expect.element(page.getByRole('button', { name: 'Running ls' })).toBeVisible();
     await expect.element(page.getByRole('button', { name: 'Stop' })).toBeEnabled();
@@ -128,7 +128,7 @@ describe('task-window', () => {
   });
 
   it('announces why the agent stopped', async () => {
-    await render(<Screen conversation={{ ...conversation, error: 'No credit' }} />);
+    await render(<Screen view={{ ...view, error: 'No credit' }} />);
 
     await expect.element(page.getByRole('alert')).toHaveTextContent('No credit');
   });

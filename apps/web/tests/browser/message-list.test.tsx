@@ -2,31 +2,31 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
 
-import type { TaskMessage } from '@agent-chat/shared';
+import type { ConversationMessage } from '@agent-chat/shared';
 
 import { MessageList } from '~/components/message-list';
-import { type Conversation, noConversation } from '~/lib/conversation';
+import { type ConversationView, noConversationView } from '~/lib/conversation-view';
 
 import { StubContexts } from '../utils/stub-contexts';
 
-function reply(index: number): TaskMessage {
+function reply(index: number): ConversationMessage {
   return {
     id: String(index),
-    taskId: 'a',
+    conversationId: 'a',
     role: 'assistant',
     timestamp: '2026-01-01T00:00:00Z',
     content: `Reply ${String(index)}\n\n${'Some text. '.repeat(40)}`
   };
 }
 
-function conversationOf(count: number): Conversation {
-  return { ...noConversation, taskId: 'a', messages: Array.from({ length: count }, (_, index) => reply(index)) };
+function viewOf(count: number): ConversationView {
+  return { ...noConversationView, conversationId: 'a', messages: Array.from({ length: count }, (_, index) => reply(index)) };
 }
 
 function Screen({ count }: { readonly count: number }) {
   return (
     <div className="flex h-100 flex-col">
-      <StubContexts open={{ conversation: conversationOf(count) }}>
+      <StubContexts open={{ view: viewOf(count) }}>
         <MessageList />
       </StubContexts>
     </div>
@@ -37,7 +37,7 @@ describe('message-list', () => {
   const viewport = () => page.getByRole('region', { name: 'Conversation' }).element();
   const distanceToEnd = () => viewport().scrollHeight - viewport().clientHeight - viewport().scrollTop;
 
-  it('opens a task at its end and follows a new message', async () => {
+  it('opens a conversation at its end and follows a new message', async () => {
     const screen = await render(<Screen count={10} />);
     await expect.poll(distanceToEnd).toBeLessThan(5);
 
