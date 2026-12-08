@@ -2,21 +2,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ServerEvent } from '@agent-chat/shared';
 
-import { ConversationSession } from '../../../src/conversation/conversation-session.ts';
-import { ConversationStore } from '../../../src/conversation/conversation-store.ts';
+import { ThreadSession } from '../../../src/thread/thread-session.ts';
+import { ThreadStore } from '../../../src/thread/thread-store.ts';
 import { fakeStarter } from '../../utils/fake-agent.ts';
 
 function setUp() {
-  const store = new ConversationStore();
-  const conversation = store.createConversation();
+  const store = new ThreadStore();
+  const thread = store.createThread();
   const { agents, startAgent } = fakeStarter();
-  const session = new ConversationSession(conversation.id, store, startAgent);
+  const session = new ThreadSession(thread.id, store, startAgent);
   const events: ServerEvent[] = [];
   session.subscribe((event) => events.push(event));
-  return { agents, conversationId: conversation.id, events, session, store };
+  return { agents, threadId: thread.id, events, session, store };
 }
 
-describe('conversation-session', () => {
+describe('thread-session', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -31,13 +31,13 @@ describe('conversation-session', () => {
   });
 
   it('refuses a message while the agent is working', () => {
-    const { agents, conversationId, session, store } = setUp();
+    const { agents, threadId, session, store } = setUp();
     session.send('one');
 
     expect(session.send('two')).toBe(false);
 
     expect(agents[0]?.sent).toEqual(['one']);
-    expect(store.getMessages(conversationId)).toHaveLength(1);
+    expect(store.getMessages(threadId)).toHaveLength(1);
   });
 
   it('keeps one agent across turns', async () => {
@@ -75,11 +75,11 @@ describe('conversation-session', () => {
 
   it('ends the turn when the agent dies, and resumes its session with the next message', async () => {
     // Arrange
-    const { agents, conversationId, events, session } = setUp();
+    const { agents, threadId, events, session } = setUp();
     session.send('one');
     agents[0]?.emit({ type: 'turn_end', sessionId: 'sdk-1', error: null });
     await vi.waitFor(() => {
-      expect(events.at(-1)).toEqual({ type: 'result', conversationId, error: null });
+      expect(events.at(-1)).toEqual({ type: 'result', threadId, error: null });
     });
     session.send('two');
 
@@ -88,7 +88,7 @@ describe('conversation-session', () => {
     await vi.waitFor(() => {
       expect(events.at(-1)).toEqual({
         type: 'result',
-        conversationId,
+        threadId,
         error: 'The agent stopped unexpectedly. Send your message again to continue.'
       });
     });
@@ -101,10 +101,10 @@ describe('conversation-session', () => {
 
   it('ends the turn when the agent cannot start', () => {
     // Arrange
-    const store = new ConversationStore();
-    const { id } = store.createConversation();
+    const store = new ThreadStore();
+    const { id } = store.createThread();
     const events: ServerEvent[] = [];
-    const session = new ConversationSession(id, store, () => {
+    const session = new ThreadSession(id, store, () => {
       throw new Error('no binary');
     });
     session.subscribe((event) => events.push(event));
@@ -113,7 +113,7 @@ describe('conversation-session', () => {
     session.send('hi');
 
     // Assert
-    expect(events.at(-1)).toEqual({ type: 'result', conversationId: id, error: 'The agent could not be started' });
+    expect(events.at(-1)).toEqual({ type: 'result', threadId: id, error: 'The agent could not be started' });
   });
 
   describe('a reply as it is written', () => {
@@ -121,7 +121,7 @@ describe('conversation-session', () => {
 
     it('adds a message with the first words, sends each piece after, and ends with the whole text', async () => {
       // Arrange
-      const { agents, conversationId, events, session, store } = setUp();
+      const { agents, threadId, events, session, store } = setUp();
       session.send('hi');
 
       // Act
@@ -131,21 +131,17 @@ describe('conversation-session', () => {
       });
 
       // Assert
-      const messageId = store.getMessages(conversationId)[1]?.id;
+      const messageId = store.getMessages(threadId)[1]?.id;
       expect(events.slice(-3)).toEqual([
-        {
-          type: 'message',
-          conversationId,
-          message: expect.objectContaining({ id: messageId, role: 'assistant', content: '\nHel' }) as unknown
-        },
-        { type: 'text_delta', conversationId, messageId, delta: 'lo' },
-        { type: 'message_updated', conversationId, message: expect.objectContaining({ id: messageId, content: 'Hello' }) as unknown }
+        { type: 'message', threadId, message: expect.objectContaining({ id: messageId, role: 'assistant', content: '\nHel' }) as unknown },
+        { type: 'text_delta', threadId, messageId, delta: 'lo' },
+        { type: 'message_updated', threadId, message: expect.objectContaining({ id: messageId, content: 'Hello' }) as unknown }
       ]);
     });
 
     it('gives whoever joins midway the text so far', async () => {
       // Arrange
-      const { agents, conversationId, events, session } = setUp();
+      const { agents, threadId, events, session } = setUp();
       session.send('hi');
       agents[0]?.emit({ type: 'text_start' }, delta('Hel'), delta('lo'));
       await vi.waitFor(() => {
@@ -157,12 +153,12 @@ describe('conversation-session', () => {
       session.subscribe((event) => joined.push(event));
 
       // Assert
-      expect(joined).toMatchObject([{ type: 'history', conversationId, isRunning: true, messages: [{}, { content: 'Hello' }] }]);
+      expect(joined).toMatchObject([{ type: 'history', threadId, isRunning: true, messages: [{}, { content: 'Hello' }] }]);
     });
 
     it('replaces the words of an attempt the model gave up on', async () => {
       // Arrange
-      const { agents, conversationId, events, session, store } = setUp();
+      const { agents, threadId, events, session, store } = setUp();
       session.send('hi');
 
       // Act
@@ -172,12 +168,12 @@ describe('conversation-session', () => {
       });
 
       // Assert
-      expect(store.getMessages(conversationId).slice(1)).toMatchObject([{ content: 'Whole' }]);
+      expect(store.getMessages(threadId).slice(1)).toMatchObject([{ content: 'Whole' }]);
     });
 
     it('starts a new message for the words after a tool call', async () => {
       // Arrange
-      const { agents, conversationId, session, store } = setUp();
+      const { agents, threadId, session, store } = setUp();
       session.send('hi');
 
       // Act
@@ -189,7 +185,7 @@ describe('conversation-session', () => {
 
       // Assert
       await vi.waitFor(() => {
-        expect(store.getMessages(conversationId).slice(1)).toMatchObject([
+        expect(store.getMessages(threadId).slice(1)).toMatchObject([
           { content: 'Looking.' },
           { role: 'tool_use' },
           { content: 'Found it.' }
@@ -203,11 +199,11 @@ describe('conversation-session', () => {
 
     it('ends the turn without an error and marks the command it cut off as stopped', async () => {
       // Arrange
-      const { agents, conversationId, events, session, store } = setUp();
+      const { agents, threadId, events, session, store } = setUp();
       session.send('build');
       agents[0]?.emit(toolStart);
       await vi.waitFor(() => {
-        expect(store.getMessages(conversationId)).toHaveLength(2);
+        expect(store.getMessages(threadId)).toHaveLength(2);
       });
 
       // Act
@@ -219,9 +215,9 @@ describe('conversation-session', () => {
 
       // Assert
       await vi.waitFor(() => {
-        expect(events.at(-1)).toEqual({ type: 'result', conversationId, error: null });
+        expect(events.at(-1)).toEqual({ type: 'result', threadId, error: null });
       });
-      expect(store.getMessages(conversationId)[1]).toMatchObject({ status: 'stopped', output: null });
+      expect(store.getMessages(threadId)[1]).toMatchObject({ status: 'stopped', output: null });
       expect(session.send('next')).toBe(true);
     });
 
@@ -261,7 +257,7 @@ describe('conversation-session', () => {
     it('ends an agent that does not settle, without calling it a failure, and resumes with the next message', async () => {
       // Arrange
       vi.useFakeTimers();
-      const { agents, conversationId, events, session } = setUp();
+      const { agents, threadId, events, session } = setUp();
       session.send('one');
       agents[0]?.emit({ type: 'turn_end', sessionId: 'sdk-1', error: null });
       await vi.advanceTimersByTimeAsync(0);
@@ -277,7 +273,7 @@ describe('conversation-session', () => {
       // Assert
       expect(agents[0]?.isClosed).toBe(true);
       expect(events.at(-2)).toMatchObject({ type: 'message_updated', message: { status: 'stopped' } });
-      expect(events.at(-1)).toEqual({ type: 'result', conversationId, error: null });
+      expect(events.at(-1)).toEqual({ type: 'result', threadId, error: null });
       expect(session.send('three')).toBe(true);
       expect(agents[1]?.resume).toBe('sdk-1');
     });

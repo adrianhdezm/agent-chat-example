@@ -1,8 +1,8 @@
-import type { ConversationMessage, ServerEvent } from '@agent-chat/shared';
+import type { ServerEvent, ThreadMessage } from '@agent-chat/shared';
 
 import { logger } from '../logger.ts';
 import type { Agent, AgentEvent, EndedToolStatus, StartAgent } from '../models/agent.model.ts';
-import type { ConversationStore, NewConversationMessage } from './conversation-store.ts';
+import type { NewThreadMessage, ThreadStore } from './thread-store.ts';
 
 /** How long a stopped agent has to settle before its process is ended instead. */
 const STOP_TIMEOUT_MS = 5000;
@@ -13,13 +13,13 @@ interface Draft {
   messageId: string | undefined;
 }
 
-/** Receives every event of the conversation it is subscribed to. */
+/** Receives every event of the thread it is subscribed to. */
 export type Subscriber = (event: ServerEvent) => void;
 
-/** One conversation's conversation with its agent, which starts with the first message and then stays up between turns. */
-export class ConversationSession {
-  readonly #conversationId: string;
-  readonly #store: ConversationStore;
+/** One thread's conversation with its agent, which starts with the first message and then stays up between turns. */
+export class ThreadSession {
+  readonly #threadId: string;
+  readonly #store: ThreadStore;
   readonly #startAgent: StartAgent;
   readonly #subscribers = new Set<Subscriber>();
   /** The message of each tool call still running, by the SDK's id for the call. */
@@ -32,8 +32,8 @@ export class ConversationSession {
   /** Set from a stop until everything has ended. */
   #stopTimeout: NodeJS.Timeout | undefined;
 
-  constructor(conversationId: string, store: ConversationStore, startAgent: StartAgent) {
-    this.#conversationId = conversationId;
+  constructor(threadId: string, store: ThreadStore, startAgent: StartAgent) {
+    this.#threadId = threadId;
     this.#store = store;
     this.#startAgent = startAgent;
   }
@@ -41,8 +41,8 @@ export class ConversationSession {
   /** Sends the conversation so far, then every new event. */
   subscribe(subscriber: Subscriber): void {
     this.#subscribers.add(subscriber);
-    const messages = [...this.#store.getMessages(this.#conversationId)];
-    subscriber({ type: 'history', conversationId: this.#conversationId, messages, isRunning: this.#isRunning });
+    const messages = [...this.#store.getMessages(this.#threadId)];
+    subscriber({ type: 'history', threadId: this.#threadId, messages, isRunning: this.#isRunning });
   }
 
   unsubscribe(subscriber: Subscriber): void {
@@ -59,7 +59,7 @@ export class ConversationSession {
     try {
       this.#ensureAgent().send(content);
     } catch (err) {
-      logger.error({ err, conversationId: this.#conversationId }, 'agent did not start');
+      logger.error({ err, threadId: this.#threadId }, 'agent did not start');
       this.#endTurn('The agent could not be started');
     }
     return true;
@@ -72,20 +72,20 @@ export class ConversationSession {
       return;
     }
     this.#stopTimeout = setTimeout(() => {
-      logger.warn({ conversationId: this.#conversationId }, 'agent did not stop in time');
+      logger.warn({ threadId: this.#threadId }, 'agent did not stop in time');
       agent.close();
     }, STOP_TIMEOUT_MS);
     agent.stop().catch((err: unknown) => {
-      logger.warn({ err, conversationId: this.#conversationId }, 'agent refused to stop');
+      logger.warn({ err, threadId: this.#threadId }, 'agent refused to stop');
     });
   }
 
-  /** Ends the agent, mid-turn if need be, and tells whoever still has the conversation open. */
+  /** Ends the agent, mid-turn if need be, and tells whoever still has the thread open. */
   close(): void {
     this.#isClosed = true;
     clearTimeout(this.#stopTimeout);
     this.#agent?.close();
-    this.#broadcast({ type: 'error', conversationId: this.#conversationId, message: 'This conversation was closed' });
+    this.#broadcast({ type: 'error', threadId: this.#threadId, message: 'This thread was closed' });
     this.#subscribers.clear();
   }
 
@@ -108,7 +108,7 @@ export class ConversationSession {
       }
     } catch (err) {
       if (!this.#isClosed) {
-        logger.error({ err, conversationId: this.#conversationId }, 'agent failed');
+        logger.error({ err, threadId: this.#threadId }, 'agent failed');
       }
     }
     if (!this.#isClosed) {
@@ -177,10 +177,10 @@ export class ConversationSession {
     if (messageId === undefined) {
       this.#draft.messageId = this.#add({ role: 'assistant', content: text });
     } else if (hadText) {
-      this.#store.setText(this.#conversationId, messageId, text);
-      this.#broadcast({ type: 'text_delta', conversationId: this.#conversationId, messageId, delta });
+      this.#store.setText(this.#threadId, messageId, text);
+      this.#broadcast({ type: 'text_delta', threadId: this.#threadId, messageId, delta });
     } else {
-      this.#broadcastUpdate(this.#store.setText(this.#conversationId, messageId, text));
+      this.#broadcastUpdate(this.#store.setText(this.#threadId, messageId, text));
     }
   }
 
@@ -190,7 +190,7 @@ export class ConversationSession {
     if (messageId === undefined) {
       this.#add({ role: 'assistant', content: text });
     } else {
-      this.#broadcastUpdate(this.#store.setText(this.#conversationId, messageId, text));
+      this.#broadcastUpdate(this.#store.setText(this.#threadId, messageId, text));
     }
   }
 
@@ -203,12 +203,12 @@ export class ConversationSession {
     // The SDK answers a call cut off by a stop with an error meant for the model.
     const wasStopped = this.#stopTimeout !== undefined && status === 'failed';
     const end = wasStopped ? ({ status: 'stopped', output: null } as const) : { status, output };
-    this.#broadcastUpdate(this.#store.endToolUse(this.#conversationId, messageId, end));
+    this.#broadcastUpdate(this.#store.endToolUse(this.#threadId, messageId, end));
   }
 
   #endTurn(error: string | null): void {
     this.#isRunning = false;
-    this.#broadcast({ type: 'result', conversationId: this.#conversationId, error });
+    this.#broadcast({ type: 'result', threadId: this.#threadId, error });
   }
 
   #settleStop(): void {
@@ -219,15 +219,15 @@ export class ConversationSession {
   }
 
   /** Stores a message, tells everyone, and returns its id. */
-  #add(message: NewConversationMessage): string {
-    const added = this.#store.addMessage(this.#conversationId, message);
-    this.#broadcast({ type: 'message', conversationId: this.#conversationId, message: added });
+  #add(message: NewThreadMessage): string {
+    const added = this.#store.addMessage(this.#threadId, message);
+    this.#broadcast({ type: 'message', threadId: this.#threadId, message: added });
     return added.id;
   }
 
-  #broadcastUpdate(message: ConversationMessage | undefined): void {
+  #broadcastUpdate(message: ThreadMessage | undefined): void {
     if (message) {
-      this.#broadcast({ type: 'message_updated', conversationId: this.#conversationId, message });
+      this.#broadcast({ type: 'message_updated', threadId: this.#threadId, message });
     }
   }
 

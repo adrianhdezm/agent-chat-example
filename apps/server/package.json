@@ -1,7 +1,7 @@
 {
   "name": "server",
   "version": "0.0.0",
-  "description": "The conversation API and WebSocket server that runs the Claude agent.",
+  "description": "The thread API and WebSocket server that runs the Claude agent.",
   "private": true,
   "type": "module",
   "scripts": {

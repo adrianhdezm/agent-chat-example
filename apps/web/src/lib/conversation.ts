@@ -1,9 +1,9 @@
-import type { ConversationMessage, ServerEvent } from '@agent-chat/shared';
+import type { ServerEvent, ThreadMessage } from '@agent-chat/shared';
 
-/** The open conversation as the screen shows it. It is loading until the server sends its history. */
-export interface ConversationView {
-  readonly conversationId: string | null;
-  readonly messages: readonly ConversationMessage[];
+/** The open thread as the screen shows it. It is loading until the server sends its history. */
+export interface Conversation {
+  readonly threadId: string | null;
+  readonly messages: readonly ThreadMessage[];
   readonly isLoading: boolean;
   readonly isRunning: boolean;
   /** The message the agent is writing right now; null while it thinks or works. */
@@ -11,18 +11,18 @@ export interface ConversationView {
   readonly error: string | null;
 }
 
-export type ConversationViewAction =
-  | { readonly type: 'open'; readonly conversationId: string | null }
+export type ConversationAction =
+  | { readonly type: 'open'; readonly threadId: string | null }
   | { readonly type: 'send' }
   | { readonly type: 'receive'; readonly event: ServerEvent };
 
 /** Whether a tool call is under way; a background command can be, after the agent's turn has ended. */
-export function hasRunningTool({ messages }: Pick<ConversationView, 'messages'>): boolean {
+export function hasRunningTool({ messages }: Pick<Conversation, 'messages'>): boolean {
   return messages.some((message) => message.role === 'tool_use' && message.status === 'running');
 }
 
-export const noConversationView: ConversationView = {
-  conversationId: null,
+export const noConversation: Conversation = {
+  threadId: null,
   messages: [],
   isLoading: false,
   isRunning: false,
@@ -30,15 +30,15 @@ export const noConversationView: ConversationView = {
   error: null
 };
 
-function appendText(messages: readonly ConversationMessage[], messageId: string, delta: string): readonly ConversationMessage[] {
+function appendText(messages: readonly ThreadMessage[], messageId: string, delta: string): readonly ThreadMessage[] {
   return messages.map((message) =>
     message.id === messageId && message.role === 'assistant' ? { ...message, content: message.content + delta } : message
   );
 }
 
-function receive(state: ConversationView, event: ServerEvent): ConversationView {
-  // An event of the conversation that was open a moment ago can still arrive; an error without a conversation is about this one.
-  if (event.type === 'connected' || (event.conversationId !== null && event.conversationId !== state.conversationId)) {
+function receive(state: Conversation, event: ServerEvent): Conversation {
+  // An event of the thread that was open a moment ago can still arrive; an error without a thread is about this one.
+  if (event.type === 'connected' || (event.threadId !== null && event.threadId !== state.threadId)) {
     return state;
   }
   switch (event.type) {
@@ -67,10 +67,10 @@ function receive(state: ConversationView, event: ServerEvent): ConversationView 
   }
 }
 
-export function conversationViewReducer(state: ConversationView, action: ConversationViewAction): ConversationView {
+export function conversationReducer(state: Conversation, action: ConversationAction): Conversation {
   switch (action.type) {
     case 'open':
-      return { ...noConversationView, conversationId: action.conversationId, isLoading: action.conversationId !== null };
+      return { ...noConversation, threadId: action.threadId, isLoading: action.threadId !== null };
     case 'send':
       return { ...state, isRunning: true, error: null };
     case 'receive':

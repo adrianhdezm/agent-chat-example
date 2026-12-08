@@ -248,7 +248,7 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 | ----------------------- | --------------------------------------------------------------- | --------------------- |
 | `apps/server`           | the REST API, the WebSocket server and the agents               | `shared`, `tooling/*` |
 | `apps/web`              | the React client                                                | `shared`, `tooling/*` |
-| `packages/shared`       | the conversation protocol: zod schemas and the types inferred from them | `tooling/*`           |
+| `packages/shared`       | the thread protocol: zod schemas and the types inferred from them | `tooling/*`           |
 | `tooling/eslint-config` | the ESLint configs the others extend                            | `tooling/tsconfig`    |
 | `tooling/tsconfig`      | the compiler options the others extend                          | nothing here          |
 
@@ -321,7 +321,7 @@ Boundaries, enforced by `no-restricted-imports` in the package's `eslint.config.
 
 - **The server runs as TypeScript, not compiled**: it ships no image, and Node can then import `packages/shared` as it is.
   Imports end in `.ts`.
-- **`GET /api/conversations` and `GET /api/conversations/:id/messages` answer plain arrays**, without the list params and envelope: the
+- **`GET /api/threads` and `GET /api/threads/:id/messages` answer plain arrays**, without the list params and envelope: the
   store is in memory and the client shows everything.
 - **One `.prettierrc` at the root** formats the whole repo.
 - **`src/typeset.css` is a second stylesheet**, imported by `src/app.css`: it styles the HTML Markdown produces, which has no

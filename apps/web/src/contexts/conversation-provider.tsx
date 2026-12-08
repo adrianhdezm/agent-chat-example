@@ -5,9 +5,9 @@ import { useWebSocket } from 'react-use-websocket/dist/lib/use-websocket';
 
 import { type ClientEvent, type ServerEvent, serverEventSchema } from '@agent-chat/shared';
 
-import { useConversations } from '~/contexts/conversations-context';
-import { OpenConversationContext } from '~/contexts/open-conversation-context';
-import { conversationViewReducer, noConversationView } from '~/lib/conversation-view';
+import { ConversationContext } from '~/contexts/conversation-context';
+import { useThreads } from '~/contexts/threads-context';
+import { conversationReducer, noConversation } from '~/lib/conversation';
 
 const RECONNECT_MS = 3000;
 
@@ -24,11 +24,11 @@ function readServerEvent(data: unknown): ServerEvent | undefined {
   }
 }
 
-/** Holds the open conversation, live over the WebSocket, and refreshes the conversation list when something may have changed it. */
-export function OpenConversationProvider({ children }: { readonly children: ReactNode }) {
-  const { refresh } = useConversations();
-  const [view, dispatch] = useReducer(conversationViewReducer, noConversationView);
-  const { conversationId } = view;
+/** Holds the open thread, live over the WebSocket, and refreshes the thread list when something may have changed it. */
+export function ConversationProvider({ children }: { readonly children: ReactNode }) {
+  const { refresh } = useThreads();
+  const [conversation, dispatch] = useReducer(conversationReducer, noConversation);
+  const { threadId } = conversation;
 
   const { sendJsonMessage, readyState } = useWebSocket(socketUrl(), {
     shouldReconnect: () => true,
@@ -58,32 +58,32 @@ export function OpenConversationProvider({ children }: { readonly children: Reac
   );
 
   useEffect(() => {
-    if (isConnected && conversationId !== null) {
-      sendEvent({ type: 'subscribe', conversationId });
+    if (isConnected && threadId !== null) {
+      sendEvent({ type: 'subscribe', threadId });
     }
-  }, [isConnected, conversationId, sendEvent]);
+  }, [isConnected, threadId, sendEvent]);
 
   const open = useCallback((next: string | null) => {
-    dispatch({ type: 'open', conversationId: next });
+    dispatch({ type: 'open', threadId: next });
   }, []);
 
   const send = useCallback(
     (content: string) => {
-      if (conversationId !== null && isConnected) {
+      if (threadId !== null && isConnected) {
         dispatch({ type: 'send' });
-        sendEvent({ type: 'send', conversationId, content });
+        sendEvent({ type: 'send', threadId, content });
       }
     },
-    [conversationId, isConnected, sendEvent]
+    [threadId, isConnected, sendEvent]
   );
 
   const stop = useCallback(() => {
-    if (conversationId !== null) {
-      sendEvent({ type: 'stop', conversationId });
+    if (threadId !== null) {
+      sendEvent({ type: 'stop', threadId });
     }
-  }, [conversationId, sendEvent]);
+  }, [threadId, sendEvent]);
 
-  const value = useMemo(() => ({ view, isConnected, open, send, stop }), [view, isConnected, open, send, stop]);
+  const value = useMemo(() => ({ conversation, isConnected, open, send, stop }), [conversation, isConnected, open, send, stop]);
 
-  return <OpenConversationContext value={value}>{children}</OpenConversationContext>;
+  return <ConversationContext value={value}>{children}</ConversationContext>;
 }

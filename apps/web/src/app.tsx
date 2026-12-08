@@ -1,19 +1,19 @@
-import { ConversationList } from '~/components/conversation-list';
-import { ConversationWindow } from '~/components/conversation-window';
-import { ConversationsProvider } from '~/contexts/conversations-provider';
-import { OpenConversationProvider } from '~/contexts/open-conversation-provider';
+import { ThreadList } from '~/components/thread-list';
+import { ThreadWindow } from '~/components/thread-window';
+import { ConversationProvider } from '~/contexts/conversation-provider';
+import { ThreadsProvider } from '~/contexts/threads-provider';
 
 export function App() {
   return (
-    <ConversationsProvider>
-      <OpenConversationProvider>
+    <ThreadsProvider>
+      <ConversationProvider>
         <div className="flex h-dvh">
           <div className="w-64 shrink-0">
-            <ConversationList />
+            <ThreadList />
           </div>
-          <ConversationWindow />
+          <ThreadWindow />
         </div>
-      </OpenConversationProvider>
-    </ConversationsProvider>
+      </ConversationProvider>
+    </ThreadsProvider>
   );
 }

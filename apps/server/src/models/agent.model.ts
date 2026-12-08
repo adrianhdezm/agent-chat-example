@@ -3,7 +3,7 @@ import type { ToolInput, ToolStatus } from '@agent-chat/shared';
 export type EndedToolStatus = Exclude<ToolStatus, 'running'>;
 
 /**
- * What the agent did, reduced to what a conversation shows. Its words come as a `text_start`, a `text_delta` for each piece, and a
+ * What the agent did, reduced to what a thread shows. Its words come as a `text_start`, a `text_delta` for each piece, and a
  * `text` with the whole; a second `text_start` before the `text` means the model started over. A `tool_end` comes when the work itself ends, so for a background
  * command it can follow the `turn_end`, which carries the reason when the turn failed.
  */

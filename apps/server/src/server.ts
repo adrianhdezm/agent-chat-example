@@ -4,10 +4,10 @@ import path from 'node:path';
 
 import { createClaudeAgentStarter } from './agent/claude-agent.ts';
 import { createApp } from './app.ts';
-import { ConversationSessions } from './conversation/conversation-sessions.ts';
-import { createConversationSocket } from './conversation/conversation-socket.ts';
-import { ConversationStore } from './conversation/conversation-store.ts';
 import { logger } from './logger.ts';
+import { ThreadSessions } from './thread/thread-sessions.ts';
+import { createThreadSocket } from './thread/thread-socket.ts';
+import { ThreadStore } from './thread/thread-store.ts';
 
 const HOST = '127.0.0.1';
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -31,7 +31,7 @@ function findWebRoot(): string | undefined {
   return webRoot;
 }
 
-// The Agent SDK reads the key from the environment itself; checking here fails at start instead of in the first conversation.
+// The Agent SDK reads the key from the environment itself; checking here fails at start instead of in the first thread.
 requireEnv('ANTHROPIC_API_KEY');
 const port = Number(requireEnv('PORT'));
 const webRoot = findWebRoot();
@@ -39,10 +39,10 @@ const webRoot = findWebRoot();
 const workspace = path.join(ROOT, 'workspace');
 mkdirSync(workspace, { recursive: true });
 
-const store = new ConversationStore();
-const sessions = new ConversationSessions(store, createClaudeAgentStarter(workspace));
+const store = new ThreadStore();
+const sessions = new ThreadSessions(store, createClaudeAgentStarter(workspace));
 const server = createServer(createApp({ store, sessions }, webRoot));
-const socket = createConversationSocket(server, sessions);
+const socket = createThreadSocket(server, sessions);
 
 server.listen(port, HOST, () => {
   logger.info(`Server running at http://localhost:${String(port)}`);
