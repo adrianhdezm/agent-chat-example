@@ -6,17 +6,28 @@ An agent chat app over the [Claude Agent SDK](https://code.claude.com/docs/en/ag
 
 ## Getting started
 
-You need Node 24 or newer, pnpm, and an [Anthropic API key](https://platform.claude.com/settings/keys).
+You need Node 24 or newer, pnpm, and [credentials for Claude](#credentials).
 
 ```sh
 pnpm install
-cp .env.example .env   # then set ANTHROPIC_API_KEY
+cp .env.example .env   # then set your credentials
 pnpm dev
 ```
 
 Open http://localhost:5173. The server runs on port 3001, and Vite proxies `/api` and `/ws` to it.
 
 To run the built app from the server alone, use `pnpm build`, then `pnpm start`, and open http://localhost:3001.
+
+### Credentials
+
+Set one of these in `.env`. The Agent SDK reads them itself.
+
+| For                                           | Set                                                                                             |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| the Anthropic API                             | `ANTHROPIC_API_KEY`, a key from the [Claude Console](https://platform.claude.com/settings/keys) |
+| a gateway or another tool that speaks its API | `ANTHROPIC_BASE_URL`, its address, and `ANTHROPIC_AUTH_TOKEN`, sent as a bearer token           |
+
+With both a key and a token set, the token is used. A gateway has to offer the model named in [claude-agent.ts](apps/server/src/agent/claude-agent.ts).
 
 ## Layout
 
@@ -60,7 +71,7 @@ The schemas are in [packages/shared/src](packages/shared/src).
 | Command                                    |                                                                                             |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------- |
 | `pnpm dev`                                 | run the server and the client, reloading on change                                          |
-| `pnpm typecheck`, `pnpm lint`, `pnpm test` | check every package; needs no API key                                                       |
+| `pnpm typecheck`, `pnpm lint`, `pnpm test` | check every package; needs no credentials                                                   |
 | `pnpm test:browser`                        | component tests in Chromium; first run `pnpm --filter web exec playwright install chromium` |
 | `pnpm format`, `pnpm format:check`         | format, or check the formatting                                                             |
 

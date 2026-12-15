@@ -10,7 +10,7 @@ export default defineConfig([
     rules: { '@typescript-eslint/require-await': 'off' }
   },
   {
-    // Everything else works with the Agent interface, so it can be tested without the SDK or an API key.
+    // Everything else works with the Agent interface, so it can be tested without the SDK or credentials.
     files: ['src/**/*.ts'],
     ignores: ['src/agent/claude-agent.ts', 'src/agent/agent-event-reader.ts'],
     rules: {
