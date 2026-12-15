@@ -24,14 +24,19 @@ export class LiveThreadRegistry {
     return thread;
   }
 
-  close(threadId: string): void {
+  /** Deletes the thread for good and stops its agent. Whether there was one to delete. */
+  delete(threadId: string): boolean {
+    const isDeleted = this.#store.deleteThread(threadId);
     this.#threads.get(threadId)?.close();
     this.#threads.delete(threadId);
+    return isDeleted;
   }
 
+  /** Stops every agent; the threads stay in the store. */
   closeAll(): void {
-    for (const threadId of [...this.#threads.keys()]) {
-      this.close(threadId);
+    for (const thread of this.#threads.values()) {
+      thread.close();
     }
+    this.#threads.clear();
   }
 }
