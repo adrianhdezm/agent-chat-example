@@ -47,6 +47,15 @@
   --typeset-flow: 1em;
 }
 
+/* A table wraps its cells to fit, and only scrolls sideways once its columns would be too narrow to read. */
+.typeset-chat .typeset-scroll table {
+  width: auto;
+
+  :is(th, td) {
+    min-width: 6rem;
+  }
+}
+
 :root {
   color-scheme: light dark;
 

@@ -59,7 +59,7 @@ export function MessageComposer() {
           onKeyDown={handleKeyDown}
           placeholder={isConnected ? 'Type a message...' : 'Connecting...'}
           disabled={!isConnected}
-          className="max-h-60 min-h-12 px-3.5 pt-3"
+          className="max-h-[min(15rem,35dvh)] min-h-12 px-3.5 pt-3"
         />
         <InputGroupAddon align="block-end">
           {/* Focusable, as the group dims as a whole when anything in it has the `disabled` attribute. */}
