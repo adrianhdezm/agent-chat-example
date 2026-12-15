@@ -75,8 +75,11 @@ describe('message-list', () => {
       await settle();
 
       // Assert
+      const rows = [...viewport().querySelectorAll('[data-message-id]')];
+      const previous = rows.at(-3)?.getBoundingClientRect();
+      expect(previous?.bottom).toBeLessThanOrEqual(viewport().getBoundingClientRect().top);
       expect(sentAt).toBeGreaterThan(0);
-      expect(sentAt).toBeLessThan(120);
+      expect(sentAt).toBeLessThan(60);
       expect(topOf('Third question')).toBe(sentAt);
     });
 

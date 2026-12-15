@@ -20,7 +20,7 @@ import { groupToolUses } from '~/lib/conversation';
 
 function Thinking() {
   return (
-    <Trace className="mt-5">
+    <Trace className="mt-6">
       <TraceLine status="running">
         <TraceIcon>
           <LoaderCircleIcon className="animate-spin" />
@@ -108,10 +108,11 @@ export function MessageList() {
   }
 
   return (
-    <MessageScrollerProvider defaultScrollPosition="last-anchor">
+    <MessageScrollerProvider defaultScrollPosition="last-anchor" scrollPreviousItemPeek={0}>
       <MessageScroller className="flex-1">
         <MessageScrollerViewport aria-label="Conversation">
-          <MessageScrollerContent className="mx-auto w-full max-w-3xl gap-5 px-4 py-6">
+          {/* As much space between the rows as above them, so that nothing of the row before shows over one at the top. */}
+          <MessageScrollerContent className="mx-auto w-full max-w-3xl gap-6 px-4 py-6">
             <Messages />
           </MessageScrollerContent>
         </MessageScrollerViewport>
