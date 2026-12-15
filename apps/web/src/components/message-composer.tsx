@@ -23,11 +23,11 @@ function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
  * here, so that typing does not render the messages again.
  */
 export function MessageComposer() {
-  const { isLoading, isConnected, send } = useOpenThread();
+  const { status, isConnected, send } = useOpenThread();
   const [draft, dispatch] = useReducer(draftReducer, '');
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const content = draft.trim();
-  const canSend = isConnected && !isLoading && content !== '';
+  const canSend = isConnected && status === 'idle' && content !== '';
 
   // Ready to type in once the thread is open. On a touch screen this would bring up the keyboard, over the messages.
   useEffect(() => {
@@ -70,7 +70,7 @@ export function MessageComposer() {
             aria-label="Send"
             disabled={!canSend}
             focusableWhenDisabled
-            className="ml-auto rounded-full aria-disabled:opacity-50"
+            className="ml-auto rounded-full aria-disabled:pointer-events-none aria-disabled:opacity-50"
           >
             <ArrowUpIcon />
           </InputGroupButton>

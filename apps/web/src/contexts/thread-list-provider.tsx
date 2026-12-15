@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useMemo, useReducer } from 'react';
+import { type ReactNode, useCallback, useMemo, useReducer, useRef } from 'react';
 
 import { ThreadListContext } from '~/contexts/thread-list-context';
 import * as api from '~/lib/api';
@@ -8,23 +8,41 @@ import { emptyThreadList, threadListReducer } from '~/lib/thread-list';
 export function ThreadListProvider({ children }: { readonly children: ReactNode }) {
   const [state, dispatch] = useReducer(threadListReducer, emptyThreadList);
 
+  const lastRefreshRef = useRef(0);
+  const changesRef = useRef(0);
+
   const fail = useCallback((error: string, cause: unknown) => {
     console.error(error, cause);
     dispatch({ type: 'failed', error });
   }, []);
 
   const refresh = useCallback(async () => {
+    lastRefreshRef.current += 1;
+    const refreshId = lastRefreshRef.current;
+    // Answers can come out of order, and only the latest request's counts.
+    const isLatest = (): boolean => refreshId === lastRefreshRef.current;
     try {
-      const threads = await api.fetchThreads();
-      dispatch({ type: 'loaded', threads });
+      let threads;
+      let changes;
+      do {
+        changes = changesRef.current;
+        threads = await api.fetchThreads();
+        // A thread created or deleted in the meantime may be missing from the answer, or still be in it.
+      } while (isLatest() && changes !== changesRef.current);
+      if (isLatest()) {
+        dispatch({ type: 'loaded', threads });
+      }
     } catch (err) {
-      fail('Could not load the threads', err);
+      if (isLatest()) {
+        fail('Could not load the threads', err);
+      }
     }
   }, [fail]);
 
   const create = useCallback(async () => {
     try {
       const thread = await api.createThread();
+      changesRef.current += 1;
       dispatch({ type: 'created', thread });
       return thread;
     } catch (err) {
@@ -37,6 +55,7 @@ export function ThreadListProvider({ children }: { readonly children: ReactNode 
     async (threadId: string) => {
       try {
         await api.deleteThread(threadId);
+        changesRef.current += 1;
         dispatch({ type: 'deleted', threadId });
         return true;
       } catch (err) {

@@ -36,7 +36,8 @@ function Thinking() {
  * while the reader is at the end, and a reply taller than the screen is shown from its start: replies arrive whole.
  */
 function Messages() {
-  const { messages, isLoading } = useOpenThread();
+  const { messages, status } = useOpenThread();
+  const isWorking = status === 'working';
   const reveal = useReveal();
   // As of this render, so before the rows it adds: whether something was already out of sight below.
   const { end: isAwayFromEnd } = useMessageScrollerScrollable();
@@ -65,11 +66,11 @@ function Messages() {
   });
   useLayoutEffect(() => {
     revealLast();
-  }, [messages, isLoading]);
+  }, [messages, status]);
 
   return blocks.map((block, index) => {
-    const isWorking = isLoading && index === last;
-    const isTurnOver = index === last ? !isLoading : blocks[index + 1]?.role === 'user';
+    const isLastWorking = isWorking && index === last;
+    const isTurnOver = index === last ? !isWorking : blocks[index + 1]?.role === 'user';
     return (
       // Measured as it is: the guessed height of a row out of sight makes the scroller overshoot, then jump back.
       <MessageScrollerItem
@@ -80,12 +81,12 @@ function Messages() {
         className="[content-visibility:visible]"
       >
         {block.role === 'tool_uses' ? (
-          <ToolUses toolUses={block.toolUses} isRunning={isWorking} />
+          <ToolUses toolUses={block.toolUses} isRunning={isLastWorking} />
         ) : (
           <ThreadMessage message={block} isTurnOver={isTurnOver} />
         )}
         {/* Not a row of its own: when a reply takes the place of a row, the scroller goes to an older question. */}
-        {isWorking && block.role !== 'tool_uses' && <Thinking />}
+        {isLastWorking && block.role !== 'tool_uses' && <Thinking />}
       </MessageScrollerItem>
     );
   });
@@ -93,8 +94,17 @@ function Messages() {
 
 /** The messages of the open thread, and what the agent is doing. It opens on the last turn. */
 export function MessageList() {
-  const { messages } = useOpenThread();
+  const { messages, status } = useOpenThread();
 
+  if (status === 'opening') {
+    return (
+      <div role="status" className="flex flex-1 items-center justify-center">
+        <span className="sr-only">Opening the thread</span>
+        {/* Late, as it is rarely needed: the messages are mostly here at once. */}
+        <LoaderCircleIcon className="animate-in animate-spin text-muted-foreground delay-300 fill-mode-both fade-in" />
+      </div>
+    );
+  }
   if (messages.length === 0) {
     return (
       <Empty>

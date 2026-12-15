@@ -54,7 +54,7 @@ describe('thread-session', () => {
 
     // Assert
     expect(events).toEqual([
-      { type: 'history', threadId, messages: [] },
+      { type: 'history', threadId, messages: [], isWorking: false },
       { type: 'user_message', threadId, content: 'list files' },
       { type: 'tool_use', threadId, toolName: 'Bash', toolInput: { command: 'ls' } },
       { type: 'assistant_message', threadId, content: 'None.' },
@@ -64,6 +64,39 @@ describe('thread-session', () => {
       { role: 'user', content: 'list files' },
       { role: 'assistant', content: 'None.' }
     ]);
+  });
+
+  it('tells who opens the thread whether the agent is working', async () => {
+    // Arrange
+    const { agents, events, session } = setUp();
+    const isWorking = (): boolean | undefined => {
+      const opened: ServerEvent[] = [];
+      const subscriber = (event: ServerEvent): void => {
+        opened.push(event);
+      };
+      session.subscribe(subscriber);
+      session.unsubscribe(subscriber);
+      return opened[0]?.type === 'history' ? opened[0].isWorking : undefined;
+    };
+    const lastEventIs = (type: ServerEvent['type']) =>
+      vi.waitFor(() => {
+        expect(events.at(-1)?.type).toBe(type);
+      });
+
+    // Act
+    const before = isWorking();
+    session.send('one');
+    const asked = isWorking();
+    agents[0]?.emit({ type: 'result', success: true });
+    await lastEventIs('result');
+    const answered = isWorking();
+    session.send('two');
+    agents[0]?.close();
+    await lastEventIs('error');
+    const dead = isWorking();
+
+    // Assert
+    expect({ before, asked, answered, dead }).toEqual({ before: false, asked: true, answered: false, dead: false });
   });
 
   it('says so when the agent dies, and starts another with the next message', async () => {
