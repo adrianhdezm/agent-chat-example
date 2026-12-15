@@ -5,7 +5,7 @@ import { WebSocket } from 'ws';
 import { TestClient } from '../utils/test-client.ts';
 import { type TestServer, startTestServer } from '../utils/test-server.ts';
 
-describe('thread socket', () => {
+describe('socket-server', () => {
   let server: TestServer;
   beforeEach(async () => {
     server = await startTestServer();

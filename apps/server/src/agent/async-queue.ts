@@ -1,5 +1,5 @@
 /** An async queue: `push` from anywhere, read with `for await`, which ends once the queue is closed. */
-export class MessageQueue<T> implements AsyncIterable<T> {
+export class AsyncQueue<T> implements AsyncIterable<T> {
   readonly #items: T[] = [];
   #closed = false;
   #wake: (() => void) | undefined;

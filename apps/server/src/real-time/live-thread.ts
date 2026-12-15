@@ -1,7 +1,7 @@
 import type { ServerEvent } from '@agent-chat/shared';
 
+import type { Agent, AgentEvent, StartAgent } from '../agent/agent.ts';
 import { logger } from '../logger.ts';
-import type { Agent, AgentEvent, StartAgent } from '../models/agent.model.ts';
 import type { ThreadStore } from '../storage/thread-store.ts';
 
 /** Receives every event of the thread it is subscribed to. */
@@ -81,12 +81,12 @@ export class LiveThread {
   #ensureAgent(): Agent {
     if (!this.#agent) {
       this.#agent = this.#startAgent();
-      void this.#follow(this.#agent);
+      void this.#consumeEvents(this.#agent);
     }
     return this.#agent;
   }
 
-  async #follow(agent: Agent): Promise<void> {
+  async #consumeEvents(agent: Agent): Promise<void> {
     try {
       for await (const event of agent.events) {
         // Its thread is gone from the store by now.

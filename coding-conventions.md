@@ -279,7 +279,7 @@ Rules beyond the house ones, for every package:
 
 Boundaries, enforced in the package's `eslint.config.js`:
 
-- **In `apps/server`, only `agent/claude-agent.ts` and `agent/agent-event-reader.ts` import the Agent SDK.**
+- **In `apps/server`, only `agent/claude-agent.ts` and `agent/sdk-message-mapper.ts` import the Agent SDK.**
 - **In `apps/web`, nothing uses `dangerouslySetInnerHTML`** (`react/no-danger`): the agent's text is untrusted. It is shown only
   through `components/markdown.tsx`, which builds React elements: HTML in it stays text, so never add `rehype-raw`, and an image
   becomes a link, so that no address the agent wrote is fetched unasked.
@@ -308,14 +308,19 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Colours are the tokens in `src/app.css`**, and dark mode follows the system, with no theme class or provider.
 - **Imports use `~/`**, without extensions. The root `tsconfig.json` repeats `paths` for the shadcn CLI.
 
-### The server's threads
+### The server's folders
 
+- **Express pieces go in a plural folder named for their role, with its suffix** (`controllers/thread.controller.ts`).
+  Everything else goes in a folder named for what it does, and the file says which entity it is for, without a suffix:
+  `storage/thread-store.ts`, `real-time/live-thread.ts`.
+- **`app.ts` builds the HTTP side and `socket-server.ts` the WebSocket side**; `server.ts` starts both.
+- **An interface lives with what implements it**: `Agent` is in `agent/agent.ts`, not in `models/`.
 - **`storage/` is what is saved, `real-time/` what is running**: a live thread has the agent and the clients that follow it, and saves
   what is said through the store. `storage/` imports nothing from `real-time/` or `agent/`.
 
 ### The agent
 
-- **Only `agent/claude-agent.ts` and `agent/agent-event-reader.ts` import the Agent SDK.** Everything else sees the
+- **Only `agent/claude-agent.ts` and `agent/sdk-message-mapper.ts` import the Agent SDK.** Everything else sees the
   `Agent` interface, so tests drive a `FakeAgent` and need no credentials.
 - **The store keeps only what was said.** Tool calls go out live, as `tool_use` events, and are gone when the thread is opened
   again.

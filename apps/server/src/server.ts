@@ -5,8 +5,8 @@ import path from 'node:path';
 import { createClaudeAgentStarter } from './agent/claude-agent.ts';
 import { createApp } from './app.ts';
 import { logger } from './logger.ts';
-import { LiveThreadList } from './real-time/live-thread-list.ts';
-import { createThreadSocket } from './real-time/thread-socket.ts';
+import { LiveThreadRegistry } from './real-time/live-thread-registry.ts';
+import { createSocketServer } from './socket-server.ts';
 import { ThreadStore } from './storage/thread-store.ts';
 
 const HOST = '127.0.0.1';
@@ -46,20 +46,20 @@ const workspace = path.join(ROOT, 'workspace');
 mkdirSync(workspace, { recursive: true });
 
 const store = new ThreadStore();
-const liveThreadList = new LiveThreadList(store, createClaudeAgentStarter(workspace));
-const server = createServer(createApp({ store, liveThreadList }, webRoot));
-const socket = createThreadSocket(server, liveThreadList);
+const liveThreadRegistry = new LiveThreadRegistry(store, createClaudeAgentStarter(workspace));
+const server = createServer(createApp({ store, liveThreadRegistry }, webRoot));
+const socketServer = createSocketServer(server, liveThreadRegistry);
 
 server.listen(port, HOST, () => {
   logger.info(`Server running at http://localhost:${String(port)}`);
 });
 
 function shutDown(): void {
-  liveThreadList.closeAll();
-  for (const client of socket.clients) {
+  liveThreadRegistry.closeAll();
+  for (const client of socketServer.clients) {
     client.terminate();
   }
-  socket.close();
+  socketServer.close();
   server.close();
 }
 

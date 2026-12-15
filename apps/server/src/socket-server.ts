@@ -3,10 +3,10 @@ import { type RawData, WebSocket, WebSocketServer } from 'ws';
 
 import { type ClientEvent, type ServerEvent, clientEventSchema } from '@agent-chat/shared';
 
-import { isLocalRequest } from '../helpers/local-request.helper.ts';
-import { logger } from '../logger.ts';
-import type { LiveThreadList } from './live-thread-list.ts';
-import type { LiveThread } from './live-thread.ts';
+import { isLocalRequest } from './helpers/local-request.helper.ts';
+import { logger } from './logger.ts';
+import type { LiveThreadRegistry } from './real-time/live-thread-registry.ts';
+import type { LiveThread } from './real-time/live-thread.ts';
 
 const HEARTBEAT_MS = 30_000;
 const MAX_PAYLOAD_BYTES = 1024 * 1024;
@@ -22,7 +22,7 @@ function readClientEvent(data: RawData): ClientEvent | undefined {
 }
 
 /** Connects one client, which follows one thread at a time: opening another leaves the one before. */
-function handleConnection(socket: WebSocket, liveThreadList: LiveThreadList): void {
+function handleConnection(socket: WebSocket, liveThreadRegistry: LiveThreadRegistry): void {
   let current: LiveThread | undefined;
 
   const send = (event: ServerEvent): void => {
@@ -43,7 +43,7 @@ function handleConnection(socket: WebSocket, liveThreadList: LiveThreadList): vo
       send({ type: 'error', threadId: null, error: 'Invalid message' });
       return;
     }
-    const liveThread = liveThreadList.open(event.threadId);
+    const liveThread = liveThreadRegistry.open(event.threadId);
     if (!liveThread) {
       send({ type: 'error', threadId: event.threadId, error: 'Thread not found' });
       return;
@@ -84,7 +84,7 @@ function startHeartbeat(wss: WebSocketServer): NodeJS.Timeout {
 }
 
 /** Serves the thread protocol at `/ws` on the HTTP server. */
-export function createThreadSocket(server: Server, liveThreadList: LiveThreadList): WebSocketServer {
+export function createSocketServer(server: Server, liveThreadRegistry: LiveThreadRegistry): WebSocketServer {
   const wss = new WebSocketServer({
     server,
     path: '/ws',
@@ -93,7 +93,7 @@ export function createThreadSocket(server: Server, liveThreadList: LiveThreadLis
   });
   const heartbeat = startHeartbeat(wss);
   wss.on('connection', (socket) => {
-    handleConnection(socket, liveThreadList);
+    handleConnection(socket, liveThreadRegistry);
   });
   wss.on('close', () => {
     clearInterval(heartbeat);

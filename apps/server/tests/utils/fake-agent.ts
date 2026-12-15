@@ -1,10 +1,10 @@
-import { MessageQueue } from '../../src/agent/message-queue.ts';
-import type { Agent, AgentEvent, StartAgent } from '../../src/models/agent.model.ts';
+import type { Agent, AgentEvent, StartAgent } from '../../src/agent/agent.ts';
+import { AsyncQueue } from '../../src/agent/async-queue.ts';
 
 /** An agent the test drives: it records what it was sent and yields what the test emits. */
 export class FakeAgent implements Agent {
   readonly sent: string[] = [];
-  readonly #events = new MessageQueue<AgentEvent>();
+  readonly #events = new AsyncQueue<AgentEvent>();
   interrupts = 0;
   isClosed = false;
 

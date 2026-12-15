@@ -1,9 +1,9 @@
-import type { StartAgent } from '../models/agent.model.ts';
+import type { StartAgent } from '../agent/agent.ts';
 import type { ThreadStore } from '../storage/thread-store.ts';
 import { LiveThread } from './live-thread.ts';
 
 /** The threads that are live, each since the first time someone opened it. */
-export class LiveThreadList {
+export class LiveThreadRegistry {
   readonly #threads = new Map<string, LiveThread>();
   readonly #store: ThreadStore;
   readonly #startAgent: StartAgent;

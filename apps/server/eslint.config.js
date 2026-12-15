@@ -12,7 +12,7 @@ export default defineConfig([
   {
     // Everything else works with the Agent interface, so it can be tested without the SDK or credentials.
     files: ['src/**/*.ts'],
-    ignores: ['src/agent/claude-agent.ts', 'src/agent/agent-event-reader.ts'],
+    ignores: ['src/agent/claude-agent.ts', 'src/agent/sdk-message-mapper.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -20,7 +20,7 @@ export default defineConfig([
           patterns: [
             {
               group: ['@anthropic-ai/claude-agent-sdk'],
-              message: 'Only claude-agent.ts and agent-event-reader.ts know the SDK; use the Agent interface in models/agent.model.ts.'
+              message: 'Only claude-agent.ts and sdk-message-mapper.ts know the SDK; use the Agent interface in agent/agent.ts.'
             }
           ]
         }

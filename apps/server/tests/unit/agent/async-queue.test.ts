@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { MessageQueue } from '../../../src/agent/message-queue.ts';
+import { AsyncQueue } from '../../../src/agent/async-queue.ts';
 
-describe('message-queue', () => {
+describe('async-queue', () => {
   it('yields what was pushed before and while reading, then ends when closed', async () => {
     // Arrange
-    const queue = new MessageQueue<number>();
+    const queue = new AsyncQueue<number>();
     const read: number[] = [];
     queue.push(1);
     queue.push(2);
