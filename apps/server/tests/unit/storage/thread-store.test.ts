@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ThreadStore } from '../../../src/thread/thread-store.ts';
+import { ThreadStore } from '../../../src/storage/thread-store.ts';
 
 describe('thread-store', () => {
   beforeEach(() => {
