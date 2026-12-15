@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 
 import type { Thread } from '@agent-chat/shared';
 
@@ -10,6 +10,7 @@ import { SidebarProvider, SidebarTrigger } from '~/components/ui/sidebar';
 import { StubContexts } from '../utils/stub-contexts';
 
 const thread = (id: string, title: string): Thread => ({ id, title, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' });
+const modifier = navigator.userAgent.includes('Mac') ? 'Meta' : 'Control';
 const threads = [thread('a', 'Plans'), thread('b', 'Notes')];
 
 describe('thread-list', () => {
@@ -26,6 +27,74 @@ describe('thread-list', () => {
     await page.getByRole('button', { name: 'New Thread' }).click();
 
     await expect.poll(() => open.mock.calls).toEqual([['c']]);
+  });
+
+  it('creates a thread from the keyboard', async () => {
+    const create = vi.fn(() => Promise.resolve(undefined));
+    await render(
+      <StubContexts threads={{ create }}>
+        <SidebarProvider>
+          <ThreadList />
+        </SidebarProvider>
+      </StubContexts>
+    );
+
+    await userEvent.keyboard(`{${modifier}>}{Shift>}O{/Shift}{/${modifier}}`);
+
+    expect(create).toHaveBeenCalledOnce();
+  });
+
+  it('opens the sidebar on its search from the keyboard', async () => {
+    // Arrange
+    await render(
+      <StubContexts>
+        <SidebarProvider defaultOpen={false}>
+          <ThreadList />
+        </SidebarProvider>
+      </StubContexts>
+    );
+    const search = page.getByRole('searchbox', { name: 'Search threads' });
+    await expect.element(search).not.toBeInViewport();
+
+    // Act
+    await userEvent.keyboard(`{${modifier}>}k{/${modifier}}`);
+
+    // Assert
+    await expect.element(search).toHaveFocus();
+    await expect.element(search).toBeInViewport({ ratio: 1 });
+  });
+
+  it('shows the threads the search finds, and all of them again after a new one', async () => {
+    // Arrange
+    await render(
+      <StubContexts threads={{ threads, create: () => Promise.resolve(thread('c', 'New Thread')) }}>
+        <SidebarProvider>
+          <ThreadList />
+        </SidebarProvider>
+      </StubContexts>
+    );
+    const search = page.getByRole('searchbox', { name: 'Search threads' });
+    const plans = page.getByRole('button', { name: 'Plans', exact: true });
+
+    // Act
+    await search.fill('note');
+
+    // Assert
+    await expect.element(page.getByRole('button', { name: 'Notes', exact: true })).toBeVisible();
+    expect(plans.query()).toBeNull();
+
+    // Act
+    await search.fill('nothing like it');
+
+    // Assert
+    await expect.element(page.getByText('No threads found')).toBeVisible();
+
+    // Act
+    await page.getByRole('button', { name: 'New Thread' }).click();
+
+    // Assert
+    await expect.element(search).toHaveValue('');
+    await expect.element(plans).toBeVisible();
   });
 
   it.each([
@@ -56,6 +125,20 @@ describe('thread-list', () => {
   describe('on a phone', () => {
     beforeEach(() => page.viewport(390, 800));
     afterEach(() => page.viewport(1280, 720));
+
+    it('opens on its search from the keyboard', async () => {
+      await render(
+        <StubContexts>
+          <SidebarProvider>
+            <ThreadList />
+          </SidebarProvider>
+        </StubContexts>
+      );
+
+      await userEvent.keyboard(`{${modifier}>}k{/${modifier}}`);
+
+      await expect.element(page.getByRole('searchbox', { name: 'Search threads' })).toHaveFocus();
+    });
 
     it('gets out of the way once a thread is opened', async () => {
       // Arrange

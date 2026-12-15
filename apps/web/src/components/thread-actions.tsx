@@ -1,0 +1,65 @@
+import { PlusIcon, SearchIcon } from 'lucide-react';
+import type { Ref } from 'react';
+
+import { SidebarInput, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '~/components/ui/sidebar';
+import { type Shortcut, ariaShortcut, shortcutLabel } from '~/hooks/use-shortcut';
+import { cn } from '~/lib/utils';
+
+export const NEW_THREAD: Shortcut = { key: 'O', withShift: true };
+export const SEARCH_THREADS: Shortcut = { key: 'K', withShift: false };
+
+/** The keys that do the same as the row, while the pointer is on it. */
+function ShortcutHint({ shortcut, className }: { readonly shortcut: Shortcut; readonly className?: string }) {
+  return (
+    <kbd
+      aria-hidden="true"
+      className={cn(
+        'pointer-events-none font-sans text-xs tracking-widest text-muted-foreground opacity-0 group-hover/menu-item:opacity-100 pointer-coarse:hidden',
+        className
+      )}
+    >
+      {shortcutLabel(shortcut)}
+    </kbd>
+  );
+}
+
+interface ThreadActionsProps {
+  readonly query: string;
+  readonly searchRef: Ref<HTMLInputElement>;
+  readonly onSearch: (query: string) => void;
+  readonly onCreate: () => void;
+}
+
+/** What can be done with the threads: start one, or search them by title. */
+export function ThreadActions({ query, searchRef, onSearch, onCreate }: ThreadActionsProps) {
+  return (
+    <SidebarMenu className="gap-0.5">
+      <SidebarMenuItem>
+        <SidebarMenuButton type="button" aria-label="New Thread" aria-keyshortcuts={ariaShortcut(NEW_THREAD)} onClick={onCreate}>
+          <PlusIcon />
+          <span>New</span>
+          <ShortcutHint shortcut={NEW_THREAD} className="ml-auto group-focus-visible/menu-button:opacity-100" />
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+      <SidebarMenuItem>
+        <SearchIcon aria-hidden="true" className="pointer-events-none absolute top-2 left-2 size-4" />
+        <SidebarInput
+          ref={searchRef}
+          type="search"
+          name="thread-search"
+          aria-label="Search threads"
+          aria-keyshortcuts={ariaShortcut(SEARCH_THREADS)}
+          autoComplete="off"
+          placeholder="Search"
+          value={query}
+          onChange={(event) => {
+            onSearch(event.target.value);
+          }}
+          className="peer rounded-md border-transparent bg-transparent pl-[calc(2rem-1px)] placeholder:text-sidebar-foreground hover:bg-sidebar-accent focus-visible:bg-sidebar-accent focus-visible:ring-0 focus-visible:placeholder:text-muted-foreground dark:bg-transparent dark:hover:bg-sidebar-accent dark:focus-visible:bg-sidebar-accent"
+        />
+        {/* With a text, the button that clears it is here. */}
+        {query === '' && <ShortcutHint shortcut={SEARCH_THREADS} className="absolute top-2 right-2 peer-focus:hidden" />}
+      </SidebarMenuItem>
+    </SidebarMenu>
+  );
+}
