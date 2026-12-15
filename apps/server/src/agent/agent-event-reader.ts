@@ -4,7 +4,7 @@ import { toolInputSchema } from '@agent-chat/shared';
 
 import type { AgentEvent } from '../models/agent.model.ts';
 
-/** Reduces one SDK message to what a chat shows of it, which for most kinds is nothing. */
+/** Reduces one SDK message to what a thread shows of it, which for most kinds is nothing. */
 export function readAgentEvents(message: SDKMessage): AgentEvent[] {
   if (message.type === 'result') {
     return [{ type: 'result', success: message.subtype === 'success' }];

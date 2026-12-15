@@ -1,4 +1,4 @@
-import { type Chat, chatSchema } from '@agent-chat/shared';
+import { type Thread, threadSchema } from '@agent-chat/shared';
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(`/api${path}`, init);
@@ -8,18 +8,18 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
   return response;
 }
 
-export async function fetchChats(): Promise<Chat[]> {
-  const response = await request('/chats');
+export async function fetchThreads(): Promise<Thread[]> {
+  const response = await request('/threads');
   const body: unknown = await response.json();
-  return chatSchema.array().parse(body);
+  return threadSchema.array().parse(body);
 }
 
-export async function createChat(): Promise<Chat> {
-  const response = await request('/chats', { method: 'POST' });
+export async function createThread(): Promise<Thread> {
+  const response = await request('/threads', { method: 'POST' });
   const body: unknown = await response.json();
-  return chatSchema.parse(body);
+  return threadSchema.parse(body);
 }
 
-export async function deleteChat(chatId: string): Promise<void> {
-  await request(`/chats/${chatId}`, { method: 'DELETE' });
+export async function deleteThread(threadId: string): Promise<void> {
+  await request(`/threads/${threadId}`, { method: 'DELETE' });
 }

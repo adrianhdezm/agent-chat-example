@@ -1,6 +1,6 @@
 # agent-chat-example
 
-A chat app over the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview): a React client, and an Express and WebSocket server that runs one agent per chat. It does what Anthropic's [simple-chatapp](https://github.com/anthropics/claude-agent-sdk-demos/tree/main/simple-chatapp) demo does, rebuilt as a pnpm monorepo.
+A conversational agent app over the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview): a React client, and an Express and WebSocket server that runs one agent per thread. It does what Anthropic's [simple-chatapp](https://github.com/anthropics/claude-agent-sdk-demos/tree/main/simple-chatapp) demo does, rebuilt as a pnpm monorepo.
 
 > **The agent can run commands on your machine.** It has Bash and file tools that run without asking. It starts in `workspace/`, but that folder is not a sandbox. The server only listens on localhost and refuses requests from other websites. Do not expose it to a network.
 
@@ -32,26 +32,26 @@ The model, tools and system prompt are in [apps/server/src/agent/claude-agent.ts
 
 ## Protocol
 
-| REST                          |                                            |
-| ----------------------------- | ------------------------------------------ |
-| `GET /api/chats`              | list chats, the most recently active first |
-| `POST /api/chats`             | create a chat, with an optional `title`    |
-| `GET /api/chats/:id`          | read a chat                                |
-| `DELETE /api/chats/:id`       | delete a chat and stop its agent           |
-| `GET /api/chats/:id/messages` | read what was said in it                   |
-| `GET /health`                 | check the server is up                     |
+| REST                            |                                              |
+| ------------------------------- | -------------------------------------------- |
+| `GET /api/threads`              | list threads, the most recently active first |
+| `POST /api/threads`             | create a thread, with an optional `title`    |
+| `GET /api/threads/:id`          | read a thread                                |
+| `DELETE /api/threads/:id`       | delete a thread and stop its agent           |
+| `GET /api/threads/:id/messages` | read what was said in it                     |
+| `GET /health`                   | check the server is up                       |
 
-| WebSocket, at `/ws`         |                                                                |
-| --------------------------- | -------------------------------------------------------------- |
-| client: `subscribe`         | follow a chat, leaving the one before; answered with `history` |
-| client: `chat`              | send a message to a chat's agent                               |
-| server: `connected`         | the connection is ready                                        |
-| server: `history`           | what was said in the chat so far                               |
-| server: `user_message`      | a message someone sent                                         |
-| server: `assistant_message` | a message from the agent                                       |
-| server: `tool_use`          | a tool the agent is using, with its input                      |
-| server: `result`            | the agent finished its turn, and whether it succeeded          |
-| server: `error`             | a request was refused, or the agent failed                     |
+| WebSocket, at `/ws`         |                                                                  |
+| --------------------------- | ---------------------------------------------------------------- |
+| client: `subscribe`         | follow a thread, leaving the one before; answered with `history` |
+| client: `send`              | send a message to a thread's agent                               |
+| server: `connected`         | the connection is ready                                          |
+| server: `history`           | what was said in the thread so far                               |
+| server: `user_message`      | a message someone sent                                           |
+| server: `assistant_message` | a message from the agent                                         |
+| server: `tool_use`          | a tool the agent is using, with its input                        |
+| server: `result`            | the agent finished its turn, and whether it succeeded            |
+| server: `error`             | a request was refused, or the agent failed                       |
 
 The schemas are in [packages/shared/src](packages/shared/src).
 
@@ -66,7 +66,7 @@ The schemas are in [packages/shared/src](packages/shared/src).
 
 ## Limits
 
-- Chats live in memory and are gone when the server stops. The SDK keeps its own transcripts under `~/.claude/projects/`.
-- Tool calls are shown as they happen and are not kept: opening the chat again shows only what was said.
-- There are no accounts: whoever uses this machine's browser sees every chat.
-- Each chat keeps its agent process running until the chat is deleted or the server stops.
+- Threads live in memory and are gone when the server stops. The SDK keeps its own transcripts under `~/.claude/projects/`.
+- Tool calls are shown as they happen and are not kept: opening the thread again shows only what was said.
+- There are no accounts: whoever uses this machine's browser sees every thread.
+- Each thread keeps its agent process running until the thread is deleted or the server stops.

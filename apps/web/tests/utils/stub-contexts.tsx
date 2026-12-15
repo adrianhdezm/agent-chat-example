@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 
-import { type Chats, ChatsContext } from '~/contexts/chats-context';
 import { ConversationContext, type OpenConversation } from '~/contexts/conversation-context';
-import { emptyChatList } from '~/lib/chat-list';
+import { type Threads, ThreadsContext } from '~/contexts/threads-context';
 import { noConversation } from '~/lib/conversation';
+import { emptyThreadList } from '~/lib/thread-list';
 
-const stubChats: Chats = {
-  ...emptyChatList,
+const stubThreads: Threads = {
+  ...emptyThreadList,
   refresh: () => Promise.resolve(),
   create: () => Promise.resolve(undefined),
   remove: () => Promise.resolve(false)
@@ -20,16 +20,16 @@ const stubConversation: OpenConversation = {
 };
 
 interface StubContextsProps {
-  readonly chats?: Partial<Chats>;
+  readonly threads?: Partial<Threads>;
   readonly open?: Partial<OpenConversation>;
   readonly children: ReactNode;
 }
 
 /** The contexts the components read, without a server: connected and empty, except for what the test passes. */
-export function StubContexts({ chats, open, children }: StubContextsProps) {
+export function StubContexts({ threads, open, children }: StubContextsProps) {
   return (
-    <ChatsContext value={{ ...stubChats, ...chats }}>
+    <ThreadsContext value={{ ...stubThreads, ...threads }}>
       <ConversationContext value={{ ...stubConversation, ...open }}>{children}</ConversationContext>
-    </ChatsContext>
+    </ThreadsContext>
   );
 }

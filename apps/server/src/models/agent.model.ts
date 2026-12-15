@@ -1,6 +1,6 @@
 import type { ToolInput } from '@agent-chat/shared';
 
-/** What the agent did, reduced to what a chat shows. A `result` ends its turn. */
+/** What the agent did, reduced to what a thread shows. A `result` ends its turn. */
 export type AgentEvent =
   | { readonly type: 'text'; readonly text: string }
   | { readonly type: 'tool_use'; readonly toolName: string; readonly toolInput: ToolInput }

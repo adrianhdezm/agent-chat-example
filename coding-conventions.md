@@ -1,6 +1,6 @@
 # Coding Conventions
 
-How this project is built and how to change it: an agent chat (React, Express, WebSocket, Claude Agent SDK) monorepo project, following the
+How this project is built and how to change it: a conversational agent app (React, Express, WebSocket, Claude Agent SDK) monorepo project, following the
 `consult-stack-knowledge` docs it was built from. It is the working guide for everyone who changes the code, people and agents
 alike. The code follows every rule here; a change that breaks one changes this file in the same commit.
 
@@ -248,7 +248,7 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 | ----------------------- | --------------------------------------------------------------- | --------------------- |
 | `apps/server`           | the REST API, the WebSocket server and the agents               | `shared`, `tooling/*` |
 | `apps/web`              | the React client                                                | `shared`, `tooling/*` |
-| `packages/shared`       | the chat protocol: zod schemas and the types inferred from them | `tooling/*`           |
+| `packages/shared`       | the thread protocol: zod schemas and the types inferred from them | `tooling/*`           |
 | `tooling/eslint-config` | the ESLint configs the others extend                            | `tooling/tsconfig`    |
 | `tooling/tsconfig`      | the compiler options the others extend                          | nothing here          |
 
@@ -301,7 +301,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 - **Only `agent/claude-agent.ts` and `agent/agent-event-reader.ts` import the Agent SDK.** Everything else sees the
   `Agent` interface, so tests drive a `FakeAgent` and need no API key.
-- **The store keeps only what was said.** Tool calls go out live, as `tool_use` events, and are gone when the chat is opened
+- **The store keeps only what was said.** Tool calls go out live, as `tool_use` events, and are gone when the thread is opened
   again.
 - **A message sent while the agent works waits in its queue**; nothing refuses it.
 - **A new tool goes in `TOOLS`**, with the input that sums it up in the client's `lib/tool-summary.ts`. `TOOLS` is both what the agent has and what runs without asking. Nobody can answer a
@@ -313,7 +313,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 - **The server runs as TypeScript, not compiled**: it ships no image, and Node can then import `packages/shared` as it is.
   Imports end in `.ts`.
-- **`GET /api/chats` and `GET /api/chats/:id/messages` answer plain arrays**, without the list params and envelope: the
+- **`GET /api/threads` and `GET /api/threads/:id/messages` answer plain arrays**, without the list params and envelope: the
   store is in memory and the client shows everything.
 - **One `.prettierrc` at the root** formats the whole repo.
 - **Complexity warns at 15, not 10**: ESLint counts every case, `??` and `?.`, so a flat `switch` passes 10 while it is the

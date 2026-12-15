@@ -39,7 +39,7 @@ export function createClaudeAgentStarter(cwd: string): StartAgent {
         tools: TOOLS,
         allowedTools: TOOLS,
         permissionMode: 'dontAsk',
-        // Keeps the machine's own Claude Code settings, hooks and CLAUDE.md files out of the chat.
+        // Keeps the machine's own Claude Code settings, hooks and CLAUDE.md files out of the thread.
         settingSources: []
       }
     });

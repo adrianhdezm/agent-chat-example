@@ -1,0 +1,29 @@
+import type { Thread } from '@agent-chat/shared';
+
+/** The threads as the sidebar shows them, and why the last request about them failed. */
+export interface ThreadListState {
+  readonly threads: readonly Thread[];
+  readonly error: string | null;
+}
+
+export type ThreadListAction =
+  | { readonly type: 'loaded'; readonly threads: readonly Thread[] }
+  | { readonly type: 'created'; readonly thread: Thread }
+  | { readonly type: 'deleted'; readonly threadId: string }
+  | { readonly type: 'failed'; readonly error: string };
+
+export const emptyThreadList: ThreadListState = { threads: [], error: null };
+
+/** A request that fails leaves the threads as they were; the next that succeeds clears the error. */
+export function threadListReducer(state: ThreadListState, action: ThreadListAction): ThreadListState {
+  switch (action.type) {
+    case 'loaded':
+      return { threads: action.threads, error: null };
+    case 'created':
+      return { threads: [action.thread, ...state.threads], error: null };
+    case 'deleted':
+      return { threads: state.threads.filter(({ id }) => id !== action.threadId), error: null };
+    case 'failed':
+      return { ...state, error: action.error };
+  }
+}

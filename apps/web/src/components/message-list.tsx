@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-import { ChatMessage } from '~/components/chat-message';
+import { ThreadMessage } from '~/components/thread-message';
 import { ToolUseBlock } from '~/components/tool-use-block';
 import { useConversation } from '~/contexts/conversation-context';
 
@@ -18,7 +18,7 @@ export function MessageList() {
     <section aria-label="Conversation" className="flex-1 space-y-4 overflow-y-auto p-4">
       {messages.length === 0 && error === null && <p className="mt-8 text-center text-muted-foreground">Start a conversation</p>}
       {messages.map((message, index) =>
-        message.role === 'tool_use' ? <ToolUseBlock key={index} toolUse={message} /> : <ChatMessage key={index} message={message} />
+        message.role === 'tool_use' ? <ToolUseBlock key={index} toolUse={message} /> : <ThreadMessage key={index} message={message} />
       )}
       {isLoading && (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">

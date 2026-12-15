@@ -1,6 +1,6 @@
-import type { ChatMessage, ServerEvent, ToolInput } from '@agent-chat/shared';
+import type { ServerEvent, ThreadMessage, ToolInput } from '@agent-chat/shared';
 
-export type SpokenMessage = Pick<ChatMessage, 'role' | 'content'>;
+export type SpokenMessage = Pick<ThreadMessage, 'role' | 'content'>;
 
 export interface ToolUse {
   readonly role: 'tool_use';
@@ -8,9 +8,9 @@ export interface ToolUse {
   readonly toolInput: ToolInput;
 }
 
-/** The open chat as the screen shows it. It is loading from the user's message until the agent answers. */
+/** The open thread as the screen shows it. It is loading from the user's message until the agent answers. */
 export interface Conversation {
-  readonly chatId: string | null;
+  readonly threadId: string | null;
   /** Only ever added to or replaced whole, so an entry's index identifies it. */
   readonly messages: readonly (SpokenMessage | ToolUse)[];
   readonly isLoading: boolean;
@@ -18,13 +18,13 @@ export interface Conversation {
 }
 
 export type ConversationAction =
-  { readonly type: 'open'; readonly chatId: string | null } | { readonly type: 'receive'; readonly event: ServerEvent };
+  { readonly type: 'open'; readonly threadId: string | null } | { readonly type: 'receive'; readonly event: ServerEvent };
 
-export const noConversation: Conversation = { chatId: null, messages: [], isLoading: false, error: null };
+export const noConversation: Conversation = { threadId: null, messages: [], isLoading: false, error: null };
 
 function receive(state: Conversation, event: ServerEvent): Conversation {
-  // An event of the chat that was open a moment ago can still arrive; an error without a chat is about this one.
-  if (event.type === 'connected' || (event.chatId !== null && event.chatId !== state.chatId)) {
+  // An event of the thread that was open a moment ago can still arrive; an error without a thread is about this one.
+  if (event.type === 'connected' || (event.threadId !== null && event.threadId !== state.threadId)) {
     return state;
   }
   switch (event.type) {
@@ -49,7 +49,7 @@ function receive(state: Conversation, event: ServerEvent): Conversation {
 export function conversationReducer(state: Conversation, action: ConversationAction): Conversation {
   switch (action.type) {
     case 'open':
-      return { ...noConversation, chatId: action.chatId };
+      return { ...noConversation, threadId: action.threadId };
     case 'receive':
       return receive(state, action.event);
   }

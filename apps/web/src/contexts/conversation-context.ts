@@ -5,13 +5,13 @@ import type { Conversation } from '~/lib/conversation';
 export interface OpenConversation {
   readonly conversation: Conversation;
   readonly isConnected: boolean;
-  readonly open: (chatId: string | null) => void;
+  readonly open: (threadId: string | null) => void;
   readonly send: (content: string) => void;
 }
 
 export const ConversationContext = createContext<OpenConversation | null>(null);
 
-/** The open chat, from the nearest `ConversationProvider`. */
+/** The open thread, from the nearest `ConversationProvider`. */
 export function useConversation(): OpenConversation {
   const conversation = useContext(ConversationContext);
   if (!conversation) {

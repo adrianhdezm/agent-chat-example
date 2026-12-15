@@ -2,22 +2,22 @@ import type { ServerEvent } from '@agent-chat/shared';
 
 import { logger } from '../logger.ts';
 import type { Agent, AgentEvent, StartAgent } from '../models/agent.model.ts';
-import type { ChatStore } from './chat-store.ts';
+import type { ThreadStore } from './thread-store.ts';
 
-/** Receives every event of the chat it is subscribed to. */
+/** Receives every event of the thread it is subscribed to. */
 export type Subscriber = (event: ServerEvent) => void;
 
-/** One chat's conversation with its agent, which starts with the first message and then stays up between turns. */
-export class ChatSession {
-  readonly #chatId: string;
-  readonly #store: ChatStore;
+/** One thread's conversation with its agent, which starts with the first message and then stays up between turns. */
+export class ThreadSession {
+  readonly #threadId: string;
+  readonly #store: ThreadStore;
   readonly #startAgent: StartAgent;
   readonly #subscribers = new Set<Subscriber>();
   #agent: Agent | undefined;
   #isClosed = false;
 
-  constructor(chatId: string, store: ChatStore, startAgent: StartAgent) {
-    this.#chatId = chatId;
+  constructor(threadId: string, store: ThreadStore, startAgent: StartAgent) {
+    this.#threadId = threadId;
     this.#store = store;
     this.#startAgent = startAgent;
   }
@@ -25,7 +25,7 @@ export class ChatSession {
   /** Sends the conversation so far, then every new event. */
   subscribe(subscriber: Subscriber): void {
     this.#subscribers.add(subscriber);
-    subscriber({ type: 'history', chatId: this.#chatId, messages: [...this.#store.getMessages(this.#chatId)] });
+    subscriber({ type: 'history', threadId: this.#threadId, messages: [...this.#store.getMessages(this.#threadId)] });
   }
 
   unsubscribe(subscriber: Subscriber): void {
@@ -34,12 +34,12 @@ export class ChatSession {
 
   /** Passes a message to the agent, which takes it up after its current turn when it is still on one. */
   send(content: string): void {
-    this.#store.addMessage(this.#chatId, { role: 'user', content });
-    this.#broadcast({ type: 'user_message', chatId: this.#chatId, content });
+    this.#store.addMessage(this.#threadId, { role: 'user', content });
+    this.#broadcast({ type: 'user_message', threadId: this.#threadId, content });
     try {
       this.#ensureAgent().send(content);
     } catch (err) {
-      logger.error({ err, chatId: this.#chatId }, 'agent did not start');
+      logger.error({ err, threadId: this.#threadId }, 'agent did not start');
       this.#broadcastError('The agent could not be started');
     }
   }
@@ -62,7 +62,7 @@ export class ChatSession {
   async #follow(agent: Agent): Promise<void> {
     try {
       for await (const event of agent.events) {
-        // Its chat is gone from the store by now.
+        // Its thread is gone from the store by now.
         if (this.#isClosed) {
           return;
         }
@@ -70,7 +70,7 @@ export class ChatSession {
       }
     } catch (err) {
       if (!this.#isClosed) {
-        logger.error({ err, chatId: this.#chatId }, 'agent failed');
+        logger.error({ err, threadId: this.#threadId }, 'agent failed');
       }
     }
     if (!this.#isClosed) {
@@ -81,23 +81,23 @@ export class ChatSession {
   }
 
   #handle(event: AgentEvent): void {
-    const chatId = this.#chatId;
+    const threadId = this.#threadId;
     switch (event.type) {
       case 'text':
-        this.#store.addMessage(chatId, { role: 'assistant', content: event.text });
-        this.#broadcast({ type: 'assistant_message', chatId, content: event.text });
+        this.#store.addMessage(threadId, { role: 'assistant', content: event.text });
+        this.#broadcast({ type: 'assistant_message', threadId, content: event.text });
         break;
       case 'tool_use':
-        this.#broadcast({ type: 'tool_use', chatId, toolName: event.toolName, toolInput: event.toolInput });
+        this.#broadcast({ type: 'tool_use', threadId, toolName: event.toolName, toolInput: event.toolInput });
         break;
       case 'result':
-        this.#broadcast({ type: 'result', chatId, success: event.success });
+        this.#broadcast({ type: 'result', threadId, success: event.success });
         break;
     }
   }
 
   #broadcastError(error: string): void {
-    this.#broadcast({ type: 'error', chatId: this.#chatId, error });
+    this.#broadcast({ type: 'error', threadId: this.#threadId, error });
   }
 
   #broadcast(event: ServerEvent): void {

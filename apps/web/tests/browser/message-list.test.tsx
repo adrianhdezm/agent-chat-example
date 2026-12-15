@@ -8,7 +8,7 @@ import { type Conversation, noConversation } from '~/lib/conversation';
 import { StubContexts } from '../utils/stub-contexts';
 
 function conversationOf(...contents: string[]): Conversation {
-  return { ...noConversation, chatId: 'a', messages: contents.map((content) => ({ role: 'assistant', content })) };
+  return { ...noConversation, threadId: 'a', messages: contents.map((content) => ({ role: 'assistant', content })) };
 }
 
 function Screen({ conversation }: { readonly conversation: Conversation }) {

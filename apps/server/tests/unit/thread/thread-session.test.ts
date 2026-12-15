@@ -2,22 +2,22 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { ServerEvent } from '@agent-chat/shared';
 
-import { ChatSession } from '../../../src/chat/chat-session.ts';
-import { ChatStore } from '../../../src/chat/chat-store.ts';
 import type { StartAgent } from '../../../src/models/agent.model.ts';
+import { ThreadSession } from '../../../src/thread/thread-session.ts';
+import { ThreadStore } from '../../../src/thread/thread-store.ts';
 import { fakeStarter } from '../../utils/fake-agent.ts';
 
 function setUp(start?: StartAgent) {
-  const store = new ChatStore();
-  const chat = store.createChat();
+  const store = new ThreadStore();
+  const thread = store.createThread();
   const { agents, startAgent } = fakeStarter();
-  const session = new ChatSession(chat.id, store, start ?? startAgent);
+  const session = new ThreadSession(thread.id, store, start ?? startAgent);
   const events: ServerEvent[] = [];
   session.subscribe((event) => events.push(event));
-  return { agents, chatId: chat.id, events, session, store };
+  return { agents, threadId: thread.id, events, session, store };
 }
 
-describe('chat-session', () => {
+describe('thread-session', () => {
   it('starts no agent until the first message', () => {
     const { agents, session } = setUp();
     expect(agents).toHaveLength(0);
@@ -39,7 +39,7 @@ describe('chat-session', () => {
 
   it('sends what the agent does, and keeps only what was said', async () => {
     // Arrange
-    const { agents, chatId, events, session, store } = setUp();
+    const { agents, threadId, events, session, store } = setUp();
     session.send('list files');
 
     // Act
@@ -54,13 +54,13 @@ describe('chat-session', () => {
 
     // Assert
     expect(events).toEqual([
-      { type: 'history', chatId, messages: [] },
-      { type: 'user_message', chatId, content: 'list files' },
-      { type: 'tool_use', chatId, toolName: 'Bash', toolInput: { command: 'ls' } },
-      { type: 'assistant_message', chatId, content: 'None.' },
-      { type: 'result', chatId, success: true }
+      { type: 'history', threadId, messages: [] },
+      { type: 'user_message', threadId, content: 'list files' },
+      { type: 'tool_use', threadId, toolName: 'Bash', toolInput: { command: 'ls' } },
+      { type: 'assistant_message', threadId, content: 'None.' },
+      { type: 'result', threadId, success: true }
     ]);
-    expect(store.getMessages(chatId)).toMatchObject([
+    expect(store.getMessages(threadId)).toMatchObject([
       { role: 'user', content: 'list files' },
       { role: 'assistant', content: 'None.' }
     ]);
@@ -68,13 +68,13 @@ describe('chat-session', () => {
 
   it('says so when the agent dies, and starts another with the next message', async () => {
     // Arrange
-    const { agents, chatId, events, session } = setUp();
+    const { agents, threadId, events, session } = setUp();
     session.send('one');
 
     // Act
     agents[0]?.close();
     await vi.waitFor(() => {
-      expect(events.at(-1)).toMatchObject({ type: 'error', chatId });
+      expect(events.at(-1)).toMatchObject({ type: 'error', threadId });
     });
     session.send('two');
 
@@ -83,12 +83,12 @@ describe('chat-session', () => {
   });
 
   it('says so when the agent cannot start', () => {
-    const { chatId, events, session } = setUp(() => {
+    const { threadId, events, session } = setUp(() => {
       throw new Error('no binary');
     });
 
     session.send('hi');
 
-    expect(events.at(-1)).toEqual({ type: 'error', chatId, error: 'The agent could not be started' });
+    expect(events.at(-1)).toEqual({ type: 'error', threadId, error: 'The agent could not be started' });
   });
 });
