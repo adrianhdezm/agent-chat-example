@@ -23,11 +23,11 @@ function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
  * here, so that typing does not render the conversation again.
  */
 export function MessageComposer() {
-  const { conversation, isConnected, send } = useOpenThread();
+  const { isLoading, isConnected, send } = useOpenThread();
   const [draft, dispatch] = useReducer(draftReducer, '');
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const content = draft.trim();
-  const canSend = isConnected && !conversation.isLoading && content !== '';
+  const canSend = isConnected && !isLoading && content !== '';
 
   // Ready to type in once the thread is open. On a touch screen this would bring up the keyboard, over the conversation.
   useEffect(() => {

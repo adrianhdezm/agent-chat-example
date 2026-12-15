@@ -9,7 +9,7 @@ export interface ToolUse {
 }
 
 /** The open thread as the screen shows it. It is loading from the user's message until the agent's turn ends. */
-export interface Conversation {
+export interface OpenThreadState {
   readonly threadId: string | null;
   /** Only ever added to or replaced whole, so an entry's index identifies it. */
   readonly messages: readonly (SpokenMessage | ToolUse)[];
@@ -17,12 +17,12 @@ export interface Conversation {
   readonly error: string | null;
 }
 
-export type ConversationAction =
+export type OpenThreadAction =
   { readonly type: 'open'; readonly threadId: string | null } | { readonly type: 'receive'; readonly event: ServerEvent };
 
-export const noConversation: Conversation = { threadId: null, messages: [], isLoading: false, error: null };
+export const noOpenThread: OpenThreadState = { threadId: null, messages: [], isLoading: false, error: null };
 
-function receive(state: Conversation, event: ServerEvent): Conversation {
+function receive(state: OpenThreadState, event: ServerEvent): OpenThreadState {
   // An event of the thread that was open a moment ago can still arrive; an error without a thread is about this one.
   if (event.type === 'connected' || (event.threadId !== null && event.threadId !== state.threadId)) {
     return state;
@@ -47,10 +47,10 @@ function receive(state: Conversation, event: ServerEvent): Conversation {
   }
 }
 
-export function conversationReducer(state: Conversation, action: ConversationAction): Conversation {
+export function openThreadReducer(state: OpenThreadState, action: OpenThreadAction): OpenThreadState {
   switch (action.type) {
     case 'open':
-      return { ...noConversation, threadId: action.threadId };
+      return { ...noOpenThread, threadId: action.threadId };
     case 'receive':
       return receive(state, action.event);
   }
@@ -63,7 +63,7 @@ export interface ToolUseGroup {
 }
 
 /** The messages in order, with each run of tool calls as one group. A new message only adds to the end, so indexes stay put. */
-export function groupToolUses(messages: Conversation['messages']): (SpokenMessage | ToolUseGroup)[] {
+export function groupToolUses(messages: OpenThreadState['messages']): (SpokenMessage | ToolUseGroup)[] {
   return messages.reduce<(SpokenMessage | ToolUseGroup)[]>((blocks, message) => {
     const last = blocks.at(-1);
     if (message.role !== 'tool_use') {

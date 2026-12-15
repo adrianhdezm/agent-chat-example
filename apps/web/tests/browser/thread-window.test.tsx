@@ -4,13 +4,13 @@ import { page, userEvent } from 'vitest/browser';
 
 import { ThreadWindow } from '~/components/thread-window';
 import { SidebarProvider } from '~/components/ui/sidebar';
-import type { OpenThread } from '~/contexts/open-thread-context';
-import { type Conversation, noConversation } from '~/lib/conversation';
+import type { OpenThreadContextValue } from '~/contexts/open-thread-context';
+import { type OpenThreadState, noOpenThread } from '~/lib/open-thread';
 
 import { StubContexts } from '../utils/stub-contexts';
 
-const conversation: Conversation = {
-  ...noConversation,
+const thread: OpenThreadState = {
+  ...noOpenThread,
   threadId: 'a',
   messages: [
     { role: 'user', content: 'list files' },
@@ -18,9 +18,9 @@ const conversation: Conversation = {
   ]
 };
 
-function Screen(open: Partial<OpenThread>) {
+function Screen(open: Partial<OpenThreadContextValue>) {
   return (
-    <StubContexts open={{ conversation, ...open }}>
+    <StubContexts open={{ ...thread, ...open }}>
       <SidebarProvider>
         <ThreadWindow />
       </SidebarProvider>
@@ -70,7 +70,7 @@ describe('thread-window', () => {
   it('keeps the next message in the box while the agent is thinking', async () => {
     // Arrange
     const send = vi.fn();
-    await render(<Screen send={send} conversation={{ ...conversation, messages: conversation.messages.slice(0, 1), isLoading: true }} />);
+    await render(<Screen send={send} messages={thread.messages.slice(0, 1)} isLoading />);
     const input = page.getByRole('textbox', { name: 'Message' });
 
     // Act
@@ -103,7 +103,7 @@ describe('thread-window', () => {
   it('sums up tools used one after the other, and opens to each of them', async () => {
     // Arrange
     const read = { role: 'tool_use', toolName: 'Read', toolInput: { file_path: 'a.ts' } } as const;
-    await render(<Screen conversation={{ ...conversation, messages: [...conversation.messages, read, read] }} />);
+    await render(<Screen messages={[...thread.messages, read, read]} />);
 
     // Act
     await page.getByRole('button', { name: '3 tool calls Bash, Read ×2' }).click();
@@ -114,14 +114,14 @@ describe('thread-window', () => {
   });
 
   it('shows the tool the agent is on while it works', async () => {
-    await render(<Screen conversation={{ ...conversation, isLoading: true }} />);
+    await render(<Screen isLoading />);
 
     await expect.element(page.getByRole('button', { name: 'Bash ls' })).toBeVisible();
     expect(page.getByText('Thinking...').query()).toBeNull();
   });
 
   it('announces why the agent stopped', async () => {
-    await render(<Screen conversation={{ ...conversation, error: 'No agent' }} />);
+    await render(<Screen error="No agent" />);
 
     await expect.element(page.getByRole('alert')).toHaveTextContent('No agent');
   });

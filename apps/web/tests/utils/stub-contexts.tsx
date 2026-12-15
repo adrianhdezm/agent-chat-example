@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 
-import { type OpenThread, OpenThreadContext } from '~/contexts/open-thread-context';
+import { OpenThreadContext, type OpenThreadContextValue } from '~/contexts/open-thread-context';
 import { ThreadListContext, type ThreadListContextValue } from '~/contexts/thread-list-context';
-import { noConversation } from '~/lib/conversation';
+import { noOpenThread } from '~/lib/open-thread';
 import { emptyThreadList } from '~/lib/thread-list';
 
 const stubThreadList: ThreadListContextValue = {
@@ -12,8 +12,8 @@ const stubThreadList: ThreadListContextValue = {
   remove: () => Promise.resolve(false)
 };
 
-const stubOpenThread: OpenThread = {
-  conversation: noConversation,
+const stubOpenThread: OpenThreadContextValue = {
+  ...noOpenThread,
   isConnected: true,
   open: () => undefined,
   send: () => undefined
@@ -21,7 +21,7 @@ const stubOpenThread: OpenThread = {
 
 interface StubContextsProps {
   readonly threads?: Partial<ThreadListContextValue>;
-  readonly open?: Partial<OpenThread>;
+  readonly open?: Partial<OpenThreadContextValue>;
   readonly children: ReactNode;
 }
 

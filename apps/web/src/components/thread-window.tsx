@@ -25,8 +25,7 @@ function Welcome() {
 }
 
 export function ThreadWindow() {
-  const { conversation } = useOpenThread();
-  const { threadId, error } = conversation;
+  const { threadId, error } = useOpenThread();
 
   return (
     <SidebarInset className="min-w-0">

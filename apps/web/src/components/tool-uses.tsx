@@ -24,7 +24,7 @@ import {
   TraceTitle
 } from '~/components/ui/trace';
 import { useReveal } from '~/hooks/use-reveal';
-import type { ToolUse } from '~/lib/conversation';
+import type { ToolUse } from '~/lib/open-thread';
 import { toolCounts, toolInputText, toolSummary } from '~/lib/tool-summary';
 
 const TOOL_ICON: Partial<Record<string, LucideIcon>> = {

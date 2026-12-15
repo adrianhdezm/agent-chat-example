@@ -6,8 +6,7 @@ import { cn } from '~/lib/utils';
 /** The bar over the conversation: the sidebar's toggle and, with a thread open, its title and whether the server is reachable. */
 export function ThreadHeader() {
   const { threads } = useThreadList();
-  const { conversation, isConnected } = useOpenThread();
-  const { threadId } = conversation;
+  const { threadId, isConnected } = useOpenThread();
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">

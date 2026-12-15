@@ -3,18 +3,18 @@ import { render } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
 
 import { MessageList } from '~/components/message-list';
-import { type Conversation, type SpokenMessage, type ToolUse, noConversation } from '~/lib/conversation';
+import { type OpenThreadState, type SpokenMessage, type ToolUse, noOpenThread } from '~/lib/open-thread';
 
 import { StubContexts } from '../utils/stub-contexts';
 
-function conversationOf(...contents: string[]): Conversation {
-  return { ...noConversation, threadId: 'a', messages: contents.map((content) => ({ role: 'assistant', content })) };
+function threadOf(...contents: string[]): OpenThreadState {
+  return { ...noOpenThread, threadId: 'a', messages: contents.map((content) => ({ role: 'assistant', content })) };
 }
 
-function Screen({ conversation }: { readonly conversation: Conversation }) {
+function Screen({ thread }: { readonly thread: OpenThreadState }) {
   return (
     <div className="flex h-100 flex-col">
-      <StubContexts open={{ conversation }}>
+      <StubContexts open={thread}>
         <MessageList />
       </StubContexts>
     </div>
@@ -25,10 +25,10 @@ describe('message-list', () => {
   it('scrolls to a new message', async () => {
     // Arrange
     const replies = Array.from({ length: 10 }, (_, index) => `Reply ${String(index)}\n${'Some text. '.repeat(40)}`);
-    const screen = await render(<Screen conversation={conversationOf(...replies)} />);
+    const screen = await render(<Screen thread={threadOf(...replies)} />);
 
     // Act
-    await screen.rerender(<Screen conversation={conversationOf(...replies, 'The last one')} />);
+    await screen.rerender(<Screen thread={threadOf(...replies, 'The last one')} />);
 
     // Assert
     await expect.element(page.getByText('The last one', { exact: false })).toBeInViewport();
@@ -41,8 +41,8 @@ describe('message-list', () => {
       content: Array.from({ length: lines }, (_, index) => `Line ${String(index)}`).join('\n\n')
     });
     const history = [question('First question'), answer(20), question('Second question'), answer(20)];
-    const show = (messages: Conversation['messages'], isLoading = false) => (
-      <Screen conversation={{ ...noConversation, threadId: 'a', messages, isLoading }} />
+    const show = (messages: OpenThreadState['messages'], isLoading = false) => (
+      <Screen thread={{ ...noOpenThread, threadId: 'a', messages, isLoading }} />
     );
     const viewport = () => page.getByRole('region', { name: 'Conversation' }).element();
     const topOf = (text: string) =>
@@ -133,21 +133,21 @@ describe('message-list', () => {
   });
 
   it('shows HTML the agent wrote as text', async () => {
-    const { container } = await render(<Screen conversation={conversationOf('<b id="raw">bold</b>')} />);
+    const { container } = await render(<Screen thread={threadOf('<b id="raw">bold</b>')} />);
 
     await expect.element(page.getByText('<b id="raw">bold</b>', { exact: false })).toBeVisible();
     expect(container.querySelector('#raw')).toBeNull();
   });
 
   it('shows what the agent wrote as markdown', async () => {
-    await render(<Screen conversation={conversationOf('## Plan\n\n```ts\nconst a = 1;\n```')} />);
+    await render(<Screen thread={threadOf('## Plan\n\n```ts\nconst a = 1;\n```')} />);
 
     await expect.element(page.getByRole('heading', { name: 'Plan' })).toBeVisible();
     await expect.element(page.getByText('const a = 1;')).toBeVisible();
   });
 
   it('links to an image the agent wrote instead of loading it', async () => {
-    const { container } = await render(<Screen conversation={conversationOf('![a chart](https://example.com/chart.png)')} />);
+    const { container } = await render(<Screen thread={threadOf('![a chart](https://example.com/chart.png)')} />);
 
     await expect.element(page.getByRole('link', { name: 'a chart' })).toHaveAttribute('href', 'https://example.com/chart.png');
     expect(container.querySelector('img')).toBeNull();

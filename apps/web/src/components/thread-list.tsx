@@ -21,9 +21,9 @@ import { useThreadList } from '~/contexts/thread-list-context';
 
 function ThreadListItem({ thread }: { readonly thread: Thread }) {
   const { remove } = useThreadList();
-  const { conversation, open } = useOpenThread();
+  const { threadId, open } = useOpenThread();
   const { setOpenMobile } = useSidebar();
-  const isOpen = thread.id === conversation.threadId;
+  const isOpen = thread.id === threadId;
 
   const handleDelete = async (): Promise<void> => {
     const isDeleted = await remove(thread.id);

@@ -16,7 +16,7 @@ import {
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '~/components/ui/trace';
 import { useOpenThread } from '~/contexts/open-thread-context';
 import { useReveal } from '~/hooks/use-reveal';
-import { groupToolUses } from '~/lib/conversation';
+import { groupToolUses } from '~/lib/open-thread';
 
 function Thinking() {
   return (
@@ -36,8 +36,7 @@ function Thinking() {
  * while the reader is at the end, and a reply taller than the screen is shown from its start: replies arrive whole.
  */
 function Messages() {
-  const { conversation } = useOpenThread();
-  const { messages, isLoading } = conversation;
+  const { messages, isLoading } = useOpenThread();
   const reveal = useReveal();
   // As of this render, so before the rows it adds: whether something was already out of sight below.
   const { end: isAwayFromEnd } = useMessageScrollerScrollable();
@@ -94,9 +93,9 @@ function Messages() {
 
 /** The conversation, and what the agent is doing. It opens on the last turn. */
 export function MessageList() {
-  const { conversation } = useOpenThread();
+  const { messages } = useOpenThread();
 
-  if (conversation.messages.length === 0) {
+  if (messages.length === 0) {
     return (
       <Empty>
         <EmptyHeader>
