@@ -1,6 +1,6 @@
 # Coding Conventions
 
-How this project is built and how to change it: a conversational agent app (React, Express, WebSocket, Claude Agent SDK) monorepo project, following the
+How this project is built and how to change it: an agent chat app (React, Express, WebSocket, Claude Agent SDK) monorepo project, following the
 `consult-stack-knowledge` docs it was built from. It is the working guide for everyone who changes the code, people and agents
 alike. The code follows every rule here; a change that breaks one changes this file in the same commit.
 
@@ -292,8 +292,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `<name>-provider.tsx` the reducer, the effects and the requests. The reducer itself is in `lib/`. Components read what they
   need through the hook instead of having it passed down.
 - **State one component uses stays in it**, in a `useReducer` of its own. The message draft does: in a context, each
-  keystroke would render the conversation again.
-- **The conversation only scrolls through its `MessageScroller`**, or it puts the last question back at the top: use
+  keystroke would render the messages again.
+- **The messages only scroll through their `MessageScroller`**, or it puts the last question back at the top: use
   `hooks/use-reveal.ts`, not `scrollIntoView`. Its rows are only ever added to the end, so a passing state such as
   "Thinking..." goes inside the last row; a row that is replaced sends the reader to an older question.
 - **Component tests stub the contexts** with `tests/utils/stub-contexts.tsx`, so they need no server.
@@ -301,7 +301,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `hooks/use-mobile.ts`, `hooks/use-highlighted-code.ts` and `lib/highlighter.tsx`; `eslint.config.js` names them, and another
   one is added there.
 - **`src/typeset.css` is [shadcn/typeset](https://ui.shadcn.com/docs/typeset)**, the styles for rendered markdown, imported by
-  `app.css`. It is kept as published: `.typeset-chat` in `app.css` is what fits it to the conversation.
+  `app.css`. It is kept as published: `.typeset-chat` in `app.css` is what fits it to a thread.
 - **Icons come from `lucide-react`**; one that stands alone in a control needs an accessible name on that control.
 - **Colours are the tokens in `src/app.css`**, and dark mode follows the system, with no theme class or provider.
 - **Imports use `~/`**, without extensions. The root `tsconfig.json` repeats `paths` for the shadcn CLI.

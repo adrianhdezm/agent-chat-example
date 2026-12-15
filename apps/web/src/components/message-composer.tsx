@@ -20,7 +20,7 @@ function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
 
 /**
  * The message box. The next message can be written while the agent works, and sent once it is done. The draft stays in
- * here, so that typing does not render the conversation again.
+ * here, so that typing does not render the messages again.
  */
 export function MessageComposer() {
   const { isLoading, isConnected, send } = useOpenThread();
@@ -29,7 +29,7 @@ export function MessageComposer() {
   const content = draft.trim();
   const canSend = isConnected && !isLoading && content !== '';
 
-  // Ready to type in once the thread is open. On a touch screen this would bring up the keyboard, over the conversation.
+  // Ready to type in once the thread is open. On a touch screen this would bring up the keyboard, over the messages.
   useEffect(() => {
     if (window.matchMedia('(pointer: fine)').matches) {
       inputRef.current?.focus();

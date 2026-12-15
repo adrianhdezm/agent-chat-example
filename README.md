@@ -1,6 +1,6 @@
 # agent-chat-example
 
-A conversational agent app over the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview): a React client, and an Express and WebSocket server that runs one agent per thread. It does what Anthropic's [simple-chatapp](https://github.com/anthropics/claude-agent-sdk-demos/tree/main/simple-chatapp) demo does, rebuilt as a pnpm monorepo.
+An agent chat app over the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview): a React client, and an Express and WebSocket server that runs one agent per thread. It does what Anthropic's [simple-chatapp](https://github.com/anthropics/claude-agent-sdk-demos/tree/main/simple-chatapp) demo does, rebuilt as a pnpm monorepo.
 
 > **The agent can run commands on your machine.** It has Bash and file tools that run without asking. It starts in `workspace/`, but that folder is not a sandbox. The server only listens on localhost and refuses requests from other websites. Do not expose it to a network.
 

@@ -3,7 +3,7 @@ import { useOpenThread } from '~/contexts/open-thread-context';
 import { useThreadList } from '~/contexts/thread-list-context';
 import { cn } from '~/lib/utils';
 
-/** The bar over the conversation: the sidebar's toggle and, with a thread open, its title and whether the server is reachable. */
+/** The bar over the messages: the sidebar's toggle and, with a thread open, its title and whether the server is reachable. */
 export function ThreadHeader() {
   const { threads } = useThreadList();
   const { threadId, isConnected } = useOpenThread();

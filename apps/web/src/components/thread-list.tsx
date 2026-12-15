@@ -52,7 +52,7 @@ function ThreadListItem({ thread }: { readonly thread: Thread }) {
   );
 }
 
-/** The sidebar: every thread, and the button that starts one. On a phone it lies over the conversation until one is opened. */
+/** The sidebar: every thread, and the button that starts one. On a phone it lies over the open thread until one is opened. */
 export function ThreadList() {
   const { threads, error, create } = useThreadList();
   const { open } = useOpenThread();

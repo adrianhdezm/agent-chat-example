@@ -44,7 +44,7 @@ describe('message-list', () => {
     const show = (messages: OpenThreadState['messages'], isLoading = false) => (
       <Screen thread={{ ...noOpenThread, threadId: 'a', messages, isLoading }} />
     );
-    const viewport = () => page.getByRole('region', { name: 'Conversation' }).element();
+    const viewport = () => page.getByRole('region', { name: 'Messages' }).element();
     const topOf = (text: string) =>
       Math.round(page.getByText(text, { exact: false }).element().getBoundingClientRect().top - viewport().getBoundingClientRect().top);
     /** Lets the scroller, its observers and a smooth scroll come to rest. */
