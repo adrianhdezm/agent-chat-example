@@ -24,18 +24,25 @@ export default defineConfig([
   },
   {
     // Written by the shadcn CLI in its own style; rewriting it would turn every registry update into a conflict.
-    files: ['src/components/ui/**'],
+    files: ['src/components/ui/**', 'src/hooks/use-highlighted-code.ts', 'src/hooks/use-mobile.ts', 'src/lib/highlighter.tsx'],
     rules: {
+      'max-lines': 'off',
+      'max-lines-per-function': 'off',
       'no-restricted-imports': 'off',
       'no-restricted-properties': 'off',
       '@typescript-eslint/consistent-type-assertions': 'off',
+      '@typescript-eslint/consistent-type-definitions': 'off',
       '@typescript-eslint/consistent-type-imports': 'off',
       '@typescript-eslint/no-confusing-void-expression': 'off',
       '@typescript-eslint/no-empty-function': 'off',
       '@typescript-eslint/restrict-template-expressions': 'off',
+      // `useIsMobile` reads the width once it is mounted.
+      'react-hooks/set-state-in-effect': 'off',
       // A primitive forwards its semantics: the component that uses it supplies the control and its label.
       'jsx-a11y/click-events-have-key-events': 'off',
-      'jsx-a11y/no-noninteractive-element-interactions': 'off'
+      'jsx-a11y/no-noninteractive-element-interactions': 'off',
+      // A code block takes the focus so that the keyboard can scroll it.
+      'jsx-a11y/no-noninteractive-tabindex': 'off'
     }
   }
 ]);

@@ -1,34 +1,53 @@
+import { CircleAlertIcon, MessagesSquareIcon } from 'lucide-react';
+
 import { MessageComposer } from '~/components/message-composer';
 import { MessageList } from '~/components/message-list';
+import { ThreadHeader } from '~/components/thread-header';
+import { Alert, AlertDescription } from '~/components/ui/alert';
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '~/components/ui/empty';
+import { SidebarInset } from '~/components/ui/sidebar';
 import { useConversation } from '~/contexts/conversation-context';
-import { cn } from '~/lib/utils';
+
+function Welcome() {
+  return (
+    <Empty>
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <MessagesSquareIcon />
+        </EmptyMedia>
+        <EmptyTitle>
+          <h1>Welcome to Simple Threads</h1>
+        </EmptyTitle>
+        <EmptyDescription>Select a thread or create a new one to get started</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
+  );
+}
 
 export function ThreadWindow() {
-  const { conversation, isConnected } = useConversation();
-  const { threadId } = conversation;
-
-  if (threadId === null) {
-    return (
-      <main className="flex flex-1 items-center justify-center p-4 text-center text-muted-foreground">
-        <div>
-          <h1 className="text-lg">Welcome to Simple Threads</h1>
-          <p className="mt-2 text-sm">Select a thread or create a new one to get started</p>
-        </div>
-      </main>
-    );
-  }
+  const { conversation } = useConversation();
+  const { threadId, error } = conversation;
 
   return (
-    <main className="flex min-w-0 flex-1 flex-col">
-      <header className="flex items-center justify-between gap-4 border-b px-4 py-3">
-        <h1 className="font-semibold">Thread</h1>
-        <p role="status" className={cn('shrink-0 text-xs', isConnected ? 'text-success' : 'text-destructive')}>
-          {isConnected ? '● Connected' : '○ Disconnected'}
-        </p>
-      </header>
-      <MessageList />
-      {/* Keyed, so a draft does not follow the reader into another thread. */}
-      <MessageComposer key={threadId} />
-    </main>
+    <SidebarInset className="min-w-0">
+      <ThreadHeader />
+      {threadId === null ? (
+        <Welcome />
+      ) : (
+        <>
+          <MessageList />
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pb-4">
+            {error !== null && (
+              <Alert variant="destructive">
+                <CircleAlertIcon />
+                <AlertDescription className="wrap-anywhere">{error}</AlertDescription>
+              </Alert>
+            )}
+            {/* Keyed, so a draft does not follow the reader into another thread. */}
+            <MessageComposer key={threadId} />
+          </div>
+        </>
+      )}
+    </SidebarInset>
   );
 }

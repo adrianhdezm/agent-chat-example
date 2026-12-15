@@ -1,10 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
 
 import type { Thread } from '@agent-chat/shared';
 
 import { ThreadList } from '~/components/thread-list';
+import { SidebarProvider, SidebarTrigger } from '~/components/ui/sidebar';
 import { noConversation } from '~/lib/conversation';
 
 import { StubContexts } from '../utils/stub-contexts';
@@ -17,7 +18,9 @@ describe('thread-list', () => {
     const open = vi.fn();
     await render(
       <StubContexts threads={{ create: () => Promise.resolve(thread('c', 'New Thread')) }} open={{ open }}>
-        <ThreadList />
+        <SidebarProvider>
+          <ThreadList />
+        </SidebarProvider>
       </StubContexts>
     );
 
@@ -36,7 +39,9 @@ describe('thread-list', () => {
     const remove = vi.fn(() => Promise.resolve(isDeleted));
     await render(
       <StubContexts threads={{ threads, remove }} open={{ open, conversation: { ...noConversation, threadId: 'a' } }}>
-        <ThreadList />
+        <SidebarProvider>
+          <ThreadList />
+        </SidebarProvider>
       </StubContexts>
     );
 
@@ -47,5 +52,31 @@ describe('thread-list', () => {
     await expect.poll(() => remove.mock.calls.length).toBe(1);
     await Promise.resolve();
     expect(open.mock.calls).toEqual(opened);
+  });
+
+  describe('on a phone', () => {
+    beforeEach(() => page.viewport(390, 800));
+    afterEach(() => page.viewport(1280, 720));
+
+    it('gets out of the way once a thread is opened', async () => {
+      // Arrange
+      const open = vi.fn();
+      await render(
+        <StubContexts threads={{ threads }} open={{ open }}>
+          <SidebarProvider>
+            <ThreadList />
+            <SidebarTrigger />
+          </SidebarProvider>
+        </StubContexts>
+      );
+      await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+
+      // Act
+      await page.getByRole('button', { name: 'Notes', exact: true }).click();
+
+      // Assert
+      expect(open).toHaveBeenCalledExactlyOnceWith('b');
+      await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+    });
   });
 });

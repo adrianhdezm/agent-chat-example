@@ -280,8 +280,9 @@ Rules beyond the house ones, for every package:
 Boundaries, enforced in the package's `eslint.config.js`:
 
 - **In `apps/server`, only `agent/claude-agent.ts` and `agent/agent-event-reader.ts` import the Agent SDK.**
-- **In `apps/web`, nothing uses `dangerouslySetInnerHTML`** (`react/no-danger`): the agent's text is untrusted, and React shows it
-  as text.
+- **In `apps/web`, nothing uses `dangerouslySetInnerHTML`** (`react/no-danger`): the agent's text is untrusted. It is shown only
+  through `components/markdown.tsx`, which builds React elements: HTML in it stays text, so never add `rehype-raw`, and an image
+  becomes a link, so that no address the agent wrote is fetched unasked.
 
 ### The web client
 
@@ -292,8 +293,16 @@ Boundaries, enforced in the package's `eslint.config.js`:
   need through the hook instead of having it passed down.
 - **State one component uses stays in it**, in a `useReducer` of its own. The message draft does: in a context, each
   keystroke would render the conversation again.
+- **The conversation only scrolls through its `MessageScroller`**, or it puts the last question back at the top: use
+  `hooks/use-reveal.ts`, not `scrollIntoView`. Its rows are only ever added to the end, so a passing state such as
+  "Thinking..." goes inside the last row; a row that is replaced sends the reader to an older question.
 - **Component tests stub the contexts** with `tests/utils/stub-contexts.tsx`, so they need no server.
-- **`components/ui/` comes from the shadcn CLI**, in the `base-nova` style, and is the project's code once added.
+- **`components/ui/` comes from the shadcn CLI**, in the `base-nova` style, and is the project's code once added. So do
+  `hooks/use-mobile.ts`, `hooks/use-highlighted-code.ts` and `lib/highlighter.tsx`; `eslint.config.js` names them, and another
+  one is added there.
+- **`src/typeset.css` is [shadcn/typeset](https://ui.shadcn.com/docs/typeset)**, the styles for rendered markdown, imported by
+  `app.css`. It is kept as published: `.typeset-chat` in `app.css` is what fits it to the conversation.
+- **Icons come from `lucide-react`**; one that stands alone in a control needs an accessible name on that control.
 - **Colours are the tokens in `src/app.css`**, and dark mode follows the system, with no theme class or provider.
 - **Imports use `~/`**, without extensions. The root `tsconfig.json` repeats `paths` for the shadcn CLI.
 
@@ -304,7 +313,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **The store keeps only what was said.** Tool calls go out live, as `tool_use` events, and are gone when the thread is opened
   again.
 - **A message sent while the agent works waits in its queue**; nothing refuses it.
-- **A new tool goes in `TOOLS`**, with the input that sums it up in the client's `lib/tool-summary.ts`. `TOOLS` is both what the agent has and what runs without asking. Nobody can answer a
+- **A new tool goes in `TOOLS`**, with the input that sums it up in the client's `lib/tool-summary.ts` and its icon in
+  `components/tool-uses.tsx`. `TOOLS` is both what the agent has and what runs without asking. Nobody can answer a
   permission prompt, so anything else is refused (`dontAsk`).
 - **Requests are checked with `isLocalRequest`**, HTTP and WebSocket alike. The agent has Bash, so a website that could
   open the socket could run commands. Never add `cors()` or listen on another address without adding authentication.

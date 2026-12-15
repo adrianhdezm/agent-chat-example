@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import type { ServerEvent } from '@agent-chat/shared';
 
-import { type Conversation, type SpokenMessage, conversationReducer, noConversation } from '~/lib/conversation';
+import {
+  type Conversation,
+  type SpokenMessage,
+  type ToolUse,
+  conversationReducer,
+  groupToolUses,
+  noConversation
+} from '~/lib/conversation';
 
 const message: SpokenMessage = { role: 'assistant', content: 'hi' };
 const open: Conversation = { ...noConversation, threadId: 'a' };
@@ -30,14 +37,14 @@ describe('conversation', () => {
     expect(state).toEqual({ ...open, messages: [stored] });
   });
 
-  it('adds what happens in order, loading until the agent answers', () => {
+  it('adds what happens in order, loading until the turn ends', () => {
     // Act
     const asked = receive(open, { type: 'user_message', threadId: 'a', content: 'list files' });
     const working = receive(asked, { type: 'tool_use', threadId: 'a', toolName: 'Bash', toolInput: { command: 'ls' } });
     const answered = receive(working, { type: 'assistant_message', threadId: 'a', content: 'None.' });
 
     // Assert
-    expect([asked.isLoading, working.isLoading, answered.isLoading]).toEqual([true, true, false]);
+    expect([asked.isLoading, working.isLoading, answered.isLoading]).toEqual([true, true, true]);
     expect(answered.messages).toEqual([
       { role: 'user', content: 'list files' },
       { role: 'tool_use', toolName: 'Bash', toolInput: { command: 'ls' } },
@@ -52,5 +59,17 @@ describe('conversation', () => {
     ['an error about no thread in particular', { type: 'error', threadId: null, error: 'Invalid message' }, 'Invalid message']
   ])('stops loading after %s, with the reason if there is one', (_case, event, error) => {
     expect(receive({ ...open, isLoading: true }, event)).toEqual({ ...open, error });
+  });
+
+  it('groups the tool calls between two messages, in order', () => {
+    const toolUse = (toolName: string): ToolUse => ({ role: 'tool_use', toolName, toolInput: {} });
+
+    const blocks = groupToolUses([toolUse('Glob'), toolUse('Read'), message, toolUse('Edit')]);
+
+    expect(blocks).toEqual([
+      { role: 'tool_uses', toolUses: [toolUse('Glob'), toolUse('Read')] },
+      message,
+      { role: 'tool_uses', toolUses: [toolUse('Edit')] }
+    ]);
   });
 });
