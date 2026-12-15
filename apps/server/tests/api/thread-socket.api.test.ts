@@ -29,13 +29,13 @@ describe('thread socket', () => {
     server.agents[0]?.emit(
       { type: 'tool_use', toolName: 'Bash', toolInput: { command: 'ls' } },
       { type: 'text', text: 'None.' },
-      { type: 'result', success: true }
+      { type: 'result', outcome: 'completed' }
     );
 
     // Assert
     for (const client of [sender, watcher]) {
       await vi.waitFor(() => {
-        expect(client.ofType('result')).toEqual([{ type: 'result', threadId, success: true }]);
+        expect(client.ofType('result')).toEqual([{ type: 'result', threadId, outcome: 'completed' }]);
       });
       expect(client.events.slice(-4).map(({ type }) => type)).toEqual(['user_message', 'tool_use', 'assistant_message', 'result']);
     }
@@ -69,6 +69,18 @@ describe('thread socket', () => {
 
     // Assert
     expect(client.ofType('assistant_message')).toEqual([]);
+  });
+
+  it('interrupts the agent when a client asks to stop', async () => {
+    const { id: threadId } = server.store.createThread();
+    const client = await TestClient.connect(server.wsUrl);
+
+    client.send({ type: 'send', threadId, content: 'hi' });
+    client.send({ type: 'stop', threadId });
+
+    await vi.waitFor(() => {
+      expect(server.agents[0]?.interrupts).toBe(1);
+    });
   });
 
   it('stops the agent when its thread is deleted mid-turn', async () => {

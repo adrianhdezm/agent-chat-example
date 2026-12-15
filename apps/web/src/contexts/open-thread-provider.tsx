@@ -81,7 +81,17 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
     [threadId, isConnected, sendEvent]
   );
 
-  const value = useMemo(() => ({ ...state, isConnected, open, closeDeleted, send }), [state, isConnected, open, closeDeleted, send]);
+  const stop = useCallback(() => {
+    if (threadId !== null && isConnected) {
+      sendEvent({ type: 'stop', threadId });
+      dispatch({ type: 'stopRequested' });
+    }
+  }, [threadId, isConnected, sendEvent]);
+
+  const value = useMemo(
+    () => ({ ...state, isConnected, open, closeDeleted, send, stop }),
+    [state, isConnected, open, closeDeleted, send, stop]
+  );
 
   return <OpenThreadContext value={value}>{children}</OpenThreadContext>;
 }

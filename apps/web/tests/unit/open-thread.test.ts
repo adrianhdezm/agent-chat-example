@@ -37,6 +37,24 @@ describe('open-thread', () => {
     expect(receive(opening, { type: 'history', threadId: 'a', messages: [], isWorking: true }).status).toBe('working');
   });
 
+  it('is stopping until the turn ends, and keeps what still comes in', () => {
+    // Arrange
+    const stopping = openThreadReducer({ ...open, messages: [message], status: 'working' }, { type: 'stopRequested' });
+
+    // Act
+    const late = receive(stopping, { type: 'assistant_message', threadId: 'a', content: 'As far as I' });
+    const stopped = receive(late, { type: 'result', threadId: 'a', outcome: 'stopped' });
+
+    // Assert
+    expect([stopping.status, late.status]).toEqual(['stopping', 'stopping']);
+    expect(stopped).toEqual({
+      ...open,
+      messages: [message, { role: 'assistant', content: 'As far as I' }, { role: 'stopped' }],
+      status: 'idle',
+      error: null
+    });
+  });
+
   it('is sending until the server has the message', () => {
     const sending = openThreadReducer(open, { type: 'sent' });
 
@@ -75,8 +93,8 @@ describe('open-thread', () => {
   });
 
   it.each<[string, ServerEvent, string | null]>([
-    ['a finished turn', { type: 'result', threadId: 'a', success: true }, null],
-    ['a failed turn', { type: 'result', threadId: 'a', success: false }, 'The agent stopped before it was done'],
+    ['a finished turn', { type: 'result', threadId: 'a', outcome: 'completed' }, null],
+    ['a failed turn', { type: 'result', threadId: 'a', outcome: 'failed' }, 'The agent stopped before it was done'],
     ['an error', { type: 'error', threadId: 'a', error: 'No agent' }, 'No agent'],
     ['an error about no thread in particular', { type: 'error', threadId: null, error: 'Invalid message' }, 'Invalid message']
   ])('stops working after %s, with the reason if there is one', (_case, event, error) => {

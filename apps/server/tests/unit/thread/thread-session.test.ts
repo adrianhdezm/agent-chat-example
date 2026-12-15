@@ -46,7 +46,7 @@ describe('thread-session', () => {
     agents[0]?.emit(
       { type: 'tool_use', toolName: 'Bash', toolInput: { command: 'ls' } },
       { type: 'text', text: 'None.' },
-      { type: 'result', success: true }
+      { type: 'result', outcome: 'completed' }
     );
     await vi.waitFor(() => {
       expect(events.at(-1)?.type).toBe('result');
@@ -58,7 +58,7 @@ describe('thread-session', () => {
       { type: 'user_message', threadId, content: 'list files' },
       { type: 'tool_use', threadId, toolName: 'Bash', toolInput: { command: 'ls' } },
       { type: 'assistant_message', threadId, content: 'None.' },
-      { type: 'result', threadId, success: true }
+      { type: 'result', threadId, outcome: 'completed' }
     ]);
     expect(store.getMessages(threadId)).toMatchObject([
       { role: 'user', content: 'list files' },
@@ -87,7 +87,7 @@ describe('thread-session', () => {
     const before = isWorking();
     session.send('one');
     const asked = isWorking();
-    agents[0]?.emit({ type: 'result', success: true });
+    agents[0]?.emit({ type: 'result', outcome: 'completed' });
     await lastEventIs('result');
     const answered = isWorking();
     session.send('two');
@@ -97,6 +97,41 @@ describe('thread-session', () => {
 
     // Assert
     expect({ before, asked, answered, dead }).toEqual({ before: false, asked: true, answered: false, dead: false });
+  });
+
+  it('stops the agent only while it is working', async () => {
+    // Arrange
+    const { agents, threadId, events, session } = setUp();
+    await session.stop();
+    session.send('one');
+
+    // Act
+    await session.stop();
+    agents[0]?.emit({ type: 'text', text: 'As far as I' }, { type: 'result', outcome: 'stopped' });
+    await vi.waitFor(() => {
+      expect(events.at(-1)).toEqual({ type: 'result', threadId, outcome: 'stopped' });
+    });
+    await session.stop();
+
+    // Assert
+    expect(agents[0]?.interrupts).toBe(1);
+    expect(agents[0]?.isClosed).toBe(false);
+  });
+
+  it('says so when the agent cannot be stopped', async () => {
+    // Arrange
+    const { agents, threadId, events, session } = setUp();
+    session.send('one');
+    const agent = agents[0];
+    if (agent) {
+      agent.interrupt = () => Promise.reject(new Error('no answer'));
+    }
+
+    // Act
+    await session.stop();
+
+    // Assert
+    expect(events.at(-1)).toEqual({ type: 'error', threadId, error: 'The agent could not be stopped' });
   });
 
   it('says so when the agent dies, and starts another with the next message', async () => {

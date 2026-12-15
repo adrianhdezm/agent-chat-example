@@ -1,4 +1,4 @@
-import { LoaderCircleIcon } from 'lucide-react';
+import { CircleStopIcon, LoaderCircleIcon } from 'lucide-react';
 import { useEffectEvent, useLayoutEffect, useRef } from 'react';
 
 import { ThreadMessage } from '~/components/thread-message';
@@ -31,13 +31,26 @@ function Thinking() {
   );
 }
 
+function Stopped() {
+  return (
+    <Trace>
+      <TraceLine>
+        <TraceIcon>
+          <CircleStopIcon />
+        </TraceIcon>
+        <TraceTitle>Stopped</TraceTitle>
+      </TraceLine>
+    </Trace>
+  );
+}
+
 /**
  * The rows of the open thread. The scroller brings a new question to the top. What the agent adds after it is followed here, only
  * while the reader is at the end, and a reply taller than the screen is shown from its start: replies arrive whole.
  */
 function Messages() {
   const { messages, status } = useOpenThread();
-  const isWorking = status === 'working';
+  const isWorking = status === 'working' || status === 'stopping';
   const reveal = useReveal();
   // As of this render, so before the rows it adds: whether something was already out of sight below.
   const { end: isAwayFromEnd } = useMessageScrollerScrollable();
@@ -70,7 +83,8 @@ function Messages() {
 
   return blocks.map((block, index) => {
     const isLastWorking = isWorking && index === last;
-    const isTurnOver = index === last ? !isWorking : blocks[index + 1]?.role === 'user';
+    const next = blocks[index + 1]?.role;
+    const isTurnOver = index === last ? !isWorking : next === 'user' || next === 'stopped';
     return (
       // Measured as it is: the guessed height of a row out of sight makes the scroller overshoot, then jump back.
       <MessageScrollerItem
@@ -80,11 +94,9 @@ function Messages() {
         scrollAnchor={block.role === 'user'}
         className="[content-visibility:visible]"
       >
-        {block.role === 'tool_uses' ? (
-          <ToolUses toolUses={block.toolUses} isRunning={isLastWorking} />
-        ) : (
-          <ThreadMessage message={block} isTurnOver={isTurnOver} />
-        )}
+        {block.role === 'tool_uses' && <ToolUses toolUses={block.toolUses} isRunning={isLastWorking} />}
+        {block.role === 'stopped' && <Stopped />}
+        {(block.role === 'user' || block.role === 'assistant') && <ThreadMessage message={block} isTurnOver={isTurnOver} />}
         {/* Not a row of its own: when a reply takes the place of a row, the scroller goes to an older question. */}
         {isLastWorking && block.role !== 'tool_uses' && <Thinking />}
       </MessageScrollerItem>

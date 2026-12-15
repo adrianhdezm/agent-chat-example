@@ -56,12 +56,13 @@ The model, tools and system prompt are in [apps/server/src/agent/claude-agent.ts
 | --------------------------- | -------------------------------------------------------------------- |
 | client: `subscribe`         | follow a thread, leaving the one before; answered with `history`     |
 | client: `send`              | send a message to a thread's agent                                   |
+| client: `stop`              | end the turn the agent is on                                         |
 | server: `connected`         | the connection is ready                                              |
 | server: `history`           | what was said in the thread so far, and whether the agent is working |
 | server: `user_message`      | a message someone sent                                               |
 | server: `assistant_message` | a message from the agent                                             |
 | server: `tool_use`          | a tool the agent is using, with its input                            |
-| server: `result`            | the agent finished its turn, and whether it succeeded                |
+| server: `result`            | the agent's turn ended: completed, stopped or failed                 |
 | server: `error`             | a request was refused, or the agent failed                           |
 
 The schemas are in [packages/shared/src](packages/shared/src).
