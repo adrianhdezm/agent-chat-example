@@ -1,11 +1,9 @@
 import { MessageComposer } from '~/components/message-composer';
 import { MessageList } from '~/components/message-list';
-import { useChats } from '~/contexts/chats-context';
 import { useConversation } from '~/contexts/conversation-context';
 import { cn } from '~/lib/utils';
 
 export function ChatWindow() {
-  const { chats } = useChats();
   const { conversation, isConnected } = useConversation();
   const { chatId } = conversation;
 
@@ -23,7 +21,7 @@ export function ChatWindow() {
   return (
     <main className="flex min-w-0 flex-1 flex-col">
       <header className="flex items-center justify-between gap-4 border-b px-4 py-3">
-        <h1 className="truncate font-semibold">{chats.find(({ id }) => id === chatId)?.title ?? 'Chat'}</h1>
+        <h1 className="font-semibold">Chat</h1>
         <p role="status" className={cn('shrink-0 text-xs', isConnected ? 'text-success' : 'text-destructive')}>
           {isConnected ? '● Connected' : '○ Disconnected'}
         </p>

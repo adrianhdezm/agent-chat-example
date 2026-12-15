@@ -16,8 +16,7 @@ const stubConversation: OpenConversation = {
   conversation: noConversation,
   isConnected: true,
   open: () => undefined,
-  send: () => undefined,
-  stop: () => undefined
+  send: () => undefined
 };
 
 interface StubContextsProps {

@@ -8,13 +8,12 @@ import { type Conversation, noConversation } from '~/lib/conversation';
 
 import { StubContexts } from '../utils/stub-contexts';
 
-const base = { chatId: 'a', timestamp: '2026-01-01T00:00:00Z' };
 const conversation: Conversation = {
   ...noConversation,
   chatId: 'a',
   messages: [
-    { ...base, id: '1', role: 'user', content: 'list files' },
-    { ...base, id: '2', role: 'tool_use', toolName: 'Bash', toolInput: { command: 'ls' }, status: 'done', output: 'a.txt' }
+    { role: 'user', content: 'list files' },
+    { role: 'tool_use', toolName: 'Bash', toolInput: { command: 'ls', description: 'List the files' } }
   ]
 };
 
@@ -42,94 +41,40 @@ describe('chat-window', () => {
     await expect.element(input).toHaveValue('');
   });
 
-  it('starts a new line with Shift+Enter', async () => {
-    // Arrange
-    const send = vi.fn();
-    await render(<Screen send={send} />);
-    const input = page.getByRole('textbox', { name: 'Message' });
-
-    // Act
-    await input.fill('one');
-    await userEvent.keyboard('{Shift>}{Enter}{/Shift}two');
-
-    // Assert
-    expect(send).not.toHaveBeenCalled();
-    await userEvent.keyboard('{Enter}');
-    expect(send).toHaveBeenCalledExactlyOnceWith('one\ntwo');
-  });
-
-  it('keeps the draft while the agent is working', async () => {
-    // Arrange
-    const send = vi.fn();
-    await render(<Screen conversation={{ ...conversation, isRunning: true }} send={send} />);
-    const input = page.getByRole('textbox', { name: 'Message' });
-
-    // Act
-    await input.fill('next');
-    await userEvent.keyboard('{Enter}');
-
-    // Assert
-    await expect.element(page.getByText('Thinking...', { exact: false })).toBeVisible();
-    await expect.element(input).toHaveValue('next');
-    expect(send).not.toHaveBeenCalled();
-  });
-
-  it('opens a tool call to its output', async () => {
+  it('does not offer to send a blank draft', async () => {
     await render(<Screen />);
-    expect(page.getByText('a.txt').query()).toBeNull();
 
-    await page.getByRole('button', { name: 'Ran ls' }).click();
+    await page.getByRole('textbox', { name: 'Message' }).fill('   ');
 
-    await expect.element(page.getByText('a.txt')).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Send' })).toBeDisabled();
   });
 
-  it('says the agent is thinking only while it is not writing', async () => {
-    // Arrange
-    const writing: Conversation = {
-      ...conversation,
-      messages: [...conversation.messages, { ...base, id: '3', role: 'assistant', content: 'There is' }],
-      isRunning: true,
-      writingId: '3'
-    };
+  it('takes no message while the agent is thinking', async () => {
+    await render(<Screen conversation={{ ...conversation, isLoading: true }} />);
 
-    // Act
-    const screen = await render(<Screen conversation={writing} />);
-
-    // Assert
-    await expect.element(page.getByText('There is')).toBeVisible();
-    expect(page.getByText('Thinking...').query()).toBeNull();
-    await screen.rerender(<Screen conversation={{ ...writing, writingId: null }} />);
-    await expect.element(page.getByText('Thinking...')).toBeVisible();
+    await expect.element(page.getByText('Thinking...', { exact: false })).toBeVisible();
+    await expect.element(page.getByRole('textbox', { name: 'Message' })).toBeDisabled();
   });
 
-  it('offers Stop in place of Send while the agent replies', async () => {
-    // Arrange
-    const stop = vi.fn();
-    await render(<Screen conversation={{ ...conversation, isRunning: true }} stop={stop} />);
-    expect(page.getByRole('button', { name: 'Send' }).query()).toBeNull();
+  it('takes no message while disconnected', async () => {
+    await render(<Screen isConnected={false} />);
 
-    // Act
-    await page.getByRole('button', { name: 'Stop' }).click();
-
-    // Assert
-    expect(stop).toHaveBeenCalledOnce();
+    await expect.element(page.getByRole('status')).toHaveTextContent('○ Disconnected');
+    await expect.element(page.getByRole('textbox', { name: 'Message' })).toBeDisabled();
   });
 
-  it('offers Stop beside Send while only a background command runs', async () => {
-    const messages = conversation.messages.map((message) =>
-      message.role === 'tool_use' ? { ...message, status: 'running' as const, output: null } : message
-    );
+  it('opens a tool call to its whole input', async () => {
+    await render(<Screen />);
+    expect(page.getByText('List the files', { exact: false }).query()).toBeNull();
 
-    await render(<Screen conversation={{ ...conversation, messages }} />);
+    await page.getByRole('button', { name: 'Bash ls' }).click();
 
-    await expect.element(page.getByRole('button', { name: 'Running ls' })).toBeVisible();
-    await expect.element(page.getByRole('button', { name: 'Stop' })).toBeEnabled();
-    await expect.element(page.getByRole('button', { name: 'Send' })).toBeVisible();
+    await expect.element(page.getByText('List the files', { exact: false })).toBeVisible();
   });
 
   it('announces why the agent stopped', async () => {
-    await render(<Screen conversation={{ ...conversation, error: 'No credit' }} />);
+    await render(<Screen conversation={{ ...conversation, error: 'No agent' }} />);
 
-    await expect.element(page.getByRole('alert')).toHaveTextContent('No credit');
+    await expect.element(page.getByRole('alert')).toHaveTextContent('No agent');
   });
 });

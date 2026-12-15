@@ -1,66 +1,39 @@
+import { useEffect, useRef } from 'react';
+
 import { ChatMessage } from '~/components/chat-message';
-import { ToolUseTrace } from '~/components/tool-use-trace';
-import {
-  MessageScroller,
-  MessageScrollerButton,
-  MessageScrollerContent,
-  MessageScrollerItem,
-  MessageScrollerProvider,
-  MessageScrollerViewport
-} from '~/components/ui/message-scroller';
+import { ToolUseBlock } from '~/components/tool-use-block';
 import { useConversation } from '~/contexts/conversation-context';
-import { hasRunningTool } from '~/lib/conversation';
-import { type MessageGroup, groupMessages } from '~/lib/message-groups';
 
-function ConversationItem({ group }: { readonly group: MessageGroup }) {
-  const first = 'role' in group ? group : group[0];
-  return (
-    <MessageScrollerItem messageId={first?.id} scrollAnchor={first?.role === 'user'}>
-      {'role' in group ? <ChatMessage message={group} /> : <ToolUseTrace messages={group} />}
-    </MessageScrollerItem>
-  );
-}
-
-/**
- * The conversation, with what the agent is doing now or why it stopped. It follows new messages while the end is in view,
- * and stays put once the reader scrolls up.
- */
+/** The conversation, with whether the agent is thinking or why it stopped. It scrolls to the end with every new entry. */
 export function MessageList() {
   const { conversation } = useConversation();
-  const { messages, isLoading, isRunning, writingId, error } = conversation;
+  const { messages, isLoading, error } = conversation;
+  const endRef = useRef<HTMLDivElement>(null);
 
-  if (isLoading) {
-    return <p className="flex-1 p-8 text-center text-muted-foreground">Loading...</p>;
-  }
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, error]);
 
   return (
-    <MessageScrollerProvider autoScroll defaultScrollPosition="end">
-      <MessageScroller className="flex-1">
-        <MessageScrollerViewport aria-label="Conversation">
-          <MessageScrollerContent className="mx-auto w-full max-w-3xl gap-4 px-4 py-6">
-            {messages.length === 0 && error === null && <p className="mt-8 text-center text-muted-foreground">Start a conversation</p>}
-            {groupMessages(messages).map((group) => (
-              <ConversationItem key={'role' in group ? group.id : group[0]?.id} group={group} />
-            ))}
-            {isRunning && writingId === null && !hasRunningTool(conversation) && (
-              <MessageScrollerItem messageId="running">
-                <p className="w-fit shimmer text-sm text-muted-foreground motion-reduce:shimmer-none">Thinking...</p>
-              </MessageScrollerItem>
-            )}
-            {error !== null && (
-              <MessageScrollerItem messageId="error">
-                <p
-                  role="alert"
-                  className="rounded-lg border border-destructive px-4 py-2 text-sm wrap-anywhere whitespace-pre-wrap text-destructive"
-                >
-                  {error}
-                </p>
-              </MessageScrollerItem>
-            )}
-          </MessageScrollerContent>
-        </MessageScrollerViewport>
-        <MessageScrollerButton />
-      </MessageScroller>
-    </MessageScrollerProvider>
+    <section aria-label="Conversation" className="flex-1 space-y-4 overflow-y-auto p-4">
+      {messages.length === 0 && error === null && <p className="mt-8 text-center text-muted-foreground">Start a conversation</p>}
+      {messages.map((message, index) =>
+        message.role === 'tool_use' ? <ToolUseBlock key={index} toolUse={message} /> : <ChatMessage key={index} message={message} />
+      )}
+      {isLoading && (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <span aria-hidden="true" className="animate-pulse">
+            ●
+          </span>
+          Thinking...
+        </p>
+      )}
+      {error !== null && (
+        <p role="alert" className="text-sm wrap-anywhere text-destructive">
+          {error}
+        </p>
+      )}
+      <div ref={endRef} />
+    </section>
   );
 }

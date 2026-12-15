@@ -1,13 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
-import type { Chat, ChatMessage, ToolUseMessage } from '@agent-chat/shared';
+import type { Chat, ChatMessage } from '@agent-chat/shared';
 
 const DEFAULT_TITLE = 'New Chat';
 const TITLE_LENGTH = 50;
 
-type WithoutIdentity<T> = T extends unknown ? Omit<T, 'id' | 'chatId' | 'timestamp'> : never;
 /** A message before the store gives it an id, its chat and a time. */
-export type NewChatMessage = WithoutIdentity<ChatMessage>;
+export type NewChatMessage = Pick<ChatMessage, 'role' | 'content'>;
 
 interface Entry {
   chat: Chat;
@@ -58,27 +57,5 @@ export class ChatStore {
     const title = added.role === 'user' && entry.chat.title === DEFAULT_TITLE ? titleFrom(added.content) : entry.chat.title;
     entry.chat = { ...entry.chat, title, updatedAt: added.timestamp };
     return added;
-  }
-
-  /** Replaces what the agent said, as it goes on writing; undefined when the chat has no such message. */
-  setText(chatId: string, messageId: string, content: string): ChatMessage | undefined {
-    return this.#replace(chatId, messageId, (message) => (message.role === 'assistant' ? { ...message, content } : undefined));
-  }
-
-  /** Records how a tool call ended; undefined when the chat has no such call. */
-  endToolUse(chatId: string, messageId: string, end: Pick<ToolUseMessage, 'status' | 'output'>): ChatMessage | undefined {
-    return this.#replace(chatId, messageId, (message) => (message.role === 'tool_use' ? { ...message, ...end } : undefined));
-  }
-
-  #replace(chatId: string, messageId: string, change: (message: ChatMessage) => ChatMessage | undefined): ChatMessage | undefined {
-    const messages = this.#entries.get(chatId)?.messages ?? [];
-    // From the end, where the message being written is.
-    const index = messages.findLastIndex(({ id }) => id === messageId);
-    const message = messages[index];
-    const changed = message && change(message);
-    if (changed) {
-      messages[index] = changed;
-    }
-    return changed;
   }
 }

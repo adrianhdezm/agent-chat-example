@@ -12,7 +12,7 @@ describe('chat socket', () => {
   });
   afterEach(() => server.close());
 
-  it('streams a turn to every client on the chat, and replays it, tool calls included', async () => {
+  it('sends a turn to every client on the chat, and what was said to one that joins later', async () => {
     // Arrange
     const { id: chatId } = server.store.createChat();
     const [sender, watcher] = await Promise.all([TestClient.connect(server.wsUrl), TestClient.connect(server.wsUrl)]);
@@ -27,26 +27,22 @@ describe('chat socket', () => {
       expect(server.agents).toHaveLength(1);
     });
     server.agents[0]?.emit(
-      { type: 'tool_start', toolUseId: 't1', toolName: 'Bash', toolInput: { command: 'ls' } },
-      { type: 'tool_end', toolUseId: 't1', status: 'done', output: 'a.txt' },
+      { type: 'tool_use', toolName: 'Bash', toolInput: { command: 'ls' } },
       { type: 'text', text: 'None.' },
-      { type: 'turn_end', sessionId: 'sdk-1', error: null }
+      { type: 'result', success: true }
     );
 
     // Assert
     for (const client of [sender, watcher]) {
       await vi.waitFor(() => {
-        expect(client.ofType('result')).toEqual([{ type: 'result', chatId, error: null }]);
+        expect(client.ofType('result')).toEqual([{ type: 'result', chatId, success: true }]);
       });
-      expect(client.ofType('message').map(({ message }) => message.role)).toEqual(['user', 'tool_use', 'assistant']);
+      expect(client.events.slice(-4).map(({ type }) => type)).toEqual(['user_message', 'tool_use', 'assistant_message', 'result']);
     }
     const late = await TestClient.connect(server.wsUrl);
     late.send({ type: 'subscribe', chatId });
     await vi.waitFor(() => {
-      expect(late.ofType('history')[0]).toMatchObject({
-        isRunning: false,
-        messages: [{ role: 'user' }, { role: 'tool_use', status: 'done', output: 'a.txt' }, { role: 'assistant' }]
-      });
+      expect(late.ofType('history')[0]).toMatchObject({ messages: [{ role: 'user' }, { role: 'assistant' }] });
     });
   });
 
@@ -72,22 +68,7 @@ describe('chat socket', () => {
     });
 
     // Assert
-    expect(client.ofType('message').map(({ message }) => message.role)).toEqual(['user']);
-  });
-
-  it('passes a stop on to the agent', async () => {
-    // Arrange
-    const { id: chatId } = server.store.createChat();
-    const client = await TestClient.connect(server.wsUrl);
-    client.send({ type: 'chat', chatId, content: 'hi' });
-
-    // Act
-    client.send({ type: 'stop', chatId });
-
-    // Assert
-    await vi.waitFor(() => {
-      expect(server.agents[0]?.stopCount).toBe(1);
-    });
+    expect(client.ofType('assistant_message')).toEqual([]);
   });
 
   it('stops the agent when its chat is deleted mid-turn', async () => {
@@ -104,9 +85,6 @@ describe('chat socket', () => {
 
     // Assert
     expect(server.agents[0]?.isClosed).toBe(true);
-    await vi.waitFor(() => {
-      expect(client.ofType('error')).toEqual([{ type: 'error', chatId, message: 'This chat was closed' }]);
-    });
   });
 
   it('answers what it cannot read or find with an error, and stays connected', async () => {
@@ -121,8 +99,8 @@ describe('chat socket', () => {
     // Assert
     await vi.waitFor(() => {
       expect(client.ofType('error')).toEqual([
-        { type: 'error', chatId: null, message: 'Invalid message' },
-        { type: 'error', chatId, message: 'Chat not found' }
+        { type: 'error', chatId: null, error: 'Invalid message' },
+        { type: 'error', chatId, error: 'Chat not found' }
       ]);
     });
   });

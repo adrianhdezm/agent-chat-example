@@ -1,40 +1,26 @@
-import type { ChatMessage, ServerEvent } from '@agent-chat/shared';
+import type { ChatMessage, ServerEvent, ToolInput } from '@agent-chat/shared';
 
-/** The open chat as the screen shows it. It is loading until the server sends its history. */
+export type SpokenMessage = Pick<ChatMessage, 'role' | 'content'>;
+
+export interface ToolUse {
+  readonly role: 'tool_use';
+  readonly toolName: string;
+  readonly toolInput: ToolInput;
+}
+
+/** The open chat as the screen shows it. It is loading from the user's message until the agent answers. */
 export interface Conversation {
   readonly chatId: string | null;
-  readonly messages: readonly ChatMessage[];
+  /** Only ever added to or replaced whole, so an entry's index identifies it. */
+  readonly messages: readonly (SpokenMessage | ToolUse)[];
   readonly isLoading: boolean;
-  readonly isRunning: boolean;
-  /** The message the agent is writing right now; null while it thinks or works. */
-  readonly writingId: string | null;
   readonly error: string | null;
 }
 
 export type ConversationAction =
-  | { readonly type: 'open'; readonly chatId: string | null }
-  | { readonly type: 'send' }
-  | { readonly type: 'receive'; readonly event: ServerEvent };
+  { readonly type: 'open'; readonly chatId: string | null } | { readonly type: 'receive'; readonly event: ServerEvent };
 
-/** Whether a tool call is under way; a background command can be, after the agent's turn has ended. */
-export function hasRunningTool({ messages }: Pick<Conversation, 'messages'>): boolean {
-  return messages.some((message) => message.role === 'tool_use' && message.status === 'running');
-}
-
-export const noConversation: Conversation = {
-  chatId: null,
-  messages: [],
-  isLoading: false,
-  isRunning: false,
-  writingId: null,
-  error: null
-};
-
-function appendText(messages: readonly ChatMessage[], messageId: string, delta: string): readonly ChatMessage[] {
-  return messages.map((message) =>
-    message.id === messageId && message.role === 'assistant' ? { ...message, content: message.content + delta } : message
-  );
-}
+export const noConversation: Conversation = { chatId: null, messages: [], isLoading: false, error: null };
 
 function receive(state: Conversation, event: ServerEvent): Conversation {
   // An event of the chat that was open a moment ago can still arrive; an error without a chat is about this one.
@@ -43,36 +29,27 @@ function receive(state: Conversation, event: ServerEvent): Conversation {
   }
   switch (event.type) {
     case 'history':
-      return { ...state, messages: event.messages, isLoading: false, isRunning: event.isRunning, writingId: null, error: null };
-    case 'message':
-      return {
-        ...state,
-        messages: [...state.messages, event.message],
-        isRunning: true,
-        writingId: event.message.role === 'assistant' ? event.message.id : null,
-        error: null
-      };
-    case 'text_delta':
-      return { ...state, messages: appendText(state.messages, event.messageId, event.delta), writingId: event.messageId };
-    case 'message_updated':
-      return {
-        ...state,
-        messages: state.messages.map((message) => (message.id === event.message.id ? event.message : message)),
-        writingId: event.message.id === state.writingId ? null : state.writingId
-      };
+      // Also follows a reconnect, which may have missed the end of the turn.
+      return { ...state, messages: event.messages, isLoading: false, error: null };
+    case 'user_message':
+      return { ...state, messages: [...state.messages, { role: 'user', content: event.content }], isLoading: true, error: null };
+    case 'assistant_message':
+      return { ...state, messages: [...state.messages, { role: 'assistant', content: event.content }], isLoading: false };
+    case 'tool_use': {
+      const { toolName, toolInput } = event;
+      return { ...state, messages: [...state.messages, { role: 'tool_use', toolName, toolInput }] };
+    }
     case 'result':
-      return { ...state, isRunning: false, writingId: null, error: event.error };
+      return { ...state, isLoading: false, error: event.success ? null : 'The agent stopped before it was done' };
     case 'error':
-      return { ...state, isLoading: false, isRunning: false, writingId: null, error: event.message };
+      return { ...state, isLoading: false, error: event.error };
   }
 }
 
 export function conversationReducer(state: Conversation, action: ConversationAction): Conversation {
   switch (action.type) {
     case 'open':
-      return { ...noConversation, chatId: action.chatId, isLoading: action.chatId !== null };
-    case 'send':
-      return { ...state, isRunning: true, error: null };
+      return { ...noConversation, chatId: action.chatId };
     case 'receive':
       return receive(state, action.event);
   }

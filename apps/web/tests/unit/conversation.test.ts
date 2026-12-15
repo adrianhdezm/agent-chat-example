@@ -1,75 +1,56 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ChatMessage, ServerEvent } from '@agent-chat/shared';
+import type { ServerEvent } from '@agent-chat/shared';
 
-import { type Conversation, conversationReducer, noConversation } from '~/lib/conversation';
+import { type Conversation, type SpokenMessage, conversationReducer, noConversation } from '~/lib/conversation';
 
-const message: ChatMessage = { id: 'm1', chatId: 'a', role: 'assistant', content: 'hi', timestamp: '2026-01-01T00:00:00Z' };
+const message: SpokenMessage = { role: 'assistant', content: 'hi' };
 const open: Conversation = { ...noConversation, chatId: 'a' };
 
-function receive(state: Conversation, event: ServerEvent): Conversation {
-  return conversationReducer(state, { type: 'receive', event });
+function receive(state: Conversation, ...events: ServerEvent[]): Conversation {
+  return events.reduce((current, event) => conversationReducer(current, { type: 'receive', event }), state);
 }
 
 describe('conversation', () => {
-  it('shows nothing of the previous chat while the next one loads', () => {
-    const state = conversationReducer({ ...open, messages: [message], isRunning: true, error: 'x' }, { type: 'open', chatId: 'b' });
+  it('shows nothing of the previous chat once another is opened', () => {
+    const state = conversationReducer({ ...open, messages: [message], isLoading: true, error: 'x' }, { type: 'open', chatId: 'b' });
 
-    expect(state).toEqual({ chatId: 'b', messages: [], isLoading: true, isRunning: false, writingId: null, error: null });
+    expect(state).toEqual({ chatId: 'b', messages: [], isLoading: false, error: null });
   });
 
-  it('ignores a message of another chat', () => {
-    expect(receive({ ...open, chatId: 'b' }, { type: 'message', chatId: 'a', message })).toEqual({ ...open, chatId: 'b' });
+  it('ignores an event of another chat', () => {
+    expect(receive(open, { type: 'assistant_message', chatId: 'b', content: 'hi' })).toEqual(open);
   });
 
   it('replaces its messages with the history, so a reconnect repeats nothing', () => {
-    const state = receive({ ...open, messages: [message] }, { type: 'history', chatId: 'a', messages: [message], isRunning: true });
+    const stored = { ...message, id: 'm1', chatId: 'a', timestamp: '2026-01-01T00:00:00Z' };
 
-    expect(state).toMatchObject({ messages: [message], isLoading: false, isRunning: true });
+    const state = receive({ ...open, messages: [message], isLoading: true }, { type: 'history', chatId: 'a', messages: [stored] });
+
+    expect(state).toEqual({ ...open, messages: [stored] });
   });
 
-  it('keeps running between messages until the result', () => {
-    const during = receive({ ...open, isRunning: true }, { type: 'message', chatId: 'a', message });
-    const after = receive(during, { type: 'result', chatId: 'a', error: null });
+  it('adds what happens in order, loading until the agent answers', () => {
+    // Act
+    const asked = receive(open, { type: 'user_message', chatId: 'a', content: 'list files' });
+    const working = receive(asked, { type: 'tool_use', chatId: 'a', toolName: 'Bash', toolInput: { command: 'ls' } });
+    const answered = receive(working, { type: 'assistant_message', chatId: 'a', content: 'None.' });
 
-    expect([during.isRunning, after.isRunning]).toEqual([true, false]);
+    // Assert
+    expect([asked.isLoading, working.isLoading, answered.isLoading]).toEqual([true, true, false]);
+    expect(answered.messages).toEqual([
+      { role: 'user', content: 'list files' },
+      { role: 'tool_use', toolName: 'Bash', toolInput: { command: 'ls' } },
+      { role: 'assistant', content: 'None.' }
+    ]);
   });
 
-  it('grows a message while the agent writes it, and takes the whole text at the end', () => {
-    const started = receive({ ...open, isRunning: true }, { type: 'message', chatId: 'a', message });
-    const growing = receive(started, { type: 'text_delta', chatId: 'a', messageId: 'm1', delta: ' there' });
-    const whole = receive(growing, { type: 'message_updated', chatId: 'a', message: { ...message, content: 'hi there!' } });
-
-    expect(started.writingId).toBe('m1');
-    expect(growing).toMatchObject({ messages: [{ content: 'hi there' }], writingId: 'm1' });
-    expect(whole).toMatchObject({ messages: [{ content: 'hi there!' }], writingId: null, isRunning: true });
-  });
-
-  it('goes on writing when a background command ends meanwhile', () => {
-    const tool: ChatMessage = { ...message, id: 't1', role: 'tool_use', toolName: 'Bash', toolInput: {}, status: 'done', output: null };
-
-    const state = receive({ ...open, messages: [tool, message], writingId: 'm1' }, { type: 'message_updated', chatId: 'a', message: tool });
-
-    expect(state.writingId).toBe('m1');
-  });
-
-  it('updates a tool call in place without taking the agent for busy', () => {
-    const running: ChatMessage = {
-      ...{ id: 't1', chatId: 'a', timestamp: '2026-01-01T00:00:00Z' },
-      ...{ role: 'tool_use', toolName: 'Bash', toolInput: {}, status: 'running', output: null }
-    };
-    const ended: ChatMessage = { ...running, status: 'done', output: 'ok' };
-
-    const state = receive({ ...open, messages: [running, message] }, { type: 'message_updated', chatId: 'a', message: ended });
-
-    expect(state).toEqual({ ...open, messages: [ended, message] });
-  });
-
-  it.each<[string, ServerEvent]>([
-    ['a failed turn', { type: 'result', chatId: 'a', error: 'No credit' }],
-    ['a refused request', { type: 'error', chatId: 'a', message: 'No credit' }],
-    ['an error about no chat in particular', { type: 'error', chatId: null, message: 'No credit' }]
-  ])('stops and shows the reason after %s', (_case, event) => {
-    expect(receive({ ...open, isRunning: true }, event)).toMatchObject({ isRunning: false, error: 'No credit' });
+  it.each<[string, ServerEvent, string | null]>([
+    ['a finished turn', { type: 'result', chatId: 'a', success: true }, null],
+    ['a failed turn', { type: 'result', chatId: 'a', success: false }, 'The agent stopped before it was done'],
+    ['an error', { type: 'error', chatId: 'a', error: 'No agent' }, 'No agent'],
+    ['an error about no chat in particular', { type: 'error', chatId: null, error: 'Invalid message' }, 'Invalid message']
+  ])('stops loading after %s, with the reason if there is one', (_case, event, error) => {
+    expect(receive({ ...open, isLoading: true }, event)).toEqual({ ...open, error });
   });
 });
