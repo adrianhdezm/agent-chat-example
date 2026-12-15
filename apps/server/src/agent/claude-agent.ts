@@ -49,6 +49,9 @@ export function createClaudeAgentStarter(cwd: string): StartAgent {
       send(content) {
         input.push({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null });
       },
+      async interrupt() {
+        await messages.interrupt();
+      },
       close() {
         input.close();
         messages.close();

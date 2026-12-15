@@ -51,6 +51,23 @@ export class ThreadSession {
     }
   }
 
+  /** Stops the turn the agent is on, if it still is; its `result` says so to everyone. */
+  async stop(): Promise<void> {
+    const agent = this.#agent;
+    if (!agent || !this.#isWorking) {
+      return;
+    }
+    try {
+      await agent.interrupt();
+    } catch (err) {
+      // When the agent has gone, whoever follows its events says so.
+      if (this.#agent === agent && !this.#isClosed) {
+        logger.error({ err, threadId: this.#threadId }, 'agent did not stop');
+        this.#broadcastError('The agent could not be stopped');
+      }
+    }
+  }
+
   /** Ends the agent, mid-turn if need be. */
   close(): void {
     this.#isClosed = true;
@@ -100,7 +117,7 @@ export class ThreadSession {
         this.#broadcast({ type: 'tool_use', threadId, toolName: event.toolName, toolInput: event.toolInput });
         break;
       case 'result':
-        this.#broadcast({ type: 'result', threadId, success: event.success });
+        this.#broadcast({ type: 'result', threadId, outcome: event.outcome });
         break;
     }
   }

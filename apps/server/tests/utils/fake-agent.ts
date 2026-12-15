@@ -5,6 +5,7 @@ import type { Agent, AgentEvent, StartAgent } from '../../src/models/agent.model
 export class FakeAgent implements Agent {
   readonly sent: string[] = [];
   readonly #events = new MessageQueue<AgentEvent>();
+  interrupts = 0;
   isClosed = false;
 
   get events(): AsyncIterable<AgentEvent> {
@@ -13,6 +14,12 @@ export class FakeAgent implements Agent {
 
   send(content: string): void {
     this.sent.push(content);
+  }
+
+  /** Only counted: the test emits the `stopped` result that follows. */
+  interrupt(): Promise<void> {
+    this.interrupts += 1;
+    return Promise.resolve();
   }
 
   emit(...events: AgentEvent[]): void {

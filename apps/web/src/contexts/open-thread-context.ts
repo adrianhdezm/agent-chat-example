@@ -8,6 +8,8 @@ export interface OpenThreadContextValue extends OpenThreadState {
   /** Closes the thread if it is the one that is open by now, as it has been deleted. */
   readonly closeDeleted: (threadId: string) => void;
   readonly send: (content: string) => void;
+  /** Asks the agent to end its turn where it is. */
+  readonly stop: () => void;
 }
 
 export const OpenThreadContext = createContext<OpenThreadContextValue | null>(null);

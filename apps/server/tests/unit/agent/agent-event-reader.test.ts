@@ -30,11 +30,13 @@ describe('agent-event-reader', () => {
   });
 
   it.each([
-    ['success', true],
-    ['error_max_turns', false],
-    ['error_during_execution', false]
-  ])('ends the turn after %s with success %s', (subtype, success) => {
-    expect(read({ type: 'result', subtype })).toEqual([{ type: 'result', success }]);
+    ['success', 'completed', 'completed'],
+    ['error_max_turns', 'max_turns', 'failed'],
+    ['error_during_execution', undefined, 'failed'],
+    ['error_during_execution', 'aborted_streaming', 'stopped'],
+    ['error_during_execution', 'aborted_tools', 'stopped']
+  ])('reads a turn that ended with %s, because of %s, as %s', (subtype, reason, outcome) => {
+    expect(read({ type: 'result', subtype, terminal_reason: reason })).toEqual([{ type: 'result', outcome }]);
   });
 
   it.each(['user', 'system'])('shows nothing of a %s message', (type) => {

@@ -53,6 +53,8 @@ function handleConnection(socket: WebSocket, sessions: ThreadSessions): void {
     }
     if (event.type === 'send') {
       session.send(event.content);
+    } else if (event.type === 'stop') {
+      void session.stop();
     }
   });
   socket.on('close', () => current?.unsubscribe(send));
