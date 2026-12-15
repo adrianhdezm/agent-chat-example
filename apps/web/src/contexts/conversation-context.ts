@@ -7,8 +7,6 @@ export interface OpenConversation {
   readonly isConnected: boolean;
   readonly open: (threadId: string | null) => void;
   readonly send: (content: string) => void;
-  /** Stops the agent's turn and its background commands. */
-  readonly stop: () => void;
 }
 
 export const ConversationContext = createContext<OpenConversation | null>(null);

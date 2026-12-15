@@ -277,10 +277,11 @@ Rules beyond the house ones, for every package:
 - **Await into a named const, then pass the const**, and name what a `for … of` iterates when a call with arguments builds
   it, so each step can be seen and debugged. Tests are exempt.
 
-Boundaries, enforced by `no-restricted-imports` in the package's `eslint.config.js`:
+Boundaries, enforced in the package's `eslint.config.js`:
 
 - **In `apps/server`, only `agent/claude-agent.ts` and `agent/agent-event-reader.ts` import the Agent SDK.**
-- **In `apps/web`, only `components/markdown.tsx` imports `react-markdown`**, and nothing uses `dangerouslySetInnerHTML`.
+- **In `apps/web`, nothing uses `dangerouslySetInnerHTML`** (`react/no-danger`): the agent's text is untrusted, and React shows it
+  as text.
 
 ### The web client
 
@@ -292,13 +293,7 @@ Boundaries, enforced by `no-restricted-imports` in the package's `eslint.config.
 - **State one component uses stays in it**, in a `useReducer` of its own. The message draft does: in a context, each
   keystroke would render the conversation again.
 - **Component tests stub the contexts** with `tests/utils/stub-contexts.tsx`, so they need no server.
-- **The agent's text is shown through `components/markdown.tsx` only.** It treats that text as untrusted: HTML stays text,
-  links open in a new tab, and an image becomes a link, because loading it could carry data away. Keep it so.
-- **`components/ui/`, `hooks/use-highlighted-code.ts` and `lib/highlighter.tsx` come from the shadcn CLI**, in the
-  `base-nova` style, and are the project's code once added. `ui/input-group.tsx` is edited (what dims it, and what a click
-  beside the text focuses): do not add it again over the edits.
-- **A reply renders the list again with every piece of text**, so what shows a finished message is memoised and the reducer
-  keeps the objects of the messages it does not change.
+- **`components/ui/` comes from the shadcn CLI**, in the `base-nova` style, and is the project's code once added.
 - **Colours are the tokens in `src/app.css`**, and dark mode follows the system, with no theme class or provider.
 - **Imports use `~/`**, without extensions. The root `tsconfig.json` repeats `paths` for the shadcn CLI.
 
@@ -306,13 +301,10 @@ Boundaries, enforced by `no-restricted-imports` in the package's `eslint.config.
 
 - **Only `agent/claude-agent.ts` and `agent/agent-event-reader.ts` import the Agent SDK.** Everything else sees the
   `Agent` interface, so tests drive a `FakeAgent` and need no API key.
-- **Stop means stopped**: it interrupts the turn, which ends a foreground command, and stops each background command, which
-  an interrupt leaves running. If the agent does not settle in time its process is ended. Keep all three.
-- **The store holds a reply as it grows**, so a client that joins or reconnects midway gets the text so far in `history`. The
-  pieces only save sending it whole each time: the finished text always follows and has the last word.
-- **A tool call is `running` until its work ends**, not until the SDK answers the call: a background command answers at
-  once, and its end comes as a task notification, possibly after the turn.
-- **A new tool goes in `TOOLS`**, with its wording in the client's `lib/tool-title.ts`. `TOOLS` is both what the agent has and what runs without asking. Nobody can answer a
+- **The store keeps only what was said.** Tool calls go out live, as `tool_use` events, and are gone when the thread is opened
+  again.
+- **A message sent while the agent works waits in its queue**; nothing refuses it.
+- **A new tool goes in `TOOLS`**, with the input that sums it up in the client's `lib/tool-summary.ts`. `TOOLS` is both what the agent has and what runs without asking. Nobody can answer a
   permission prompt, so anything else is refused (`dontAsk`).
 - **Requests are checked with `isLocalRequest`**, HTTP and WebSocket alike. The agent has Bash, so a website that could
   open the socket could run commands. Never add `cors()` or listen on another address without adding authentication.
@@ -324,8 +316,6 @@ Boundaries, enforced by `no-restricted-imports` in the package's `eslint.config.
 - **`GET /api/threads` and `GET /api/threads/:id/messages` answer plain arrays**, without the list params and envelope: the
   store is in memory and the client shows everything.
 - **One `.prettierrc` at the root** formats the whole repo.
-- **`src/typeset.css` is a second stylesheet**, imported by `src/app.css`: it styles the HTML Markdown produces, which has no
-  class names to put utilities on. It is shadcn/typeset, copied from adrianhdezm/chatbot-template.
 - **Complexity warns at 15, not 10**: ESLint counts every case, `??` and `?.`, so a flat `switch` passes 10 while it is the
   easiest form to read. Split a function by meaning, never only to bring the count down.
 - **ESLint stays on major 9** until `eslint-plugin-react` and `eslint-plugin-jsx-a11y` accept 10.

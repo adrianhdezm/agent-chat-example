@@ -1,7 +1,6 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import './typeset.css';
 
 @theme inline {
   --radius-sm: calc(var(--radius) * 0.6);
@@ -71,13 +70,6 @@
     --success: var(--color-green-400);
     --destructive: var(--color-red-400);
   }
-}
-
-.typeset-chat {
-  --typeset-font-heading: var(--font-sans);
-  --typeset-size: 0.9375rem;
-  --typeset-leading: 1.65;
-  --typeset-flow: 1em;
 }
 
 @layer base {

@@ -41,8 +41,8 @@ export function ConversationProvider({ children }: { readonly children: ReactNod
         return;
       }
       dispatch({ type: 'receive', event });
-      // `connected` also comes after every reconnect, and gives the list its first load.
-      if (event.type === 'connected' || event.type === 'result' || (event.type === 'message' && event.message.role === 'user')) {
+      // `connected` also comes after every reconnect, and gives the list its first load; a first turn gives its thread a title.
+      if (event.type === 'connected' || event.type === 'result') {
         void refresh();
       }
     }
@@ -70,20 +70,13 @@ export function ConversationProvider({ children }: { readonly children: ReactNod
   const send = useCallback(
     (content: string) => {
       if (threadId !== null && isConnected) {
-        dispatch({ type: 'send' });
         sendEvent({ type: 'send', threadId, content });
       }
     },
     [threadId, isConnected, sendEvent]
   );
 
-  const stop = useCallback(() => {
-    if (threadId !== null) {
-      sendEvent({ type: 'stop', threadId });
-    }
-  }, [threadId, sendEvent]);
-
-  const value = useMemo(() => ({ conversation, isConnected, open, send, stop }), [conversation, isConnected, open, send, stop]);
+  const value = useMemo(() => ({ conversation, isConnected, open, send }), [conversation, isConnected, open, send]);
 
   return <ConversationContext value={value}>{children}</ConversationContext>;
 }

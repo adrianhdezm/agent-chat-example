@@ -40,23 +40,19 @@ function handleConnection(socket: WebSocket, sessions: ThreadSessions): void {
   socket.on('message', (data) => {
     const event = readClientEvent(data);
     if (!event) {
-      send({ type: 'error', threadId: null, message: 'Invalid message' });
+      send({ type: 'error', threadId: null, error: 'Invalid message' });
       return;
     }
     const session = sessions.open(event.threadId);
     if (!session) {
-      send({ type: 'error', threadId: event.threadId, message: 'Thread not found' });
-      return;
-    }
-    if (event.type === 'stop') {
-      session.stop();
+      send({ type: 'error', threadId: event.threadId, error: 'Thread not found' });
       return;
     }
     if (event.type === 'subscribe' || session !== current) {
       follow(session);
     }
-    if (event.type === 'send' && !session.send(event.content)) {
-      send({ type: 'error', threadId: event.threadId, message: 'The agent is still working on your last message' });
+    if (event.type === 'send') {
+      session.send(event.content);
     }
   });
   socket.on('close', () => current?.unsubscribe(send));

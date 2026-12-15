@@ -2,31 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
 
-import type { ThreadMessage } from '@agent-chat/shared';
-
 import { MessageList } from '~/components/message-list';
 import { type Conversation, noConversation } from '~/lib/conversation';
 
 import { StubContexts } from '../utils/stub-contexts';
 
-function reply(index: number): ThreadMessage {
-  return {
-    id: String(index),
-    threadId: 'a',
-    role: 'assistant',
-    timestamp: '2026-01-01T00:00:00Z',
-    content: `Reply ${String(index)}\n\n${'Some text. '.repeat(40)}`
-  };
+function conversationOf(...contents: string[]): Conversation {
+  return { ...noConversation, threadId: 'a', messages: contents.map((content) => ({ role: 'assistant', content })) };
 }
 
-function conversationOf(count: number): Conversation {
-  return { ...noConversation, threadId: 'a', messages: Array.from({ length: count }, (_, index) => reply(index)) };
-}
-
-function Screen({ count }: { readonly count: number }) {
+function Screen({ conversation }: { readonly conversation: Conversation }) {
   return (
     <div className="flex h-100 flex-col">
-      <StubContexts open={{ conversation: conversationOf(count) }}>
+      <StubContexts open={{ conversation }}>
         <MessageList />
       </StubContexts>
     </div>
@@ -34,35 +22,22 @@ function Screen({ count }: { readonly count: number }) {
 }
 
 describe('message-list', () => {
-  const viewport = () => page.getByRole('region', { name: 'Conversation' }).element();
-  const distanceToEnd = () => viewport().scrollHeight - viewport().clientHeight - viewport().scrollTop;
-
-  it('opens a thread at its end and follows a new message', async () => {
-    const screen = await render(<Screen count={10} />);
-    await expect.poll(distanceToEnd).toBeLessThan(5);
-
-    await screen.rerender(<Screen count={11} />);
-
-    await expect.element(page.getByText('Reply 10')).toBeInViewport();
-    await expect.poll(distanceToEnd).toBeLessThan(5);
-  });
-
-  it('stays where the reader scrolled to, and goes back to the end on request', async () => {
+  it('scrolls to a new message', async () => {
     // Arrange
-    const screen = await render(<Screen count={10} />);
-    await expect.poll(distanceToEnd).toBeLessThan(5);
-    viewport().dispatchEvent(new WheelEvent('wheel', { deltaY: -600, bubbles: true }));
-    viewport().scrollTop -= 600;
-    await expect.poll(distanceToEnd).toBeGreaterThan(500);
-    const position = viewport().scrollTop;
+    const replies = Array.from({ length: 10 }, (_, index) => `Reply ${String(index)}\n${'Some text. '.repeat(40)}`);
+    const screen = await render(<Screen conversation={conversationOf(...replies)} />);
 
     // Act
-    await screen.rerender(<Screen count={11} />);
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await screen.rerender(<Screen conversation={conversationOf(...replies, 'The last one')} />);
 
     // Assert
-    expect(Math.abs(viewport().scrollTop - position)).toBeLessThan(5);
-    await page.getByRole('button', { name: 'Scroll to end' }).click();
-    await expect.poll(distanceToEnd).toBeLessThan(5);
+    await expect.element(page.getByText('The last one', { exact: false })).toBeInViewport();
+  });
+
+  it('shows HTML the agent wrote as text', async () => {
+    const { container } = await render(<Screen conversation={conversationOf('<b id="raw">bold</b>')} />);
+
+    await expect.element(page.getByText('<b id="raw">bold</b>', { exact: false })).toBeVisible();
+    expect(container.querySelector('#raw')).toBeNull();
   });
 });
