@@ -5,8 +5,8 @@ import { type ClientEvent, type ServerEvent, clientEventSchema } from '@agent-ch
 
 import { isLocalRequest } from '../helpers/local-request.helper.ts';
 import { logger } from '../logger.ts';
-import type { ThreadSession } from './thread-session.ts';
-import type { ThreadSessions } from './thread-sessions.ts';
+import type { LiveThreadList } from './live-thread-list.ts';
+import type { LiveThread } from './live-thread.ts';
 
 const HEARTBEAT_MS = 30_000;
 const MAX_PAYLOAD_BYTES = 1024 * 1024;
@@ -22,8 +22,8 @@ function readClientEvent(data: RawData): ClientEvent | undefined {
 }
 
 /** Connects one client, which follows one thread at a time: opening another leaves the one before. */
-function handleConnection(socket: WebSocket, sessions: ThreadSessions): void {
-  let current: ThreadSession | undefined;
+function handleConnection(socket: WebSocket, liveThreadList: LiveThreadList): void {
+  let current: LiveThread | undefined;
 
   const send = (event: ServerEvent): void => {
     if (socket.readyState === WebSocket.OPEN) {
@@ -31,10 +31,10 @@ function handleConnection(socket: WebSocket, sessions: ThreadSessions): void {
     }
   };
 
-  const follow = (session: ThreadSession): void => {
+  const follow = (liveThread: LiveThread): void => {
     current?.unsubscribe(send);
-    current = session;
-    session.subscribe(send);
+    current = liveThread;
+    liveThread.subscribe(send);
   };
 
   socket.on('message', (data) => {
@@ -43,18 +43,18 @@ function handleConnection(socket: WebSocket, sessions: ThreadSessions): void {
       send({ type: 'error', threadId: null, error: 'Invalid message' });
       return;
     }
-    const session = sessions.open(event.threadId);
-    if (!session) {
+    const liveThread = liveThreadList.open(event.threadId);
+    if (!liveThread) {
       send({ type: 'error', threadId: event.threadId, error: 'Thread not found' });
       return;
     }
-    if (event.type === 'subscribe' || session !== current) {
-      follow(session);
+    if (event.type === 'subscribe' || liveThread !== current) {
+      follow(liveThread);
     }
     if (event.type === 'send') {
-      session.send(event.content);
+      liveThread.send(event.content);
     } else if (event.type === 'stop') {
-      void session.stop();
+      void liveThread.stop();
     }
   });
   socket.on('close', () => current?.unsubscribe(send));
@@ -84,7 +84,7 @@ function startHeartbeat(wss: WebSocketServer): NodeJS.Timeout {
 }
 
 /** Serves the thread protocol at `/ws` on the HTTP server. */
-export function createThreadSocket(server: Server, sessions: ThreadSessions): WebSocketServer {
+export function createThreadSocket(server: Server, liveThreadList: LiveThreadList): WebSocketServer {
   const wss = new WebSocketServer({
     server,
     path: '/ws',
@@ -93,7 +93,7 @@ export function createThreadSocket(server: Server, sessions: ThreadSessions): We
   });
   const heartbeat = startHeartbeat(wss);
   wss.on('connection', (socket) => {
-    handleConnection(socket, sessions);
+    handleConnection(socket, liveThreadList);
   });
   wss.on('close', () => {
     clearInterval(heartbeat);

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ServerEvent } from '@agent-chat/shared';
 
 import type { StartAgent } from '../../../src/models/agent.model.ts';
-import { ThreadSession } from '../../../src/thread/thread-session.ts';
+import { LiveThread } from '../../../src/thread/live-thread.ts';
 import { ThreadStore } from '../../../src/thread/thread-store.ts';
 import { fakeStarter } from '../../utils/fake-agent.ts';
 
@@ -11,27 +11,27 @@ function setUp(start?: StartAgent) {
   const store = new ThreadStore();
   const thread = store.createThread();
   const { agents, startAgent } = fakeStarter();
-  const session = new ThreadSession(thread.id, store, start ?? startAgent);
+  const liveThread = new LiveThread(thread.id, store, start ?? startAgent);
   const events: ServerEvent[] = [];
-  session.subscribe((event) => events.push(event));
-  return { agents, threadId: thread.id, events, session, store };
+  liveThread.subscribe((event) => events.push(event));
+  return { agents, threadId: thread.id, events, liveThread, store };
 }
 
-describe('thread-session', () => {
+describe('thread-liveThread', () => {
   it('starts no agent until the first message', () => {
-    const { agents, session } = setUp();
+    const { agents, liveThread } = setUp();
     expect(agents).toHaveLength(0);
 
-    session.send('hi');
+    liveThread.send('hi');
 
     expect(agents[0]?.sent).toEqual(['hi']);
   });
 
   it('passes every message to the same agent, also while it is working', () => {
-    const { agents, session } = setUp();
+    const { agents, liveThread } = setUp();
 
-    session.send('one');
-    session.send('two');
+    liveThread.send('one');
+    liveThread.send('two');
 
     expect(agents).toHaveLength(1);
     expect(agents[0]?.sent).toEqual(['one', 'two']);
@@ -39,8 +39,8 @@ describe('thread-session', () => {
 
   it('sends what the agent does, and keeps only what was said', async () => {
     // Arrange
-    const { agents, threadId, events, session, store } = setUp();
-    session.send('list files');
+    const { agents, threadId, events, liveThread, store } = setUp();
+    liveThread.send('list files');
 
     // Act
     agents[0]?.emit(
@@ -68,14 +68,14 @@ describe('thread-session', () => {
 
   it('tells who opens the thread whether the agent is working', async () => {
     // Arrange
-    const { agents, events, session } = setUp();
+    const { agents, events, liveThread } = setUp();
     const isWorking = (): boolean | undefined => {
       const opened: ServerEvent[] = [];
       const subscriber = (event: ServerEvent): void => {
         opened.push(event);
       };
-      session.subscribe(subscriber);
-      session.unsubscribe(subscriber);
+      liveThread.subscribe(subscriber);
+      liveThread.unsubscribe(subscriber);
       return opened[0]?.type === 'history' ? opened[0].isWorking : undefined;
     };
     const lastEventIs = (type: ServerEvent['type']) =>
@@ -85,12 +85,12 @@ describe('thread-session', () => {
 
     // Act
     const before = isWorking();
-    session.send('one');
+    liveThread.send('one');
     const asked = isWorking();
     agents[0]?.emit({ type: 'result', outcome: 'completed' });
     await lastEventIs('result');
     const answered = isWorking();
-    session.send('two');
+    liveThread.send('two');
     agents[0]?.close();
     await lastEventIs('error');
     const dead = isWorking();
@@ -101,17 +101,17 @@ describe('thread-session', () => {
 
   it('stops the agent only while it is working', async () => {
     // Arrange
-    const { agents, threadId, events, session } = setUp();
-    await session.stop();
-    session.send('one');
+    const { agents, threadId, events, liveThread } = setUp();
+    await liveThread.stop();
+    liveThread.send('one');
 
     // Act
-    await session.stop();
+    await liveThread.stop();
     agents[0]?.emit({ type: 'text', text: 'As far as I' }, { type: 'result', outcome: 'stopped' });
     await vi.waitFor(() => {
       expect(events.at(-1)).toEqual({ type: 'result', threadId, outcome: 'stopped' });
     });
-    await session.stop();
+    await liveThread.stop();
 
     // Assert
     expect(agents[0]?.interrupts).toBe(1);
@@ -120,15 +120,15 @@ describe('thread-session', () => {
 
   it('says so when the agent cannot be stopped', async () => {
     // Arrange
-    const { agents, threadId, events, session } = setUp();
-    session.send('one');
+    const { agents, threadId, events, liveThread } = setUp();
+    liveThread.send('one');
     const agent = agents[0];
     if (agent) {
       agent.interrupt = () => Promise.reject(new Error('no answer'));
     }
 
     // Act
-    await session.stop();
+    await liveThread.stop();
 
     // Assert
     expect(events.at(-1)).toEqual({ type: 'error', threadId, error: 'The agent could not be stopped' });
@@ -136,26 +136,26 @@ describe('thread-session', () => {
 
   it('says so when the agent dies, and starts another with the next message', async () => {
     // Arrange
-    const { agents, threadId, events, session } = setUp();
-    session.send('one');
+    const { agents, threadId, events, liveThread } = setUp();
+    liveThread.send('one');
 
     // Act
     agents[0]?.close();
     await vi.waitFor(() => {
       expect(events.at(-1)).toMatchObject({ type: 'error', threadId });
     });
-    session.send('two');
+    liveThread.send('two');
 
     // Assert
     expect(agents[1]?.sent).toEqual(['two']);
   });
 
   it('says so when the agent cannot start', () => {
-    const { threadId, events, session } = setUp(() => {
+    const { threadId, events, liveThread } = setUp(() => {
       throw new Error('no binary');
     });
 
-    session.send('hi');
+    liveThread.send('hi');
 
     expect(events.at(-1)).toEqual({ type: 'error', threadId, error: 'The agent could not be started' });
   });

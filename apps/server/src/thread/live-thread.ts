@@ -7,8 +7,11 @@ import type { ThreadStore } from './thread-store.ts';
 /** Receives every event of the thread it is subscribed to. */
 export type Subscriber = (event: ServerEvent) => void;
 
-/** One thread and its agent, which starts with the first message and then stays up between turns. */
-export class ThreadSession {
+/**
+ * A thread while the server runs it: its agent, which starts with the first message and then stays up between turns, and the
+ * clients that follow it. What was said is in the store.
+ */
+export class LiveThread {
   readonly #threadId: string;
   readonly #store: ThreadStore;
   readonly #startAgent: StartAgent;

@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { createApp } from '../../src/app.ts';
-import { ThreadSessions } from '../../src/thread/thread-sessions.ts';
+import { LiveThreadList } from '../../src/thread/live-thread-list.ts';
 import { createThreadSocket } from '../../src/thread/thread-socket.ts';
 import { ThreadStore } from '../../src/thread/thread-store.ts';
 import { type FakeAgent, fakeStarter } from './fake-agent.ts';
@@ -19,9 +19,9 @@ export interface TestServer {
 export async function startTestServer(): Promise<TestServer> {
   const { agents, startAgent } = fakeStarter();
   const store = new ThreadStore();
-  const sessions = new ThreadSessions(store, startAgent);
-  const server = createServer(createApp({ store, sessions }));
-  const wss = createThreadSocket(server, sessions);
+  const liveThreadList = new LiveThreadList(store, startAgent);
+  const server = createServer(createApp({ store, liveThreadList }));
+  const wss = createThreadSocket(server, liveThreadList);
   await new Promise<void>((resolve) => {
     server.listen(0, '127.0.0.1', resolve);
   });
@@ -32,7 +32,7 @@ export async function startTestServer(): Promise<TestServer> {
     store,
     agents,
     close: async () => {
-      sessions.closeAll();
+      liveThreadList.closeAll();
       for (const client of wss.clients) {
         client.terminate();
       }
