@@ -1,9 +1,9 @@
 import { query } from '@anthropic-ai/claude-agent-sdk';
 import type { Query, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 
-import type { AgentEvent, StartAgent } from '../models/agent.model.ts';
-import { readAgentEvents } from './agent-event-reader.ts';
-import { MessageQueue } from './message-queue.ts';
+import type { AgentEvent, StartAgent } from './agent.ts';
+import { AsyncQueue } from './async-queue.ts';
+import { toAgentEvents } from './sdk-message-mapper.ts';
 
 const MODEL = 'claude-opus-5-5';
 
@@ -20,14 +20,14 @@ Be concise but thorough in your responses.`;
 
 async function* readEvents(messages: Query): AsyncGenerator<AgentEvent, void> {
   for await (const message of messages) {
-    yield* readAgentEvents(message);
+    yield* toAgentEvents(message);
   }
 }
 
 /** Starts Claude agents that work in `cwd`. It is where they start, not a sandbox: Bash reaches the whole machine. */
 export function createClaudeAgentStarter(cwd: string): StartAgent {
   return () => {
-    const input = new MessageQueue<SDKUserMessage>();
+    const input = new AsyncQueue<SDKUserMessage>();
     const messages = query({
       prompt: input,
       options: {

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { ServerEvent } from '@agent-chat/shared';
 
-import type { StartAgent } from '../../../src/models/agent.model.ts';
+import type { StartAgent } from '../../../src/agent/agent.ts';
 import { LiveThread } from '../../../src/real-time/live-thread.ts';
 import { ThreadStore } from '../../../src/storage/thread-store.ts';
 import { fakeStarter } from '../../utils/fake-agent.ts';
@@ -17,7 +17,7 @@ function setUp(start?: StartAgent) {
   return { agents, threadId: thread.id, events, liveThread, store };
 }
 
-describe('thread-liveThread', () => {
+describe('live-thread', () => {
   it('starts no agent until the first message', () => {
     const { agents, liveThread } = setUp();
     expect(agents).toHaveLength(0);

@@ -65,11 +65,11 @@ export async function deleteThread(req: Request, res: Response, next: NextFuncti
     if (!params.success) {
       throw createError(400, 'Invalid thread id', { expose: true, cause: z.flattenError(params.error) });
     }
-    const { liveThreadList, store } = req.app.locals.context;
+    const { liveThreadRegistry, store } = req.app.locals.context;
     if (!store.deleteThread(params.data.id)) {
       throw createError(404, 'Thread not found', { expose: true });
     }
-    liveThreadList.close(params.data.id);
+    liveThreadRegistry.close(params.data.id);
     res.status(204).end();
   } catch (err) {
     next(err);

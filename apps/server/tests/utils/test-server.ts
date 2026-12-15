@@ -2,8 +2,8 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { createApp } from '../../src/app.ts';
-import { LiveThreadList } from '../../src/real-time/live-thread-list.ts';
-import { createThreadSocket } from '../../src/real-time/thread-socket.ts';
+import { LiveThreadRegistry } from '../../src/real-time/live-thread-registry.ts';
+import { createSocketServer } from '../../src/socket-server.ts';
 import { ThreadStore } from '../../src/storage/thread-store.ts';
 import { type FakeAgent, fakeStarter } from './fake-agent.ts';
 
@@ -19,9 +19,9 @@ export interface TestServer {
 export async function startTestServer(): Promise<TestServer> {
   const { agents, startAgent } = fakeStarter();
   const store = new ThreadStore();
-  const liveThreadList = new LiveThreadList(store, startAgent);
-  const server = createServer(createApp({ store, liveThreadList }));
-  const wss = createThreadSocket(server, liveThreadList);
+  const liveThreadRegistry = new LiveThreadRegistry(store, startAgent);
+  const server = createServer(createApp({ store, liveThreadRegistry }));
+  const wss = createSocketServer(server, liveThreadRegistry);
   await new Promise<void>((resolve) => {
     server.listen(0, '127.0.0.1', resolve);
   });
@@ -32,7 +32,7 @@ export async function startTestServer(): Promise<TestServer> {
     store,
     agents,
     close: async () => {
-      liveThreadList.closeAll();
+      liveThreadRegistry.closeAll();
       for (const client of wss.clients) {
         client.terminate();
       }

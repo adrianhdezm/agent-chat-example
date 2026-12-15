@@ -2,7 +2,7 @@ import type { SDKMessage, SDKResultMessage } from '@anthropic-ai/claude-agent-sd
 
 import { type TurnOutcome, toolInputSchema } from '@agent-chat/shared';
 
-import type { AgentEvent } from '../models/agent.model.ts';
+import type { AgentEvent } from './agent.ts';
 
 function readOutcome({ subtype, terminal_reason: reason }: SDKResultMessage): TurnOutcome {
   if (subtype === 'success') {
@@ -13,7 +13,7 @@ function readOutcome({ subtype, terminal_reason: reason }: SDKResultMessage): Tu
 }
 
 /** Reduces one SDK message to what a thread shows of it, which for most kinds is nothing. */
-export function readAgentEvents(message: SDKMessage): AgentEvent[] {
+export function toAgentEvents(message: SDKMessage): AgentEvent[] {
   if (message.type === 'result') {
     return [{ type: 'result', outcome: readOutcome(message) }];
   }
