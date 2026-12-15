@@ -2,6 +2,8 @@ import type { Thread } from '@agent-chat/shared';
 
 /** The threads as the sidebar shows them, and why the last request about them failed. */
 export interface ThreadListState {
+  /** Whether the server's threads are in: an empty list says nothing before. */
+  readonly status: 'loading' | 'ready' | 'failed';
   readonly threads: readonly Thread[];
   readonly error: string | null;
 }
@@ -12,19 +14,19 @@ export type ThreadListAction =
   | { readonly type: 'deleted'; readonly threadId: string }
   | { readonly type: 'failed'; readonly error: string };
 
-export const emptyThreadList: ThreadListState = { threads: [], error: null };
+export const emptyThreadList: ThreadListState = { status: 'loading', threads: [], error: null };
 
 /** A request that fails leaves the threads as they were; the next that succeeds clears the error. */
 export function threadListReducer(state: ThreadListState, action: ThreadListAction): ThreadListState {
   switch (action.type) {
     case 'loaded':
-      return { threads: action.threads, error: null };
+      return { status: 'ready', threads: action.threads, error: null };
     case 'created':
-      return { threads: [action.thread, ...state.threads], error: null };
+      return { ...state, threads: [action.thread, ...state.threads], error: null };
     case 'deleted':
-      return { threads: state.threads.filter(({ id }) => id !== action.threadId), error: null };
+      return { ...state, threads: state.threads.filter(({ id }) => id !== action.threadId), error: null };
     case 'failed':
-      return { ...state, error: action.error };
+      return { ...state, status: state.status === 'ready' ? 'ready' : 'failed', error: action.error };
   }
 }
 

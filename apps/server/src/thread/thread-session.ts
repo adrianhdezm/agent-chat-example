@@ -15,6 +15,7 @@ export class ThreadSession {
   readonly #subscribers = new Set<Subscriber>();
   #agent: Agent | undefined;
   #isClosed = false;
+  #isWorking = false;
 
   constructor(threadId: string, store: ThreadStore, startAgent: StartAgent) {
     this.#threadId = threadId;
@@ -22,10 +23,15 @@ export class ThreadSession {
     this.#startAgent = startAgent;
   }
 
-  /** Sends the messages so far, then every new event. */
+  /** Sends the messages so far, with whether the agent is working, then every new event. */
   subscribe(subscriber: Subscriber): void {
     this.#subscribers.add(subscriber);
-    subscriber({ type: 'history', threadId: this.#threadId, messages: [...this.#store.getMessages(this.#threadId)] });
+    subscriber({
+      type: 'history',
+      threadId: this.#threadId,
+      messages: [...this.#store.getMessages(this.#threadId)],
+      isWorking: this.#isWorking
+    });
   }
 
   unsubscribe(subscriber: Subscriber): void {
@@ -35,6 +41,7 @@ export class ThreadSession {
   /** Passes a message to the agent, which takes it up after its current turn when it is still on one. */
   send(content: string): void {
     this.#store.addMessage(this.#threadId, { role: 'user', content });
+    this.#isWorking = true;
     this.#broadcast({ type: 'user_message', threadId: this.#threadId, content });
     try {
       this.#ensureAgent().send(content);
@@ -82,6 +89,8 @@ export class ThreadSession {
 
   #handle(event: AgentEvent): void {
     const threadId = this.#threadId;
+    // Not only since a message: one that waited in the queue starts a turn of its own after the `result` before it.
+    this.#isWorking = event.type !== 'result';
     switch (event.type) {
       case 'text':
         this.#store.addMessage(threadId, { role: 'assistant', content: event.text });
@@ -97,6 +106,7 @@ export class ThreadSession {
   }
 
   #broadcastError(error: string): void {
+    this.#isWorking = false;
     this.#broadcast({ type: 'error', threadId: this.#threadId, error });
   }
 

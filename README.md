@@ -52,17 +52,17 @@ The model, tools and system prompt are in [apps/server/src/agent/claude-agent.ts
 | `GET /api/threads/:id/messages` | read what was said in it                     |
 | `GET /health`                   | check the server is up                       |
 
-| WebSocket, at `/ws`         |                                                                  |
-| --------------------------- | ---------------------------------------------------------------- |
-| client: `subscribe`         | follow a thread, leaving the one before; answered with `history` |
-| client: `send`              | send a message to a thread's agent                               |
-| server: `connected`         | the connection is ready                                          |
-| server: `history`           | what was said in the thread so far                               |
-| server: `user_message`      | a message someone sent                                           |
-| server: `assistant_message` | a message from the agent                                         |
-| server: `tool_use`          | a tool the agent is using, with its input                        |
-| server: `result`            | the agent finished its turn, and whether it succeeded            |
-| server: `error`             | a request was refused, or the agent failed                       |
+| WebSocket, at `/ws`         |                                                                      |
+| --------------------------- | -------------------------------------------------------------------- |
+| client: `subscribe`         | follow a thread, leaving the one before; answered with `history`     |
+| client: `send`              | send a message to a thread's agent                                   |
+| server: `connected`         | the connection is ready                                              |
+| server: `history`           | what was said in the thread so far, and whether the agent is working |
+| server: `user_message`      | a message someone sent                                               |
+| server: `assistant_message` | a message from the agent                                             |
+| server: `tool_use`          | a tool the agent is using, with its input                            |
+| server: `result`            | the agent finished its turn, and whether it succeeded                |
+| server: `error`             | a request was refused, or the agent failed                           |
 
 The schemas are in [packages/shared/src](packages/shared/src).
 

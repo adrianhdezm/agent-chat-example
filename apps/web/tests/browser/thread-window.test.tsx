@@ -59,6 +59,14 @@ describe('thread-window', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it.each(['opening', 'sending', 'working'] as const)('takes no message while it is %s', async (status) => {
+    await render(<Screen status={status} />);
+
+    await page.getByRole('textbox', { name: 'Message' }).fill('next');
+
+    await expect.element(page.getByRole('button', { name: 'Send' })).toBeDisabled();
+  });
+
   it('does not offer to send a blank draft', async () => {
     await render(<Screen />);
 
@@ -70,7 +78,7 @@ describe('thread-window', () => {
   it('keeps the next message in the box while the agent is thinking', async () => {
     // Arrange
     const send = vi.fn();
-    await render(<Screen send={send} messages={thread.messages.slice(0, 1)} isLoading />);
+    await render(<Screen send={send} messages={thread.messages.slice(0, 1)} status="working" />);
     const input = page.getByRole('textbox', { name: 'Message' });
 
     // Act
@@ -114,10 +122,17 @@ describe('thread-window', () => {
   });
 
   it('shows the tool the agent is on while it works', async () => {
-    await render(<Screen isLoading />);
+    await render(<Screen status="working" />);
 
     await expect.element(page.getByRole('button', { name: 'Bash ls' })).toBeVisible();
     expect(page.getByText('Thinking...').query()).toBeNull();
+  });
+
+  it('does not call a thread empty before its messages are in', async () => {
+    await render(<Screen messages={[]} status="opening" />);
+
+    await expect.element(page.getByText('Opening the thread')).toBeInTheDocument();
+    expect(page.getByText('Ask the Agent a question...').query()).toBeNull();
   });
 
   it('announces why the agent stopped', async () => {

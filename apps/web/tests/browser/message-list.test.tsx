@@ -41,8 +41,8 @@ describe('message-list', () => {
       content: Array.from({ length: lines }, (_, index) => `Line ${String(index)}`).join('\n\n')
     });
     const history = [question('First question'), answer(20), question('Second question'), answer(20)];
-    const show = (messages: OpenThreadState['messages'], isLoading = false) => (
-      <Screen thread={{ ...noOpenThread, threadId: 'a', messages, isLoading }} />
+    const show = (messages: OpenThreadState['messages'], status: OpenThreadState['status'] = 'idle') => (
+      <Screen thread={{ ...noOpenThread, threadId: 'a', messages, status }} />
     );
     const viewport = () => page.getByRole('region', { name: 'Messages' }).element();
     const topOf = (text: string) =>
@@ -68,7 +68,7 @@ describe('message-list', () => {
       await settle();
 
       // Act
-      await screen.rerender(show([...history, question('Third question')], true));
+      await screen.rerender(show([...history, question('Third question')], 'working'));
       await settle();
       const sentAt = topOf('Third question');
       await screen.rerender(show([...history, question('Third question'), { role: 'assistant', content: 'Short' }]));
@@ -85,7 +85,7 @@ describe('message-list', () => {
 
     it('shows a reply taller than the screen from its start', async () => {
       // Arrange
-      const screen = await render(show([question('Why?')], true));
+      const screen = await render(show([question('Why?')], 'working'));
 
       // Act
       await screen.rerender(show([question('Why?'), answer(60)]));
@@ -99,14 +99,14 @@ describe('message-list', () => {
 
     it('leaves a reader who has scrolled away where they are', async () => {
       // Arrange
-      const screen = await render(show(history, true));
+      const screen = await render(show(history, 'working'));
       await settle();
       viewport().dispatchEvent(new WheelEvent('wheel', { bubbles: true }));
       viewport().scrollTop = 100;
       await settle();
 
       // Act
-      await screen.rerender(show([...history, { role: 'assistant', content: 'More' }], true));
+      await screen.rerender(show([...history, { role: 'assistant', content: 'More' }], 'working'));
       await settle();
 
       // Assert

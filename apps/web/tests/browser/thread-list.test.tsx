@@ -29,6 +29,21 @@ describe('thread-list', () => {
     await expect.poll(() => open.mock.calls).toEqual([['c']]);
   });
 
+  it.each([
+    ['loading', 'Loading threads'],
+    ['ready', 'No threads yet']
+  ] as const)('tells what a list without threads means when it is %s', async (status, text) => {
+    await render(
+      <StubContexts threads={{ status }}>
+        <SidebarProvider>
+          <ThreadList />
+        </SidebarProvider>
+      </StubContexts>
+    );
+
+    await expect.element(page.getByText(text)).toBeInTheDocument();
+  });
+
   it('creates a thread from the keyboard', async () => {
     const create = vi.fn(() => Promise.resolve(undefined));
     await render(
@@ -98,15 +113,14 @@ describe('thread-list', () => {
   });
 
   it.each([
-    ['closes the open thread once it is deleted', 'Delete Plans', true, [[null]]],
-    ['leaves the open thread alone when another is deleted', 'Delete Notes', true, []],
-    ['keeps the open thread when deleting it fails', 'Delete Plans', false, []]
-  ])('%s', async (_case, button, isDeleted, opened) => {
+    ['lets go of a thread once it is deleted', true, [['a']]],
+    ['holds on to a thread when deleting it fails', false, []]
+  ])('%s', async (_case, isDeleted, closed) => {
     // Arrange
-    const open = vi.fn();
+    const closeDeleted = vi.fn();
     const remove = vi.fn(() => Promise.resolve(isDeleted));
     await render(
-      <StubContexts threads={{ threads, remove }} open={{ open, threadId: 'a' }}>
+      <StubContexts threads={{ threads, remove }} open={{ closeDeleted, threadId: 'a' }}>
         <SidebarProvider>
           <ThreadList />
         </SidebarProvider>
@@ -114,12 +128,12 @@ describe('thread-list', () => {
     );
 
     // Act
-    await page.getByRole('button', { name: button }).click();
+    await page.getByRole('button', { name: 'Delete Plans' }).click();
 
     // Assert
     await expect.poll(() => remove.mock.calls.length).toBe(1);
     await Promise.resolve();
-    expect(open.mock.calls).toEqual(opened);
+    expect(closeDeleted.mock.calls).toEqual(closed);
   });
 
   describe('on a phone', () => {

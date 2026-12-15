@@ -10,13 +10,13 @@ export const clientEventSchema = z.discriminatedUnion('type', [
 export type ClientEvent = z.infer<typeof clientEventSchema>;
 
 /**
- * What the server sends over the WebSocket. `history` answers a `subscribe` and replaces what the client shows; the messages
+ * What the server sends over the WebSocket. `history` answers a `subscribe`, says whether the agent is in the middle of a turn, and replaces what the client shows; the messages
  * and tool calls that follow add to it, until `result` ends the agent's turn. An `error` has no `threadId` when the request it
  * refuses could not be read.
  */
 export const serverEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('connected') }),
-  z.object({ type: z.literal('history'), threadId: z.uuid(), messages: z.array(threadMessageSchema) }),
+  z.object({ type: z.literal('history'), threadId: z.uuid(), messages: z.array(threadMessageSchema), isWorking: z.boolean() }),
   z.object({ type: z.literal('user_message'), threadId: z.uuid(), content: z.string() }),
   z.object({ type: z.literal('assistant_message'), threadId: z.uuid(), content: z.string() }),
   z.object({ type: z.literal('tool_use'), threadId: z.uuid(), toolName: z.string(), toolInput: toolInputSchema }),

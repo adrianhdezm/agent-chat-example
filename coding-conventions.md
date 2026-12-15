@@ -291,6 +291,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Shared state lives in `contexts/`**: `<name>-context.ts` has the context and the hook that reads it, and
   `<name>-provider.tsx` the reducer, the effects and the requests. The reducer itself is in `lib/`. Components read what they
   need through the hook instead of having it passed down.
+- **What depends on the state when an answer arrives is decided in the reducer**: a component only knows the state from before its
+  request. `status` tells loading from empty, and a late answer to an older request is dropped.
 - **State one component uses stays in it**, in a `useReducer` of its own. The message draft does: in a context, each
   keystroke would render the messages again.
 - **The messages only scroll through their `MessageScroller`**, or it puts the last question back at the top: use

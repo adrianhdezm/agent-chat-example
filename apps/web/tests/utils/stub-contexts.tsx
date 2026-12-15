@@ -7,6 +7,7 @@ import { emptyThreadList } from '~/lib/thread-list';
 
 const stubThreadList: ThreadListContextValue = {
   ...emptyThreadList,
+  status: 'ready',
   refresh: () => Promise.resolve(),
   create: () => Promise.resolve(undefined),
   remove: () => Promise.resolve(false)
@@ -16,6 +17,7 @@ const stubOpenThread: OpenThreadContextValue = {
   ...noOpenThread,
   isConnected: true,
   open: () => undefined,
+  closeDeleted: () => undefined,
   send: () => undefined
 };
 

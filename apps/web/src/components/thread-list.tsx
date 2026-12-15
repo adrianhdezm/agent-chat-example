@@ -15,6 +15,7 @@ import {
   SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSkeleton,
   SidebarRail,
   useSidebar
 } from '~/components/ui/sidebar';
@@ -32,14 +33,14 @@ function queryReducer(_query: string, action: QueryAction): string {
 
 function ThreadListItem({ thread }: { readonly thread: Thread }) {
   const { remove } = useThreadList();
-  const { threadId, open } = useOpenThread();
+  const { threadId, open, closeDeleted } = useOpenThread();
   const { setOpenMobile } = useSidebar();
   const isOpen = thread.id === threadId;
 
   const handleDelete = async (): Promise<void> => {
     const isDeleted = await remove(thread.id);
-    if (isDeleted && isOpen) {
-      open(null);
+    if (isDeleted) {
+      closeDeleted(thread.id);
     }
   };
 
@@ -61,6 +62,25 @@ function ThreadListItem({ thread }: { readonly thread: Thread }) {
       </SidebarMenuAction>
     </SidebarMenuItem>
   );
+}
+
+/** What stands in for the threads when there are none to show. An error has its own place, above. */
+function NoThreads({ isSearching }: { readonly isSearching: boolean }) {
+  const { status } = useThreadList();
+  if (status === 'loading') {
+    return (
+      <div role="status">
+        <span className="sr-only">Loading threads</span>
+        <SidebarMenuSkeleton />
+        <SidebarMenuSkeleton />
+        <SidebarMenuSkeleton />
+      </div>
+    );
+  }
+  if (status === 'failed') {
+    return null;
+  }
+  return <p className="px-2 py-1 text-sm text-muted-foreground">{isSearching ? 'No threads found' : 'No threads yet'}</p>;
 }
 
 /** The sidebar: the threads, with a search, and the button that starts one. On a phone it lies over the open thread until one is opened. */
@@ -113,7 +133,7 @@ export function ThreadList() {
           <SidebarGroup>
             <SidebarGroupLabel>Threads</SidebarGroupLabel>
             {found.length === 0 ? (
-              <p className="px-2 py-1 text-sm text-muted-foreground">{threads.length === 0 ? 'No threads yet' : 'No threads found'}</p>
+              <NoThreads isSearching={threads.length > 0} />
             ) : (
               <SidebarMenu className="gap-0.5">
                 {found.map((thread) => (

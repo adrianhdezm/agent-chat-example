@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import type { Thread } from '@agent-chat/shared';
 
-import { type ThreadListAction, type ThreadListState, searchThreads, threadListReducer } from '~/lib/thread-list';
+import { type ThreadListAction, type ThreadListState, emptyThreadList, searchThreads, threadListReducer } from '~/lib/thread-list';
 
 const thread = (id: string): Thread => ({ id, title: id, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' });
-const failed: ThreadListState = { threads: [thread('a'), thread('b')], error: 'Could not load the threads' };
+const failed: ThreadListState = { status: 'ready', threads: [thread('a'), thread('b')], error: 'Could not load the threads' };
 
 describe('thread-list', () => {
   it.each<[string, ThreadListAction, string[]]>([
@@ -23,6 +23,14 @@ describe('thread-list', () => {
     const state = threadListReducer({ ...failed, error: null }, { type: 'failed', error: 'No' });
 
     expect(state).toEqual({ ...failed, error: 'No' });
+  });
+
+  it('tells a list that is still loading from one that could not be loaded and one that is empty', () => {
+    const statusAfter = (action: ThreadListAction) => threadListReducer(emptyThreadList, action).status;
+
+    expect(emptyThreadList.status).toBe('loading');
+    expect(statusAfter({ type: 'failed', error: 'No' })).toBe('failed');
+    expect(statusAfter({ type: 'loaded', threads: [] })).toBe('ready');
   });
 
   it.each([
