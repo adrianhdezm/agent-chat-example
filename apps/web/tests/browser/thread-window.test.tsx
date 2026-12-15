@@ -4,7 +4,7 @@ import { page, userEvent } from 'vitest/browser';
 
 import { ThreadWindow } from '~/components/thread-window';
 import { SidebarProvider } from '~/components/ui/sidebar';
-import type { OpenConversation } from '~/contexts/conversation-context';
+import type { OpenThread } from '~/contexts/open-thread-context';
 import { type Conversation, noConversation } from '~/lib/conversation';
 
 import { StubContexts } from '../utils/stub-contexts';
@@ -18,7 +18,7 @@ const conversation: Conversation = {
   ]
 };
 
-function Screen(open: Partial<OpenConversation>) {
+function Screen(open: Partial<OpenThread>) {
   return (
     <StubContexts open={{ conversation, ...open }}>
       <SidebarProvider>

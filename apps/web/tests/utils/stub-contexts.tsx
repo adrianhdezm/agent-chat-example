@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { ConversationContext, type OpenConversation } from '~/contexts/conversation-context';
+import { type OpenThread, OpenThreadContext } from '~/contexts/open-thread-context';
 import { type Threads, ThreadsContext } from '~/contexts/threads-context';
 import { noConversation } from '~/lib/conversation';
 import { emptyThreadList } from '~/lib/thread-list';
@@ -12,7 +12,7 @@ const stubThreads: Threads = {
   remove: () => Promise.resolve(false)
 };
 
-const stubConversation: OpenConversation = {
+const stubOpenThread: OpenThread = {
   conversation: noConversation,
   isConnected: true,
   open: () => undefined,
@@ -21,7 +21,7 @@ const stubConversation: OpenConversation = {
 
 interface StubContextsProps {
   readonly threads?: Partial<Threads>;
-  readonly open?: Partial<OpenConversation>;
+  readonly open?: Partial<OpenThread>;
   readonly children: ReactNode;
 }
 
@@ -29,7 +29,7 @@ interface StubContextsProps {
 export function StubContexts({ threads, open, children }: StubContextsProps) {
   return (
     <ThreadsContext value={{ ...stubThreads, ...threads }}>
-      <ConversationContext value={{ ...stubConversation, ...open }}>{children}</ConversationContext>
+      <OpenThreadContext value={{ ...stubOpenThread, ...open }}>{children}</OpenThreadContext>
     </ThreadsContext>
   );
 }

@@ -1,7 +1,7 @@
 import { ThreadList } from '~/components/thread-list';
 import { ThreadWindow } from '~/components/thread-window';
 import { SidebarProvider } from '~/components/ui/sidebar';
-import { ConversationProvider } from '~/contexts/conversation-provider';
+import { OpenThreadProvider } from '~/contexts/open-thread-provider';
 import { ThreadsProvider } from '~/contexts/threads-provider';
 
 export function App() {
@@ -10,12 +10,12 @@ export function App() {
 
   return (
     <ThreadsProvider>
-      <ConversationProvider>
+      <OpenThreadProvider>
         <SidebarProvider defaultOpen={!isSidebarClosed} className="h-dvh">
           <ThreadList />
           <ThreadWindow />
         </SidebarProvider>
-      </ConversationProvider>
+      </OpenThreadProvider>
     </ThreadsProvider>
   );
 }

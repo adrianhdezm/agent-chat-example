@@ -5,7 +5,7 @@ import { useWebSocket } from 'react-use-websocket/dist/lib/use-websocket';
 
 import { type ClientEvent, type ServerEvent, serverEventSchema } from '@agent-chat/shared';
 
-import { ConversationContext } from '~/contexts/conversation-context';
+import { OpenThreadContext } from '~/contexts/open-thread-context';
 import { useThreads } from '~/contexts/threads-context';
 import { conversationReducer, noConversation } from '~/lib/conversation';
 
@@ -25,7 +25,7 @@ function readServerEvent(data: unknown): ServerEvent | undefined {
 }
 
 /** Holds the open thread, live over the WebSocket, and refreshes the thread list when something may have changed it. */
-export function ConversationProvider({ children }: { readonly children: ReactNode }) {
+export function OpenThreadProvider({ children }: { readonly children: ReactNode }) {
   const { refresh } = useThreads();
   const [conversation, dispatch] = useReducer(conversationReducer, noConversation);
   const { threadId } = conversation;
@@ -78,5 +78,5 @@ export function ConversationProvider({ children }: { readonly children: ReactNod
 
   const value = useMemo(() => ({ conversation, isConnected, open, send }), [conversation, isConnected, open, send]);
 
-  return <ConversationContext value={value}>{children}</ConversationContext>;
+  return <OpenThreadContext value={value}>{children}</OpenThreadContext>;
 }

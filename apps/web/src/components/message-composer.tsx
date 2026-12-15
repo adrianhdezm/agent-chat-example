@@ -2,7 +2,7 @@ import { ArrowUpIcon } from 'lucide-react';
 import { type KeyboardEvent, type SubmitEvent, useEffect, useReducer, useRef } from 'react';
 
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from '~/components/ui/input-group';
-import { useConversation } from '~/contexts/conversation-context';
+import { useOpenThread } from '~/contexts/open-thread-context';
 
 type DraftAction = { readonly type: 'edited'; readonly text: string } | { readonly type: 'sent' };
 
@@ -23,7 +23,7 @@ function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
  * here, so that typing does not render the conversation again.
  */
 export function MessageComposer() {
-  const { conversation, isConnected, send } = useConversation();
+  const { conversation, isConnected, send } = useOpenThread();
   const [draft, dispatch] = useReducer(draftReducer, '');
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const content = draft.trim();
