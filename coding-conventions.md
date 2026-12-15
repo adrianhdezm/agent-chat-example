@@ -279,7 +279,8 @@ Rules beyond the house ones, for every package:
 
 Boundaries, enforced in the package's `eslint.config.js`:
 
-- **In `apps/server`, only `agent/claude-agent.ts` and `agent/sdk-message-mapper.ts` import the Agent SDK.**
+- **In `apps/server`, only `agent/claude-agent.ts` and `agent/sdk-message-mapper.ts` import the Agent SDK**, and `storage/`
+  imports nothing from `real-time/` or `agent/`.
 - **In `apps/web`, nothing uses `dangerouslySetInnerHTML`** (`react/no-danger`): the agent's text is untrusted. It is shown only
   through `components/markdown.tsx`, which builds React elements: HTML in it stays text, so never add `rehype-raw`, and an image
   becomes a link, so that no address the agent wrote is fetched unasked.
@@ -317,6 +318,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **An interface lives with what implements it**: `Agent` is in `agent/agent.ts`, not in `models/`.
 - **`storage/` is what is saved, `real-time/` what is running**: a live thread has the agent and the clients that follow it, and saves
   what is said through the store. `storage/` imports nothing from `real-time/` or `agent/`.
+- **Delete a thread through `LiveThreadRegistry.delete`**, never in the store alone: its agent would go on running.
 
 ### The agent
 

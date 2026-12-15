@@ -20,13 +20,23 @@ describe('thread-store', () => {
     expect(store.getThread(id)?.title).toBe(`${'x'.repeat(50)}...`);
   });
 
-  it('keeps a title that was given', () => {
+  it.each(['Plans', 'New Thread'])('keeps the title "%s" when it was given', (title) => {
     const store = new ThreadStore();
-    const { id } = store.createThread('Plans');
+    const { id } = store.createThread(title);
 
     store.addMessage(id, { role: 'user', content: 'hello' });
 
-    expect(store.getThread(id)?.title).toBe('Plans');
+    expect(store.getThread(id)?.title).toBe(title);
+  });
+
+  it('titles a thread only once, also when the first message reads like the default title', () => {
+    const store = new ThreadStore();
+    const { id } = store.createThread();
+
+    store.addMessage(id, { role: 'user', content: 'New Thread' });
+    store.addMessage(id, { role: 'user', content: 'second' });
+
+    expect(store.getThread(id)?.title).toBe('New Thread');
   });
 
   it('lists the most recently active thread first', () => {

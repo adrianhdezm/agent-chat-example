@@ -10,6 +10,8 @@ export type NewThreadMessage = Pick<ThreadMessage, 'role' | 'content'>;
 
 interface Entry {
   thread: Thread;
+  /** Whether the title was given or taken from a message, not the default one. */
+  hasOwnTitle: boolean;
   readonly messages: ThreadMessage[];
 }
 
@@ -21,10 +23,10 @@ function titleFrom(content: string): string {
 export class ThreadStore {
   readonly #entries = new Map<string, Entry>();
 
-  createThread(title = DEFAULT_TITLE): Thread {
+  createThread(title?: string): Thread {
     const now = new Date().toISOString();
-    const thread: Thread = { id: randomUUID(), title, createdAt: now, updatedAt: now };
-    this.#entries.set(thread.id, { thread, messages: [] });
+    const thread: Thread = { id: randomUUID(), title: title ?? DEFAULT_TITLE, createdAt: now, updatedAt: now };
+    this.#entries.set(thread.id, { thread, hasOwnTitle: title !== undefined, messages: [] });
     return thread;
   }
 
@@ -54,8 +56,11 @@ export class ThreadStore {
     }
     const added: ThreadMessage = { ...message, id: randomUUID(), threadId, timestamp: new Date().toISOString() };
     entry.messages.push(added);
-    const title = added.role === 'user' && entry.thread.title === DEFAULT_TITLE ? titleFrom(added.content) : entry.thread.title;
-    entry.thread = { ...entry.thread, title, updatedAt: added.timestamp };
+    entry.thread = { ...entry.thread, updatedAt: added.timestamp };
+    if (added.role === 'user' && !entry.hasOwnTitle) {
+      entry.thread.title = titleFrom(added.content);
+      entry.hasOwnTitle = true;
+    }
     return added;
   }
 }
