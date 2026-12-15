@@ -7,7 +7,7 @@ import type { ThreadStore } from './thread-store.ts';
 /** Receives every event of the thread it is subscribed to. */
 export type Subscriber = (event: ServerEvent) => void;
 
-/** One thread's conversation with its agent, which starts with the first message and then stays up between turns. */
+/** One thread and its agent, which starts with the first message and then stays up between turns. */
 export class ThreadSession {
   readonly #threadId: string;
   readonly #store: ThreadStore;
@@ -22,7 +22,7 @@ export class ThreadSession {
     this.#startAgent = startAgent;
   }
 
-  /** Sends the conversation so far, then every new event. */
+  /** Sends the messages so far, then every new event. */
   subscribe(subscriber: Subscriber): void {
     this.#subscribers.add(subscriber);
     subscriber({ type: 'history', threadId: this.#threadId, messages: [...this.#store.getMessages(this.#threadId)] });
@@ -76,7 +76,7 @@ export class ThreadSession {
     if (!this.#isClosed) {
       this.#agent = undefined;
       // The SDK's own message is for the log: it carries the process's raw stderr.
-      this.#broadcastError('The agent stopped unexpectedly. Your next message starts a new one, which does not know this conversation.');
+      this.#broadcastError('The agent stopped unexpectedly. Your next message starts a new one, which does not know this thread.');
     }
   }
 

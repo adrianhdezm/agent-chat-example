@@ -2,7 +2,7 @@ import { ArrowUpIcon } from 'lucide-react';
 import { type KeyboardEvent, type SubmitEvent, useEffect, useReducer, useRef } from 'react';
 
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from '~/components/ui/input-group';
-import { useConversation } from '~/contexts/conversation-context';
+import { useOpenThread } from '~/contexts/open-thread-context';
 
 type DraftAction = { readonly type: 'edited'; readonly text: string } | { readonly type: 'sent' };
 
@@ -20,16 +20,16 @@ function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
 
 /**
  * The message box. The next message can be written while the agent works, and sent once it is done. The draft stays in
- * here, so that typing does not render the conversation again.
+ * here, so that typing does not render the messages again.
  */
 export function MessageComposer() {
-  const { conversation, isConnected, send } = useConversation();
+  const { isLoading, isConnected, send } = useOpenThread();
   const [draft, dispatch] = useReducer(draftReducer, '');
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const content = draft.trim();
-  const canSend = isConnected && !conversation.isLoading && content !== '';
+  const canSend = isConnected && !isLoading && content !== '';
 
-  // Ready to type in once the thread is open. On a touch screen this would bring up the keyboard, over the conversation.
+  // Ready to type in once the thread is open. On a touch screen this would bring up the keyboard, over the messages.
   useEffect(() => {
     if (window.matchMedia('(pointer: fine)').matches) {
       inputRef.current?.focus();

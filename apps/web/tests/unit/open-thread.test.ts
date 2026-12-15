@@ -2,25 +2,18 @@ import { describe, expect, it } from 'vitest';
 
 import type { ServerEvent } from '@agent-chat/shared';
 
-import {
-  type Conversation,
-  type SpokenMessage,
-  type ToolUse,
-  conversationReducer,
-  groupToolUses,
-  noConversation
-} from '~/lib/conversation';
+import { type OpenThreadState, type SpokenMessage, type ToolUse, groupToolUses, noOpenThread, openThreadReducer } from '~/lib/open-thread';
 
 const message: SpokenMessage = { role: 'assistant', content: 'hi' };
-const open: Conversation = { ...noConversation, threadId: 'a' };
+const open: OpenThreadState = { ...noOpenThread, threadId: 'a' };
 
-function receive(state: Conversation, ...events: ServerEvent[]): Conversation {
-  return events.reduce((current, event) => conversationReducer(current, { type: 'receive', event }), state);
+function receive(state: OpenThreadState, ...events: ServerEvent[]): OpenThreadState {
+  return events.reduce((current, event) => openThreadReducer(current, { type: 'receive', event }), state);
 }
 
-describe('conversation', () => {
+describe('open-thread', () => {
   it('shows nothing of the previous thread once another is opened', () => {
-    const state = conversationReducer({ ...open, messages: [message], isLoading: true, error: 'x' }, { type: 'open', threadId: 'b' });
+    const state = openThreadReducer({ ...open, messages: [message], isLoading: true, error: 'x' }, { type: 'open', threadId: 'b' });
 
     expect(state).toEqual({ threadId: 'b', messages: [], isLoading: false, error: null });
   });

@@ -1,35 +1,35 @@
 import type { ReactNode } from 'react';
 
-import { ConversationContext, type OpenConversation } from '~/contexts/conversation-context';
-import { type Threads, ThreadsContext } from '~/contexts/threads-context';
-import { noConversation } from '~/lib/conversation';
+import { OpenThreadContext, type OpenThreadContextValue } from '~/contexts/open-thread-context';
+import { ThreadListContext, type ThreadListContextValue } from '~/contexts/thread-list-context';
+import { noOpenThread } from '~/lib/open-thread';
 import { emptyThreadList } from '~/lib/thread-list';
 
-const stubThreads: Threads = {
+const stubThreadList: ThreadListContextValue = {
   ...emptyThreadList,
   refresh: () => Promise.resolve(),
   create: () => Promise.resolve(undefined),
   remove: () => Promise.resolve(false)
 };
 
-const stubConversation: OpenConversation = {
-  conversation: noConversation,
+const stubOpenThread: OpenThreadContextValue = {
+  ...noOpenThread,
   isConnected: true,
   open: () => undefined,
   send: () => undefined
 };
 
 interface StubContextsProps {
-  readonly threads?: Partial<Threads>;
-  readonly open?: Partial<OpenConversation>;
+  readonly threads?: Partial<ThreadListContextValue>;
+  readonly open?: Partial<OpenThreadContextValue>;
   readonly children: ReactNode;
 }
 
 /** The contexts the components read, without a server: connected and empty, except for what the test passes. */
 export function StubContexts({ threads, open, children }: StubContextsProps) {
   return (
-    <ThreadsContext value={{ ...stubThreads, ...threads }}>
-      <ConversationContext value={{ ...stubConversation, ...open }}>{children}</ConversationContext>
-    </ThreadsContext>
+    <ThreadListContext value={{ ...stubThreadList, ...threads }}>
+      <OpenThreadContext value={{ ...stubOpenThread, ...open }}>{children}</OpenThreadContext>
+    </ThreadListContext>
   );
 }

@@ -6,7 +6,6 @@ import type { Thread } from '@agent-chat/shared';
 
 import { ThreadList } from '~/components/thread-list';
 import { SidebarProvider, SidebarTrigger } from '~/components/ui/sidebar';
-import { noConversation } from '~/lib/conversation';
 
 import { StubContexts } from '../utils/stub-contexts';
 
@@ -38,7 +37,7 @@ describe('thread-list', () => {
     const open = vi.fn();
     const remove = vi.fn(() => Promise.resolve(isDeleted));
     await render(
-      <StubContexts threads={{ threads, remove }} open={{ open, conversation: { ...noConversation, threadId: 'a' } }}>
+      <StubContexts threads={{ threads, remove }} open={{ open, threadId: 'a' }}>
         <SidebarProvider>
           <ThreadList />
         </SidebarProvider>

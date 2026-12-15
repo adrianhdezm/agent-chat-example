@@ -14,9 +14,9 @@ import {
   useMessageScrollerScrollable
 } from '~/components/ui/message-scroller';
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '~/components/ui/trace';
-import { useConversation } from '~/contexts/conversation-context';
+import { useOpenThread } from '~/contexts/open-thread-context';
 import { useReveal } from '~/hooks/use-reveal';
-import { groupToolUses } from '~/lib/conversation';
+import { groupToolUses } from '~/lib/open-thread';
 
 function Thinking() {
   return (
@@ -32,12 +32,11 @@ function Thinking() {
 }
 
 /**
- * The rows of the conversation. The scroller brings a new question to the top. What the agent adds after it is followed here, only
+ * The rows of the open thread. The scroller brings a new question to the top. What the agent adds after it is followed here, only
  * while the reader is at the end, and a reply taller than the screen is shown from its start: replies arrive whole.
  */
 function Messages() {
-  const { conversation } = useConversation();
-  const { messages, isLoading } = conversation;
+  const { messages, isLoading } = useOpenThread();
   const reveal = useReveal();
   // As of this render, so before the rows it adds: whether something was already out of sight below.
   const { end: isAwayFromEnd } = useMessageScrollerScrollable();
@@ -92,16 +91,16 @@ function Messages() {
   });
 }
 
-/** The conversation, and what the agent is doing. It opens on the last turn. */
+/** The messages of the open thread, and what the agent is doing. It opens on the last turn. */
 export function MessageList() {
-  const { conversation } = useConversation();
+  const { messages } = useOpenThread();
 
-  if (conversation.messages.length === 0) {
+  if (messages.length === 0) {
     return (
       <Empty>
         <EmptyHeader>
-          <EmptyTitle>Start a conversation</EmptyTitle>
-          <EmptyDescription>Ask a question, or give Claude a task to do in the workspace</EmptyDescription>
+          <EmptyTitle>Ask the Agent a question...</EmptyTitle>
+          <EmptyDescription>Or give it a task to do in the workspace</EmptyDescription>
         </EmptyHeader>
       </Empty>
     );
@@ -110,7 +109,7 @@ export function MessageList() {
   return (
     <MessageScrollerProvider defaultScrollPosition="last-anchor" scrollPreviousItemPeek={0}>
       <MessageScroller className="flex-1">
-        <MessageScrollerViewport aria-label="Conversation">
+        <MessageScrollerViewport aria-label="Messages">
           {/* As much space between the rows as above them, so that nothing of the row before shows over one at the top. */}
           <MessageScrollerContent className="mx-auto w-full max-w-3xl gap-6 px-4 py-6">
             <Messages />

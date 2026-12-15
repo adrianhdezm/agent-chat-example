@@ -6,7 +6,7 @@ import { ThreadHeader } from '~/components/thread-header';
 import { Alert, AlertDescription } from '~/components/ui/alert';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '~/components/ui/empty';
 import { SidebarInset } from '~/components/ui/sidebar';
-import { useConversation } from '~/contexts/conversation-context';
+import { useOpenThread } from '~/contexts/open-thread-context';
 
 function Welcome() {
   return (
@@ -25,8 +25,7 @@ function Welcome() {
 }
 
 export function ThreadWindow() {
-  const { conversation } = useConversation();
-  const { threadId, error } = conversation;
+  const { threadId, error } = useOpenThread();
 
   return (
     <SidebarInset className="min-w-0">

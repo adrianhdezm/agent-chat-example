@@ -2,7 +2,7 @@ import { Markdown } from '~/components/markdown';
 import { Bubble, BubbleContent } from '~/components/ui/bubble';
 import { CodeBlockCopyButton } from '~/components/ui/code-block';
 import { Message, MessageContent, MessageFooter } from '~/components/ui/message';
-import type { SpokenMessage } from '~/lib/conversation';
+import type { SpokenMessage } from '~/lib/open-thread';
 
 interface ThreadMessageProps {
   readonly message: SpokenMessage;

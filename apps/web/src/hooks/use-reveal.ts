@@ -2,11 +2,11 @@ import { useCallback } from 'react';
 
 import { useMessageScroller } from '~/components/ui/message-scroller';
 
-/** The space the conversation keeps above and below its messages, which is its `py-6`. */
+/** The space kept above and below the messages, which is their `py-6`. */
 const MARGIN = 24;
 
 /**
- * Scrolls the conversation down just far enough to show an element of it whole, and never past the element's start. It goes through
+ * Scrolls the messages down just far enough to show an element in them whole, and never past the element's start. It goes through
  * the scroller, which would otherwise put the last question back at the top. Answers whether there was anything to scroll.
  */
 export function useReveal(): (element: Element, behavior: ScrollBehavior) => boolean {

@@ -1,13 +1,12 @@
 import { SidebarTrigger } from '~/components/ui/sidebar';
-import { useConversation } from '~/contexts/conversation-context';
-import { useThreads } from '~/contexts/threads-context';
+import { useOpenThread } from '~/contexts/open-thread-context';
+import { useThreadList } from '~/contexts/thread-list-context';
 import { cn } from '~/lib/utils';
 
-/** The bar over the conversation: the sidebar's toggle and, with a thread open, its title and whether the server is reachable. */
+/** The bar over the messages: the sidebar's toggle and, with a thread open, its title and whether the server is reachable. */
 export function ThreadHeader() {
-  const { threads } = useThreads();
-  const { conversation, isConnected } = useConversation();
-  const { threadId } = conversation;
+  const { threads } = useThreadList();
+  const { threadId, isConnected } = useOpenThread();
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">

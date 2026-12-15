@@ -40,7 +40,7 @@
   --color-sidebar-ring: var(--ring);
 }
 
-/* What the agent writes, as rendered markdown: typeset.css has the styles, and these fit them to a conversation. */
+/* What the agent writes, as rendered markdown: typeset.css has the styles, and these fit them to a thread. */
 .typeset-chat {
   --typeset-size: 0.9375rem;
   --typeset-leading: 1.65;
