@@ -20,6 +20,13 @@ function requireEnv(name: string): string {
   return value;
 }
 
+/** The Agent SDK reads its credentials from the environment itself; checking here fails at start instead of in the first thread. */
+function requireCredentials(): void {
+  if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
+    throw new Error('No credentials for Claude: set ANTHROPIC_API_KEY, or ANTHROPIC_AUTH_TOKEN for a gateway, in .env');
+  }
+}
+
 function findWebRoot(): string | undefined {
   if (process.env.NODE_ENV !== 'production') {
     return undefined;
@@ -31,8 +38,7 @@ function findWebRoot(): string | undefined {
   return webRoot;
 }
 
-// The Agent SDK reads the key from the environment itself; checking here fails at start instead of in the first thread.
-requireEnv('ANTHROPIC_API_KEY');
+requireCredentials();
 const port = Number(requireEnv('PORT'));
 const webRoot = findWebRoot();
 

@@ -309,7 +309,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 ### The agent
 
 - **Only `agent/claude-agent.ts` and `agent/agent-event-reader.ts` import the Agent SDK.** Everything else sees the
-  `Agent` interface, so tests drive a `FakeAgent` and need no API key.
+  `Agent` interface, so tests drive a `FakeAgent` and need no credentials.
 - **The store keeps only what was said.** Tool calls go out live, as `tool_use` events, and are gone when the thread is opened
   again.
 - **A message sent while the agent works waits in its queue**; nothing refuses it.
