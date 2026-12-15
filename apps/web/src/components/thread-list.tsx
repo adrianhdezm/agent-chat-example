@@ -17,10 +17,10 @@ import {
   useSidebar
 } from '~/components/ui/sidebar';
 import { useOpenThread } from '~/contexts/open-thread-context';
-import { useThreads } from '~/contexts/threads-context';
+import { useThreadList } from '~/contexts/thread-list-context';
 
 function ThreadListItem({ thread }: { readonly thread: Thread }) {
-  const { remove } = useThreads();
+  const { remove } = useThreadList();
   const { conversation, open } = useOpenThread();
   const { setOpenMobile } = useSidebar();
   const isOpen = thread.id === conversation.threadId;
@@ -54,7 +54,7 @@ function ThreadListItem({ thread }: { readonly thread: Thread }) {
 
 /** The sidebar: every thread, and the button that starts one. On a phone it lies over the conversation until one is opened. */
 export function ThreadList() {
-  const { threads, error, create } = useThreads();
+  const { threads, error, create } = useThreadList();
   const { open } = useOpenThread();
   const { setOpenMobile } = useSidebar();
 

@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 
 import { type OpenThread, OpenThreadContext } from '~/contexts/open-thread-context';
-import { type Threads, ThreadsContext } from '~/contexts/threads-context';
+import { ThreadListContext, type ThreadListContextValue } from '~/contexts/thread-list-context';
 import { noConversation } from '~/lib/conversation';
 import { emptyThreadList } from '~/lib/thread-list';
 
-const stubThreads: Threads = {
+const stubThreadList: ThreadListContextValue = {
   ...emptyThreadList,
   refresh: () => Promise.resolve(),
   create: () => Promise.resolve(undefined),
@@ -20,7 +20,7 @@ const stubOpenThread: OpenThread = {
 };
 
 interface StubContextsProps {
-  readonly threads?: Partial<Threads>;
+  readonly threads?: Partial<ThreadListContextValue>;
   readonly open?: Partial<OpenThread>;
   readonly children: ReactNode;
 }
@@ -28,8 +28,8 @@ interface StubContextsProps {
 /** The contexts the components read, without a server: connected and empty, except for what the test passes. */
 export function StubContexts({ threads, open, children }: StubContextsProps) {
   return (
-    <ThreadsContext value={{ ...stubThreads, ...threads }}>
+    <ThreadListContext value={{ ...stubThreadList, ...threads }}>
       <OpenThreadContext value={{ ...stubOpenThread, ...open }}>{children}</OpenThreadContext>
-    </ThreadsContext>
+    </ThreadListContext>
   );
 }

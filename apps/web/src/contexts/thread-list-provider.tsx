@@ -1,11 +1,11 @@
 import { type ReactNode, useCallback, useMemo, useReducer } from 'react';
 
-import { ThreadsContext } from '~/contexts/threads-context';
+import { ThreadListContext } from '~/contexts/thread-list-context';
 import * as api from '~/lib/api';
 import { emptyThreadList, threadListReducer } from '~/lib/thread-list';
 
 /** Holds the thread list and the requests that change it. */
-export function ThreadsProvider({ children }: { readonly children: ReactNode }) {
+export function ThreadListProvider({ children }: { readonly children: ReactNode }) {
   const [state, dispatch] = useReducer(threadListReducer, emptyThreadList);
 
   const fail = useCallback((error: string, cause: unknown) => {
@@ -49,5 +49,5 @@ export function ThreadsProvider({ children }: { readonly children: ReactNode }) 
 
   const value = useMemo(() => ({ ...state, refresh, create, remove }), [state, refresh, create, remove]);
 
-  return <ThreadsContext value={value}>{children}</ThreadsContext>;
+  return <ThreadListContext value={value}>{children}</ThreadListContext>;
 }
