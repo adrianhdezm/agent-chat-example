@@ -40,4 +40,18 @@ describe('message-list', () => {
     await expect.element(page.getByText('<b id="raw">bold</b>', { exact: false })).toBeVisible();
     expect(container.querySelector('#raw')).toBeNull();
   });
+
+  it('shows what the agent wrote as markdown', async () => {
+    await render(<Screen conversation={conversationOf('## Plan\n\n```ts\nconst a = 1;\n```')} />);
+
+    await expect.element(page.getByRole('heading', { name: 'Plan' })).toBeVisible();
+    await expect.element(page.getByText('const a = 1;')).toBeVisible();
+  });
+
+  it('links to an image the agent wrote instead of loading it', async () => {
+    const { container } = await render(<Screen conversation={conversationOf('![a chart](https://example.com/chart.png)')} />);
+
+    await expect.element(page.getByRole('link', { name: 'a chart' })).toHaveAttribute('href', 'https://example.com/chart.png');
+    expect(container.querySelector('img')).toBeNull();
+  });
 });

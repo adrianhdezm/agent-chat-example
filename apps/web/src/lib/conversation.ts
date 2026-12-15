@@ -54,3 +54,23 @@ export function conversationReducer(state: Conversation, action: ConversationAct
       return receive(state, action.event);
   }
 }
+
+/** Tool calls the agent made one after the other, which the screen shows together. */
+export interface ToolUseGroup {
+  readonly role: 'tool_uses';
+  readonly toolUses: readonly ToolUse[];
+}
+
+/** The messages in order, with each run of tool calls as one group. A new message only adds to the end, so indexes stay put. */
+export function groupToolUses(messages: Conversation['messages']): (SpokenMessage | ToolUseGroup)[] {
+  return messages.reduce<(SpokenMessage | ToolUseGroup)[]>((blocks, message) => {
+    const last = blocks.at(-1);
+    if (message.role !== 'tool_use') {
+      return [...blocks, message];
+    }
+    if (last?.role !== 'tool_uses') {
+      return [...blocks, { role: 'tool_uses', toolUses: [message] }];
+    }
+    return [...blocks.slice(0, -1), { role: 'tool_uses', toolUses: [...last.toolUses, message] }];
+  }, []);
+}

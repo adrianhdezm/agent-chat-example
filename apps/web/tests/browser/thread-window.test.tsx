@@ -3,6 +3,7 @@ import { render } from 'vitest-browser-react';
 import { page, userEvent } from 'vitest/browser';
 
 import { ThreadWindow } from '~/components/thread-window';
+import { SidebarProvider } from '~/components/ui/sidebar';
 import type { OpenConversation } from '~/contexts/conversation-context';
 import { type Conversation, noConversation } from '~/lib/conversation';
 
@@ -20,7 +21,9 @@ const conversation: Conversation = {
 function Screen(open: Partial<OpenConversation>) {
   return (
     <StubContexts open={{ conversation, ...open }}>
-      <ThreadWindow />
+      <SidebarProvider>
+        <ThreadWindow />
+      </SidebarProvider>
     </StubContexts>
   );
 }
@@ -41,6 +44,21 @@ describe('thread-window', () => {
     await expect.element(input).toHaveValue('');
   });
 
+  it('starts a new line with Shift+Enter', async () => {
+    // Arrange
+    const send = vi.fn();
+    await render(<Screen send={send} />);
+    const input = page.getByRole('textbox', { name: 'Message' });
+
+    // Act
+    await input.fill('one');
+    await userEvent.keyboard('{Shift>}{Enter}{/Shift}two');
+
+    // Assert
+    await expect.element(input).toHaveValue('one\ntwo');
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('does not offer to send a blank draft', async () => {
     await render(<Screen />);
 
@@ -49,17 +67,27 @@ describe('thread-window', () => {
     await expect.element(page.getByRole('button', { name: 'Send' })).toBeDisabled();
   });
 
-  it('takes no message while the agent is thinking', async () => {
-    await render(<Screen conversation={{ ...conversation, isLoading: true }} />);
+  it('keeps the next message in the box while the agent is thinking', async () => {
+    // Arrange
+    const send = vi.fn();
+    await render(<Screen send={send} conversation={{ ...conversation, isLoading: true }} />);
+    const input = page.getByRole('textbox', { name: 'Message' });
 
-    await expect.element(page.getByText('Thinking...', { exact: false })).toBeVisible();
-    await expect.element(page.getByRole('textbox', { name: 'Message' })).toBeDisabled();
+    // Act
+    await input.fill('next');
+    await userEvent.keyboard('{Enter}');
+
+    // Assert
+    await expect.element(page.getByText('Thinking...')).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Send' })).toBeDisabled();
+    await expect.element(input).toHaveValue('next');
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('takes no message while disconnected', async () => {
     await render(<Screen isConnected={false} />);
 
-    await expect.element(page.getByRole('status')).toHaveTextContent('○ Disconnected');
+    await expect.element(page.getByRole('status')).toHaveTextContent('Disconnected');
     await expect.element(page.getByRole('textbox', { name: 'Message' })).toBeDisabled();
   });
 

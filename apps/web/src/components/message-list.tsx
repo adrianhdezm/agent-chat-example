@@ -1,39 +1,79 @@
-import { useEffect, useRef } from 'react';
+import { LoaderCircleIcon } from 'lucide-react';
 
 import { ThreadMessage } from '~/components/thread-message';
 import { ToolUseBlock } from '~/components/tool-use-block';
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '~/components/ui/empty';
+import {
+  MessageScroller,
+  MessageScrollerButton,
+  MessageScrollerContent,
+  MessageScrollerItem,
+  MessageScrollerProvider,
+  MessageScrollerViewport
+} from '~/components/ui/message-scroller';
+import { Trace, TraceIcon, TraceLine, TraceTitle } from '~/components/ui/trace';
 import { useConversation } from '~/contexts/conversation-context';
+import { groupToolUses } from '~/lib/conversation';
 
-/** The conversation, with whether the agent is thinking or why it stopped. It scrolls to the end with every new entry. */
+function Thinking() {
+  return (
+    <Trace>
+      <TraceLine status="running">
+        <TraceIcon>
+          <LoaderCircleIcon className="animate-spin" />
+        </TraceIcon>
+        <TraceTitle>Thinking...</TraceTitle>
+      </TraceLine>
+    </Trace>
+  );
+}
+
+/**
+ * The conversation, and whether the agent is thinking. It opens on the last turn and follows what comes in, unless the reader
+ * has scrolled away.
+ */
 export function MessageList() {
   const { conversation } = useConversation();
-  const { messages, isLoading, error } = conversation;
-  const endRef = useRef<HTMLDivElement>(null);
+  const { messages, isLoading } = conversation;
 
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, error]);
+  if (messages.length === 0) {
+    return (
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>Start a conversation</EmptyTitle>
+          <EmptyDescription>Ask a question, or give Claude a task to do in the workspace</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+  }
 
   return (
-    <section aria-label="Conversation" className="flex-1 space-y-4 overflow-y-auto p-4">
-      {messages.length === 0 && error === null && <p className="mt-8 text-center text-muted-foreground">Start a conversation</p>}
-      {messages.map((message, index) =>
-        message.role === 'tool_use' ? <ToolUseBlock key={index} toolUse={message} /> : <ThreadMessage key={index} message={message} />
-      )}
-      {isLoading && (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <span aria-hidden="true" className="animate-pulse">
-            ●
-          </span>
-          Thinking...
-        </p>
-      )}
-      {error !== null && (
-        <p role="alert" className="text-sm wrap-anywhere text-destructive">
-          {error}
-        </p>
-      )}
-      <div ref={endRef} />
-    </section>
+    <MessageScrollerProvider autoScroll defaultScrollPosition="last-anchor">
+      <MessageScroller className="flex-1">
+        <MessageScrollerViewport aria-label="Conversation">
+          <MessageScrollerContent className="mx-auto w-full max-w-3xl gap-5 px-4 py-6">
+            {groupToolUses(messages).map((block, index) => (
+              <MessageScrollerItem key={index} messageId={String(index)} scrollAnchor={block.role === 'user'}>
+                {block.role === 'tool_uses' ? (
+                  <Trace>
+                    {block.toolUses.map((toolUse, toolIndex) => (
+                      <ToolUseBlock key={toolIndex} toolUse={toolUse} />
+                    ))}
+                  </Trace>
+                ) : (
+                  <ThreadMessage message={block} />
+                )}
+              </MessageScrollerItem>
+            ))}
+            {isLoading && (
+              <MessageScrollerItem messageId="thinking">
+                <Thinking />
+              </MessageScrollerItem>
+            )}
+          </MessageScrollerContent>
+        </MessageScrollerViewport>
+        <MessageScrollerButton />
+      </MessageScroller>
+    </MessageScrollerProvider>
   );
 }

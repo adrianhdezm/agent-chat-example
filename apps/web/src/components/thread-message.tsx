@@ -1,20 +1,35 @@
+import { Markdown } from '~/components/markdown';
+import { Bubble, BubbleContent } from '~/components/ui/bubble';
+import { CodeBlockCopyButton } from '~/components/ui/code-block';
+import { Message, MessageContent, MessageFooter } from '~/components/ui/message';
 import type { SpokenMessage } from '~/lib/conversation';
-import { cn } from '~/lib/utils';
 
-/** What someone said, as plain text in a bubble: the user's on the right, the agent's on the left. */
+/** What someone said: the user's words as they typed them, in a bubble on the right; the agent's as markdown, with a copy button. */
 export function ThreadMessage({ message }: { readonly message: SpokenMessage }) {
-  const isUser = message.role === 'user';
+  if (message.role === 'user') {
+    return (
+      <Message align="end">
+        <MessageContent>
+          <Bubble align="end" variant="muted">
+            <BubbleContent className="wrap-anywhere whitespace-pre-wrap">
+              <span className="sr-only">You: </span>
+              {message.content}
+            </BubbleContent>
+          </Bubble>
+        </MessageContent>
+      </Message>
+    );
+  }
+
   return (
-    <div className={cn('flex', isUser ? 'justify-end' : 'justify-start')}>
-      <p
-        className={cn(
-          'max-w-[80%] rounded-lg px-4 py-2 wrap-anywhere whitespace-pre-wrap',
-          isUser ? 'bg-primary text-primary-foreground' : 'bg-muted'
-        )}
-      >
-        <span className="sr-only">{isUser ? 'You: ' : 'Claude: '}</span>
-        {message.content}
-      </p>
-    </div>
+    <Message>
+      <MessageContent className="gap-1">
+        <span className="sr-only">Claude: </span>
+        <Markdown text={message.content} />
+        <MessageFooter className="-ml-1.5 px-0 opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
+          <CodeBlockCopyButton value={message.content} aria-label="Copy message" />
+        </MessageFooter>
+      </MessageContent>
+    </Message>
   );
 }

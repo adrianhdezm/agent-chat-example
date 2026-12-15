@@ -17,7 +17,14 @@ export default defineConfig({
           name: 'browser',
           include: ['tests/browser/**/*.test.tsx'],
           setupFiles: ['tests/setup.ts'],
-          browser: { enabled: true, headless: true, provider: playwright(), instances: [{ browser: 'chromium' }] }
+          browser: {
+            enabled: true,
+            headless: true,
+            provider: playwright(),
+            // As wide as a desktop: on a phone the sidebar is closed until it is asked for.
+            viewport: { width: 1280, height: 720 },
+            instances: [{ browser: 'chromium' }]
+          }
         }
       }
     ]
