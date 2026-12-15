@@ -5,7 +5,7 @@ import path from 'node:path';
 import { createClaudeAgentStarter } from './agent/claude-agent.ts';
 import { createApp } from './app.ts';
 import { logger } from './logger.ts';
-import { ThreadSessions } from './thread/thread-sessions.ts';
+import { LiveThreadList } from './thread/live-thread-list.ts';
 import { createThreadSocket } from './thread/thread-socket.ts';
 import { ThreadStore } from './thread/thread-store.ts';
 
@@ -46,16 +46,16 @@ const workspace = path.join(ROOT, 'workspace');
 mkdirSync(workspace, { recursive: true });
 
 const store = new ThreadStore();
-const sessions = new ThreadSessions(store, createClaudeAgentStarter(workspace));
-const server = createServer(createApp({ store, sessions }, webRoot));
-const socket = createThreadSocket(server, sessions);
+const liveThreadList = new LiveThreadList(store, createClaudeAgentStarter(workspace));
+const server = createServer(createApp({ store, liveThreadList }, webRoot));
+const socket = createThreadSocket(server, liveThreadList);
 
 server.listen(port, HOST, () => {
   logger.info(`Server running at http://localhost:${String(port)}`);
 });
 
 function shutDown(): void {
-  sessions.closeAll();
+  liveThreadList.closeAll();
   for (const client of socket.clients) {
     client.terminate();
   }
