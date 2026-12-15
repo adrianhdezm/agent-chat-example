@@ -1,7 +1,9 @@
-import { MessagesSquareIcon, SquarePenIcon, Trash2Icon } from 'lucide-react';
+import { MessagesSquareIcon, Trash2Icon } from 'lucide-react';
+import { useReducer } from 'react';
 
 import type { Thread } from '@agent-chat/shared';
 
+import { NEW_THREAD, SEARCH_THREADS, ThreadActions } from '~/components/thread-actions';
 import { Alert, AlertDescription } from '~/components/ui/alert';
 import {
   Sidebar,
@@ -18,6 +20,15 @@ import {
 } from '~/components/ui/sidebar';
 import { useOpenThread } from '~/contexts/open-thread-context';
 import { useThreadList } from '~/contexts/thread-list-context';
+import { useShortcut } from '~/hooks/use-shortcut';
+import { useSidebarSearch } from '~/hooks/use-sidebar-search';
+import { searchThreads } from '~/lib/thread-list';
+
+type QueryAction = { readonly type: 'edited'; readonly query: string } | { readonly type: 'cleared' };
+
+function queryReducer(_query: string, action: QueryAction): string {
+  return action.type === 'edited' ? action.query : '';
+}
 
 function ThreadListItem({ thread }: { readonly thread: Thread }) {
   const { remove } = useThreadList();
@@ -52,19 +63,29 @@ function ThreadListItem({ thread }: { readonly thread: Thread }) {
   );
 }
 
-/** The sidebar: every thread, and the button that starts one. On a phone it lies over the open thread until one is opened. */
+/** The sidebar: the threads, with a search, and the button that starts one. On a phone it lies over the open thread until one is opened. */
 export function ThreadList() {
   const { threads, error, create } = useThreadList();
   const { open } = useOpenThread();
   const { setOpenMobile } = useSidebar();
+  const [query, dispatch] = useReducer(queryReducer, '');
+  const found = searchThreads(threads, query);
 
   const handleCreate = async (): Promise<void> => {
     const thread = await create();
     if (thread) {
       open(thread.id);
       setOpenMobile(false);
+      // The new thread would not match it, and be missing from the list.
+      dispatch({ type: 'cleared' });
     }
   };
+
+  const { attach, focus } = useSidebarSearch();
+
+  // Here and not in the actions, which are not there while the sidebar is closed on a phone.
+  useShortcut(NEW_THREAD, () => void handleCreate());
+  useShortcut(SEARCH_THREADS, focus);
 
   return (
     <Sidebar>
@@ -73,14 +94,14 @@ export function ThreadList() {
           <MessagesSquareIcon aria-hidden="true" className="size-4" />
           Simple Threads
         </p>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton type="button" variant="outline" onClick={() => void handleCreate()}>
-              <SquarePenIcon />
-              <span>New Thread</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+        <ThreadActions
+          query={query}
+          searchRef={attach}
+          onSearch={(text) => {
+            dispatch({ type: 'edited', query: text });
+          }}
+          onCreate={() => void handleCreate()}
+        />
         {error !== null && (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
@@ -91,11 +112,11 @@ export function ThreadList() {
         <nav aria-label="Threads">
           <SidebarGroup>
             <SidebarGroupLabel>Threads</SidebarGroupLabel>
-            {threads.length === 0 ? (
-              <p className="px-2 py-1 text-sm text-muted-foreground">No threads yet</p>
+            {found.length === 0 ? (
+              <p className="px-2 py-1 text-sm text-muted-foreground">{threads.length === 0 ? 'No threads yet' : 'No threads found'}</p>
             ) : (
               <SidebarMenu className="gap-0.5">
-                {threads.map((thread) => (
+                {found.map((thread) => (
                   <ThreadListItem key={thread.id} thread={thread} />
                 ))}
               </SidebarMenu>
