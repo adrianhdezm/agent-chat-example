@@ -2,7 +2,7 @@ import type { ServerEvent } from '@agent-chat/shared';
 
 import { logger } from '../logger.ts';
 import type { Agent, AgentEvent, StartAgent } from '../models/agent.model.ts';
-import type { ThreadStore } from './thread-store.ts';
+import type { ThreadStore } from '../storage/thread-store.ts';
 
 /** Receives every event of the thread it is subscribed to. */
 export type Subscriber = (event: ServerEvent) => void;

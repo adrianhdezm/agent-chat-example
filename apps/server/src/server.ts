@@ -5,9 +5,9 @@ import path from 'node:path';
 import { createClaudeAgentStarter } from './agent/claude-agent.ts';
 import { createApp } from './app.ts';
 import { logger } from './logger.ts';
-import { LiveThreadList } from './thread/live-thread-list.ts';
-import { createThreadSocket } from './thread/thread-socket.ts';
-import { ThreadStore } from './thread/thread-store.ts';
+import { LiveThreadList } from './real-time/live-thread-list.ts';
+import { createThreadSocket } from './real-time/thread-socket.ts';
+import { ThreadStore } from './storage/thread-store.ts';
 
 const HOST = '127.0.0.1';
 const ROOT = path.resolve(import.meta.dirname, '../../..');

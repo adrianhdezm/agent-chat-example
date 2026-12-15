@@ -2,9 +2,9 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { createApp } from '../../src/app.ts';
-import { LiveThreadList } from '../../src/thread/live-thread-list.ts';
-import { createThreadSocket } from '../../src/thread/thread-socket.ts';
-import { ThreadStore } from '../../src/thread/thread-store.ts';
+import { LiveThreadList } from '../../src/real-time/live-thread-list.ts';
+import { createThreadSocket } from '../../src/real-time/thread-socket.ts';
+import { ThreadStore } from '../../src/storage/thread-store.ts';
 import { type FakeAgent, fakeStarter } from './fake-agent.ts';
 
 export interface TestServer {

@@ -308,6 +308,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Colours are the tokens in `src/app.css`**, and dark mode follows the system, with no theme class or provider.
 - **Imports use `~/`**, without extensions. The root `tsconfig.json` repeats `paths` for the shadcn CLI.
 
+### The server's threads
+
+- **`storage/` is what is saved, `real-time/` what is running**: a live thread has the agent and the clients that follow it, and saves
+  what is said through the store. `storage/` imports nothing from `real-time/` or `agent/`.
+
 ### The agent
 
 - **Only `agent/claude-agent.ts` and `agent/agent-event-reader.ts` import the Agent SDK.** Everything else sees the
