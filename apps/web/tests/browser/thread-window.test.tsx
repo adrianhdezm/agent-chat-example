@@ -70,7 +70,7 @@ describe('thread-window', () => {
   it('keeps the next message in the box while the agent is thinking', async () => {
     // Arrange
     const send = vi.fn();
-    await render(<Screen send={send} conversation={{ ...conversation, isLoading: true }} />);
+    await render(<Screen send={send} conversation={{ ...conversation, messages: conversation.messages.slice(0, 1), isLoading: true }} />);
     const input = page.getByRole('textbox', { name: 'Message' });
 
     // Act
@@ -98,6 +98,26 @@ describe('thread-window', () => {
     await page.getByRole('button', { name: 'Bash ls' }).click();
 
     await expect.element(page.getByText('List the files', { exact: false })).toBeVisible();
+  });
+
+  it('sums up tools used one after the other, and opens to each of them', async () => {
+    // Arrange
+    const read = { role: 'tool_use', toolName: 'Read', toolInput: { file_path: 'a.ts' } } as const;
+    await render(<Screen conversation={{ ...conversation, messages: [...conversation.messages, read, read] }} />);
+
+    // Act
+    await page.getByRole('button', { name: '3 tool calls Bash, Read ×2' }).click();
+
+    // Assert
+    await expect.element(page.getByRole('button', { name: 'Bash ls' })).toBeVisible();
+    expect(page.getByRole('button', { name: 'Read a.ts' }).elements()).toHaveLength(2);
+  });
+
+  it('shows the tool the agent is on while it works', async () => {
+    await render(<Screen conversation={{ ...conversation, isLoading: true }} />);
+
+    await expect.element(page.getByRole('button', { name: 'Bash ls' })).toBeVisible();
+    expect(page.getByText('Thinking...').query()).toBeNull();
   });
 
   it('announces why the agent stopped', async () => {

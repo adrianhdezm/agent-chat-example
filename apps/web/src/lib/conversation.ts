@@ -8,7 +8,7 @@ export interface ToolUse {
   readonly toolInput: ToolInput;
 }
 
-/** The open thread as the screen shows it. It is loading from the user's message until the agent answers. */
+/** The open thread as the screen shows it. It is loading from the user's message until the agent's turn ends. */
 export interface Conversation {
   readonly threadId: string | null;
   /** Only ever added to or replaced whole, so an entry's index identifies it. */
@@ -33,11 +33,12 @@ function receive(state: Conversation, event: ServerEvent): Conversation {
       return { ...state, messages: event.messages, isLoading: false, error: null };
     case 'user_message':
       return { ...state, messages: [...state.messages, { role: 'user', content: event.content }], isLoading: true, error: null };
+    // The turn goes on after either, until its `result`. They also tell that one is under way when its thread is opened.
     case 'assistant_message':
-      return { ...state, messages: [...state.messages, { role: 'assistant', content: event.content }], isLoading: false };
+      return { ...state, messages: [...state.messages, { role: 'assistant', content: event.content }], isLoading: true };
     case 'tool_use': {
       const { toolName, toolInput } = event;
-      return { ...state, messages: [...state.messages, { role: 'tool_use', toolName, toolInput }] };
+      return { ...state, messages: [...state.messages, { role: 'tool_use', toolName, toolInput }], isLoading: true };
     }
     case 'result':
       return { ...state, isLoading: false, error: event.success ? null : 'The agent stopped before it was done' };

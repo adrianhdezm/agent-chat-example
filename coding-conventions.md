@@ -293,6 +293,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
   need through the hook instead of having it passed down.
 - **State one component uses stays in it**, in a `useReducer` of its own. The message draft does: in a context, each
   keystroke would render the conversation again.
+- **The conversation only scrolls through its `MessageScroller`**, or it puts the last question back at the top: use
+  `hooks/use-reveal.ts`, not `scrollIntoView`. Its rows are only ever added to the end, so a passing state such as
+  "Thinking..." goes inside the last row; a row that is replaced sends the reader to an older question.
 - **Component tests stub the contexts** with `tests/utils/stub-contexts.tsx`, so they need no server.
 - **`components/ui/` comes from the shadcn CLI**, in the `base-nova` style, and is the project's code once added. So do
   `hooks/use-mobile.ts`, `hooks/use-highlighted-code.ts` and `lib/highlighter.tsx`; `eslint.config.js` names them, and another
@@ -311,7 +314,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   again.
 - **A message sent while the agent works waits in its queue**; nothing refuses it.
 - **A new tool goes in `TOOLS`**, with the input that sums it up in the client's `lib/tool-summary.ts` and its icon in
-  `components/tool-use-block.tsx`. `TOOLS` is both what the agent has and what runs without asking. Nobody can answer a
+  `components/tool-uses.tsx`. `TOOLS` is both what the agent has and what runs without asking. Nobody can answer a
   permission prompt, so anything else is refused (`dontAsk`).
 - **Requests are checked with `isLocalRequest`**, HTTP and WebSocket alike. The agent has Bash, so a website that could
   open the socket could run commands. Never add `cors()` or listen on another address without adding authentication.

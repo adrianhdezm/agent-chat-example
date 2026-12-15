@@ -37,14 +37,14 @@ describe('conversation', () => {
     expect(state).toEqual({ ...open, messages: [stored] });
   });
 
-  it('adds what happens in order, loading until the agent answers', () => {
+  it('adds what happens in order, loading until the turn ends', () => {
     // Act
     const asked = receive(open, { type: 'user_message', threadId: 'a', content: 'list files' });
     const working = receive(asked, { type: 'tool_use', threadId: 'a', toolName: 'Bash', toolInput: { command: 'ls' } });
     const answered = receive(working, { type: 'assistant_message', threadId: 'a', content: 'None.' });
 
     // Assert
-    expect([asked.isLoading, working.isLoading, answered.isLoading]).toEqual([true, true, false]);
+    expect([asked.isLoading, working.isLoading, answered.isLoading]).toEqual([true, true, true]);
     expect(answered.messages).toEqual([
       { role: 'user', content: 'list files' },
       { role: 'tool_use', toolName: 'Bash', toolInput: { command: 'ls' } },

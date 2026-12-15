@@ -41,8 +41,8 @@ export function ConversationProvider({ children }: { readonly children: ReactNod
         return;
       }
       dispatch({ type: 'receive', event });
-      // `connected` also comes after every reconnect, and gives the list its first load; a first turn gives its thread a title.
-      if (event.type === 'connected' || event.type === 'result') {
+      // `connected` also comes after every reconnect, and gives the list its first load; a first message gives its thread a title.
+      if (event.type === 'connected' || event.type === 'user_message' || event.type === 'result') {
         void refresh();
       }
     }

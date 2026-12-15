@@ -1,5 +1,5 @@
 import { ArrowUpIcon } from 'lucide-react';
-import { type KeyboardEvent, type SubmitEvent, useReducer } from 'react';
+import { type KeyboardEvent, type SubmitEvent, useEffect, useReducer, useRef } from 'react';
 
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from '~/components/ui/input-group';
 import { useConversation } from '~/contexts/conversation-context';
@@ -19,14 +19,22 @@ function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
 }
 
 /**
- * The message box. The next message can be written while the agent thinks, and sent once it has answered. The draft stays in
+ * The message box. The next message can be written while the agent works, and sent once it is done. The draft stays in
  * here, so that typing does not render the conversation again.
  */
 export function MessageComposer() {
   const { conversation, isConnected, send } = useConversation();
   const [draft, dispatch] = useReducer(draftReducer, '');
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const content = draft.trim();
   const canSend = isConnected && !conversation.isLoading && content !== '';
+
+  // Ready to type in once the thread is open. On a touch screen this would bring up the keyboard, over the conversation.
+  useEffect(() => {
+    if (window.matchMedia('(pointer: fine)').matches) {
+      inputRef.current?.focus();
+    }
+  }, []);
 
   const handleSubmit = (event: SubmitEvent): void => {
     event.preventDefault();
@@ -40,6 +48,7 @@ export function MessageComposer() {
     <form onSubmit={handleSubmit}>
       <InputGroup className="rounded-2xl">
         <InputGroupTextarea
+          ref={inputRef}
           name="message"
           aria-label="Message"
           autoComplete="off"
