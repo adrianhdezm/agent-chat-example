@@ -30,13 +30,14 @@ harness, accounts.
 
 ## What is kept, and where
 
-| State                                                                 | Kept in                  | After a refresh | After a restart                                  |
-| --------------------------------------------------------------------- | ------------------------ | --------------- | ------------------------------------------------ |
-| Threads, messages, tool calls, turns, tokens, title                   | SQLite                   | kept            | kept                                             |
-| Whether the thread has news nobody has seen (`finished`)              | SQLite, as two times     | kept            | kept                                             |
-| The agent's memory of the thread                                      | the harness's own store  | kept            | kept, reached through its resume state in SQLite |
-| The turn under way, the reply so far, messages waiting for their turn | `LiveThread`, in memory  | kept            | lost; the turn is marked `interrupted`           |
-| Which thread is open                                                  | the URL, `#/threads/:id` | kept            | kept                                             |
+| State                                                    | Kept in                  | After a refresh | After a restart                                  |
+| -------------------------------------------------------- | ------------------------ | --------------- | ------------------------------------------------ |
+| Threads, messages, tool calls, turns, tokens, title      | SQLite                   | kept            | kept                                             |
+| Whether the thread has news nobody has seen (`finished`) | SQLite, as two times     | kept            | kept                                             |
+| The agent's memory of the thread                         | the harness's own store  | kept            | kept, reached through its resume state in SQLite |
+| The turn under way                                       | `LiveThread`, in memory  | kept            | lost; it is marked `interrupted`                 |
+| The reply so far, messages waiting for their turn        | `LiveThread`, in memory  | kept            | kept as messages, unless the server crashed      |
+| Which thread is open                                     | the URL, `#/threads/:id` | kept            | kept                                             |
 
 ## The browser
 
@@ -125,7 +126,7 @@ guide has them, and become ISO strings where a row turns into the protocol's typ
 - A turn sets `active_turn_started_at` when it starts and clears it when it ends. At start, before listening, the server ends
   each turn still marked with a new outcome, `interrupted`, and clears the mark. This also covers a crash, which no shutdown
   hook sees.
-- Waiting messages and the reply so far are lost.
+- A server that is stopped first saves the reply so far, then the waiting messages, which nobody answers. A crash loses them.
 
 ### Tests
 

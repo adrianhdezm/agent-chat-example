@@ -144,6 +144,19 @@ describe('live-thread', () => {
     expect(opened(liveThread)).toMatchObject({ isWorking: true, queuedMessages: [] });
   });
 
+  it('keeps what its agent had written of a reply when it dies, before what waited for that reply', async () => {
+    const { agents, lastEventIs, liveThread, messagesOf, threadId } = setUp();
+
+    liveThread.send('one');
+    liveThread.send('two');
+    agents[0]?.emit({ type: 'text_delta', text: 'Half a' });
+    await lastEventIs('message_delta');
+    agents[0]?.close();
+    await lastEventIs('agent_failed');
+
+    expect(messagesOf(threadId).map(({ content }) => content)).toEqual(['one', 'Half a', 'two']);
+  });
+
   it('reports each time its agent starts working and is done, also by dying', async () => {
     const { agents, lastEventIs, liveThread, statuses } = setUp();
 
