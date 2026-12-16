@@ -343,6 +343,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
   Imports end in `.ts`.
 - **`GET /api/threads` and `GET /api/threads/:id/messages` answer plain arrays**, without the list params and envelope: the
   store is in memory and the client shows everything.
+- **Handlers and middlewares have no unit tests with a mock request and response**: the API tests run them for real, as fast.
+  So a new route gets its happy path and each error it can answer in its resource's API test. Unit tests are for what has logic
+  of its own, such as `LiveThread` and `ThreadStore`.
+- **`import type { … }` when a module gives only types, `import { type …, value }` when it gives both**: one import per module,
+  and Node strips either form.
 - **One `.prettierrc` at the root** formats the whole repo.
 - **Complexity warns at 15, not 10**: ESLint counts every case, `??` and `?.`, so a flat `switch` passes 10 while it is the
   easiest form to read. Split a function by meaning, never only to bring the count down.

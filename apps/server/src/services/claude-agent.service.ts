@@ -1,5 +1,4 @@
-import { query } from '@anthropic-ai/claude-agent-sdk';
-import type { Query, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import { type Query, type SDKUserMessage, query } from '@anthropic-ai/claude-agent-sdk';
 
 import { AsyncQueue } from '../helpers/async-queue.helper.ts';
 import { toAgentEvents } from '../helpers/claude-message.helper.ts';

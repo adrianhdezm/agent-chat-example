@@ -32,6 +32,8 @@ describe('thread API', () => {
     ['GET', `/api/threads/${UNKNOWN_ID}/messages`, 404, 'Thread not found'],
     ['DELETE', `/api/threads/${UNKNOWN_ID}`, 404, 'Thread not found'],
     ['GET', '/api/threads/1', 400, 'Invalid thread id'],
+    ['GET', '/api/threads/1/messages', 400, 'Invalid thread id'],
+    ['DELETE', '/api/threads/1', 400, 'Invalid thread id'],
     ['GET', '/api/nothing', 404, 'Not Found: GET /api/nothing']
   ])('answers %s %s with %i in the standard error body', async (method, path, status, message) => {
     const response = await fetch(`${server.baseUrl}${path}`, { method });
@@ -52,6 +54,28 @@ describe('thread API', () => {
 
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ status: 'error' });
+  });
+
+  it('answers 413 to a body over 100 kB', async () => {
+    const response = await fetch(`${server.baseUrl}/api/threads`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'x'.repeat(100 * 1024) })
+    });
+
+    expect(response.status).toBe(413);
+    expect(await response.json()).toMatchObject({ status: 'error' });
+  });
+
+  it('answers 500 to an unexpected error without saying what it was', async () => {
+    server.store.listThreads = () => {
+      throw new Error('a secret path');
+    };
+
+    const response = await fetch(`${server.baseUrl}/api/threads`);
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ status: 'error', message: 'Internal Server Error' });
   });
 
   it('refuses a page from another site', async () => {
