@@ -195,7 +195,8 @@ function receive(state: OpenThreadState, event: ServerEvent): OpenThreadState {
         ...state,
         entries: [...keepPartialReply(state.entries), turnEndOf(event)],
         status: 'idle',
-        error: event.outcome === 'failed' ? 'The agent stopped before it was done' : null
+        // What was said during the turn stays until the next message: the turn may be over before it is read.
+        error: event.outcome === 'failed' ? 'The agent stopped before it was done' : state.error
       };
     case 'thread_deleted':
       return closeGone(state);

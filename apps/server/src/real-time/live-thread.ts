@@ -47,6 +47,8 @@ export class LiveThread {
   #isWorking = false;
   /** Whether the turn the agent is on was asked to stop. */
   #isStopping = false;
+  /** Whether the session closes once the turn it is on has ended: the thread is with another agent by then. */
+  #isLastTurn = false;
   /** What the agent has written so far of the reply it is writing, empty between replies. */
   #partialReply = '';
   /**
@@ -152,6 +154,15 @@ export class LiveThread {
     }
   }
 
+  /** Has the next message start a session of its own, as the thread is with another agent by now. A turn under way ends first. */
+  startAnew(): void {
+    if (this.#isWorking) {
+      this.#isLastTurn = true;
+    } else {
+      this.#closeSession();
+    }
+  }
+
   /** Tells whoever follows the thread that it was deleted, then closes it. */
   closeAsDeleted(): void {
     this.#broadcast({ type: 'thread_deleted', threadId: this.#threadId });
@@ -178,7 +189,7 @@ export class LiveThread {
     return this.#session;
   }
 
-  /** Closes the session on purpose, when it has sat idle: what continues it is saved, for the next message. */
+  /** Closes the session on purpose, when it has sat idle, or another agent takes over. What continues it, if saved, is for the next message. */
   #closeSession(): void {
     const session = this.#session;
     this.#session = undefined;
@@ -188,8 +199,8 @@ export class LiveThread {
   async #consumeEvents(session: AgentSession): Promise<void> {
     try {
       for await (const event of session.events) {
-        // Its thread is deleted by now.
-        if (this.#isClosed) {
+        // Its thread is deleted by now, or the session closed on purpose.
+        if (this.#isClosed || this.#session !== session) {
           return;
         }
         if (event.type === 'session_resumable' || event.type === 'session_reset') {
@@ -221,8 +232,11 @@ export class LiveThread {
   #handleSession(event: SessionEvent): void {
     const threadId = this.#threadId;
     if (event.type === 'session_resumable') {
-      const { harness, data } = event.state;
-      this.#daos.threadSessionDao.save({ threadId, harness, resumeState: data });
+      // What continues the agent before is not for the one after.
+      if (!this.#isLastTurn) {
+        const { harness, data } = event.state;
+        this.#daos.threadSessionDao.save({ threadId, harness, resumeState: data });
+      }
     } else {
       this.#daos.threadSessionDao.delete({ threadId });
       this.#broadcast({ type: 'agent_reset', threadId, message: RESET_MESSAGE });
@@ -290,6 +304,7 @@ export class LiveThread {
 
   /** Says a message, and has the agent answer it. */
   #startTurnWith(content: string): void {
+    const isForgotten = this.#isForgotten();
     this.#addMessage('user', content);
     this.#markWorking();
     const thread = this.#daos.threadDao.get({ id: this.#threadId });
@@ -298,6 +313,9 @@ export class LiveThread {
       this.#fail(`This thread runs on ${thread ? HARNESS_NAME[thread.harness] : 'a harness'}, which is not set up on this server.`);
       return;
     }
+    if (isForgotten) {
+      this.#broadcast({ type: 'agent_reset', threadId: this.#threadId, message: RESET_MESSAGE });
+    }
     try {
       const profile = { model: thread.model, instructions: thread.instructions || AGENT_INSTRUCTIONS };
       this.#ensureSession(harness, profile).prompt(content);
@@ -305,6 +323,12 @@ export class LiveThread {
       logger.error({ err, threadId: this.#threadId }, 'agent did not start');
       this.#fail('The agent could not be started');
     }
+  }
+
+  /** Whether something was said that the agent of the next turn does not know: no session has it, and none can be continued. */
+  #isForgotten(): boolean {
+    const threadId = this.#threadId;
+    return !this.#session && !this.#daos.threadSessionDao.get({ threadId }) && this.#daos.threadMessageDao.hasAny({ threadId });
   }
 
   #markWorking(): void {
@@ -342,6 +366,10 @@ export class LiveThread {
     }
     this.#isWorking = false;
     this.#isStopping = false;
+    if (this.#isLastTurn) {
+      this.#isLastTurn = false;
+      this.#closeSession();
+    }
     if (this.#session) {
       clearTimeout(this.#idleTimer);
       this.#idleTimer = setTimeout(() => {

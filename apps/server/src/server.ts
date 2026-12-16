@@ -120,7 +120,7 @@ logger.info(`Agents work in ${WORKSPACE}`);
 logger.info(`Claude keeps its files in ${HARNESS_HOME.claude}, Codex in ${HARNESS_HOME.codex}`);
 const liveThreadRegistry = new LiveThreadRegistry(daos, harnessChoice);
 liveThreadRegistry.endInterruptedTurns();
-const agentRegistry = new AgentRegistry(daos.agentDao);
+const agentRegistry = new AgentRegistry(daos.agentDao, liveThreadRegistry);
 const server = createServer(createApp({ db, ...daos, agentRegistry, liveThreadRegistry }, webRoot));
 const socketServer = createSocketServer(server, liveThreadRegistry, agentRegistry);
 

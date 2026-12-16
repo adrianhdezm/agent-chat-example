@@ -4,6 +4,7 @@ import { agentSchema } from '@agent-chat/protocol';
 
 import { BUILT_IN_AGENT_ID } from '../../src/db/schemas/agent.schema.ts';
 import { TestClient } from '../utils/test-client.ts';
+import { seedThread } from '../utils/test-db.ts';
 import { type TestServer, startTestServer } from '../utils/test-server.ts';
 
 const UNKNOWN_ID = '7d8f7a52-5f0e-4d5e-9a3b-0c5f2d1e8a11';
@@ -55,6 +56,29 @@ describe('agent API', () => {
     expect((await send('DELETE', `/${agent.id}`)).status).toBe(204);
     expect(await names()).toEqual(['Claude', 'Codex']);
     await toldTimes(3);
+  });
+
+  it('puts a thread of a deleted agent with the built-in one, and tells every client', async () => {
+    // Arrange
+    const created = await send('POST', '', writer);
+    const { id } = agentSchema.parse(await created.json());
+    const { id: threadId } = seedThread(server.daos);
+    const client = await TestClient.connect(server.wsUrl);
+    client.send({ type: 'send', threadId, content: 'hi', agentId: id });
+    await vi.waitFor(() => {
+      expect(client.ofType('turn_started')).toHaveLength(1);
+    });
+    const toldBefore = client.ofType('threads_changed').length;
+
+    // Act
+    await send('DELETE', `/${id}`);
+
+    // Assert
+    const response = await fetch(`${server.baseUrl}/api/threads/${threadId}`);
+    expect(await response.json()).toMatchObject({ agent: { id: BUILT_IN_AGENT_ID.codex, name: 'Codex', harness: 'codex' } });
+    await vi.waitFor(() => {
+      expect(client.ofType('threads_changed').length).toBeGreaterThan(toldBefore);
+    });
   });
 
   it.each([

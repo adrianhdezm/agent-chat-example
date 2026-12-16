@@ -1,7 +1,15 @@
-import { asc, desc, eq, isNotNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 
 import type { DbClient } from '../db/client.ts';
-import { type CreateThreadInput, type ThreadRow, type UpdateThreadInput, thread } from '../db/schemas/thread.schema.ts';
+import { threadSession } from '../db/schemas/thread-session.schema.ts';
+import {
+  type CreateThreadInput,
+  type ThreadAgentInput,
+  type ThreadOfAgentInput,
+  type ThreadRow,
+  type UpdateThreadInput,
+  thread
+} from '../db/schemas/thread.schema.ts';
 import type { Dao, IdInput } from '../models/dao.model.ts';
 import { NotFoundError } from '../models/error.model.ts';
 
@@ -37,6 +45,24 @@ export class ThreadDao implements Dao<ThreadRow, CreateThreadInput, UpdateThread
       throw new NotFoundError('Thread', id);
     }
     return row;
+  }
+
+  /**
+   * Puts the threads that run an agent on one harness with another agent of it, and forgets their sessions, which hold what the agent
+   * before was told. Says which threads they were.
+   */
+  replaceAgent({ agentId, harness }: ThreadOfAgentInput, next: ThreadAgentInput): string[] {
+    return this.#db.transaction((tx) => {
+      const ids = tx
+        .update(thread)
+        .set(next)
+        .where(and(eq(thread.agentId, agentId), eq(thread.harness, harness)))
+        .returning({ id: thread.id })
+        .all()
+        .map(({ id }) => id);
+      tx.delete(threadSession).where(inArray(threadSession.threadId, ids)).run();
+      return ids;
+    });
   }
 
   /** Deletes the thread with its messages and turns. */
