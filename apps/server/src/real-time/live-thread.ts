@@ -1,6 +1,6 @@
 import type { HarnessId, ServerEvent, ThreadMessage, ThreadStatus } from '@agent-chat/protocol';
 
-import { hasUnseenEnd, toThreadMessage, toThreadTurn } from '../helpers/thread-row.helper.ts';
+import { hasUnseenEnd, toThreadMessage, toThreadToolCall, toThreadTurn } from '../helpers/thread-row.helper.ts';
 import { logger } from '../logger.ts';
 import type { AgentEvent, AgentHarness, AgentSession, ResumeState } from '../models/agent.model.ts';
 import type { ThreadDaos } from '../models/app-context.model.ts';
@@ -23,14 +23,15 @@ function titleFrom(content: string): string {
 
 type SessionEvent = Extract<AgentEvent, { type: 'session_resumable' | 'session_reset' }>;
 type TurnEvent = Exclude<AgentEvent, SessionEvent>;
+type ToolEvent = Extract<AgentEvent, { type: 'tool_started' | 'tool_finished' }>;
 
 /** Receives every event of the thread it is subscribed to. */
 export type Subscriber = (event: ServerEvent) => void;
 
 /**
  * A thread while the server runs it: its agent's session, which starts with the first message and stays up between turns until it
- * sits idle, and the clients that follow it. What was said, what each turn took, whether a turn is under way or unseen, and what
- * continues the session, is saved through the DAOs.
+ * sits idle, and the clients that follow it. What was said, the tools it used, what each turn took, whether a turn is under way or
+ * unseen, and what continues the session, is saved through the DAOs.
  */
 export class LiveThread {
   readonly #threadId: string;
@@ -68,7 +69,7 @@ export class LiveThread {
     return this.#hasUnseenEnd() ? 'finished' : 'waiting';
   }
 
-  /** Sends the messages and turns so far, whether the agent is working, its reply so far and the messages that wait, then every new event. */
+  /** Sends the messages, turns and tool calls so far, whether the agent is working, its reply so far and the messages that wait, then every new event. */
   subscribe(subscriber: Subscriber): void {
     const threadId = this.#threadId;
     this.#subscribers.add(subscriber);
@@ -77,6 +78,7 @@ export class LiveThread {
       threadId,
       messages: this.#daos.threadMessageDao.listByThread({ threadId }).map(toThreadMessage),
       turns: this.#daos.threadTurnDao.listByThread({ threadId }).map(toThreadTurn),
+      toolCalls: this.#daos.threadToolCallDao.listByThread({ threadId }).map(toThreadToolCall),
       isWorking: this.#isWorking,
       partialReply: this.#partialReply.trim() === '' ? null : this.#partialReply,
       queuedMessages: [...this.#queuedMessages]
@@ -239,16 +241,9 @@ export class LiveThread {
       case 'text':
         this.#addMessage('assistant', event.text);
         break;
-      case 'tool_started': {
-        const { toolUseId, toolName, nativeToolName, toolInput } = event;
-        this.#broadcast({ type: 'tool_started', threadId, toolUseId, toolName, nativeToolName, toolInput });
-        break;
-      }
+      case 'tool_started':
       case 'tool_finished':
-        // The agent counts a tool that was stopped as failed, but it was cut short: it never finished.
-        if (!event.isError || !this.#isStopping) {
-          this.#broadcast({ type: 'tool_finished', threadId, toolUseId: event.toolUseId, isError: event.isError });
-        }
+        this.#handleTool(event);
         break;
       case 'turn_ended': {
         this.#endWork();
@@ -261,6 +256,20 @@ export class LiveThread {
         }
         break;
       }
+    }
+  }
+
+  /** Saves and tells what a tool is at. The agent counts one that was stopped as failed, but it was cut short: it never finished. */
+  #handleTool(event: ToolEvent): void {
+    const threadId = this.#threadId;
+    if (event.type === 'tool_started') {
+      const { toolUseId, toolName, nativeToolName, toolInput } = event;
+      this.#daos.threadToolCallDao.create({ threadId, toolUseId, toolName, nativeToolName, toolInput });
+      this.#broadcast({ type: 'tool_started', threadId, toolUseId, toolName, nativeToolName, toolInput });
+    } else if (!event.isError || !this.#isStopping) {
+      const { toolUseId, isError } = event;
+      this.#daos.threadToolCallDao.finish({ threadId, toolUseId, isError });
+      this.#broadcast({ type: 'tool_finished', threadId, toolUseId, isError });
     }
   }
 

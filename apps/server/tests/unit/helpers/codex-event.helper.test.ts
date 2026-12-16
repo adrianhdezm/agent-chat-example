@@ -84,6 +84,23 @@ describe('codex-event.helper', () => {
     ]);
   });
 
+  it('shows a tool of a turn whose id a stopped turn had used, as Codex starts its ids again', () => {
+    const command = (text: string) => ({ id: 'item_1', type: 'command_execution', command: text, aggregated_output: '' });
+
+    const events = read(
+      undefined,
+      { type: 'turn.started' },
+      { type: 'item.started', item: { ...command('sleep 60'), status: 'in_progress' } },
+      { type: 'turn.started' },
+      { type: 'item.started', item: { ...command('pwd'), status: 'in_progress' } }
+    );
+
+    expect(events.filter(({ type }) => type === 'tool_started')).toMatchObject([
+      { toolInput: { command: 'sleep 60' } },
+      { toolInput: { command: 'pwd' } }
+    ]);
+  });
+
   it('shows files Codex changed as a fileChange, in the protocol’s words', () => {
     const changes = [
       { path: 'a.ts', kind: 'update' },

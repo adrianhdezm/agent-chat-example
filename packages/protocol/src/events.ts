@@ -1,10 +1,8 @@
 import { z } from 'zod';
 
 import { threadMessageSchema } from './thread.ts';
+import { threadToolCallSchema, toolInputSchema } from './tools.ts';
 import { threadTurnSchema, turnSchema } from './turn.ts';
-
-export const toolInputSchema = z.record(z.string(), z.unknown());
-export type ToolInput = z.infer<typeof toolInputSchema>;
 
 /**
  * What the server sends over the WebSocket, each named for what happened. `subscribed` answers a `subscribe` and replaces what the
@@ -30,6 +28,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     messages: z.array(threadMessageSchema),
     /** The turns that have ended, in order. */
     turns: z.array(threadTurnSchema),
+    /** The tool calls so far, in the order they started. */
+    toolCalls: z.array(threadToolCallSchema),
     isWorking: z.boolean(),
     /** What the agent has written so far of a reply it is still writing. */
     partialReply: z.string().nullable(),

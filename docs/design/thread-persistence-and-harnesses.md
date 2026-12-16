@@ -32,7 +32,7 @@ harness, accounts.
 
 | State                                                                 | Kept in                  | After a refresh | After a restart                                  |
 | --------------------------------------------------------------------- | ------------------------ | --------------- | ------------------------------------------------ |
-| Threads, messages, turns, tokens, title                               | SQLite                   | kept            | kept                                             |
+| Threads, messages, tool calls, turns, tokens, title                   | SQLite                   | kept            | kept                                             |
 | Whether the thread has news nobody has seen (`finished`)              | SQLite, as two times     | kept            | kept                                             |
 | The agent's memory of the thread                                      | the harness's own store  | kept            | kept, reached through its resume state in SQLite |
 | The turn under way, the reply so far, messages waiting for their turn | `LiveThread`, in memory  | kept            | lost; the turn is marked `interrupted`           |
@@ -85,10 +85,15 @@ position orders a thread's messages, as two can share a millisecond.
 
 `thread_turns`: `id`, `thread_id`, `position`, `outcome`, `duration_ms`, the turn's tokens, `last_message_id`, `ended_at`.
 
+`thread_tool_calls`, added after this design: `id`, `thread_id`, `position`, `tool_use_id`, `tool_name`, `native_tool_name`,
+`tool_input` (JSON), `status`, `last_message_id`, `turns_before`, `started_at`. The last message and the number of turns that had
+ended say where a call belongs among both. `tool_use_id` is not unique: Codex starts its ids again in each turn. What a tool
+answered is not kept, as the harnesses' readers do not pass it on.
+
 `thread_sessions`, with step 3: `thread_id`, `harness`, `resume_state` (JSON), `updated_at`. Apart from `threads`, so the resume state is
 never in a row that goes to a client: it is for the server alone.
 
-Messages, turns and sessions are deleted with their thread (`on delete cascade`). Times are `integer` milliseconds, as the
+Messages, tool calls, turns and sessions are deleted with their thread (`on delete cascade`). Times are `integer` milliseconds, as the
 guide has them, and become ISO strings where a row turns into the protocol's types.
 
 ### Client and migrations

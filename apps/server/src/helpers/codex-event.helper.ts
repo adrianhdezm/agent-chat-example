@@ -89,7 +89,7 @@ export function createCodexEventReader(resumed?: CodexResumeData): (event: Threa
   let turnStartedAt = Date.now();
   /** Codex can say a turn failed twice, as an `error` and a `turn.failed`. */
   let hasTurnEnded = false;
-  const items = createItemReader();
+  let items = createItemReader();
 
   const resumableFrom = (id: string): AgentEvent => ({
     type: 'session_resumable',
@@ -130,6 +130,8 @@ export function createCodexEventReader(resumed?: CodexResumeData): (event: Threa
       case 'turn.started':
         turnStartedAt = Date.now();
         hasTurnEnded = false;
+        // Codex starts the ids of its items again, and a stopped turn leaves some that never completed.
+        items = createItemReader();
         return [{ type: 'turn_started' }];
       case 'item.started':
         return items.started(event.item);

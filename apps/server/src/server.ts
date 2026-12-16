@@ -7,6 +7,7 @@ import { type HarnessId, harnessIdSchema } from '@agent-chat/protocol';
 import { createApp } from './app.ts';
 import { ThreadMessageDao } from './daos/thread-message.dao.ts';
 import { ThreadSessionDao } from './daos/thread-session.dao.ts';
+import { ThreadToolCallDao } from './daos/thread-tool-call.dao.ts';
 import { ThreadTurnDao } from './daos/thread-turn.dao.ts';
 import { ThreadDao } from './daos/thread.dao.ts';
 import { applyMigrations, createDbClient } from './db/client.ts';
@@ -96,6 +97,7 @@ const daos = {
   threadDao: new ThreadDao(db),
   threadMessageDao: new ThreadMessageDao(db),
   threadTurnDao: new ThreadTurnDao(db),
+  threadToolCallDao: new ThreadToolCallDao(db),
   threadSessionDao: new ThreadSessionDao(db)
 };
 const harnessChoice = chooseHarnesses(workspace);

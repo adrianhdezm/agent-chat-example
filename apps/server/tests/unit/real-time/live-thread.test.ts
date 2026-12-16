@@ -50,7 +50,7 @@ describe('live-thread', () => {
 
     // Assert, without the ids and times the messages are saved with
     expect(events).toMatchObject([
-      { type: 'subscribed', threadId, messages: [], isWorking: false, partialReply: null, queuedMessages: [] },
+      { type: 'subscribed', threadId, messages: [], toolCalls: [], isWorking: false, partialReply: null, queuedMessages: [] },
       { type: 'message_added', threadId, message: { role: 'user', content: 'list files' } },
       { type: 'turn_started', threadId },
       { type: 'tool_started', threadId, toolUseId: 't1', toolName: 'bash', nativeToolName: 'Bash', toolInput: { command: 'ls' } },

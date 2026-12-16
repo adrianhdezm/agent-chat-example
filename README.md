@@ -67,25 +67,25 @@ The instructions every agent has are in [instructions.model.ts](apps/server/src/
 | `GET /api/threads/:id/messages` | read what was said in it                                                   |
 | `GET /health`                   | check the server and its database are up                                   |
 
-| WebSocket, at `/ws`        |                                                                                                                      |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| client: `subscribe`        | follow a thread, leaving the one before; answered with `subscribed`                                                  |
-| client: `send`             | send a message to a thread's agent; the first can name the agent the thread runs on                                  |
-| client: `stop`             | end the turn the agent is on                                                                                         |
-| server: `connected`        | the connection is ready                                                                                              |
-| server: `subscribed`       | what was said so far, what each turn took, whether the agent is working, its reply so far and the messages that wait |
-| server: `message_queued`   | a message was sent while the agent works, and waits for its turn                                                     |
-| server: `message_added`    | a message was said, by someone or by the agent, whole                                                                |
-| server: `message_delta`    | a piece of the reply the agent is writing                                                                            |
-| server: `tool_started`     | the agent started using a tool, with its input                                                                       |
-| server: `tool_finished`    | the tool finished, or failed                                                                                         |
-| server: `turn_started`     | the agent started a turn                                                                                             |
-| server: `turn_ended`       | the turn ended, completed, stopped or failed, with how long it took and the tokens it used                           |
-| server: `threads_changed`  | to every client: a thread was created or deleted, or its status changed                                              |
-| server: `thread_deleted`   | the thread was deleted, here or elsewhere                                                                            |
-| server: `command_rejected` | a command could not be read, its thread was not found, or it named another agent than the thread's                   |
-| server: `agent_failed`     | the agent could not start or stop, or stopped unexpectedly                                                           |
-| server: `agent_reset`      | the agent could not pick up the thread where it left off, and goes on without what was said                          |
+| WebSocket, at `/ws`        |                                                                                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| client: `subscribe`        | follow a thread, leaving the one before; answered with `subscribed`                                                                  |
+| client: `send`             | send a message to a thread's agent; the first can name the agent the thread runs on                                                  |
+| client: `stop`             | end the turn the agent is on                                                                                                         |
+| server: `connected`        | the connection is ready                                                                                                              |
+| server: `subscribed`       | what was said so far, the tool calls, what each turn took, whether the agent is working, its reply so far and the messages that wait |
+| server: `message_queued`   | a message was sent while the agent works, and waits for its turn                                                                     |
+| server: `message_added`    | a message was said, by someone or by the agent, whole                                                                                |
+| server: `message_delta`    | a piece of the reply the agent is writing                                                                                            |
+| server: `tool_started`     | the agent started using a tool, with its input                                                                                       |
+| server: `tool_finished`    | the tool finished, or failed                                                                                                         |
+| server: `turn_started`     | the agent started a turn                                                                                                             |
+| server: `turn_ended`       | the turn ended, completed, stopped or failed, with how long it took and the tokens it used                                           |
+| server: `threads_changed`  | to every client: a thread was created or deleted, or its status changed                                                              |
+| server: `thread_deleted`   | the thread was deleted, here or elsewhere                                                                                            |
+| server: `command_rejected` | a command could not be read, its thread was not found, or it named another agent than the thread's                                   |
+| server: `agent_failed`     | the agent could not start or stop, or stopped unexpectedly                                                                           |
+| server: `agent_reset`      | the agent could not pick up the thread where it left off, and goes on without what was said                                          |
 
 The schemas are in [packages/protocol/src](packages/protocol/src).
 
@@ -104,7 +104,7 @@ The schemas are in [packages/protocol/src](packages/protocol/src).
 - Threads are kept in SQLite, at `DATABASE_URL`, and a thread's agent picks up where it left off after a restart, from the SDK's own transcripts: Claude's under `~/.claude/projects/`, Codex's under `data/codex/sessions/`. A turn under way when the server stops ends as interrupted. Deleting a thread leaves its transcript there.
 - A thread's agent is chosen before its first message, and stays: what was said belongs to one agent.
 - Codex's replies come whole once written, as `codex exec` does not stream them, and it takes no message during a turn.
-- Tool calls are shown as they happen and are not kept: opening the thread again shows what was said and what each turn took.
+- Tool calls are kept with what the agent gave the tool and whether it failed, not with what the tool answered, which the page never shows.
 - A message sent while the agent works waits for its turn, and cannot be taken back.
 - There are no accounts: whoever uses this machine's browser sees every thread.
 - A thread's agent process stops after 30 minutes without a turn, and with it whatever it left running in the background, such as a dev server; the next message starts it again where it left off.
