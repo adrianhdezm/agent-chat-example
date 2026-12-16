@@ -1,5 +1,5 @@
 import { MessagesSquareIcon, Trash2Icon } from 'lucide-react';
-import { useReducer } from 'react';
+import { useReducer, useRef } from 'react';
 
 import type { Thread, ThreadStatus } from '@agent-chat/protocol';
 
@@ -46,16 +46,21 @@ function ThreadListItem({ thread }: { readonly thread: Thread }) {
   const { setOpenMobile } = useSidebar();
   const isOpen = thread.id === threadId;
   const isUnseen = isConnected && thread.status === 'finished';
+  const itemRef = useRef<HTMLLIElement>(null);
 
   const handleDelete = async (): Promise<void> => {
+    // Found while the row is still there.
+    const neighbour = itemRef.current?.nextElementSibling ?? itemRef.current?.previousElementSibling;
     const isDeleted = await remove(thread.id);
     if (isDeleted) {
+      // The focus would go with the row, and leave who uses the keyboard at the top of the page.
+      neighbour?.querySelector('button')?.focus();
       close(thread.id);
     }
   };
 
   return (
-    <SidebarMenuItem>
+    <SidebarMenuItem ref={itemRef}>
       <SidebarMenuButton
         type="button"
         isActive={isOpen}

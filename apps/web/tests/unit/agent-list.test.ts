@@ -27,6 +27,15 @@ describe('agent-list', () => {
     expect(names(renamed)).toEqual(['Claude', 'Writer', 'Zoologist']);
   });
 
+  it('counts the numbers in names, whether the agents were loaded or saved', () => {
+    const agents = [agent('Claude', true), agent('Helper 1'), agent('Helper 10'), agent('Helper 2')];
+    const loaded = agentListReducer(emptyAgentList, { type: 'loaded', agents, harnesses });
+    const added = agentListReducer(loaded, { type: 'saved', agent: agent('Helper 3') });
+
+    expect(names(loaded)).toEqual(['Claude', 'Helper 1', 'Helper 2', 'Helper 10']);
+    expect(names(added)).toEqual(['Claude', 'Helper 1', 'Helper 2', 'Helper 3', 'Helper 10']);
+  });
+
   it('keeps the agents when a request fails, and forgets why once another succeeds', () => {
     const failed = agentListReducer(ready, { type: 'failed', error: 'No' });
 

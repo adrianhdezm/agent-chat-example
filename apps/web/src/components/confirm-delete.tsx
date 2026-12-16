@@ -27,7 +27,8 @@ export function ConfirmDelete({ trigger, title, description, onConfirm, children
   return (
     <AlertDialog>
       <AlertDialogTrigger render={trigger}>{children}</AlertDialogTrigger>
-      <AlertDialogContent>
+      {/* What it names may be one long word, such as a link: it wraps, rather than push the buttons out. */}
+      <AlertDialogContent className="wrap-anywhere">
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>

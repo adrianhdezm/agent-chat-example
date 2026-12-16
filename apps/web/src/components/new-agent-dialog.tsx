@@ -23,7 +23,8 @@ function NewAgentForm({ onDone }: { readonly onDone: () => void }) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex min-h-0 flex-col gap-4">
+    // Not wider than the dialog, whose grid would grow with a long link in the instructions.
+    <form onSubmit={handleSubmit} className="flex min-h-0 min-w-0 flex-col gap-4">
       <AgentFields fields={fields} onEdit={edit} />
       {error !== null && (
         <Alert variant="destructive">

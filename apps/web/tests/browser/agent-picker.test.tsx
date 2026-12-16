@@ -66,6 +66,17 @@ describe('agent-picker', () => {
     }
   });
 
+  it('has room for the names of agents that cannot be picked, which may differ only at their end', async () => {
+    const helper = agentOf(4, 'Helper number 12', 'codex');
+    const harnesses = { ...bothHarnesses, harnesses: [{ id: 'claude' as const, isAvailable: true }] };
+    await render(<Screen agents={{ agents: [claude, helper], harnesses }} />);
+
+    await picker().click();
+
+    const name = page.getByText('Helper number 12').element();
+    expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
+  });
+
   it('leads to the agents’ page, which picks none', async () => {
     const chooseAgent = vi.fn();
     await renderRoutes([{ path: '*', element: <Screen open={{ chooseAgent }} /> }]);
