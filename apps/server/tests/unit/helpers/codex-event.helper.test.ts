@@ -101,6 +101,17 @@ describe('codex-event.helper', () => {
     ]);
   });
 
+  it('shows a web search once Codex says what it is for, which is when it is done', () => {
+    const search = (query: string) => ({ id: 'w1', type: 'web_search', query });
+
+    const events = read(undefined, { type: 'item.started', item: search('') }, { type: 'item.completed', item: search('node lts') });
+
+    expect(events).toMatchObject([
+      { type: 'tool_started', toolUseId: 'w1', toolInput: { query: 'node lts' } },
+      { type: 'tool_finished', toolUseId: 'w1' }
+    ]);
+  });
+
   it('shows files Codex changed as a fileChange, in the protocol’s words', () => {
     const changes = [
       { path: 'a.ts', kind: 'update' },

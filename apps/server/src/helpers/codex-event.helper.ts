@@ -46,7 +46,7 @@ function toolCallOf(item: ThreadItem): ToolCall | null {
 function createItemReader() {
   const startedTools = new Set<string>();
 
-  const started = (item: ThreadItem): AgentEvent[] => {
+  const start = (item: ThreadItem): AgentEvent[] => {
     const call = toolCallOf(item);
     if (!call || startedTools.has(item.id)) {
       return [];
@@ -54,6 +54,12 @@ function createItemReader() {
     startedTools.add(item.id);
     const nativeToolName = item.type;
     return [{ type: 'tool_started', toolUseId: item.id, toolName: call.toolName, nativeToolName, toolInput: call.toolInput }];
+  };
+
+  const started = (item: ThreadItem): AgentEvent[] => {
+    // Codex says what a search is for only once it is done: it is shown then, rather than for good without it.
+    const isUnknownSearch = item.type === 'web_search' && item.query === '';
+    return isUnknownSearch ? [] : start(item);
   };
 
   const completed = (item: ThreadItem): AgentEvent[] => {
@@ -65,9 +71,9 @@ function createItemReader() {
       return [];
     }
     // Some items, such as file changes, come only once they are done.
-    const start = started(item);
+    const begun = start(item);
     startedTools.delete(item.id);
-    return [...start, { type: 'tool_finished', toolUseId: item.id, isError: call.isError }];
+    return [...begun, { type: 'tool_finished', toolUseId: item.id, isError: call.isError }];
   };
 
   return { started, completed };
