@@ -103,7 +103,8 @@ guide has them, and become ISO strings where a row turns into the protocol's typ
 
 ### DAOs
 
-- The `Dao` contract, the list inputs and their builders are the guide's.
+- The `Dao` contract is the guide's. Its paged `list`, with filters and a sort, waits until the threads are too many to load
+  at once: until then the thread DAO lists every thread, the most recently active first, and the sidebar searches them as now.
 - DAOs are async, as the contract is. `LiveThread` awaits a write before it tells the clients, and handles the agent's events
   one at a time, as it already does.
 - What is a rule rather than a query leaves storage: a thread's title from its first message moves to `LiveThread`. Adding a
@@ -256,13 +257,6 @@ Each step is a pull request that leaves the app working.
 5. Codex, and choosing the harness.
 
 `coding-conventions.md` changes with each, as its rules do.
-
-## Open questions
-
-- **Paging the thread list.** The guide's `Dao` contract has a `list` that answers one page at a time, at most 100 rows, with
-  filters and a sort. `GET /api/threads` returns every thread today, and the sidebar searches them itself. Either the endpoint
-  and the sidebar move to pages now, with the search done by the server, or the thread DAO lists every thread until there are
-  too many, and the paged `list` comes then.
 
 ## References
 

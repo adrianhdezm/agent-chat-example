@@ -299,6 +299,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **The messages only scroll through their `MessageScroller`**, or it puts the last question back at the top: use
   `hooks/use-reveal.ts`, not `scrollIntoView`. Its rows are only ever added to the end, so a passing state such as
   "Thinking..." goes inside the last row; a row that is replaced sends the reader to an older question.
+- **The URL says which thread is open**, as `#/threads/<id>`, and only `hooks/use-thread-route.ts` reads or changes it. Opening a
+  thread adds to the history; closing one replaces its entry, as does letting go of one the server no longer has, so Back
+  never returns to a thread that is gone.
 - **Only `hooks/use-server-socket.ts` opens the WebSocket**: it connects, reconnects, and reads and sends what the protocol allows.
   Which events matter, and what to ask for after a reconnect, is up to the provider that uses it.
 - **Component tests stub the contexts** with `tests/utils/stub-contexts.tsx`, so they need no server. A provider's own tests fake

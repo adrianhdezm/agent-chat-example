@@ -40,16 +40,29 @@ export interface OpenThreadState {
   /** Messages that wait for the agent's turn to end, in order; each joins the entries when its turn starts. */
   readonly queuedMessages: readonly string[];
   readonly error: string | null;
+  /** The thread that was open until the server said it does not have it, so that the URL lets it go too. */
+  readonly goneThreadId: string | null;
 }
 
 export type OpenThreadAction =
   | { readonly type: 'opened'; readonly threadId: string }
-  | { readonly type: 'closed'; readonly threadId: string }
+  | { readonly type: 'closed' }
   | { readonly type: 'sent' }
   | { readonly type: 'stop_requested' }
   | { readonly type: 'received'; readonly event: ServerEvent };
 
-export const noOpenThread: OpenThreadState = { threadId: null, entries: [], status: 'idle', queuedMessages: [], error: null };
+export const noOpenThread: OpenThreadState = {
+  threadId: null,
+  entries: [],
+  status: 'idle',
+  queuedMessages: [],
+  error: null,
+  goneThreadId: null
+};
+
+function closeGone(state: OpenThreadState): OpenThreadState {
+  return { ...noOpenThread, goneThreadId: state.threadId };
+}
 
 function isPartialReply(entry: ThreadEntry | undefined): entry is SpokenMessage {
   return entry?.role === 'assistant' && entry.isPartial === true;
@@ -133,7 +146,7 @@ function addContent(state: OpenThreadState, event: ContentEvent): OpenThreadStat
  */
 function loseThread(state: OpenThreadState, reason: string): OpenThreadState {
   if (state.status === 'opening') {
-    return noOpenThread;
+    return closeGone(state);
   }
   const unanswered = state.queuedMessages.map((content) => ({ role: 'user' as const, content, hasWaited: true }));
   return { ...state, entries: [...keepPartialReply(state.entries), ...unanswered], status: 'idle', queuedMessages: [], error: reason };
@@ -160,7 +173,7 @@ function receive(state: OpenThreadState, event: ServerEvent): OpenThreadState {
         error: event.outcome === 'failed' ? 'The agent stopped before it was done' : null
       };
     case 'thread_deleted':
-      return noOpenThread;
+      return closeGone(state);
     case 'command_rejected':
       return event.threadId === null ? { ...state, status: 'idle', error: event.reason } : loseThread(state, event.reason);
     case 'agent_failed':
@@ -176,7 +189,7 @@ export function openThreadReducer(state: OpenThreadState, action: OpenThreadActi
       // Its messages come once, when it is first opened.
       return action.threadId === state.threadId ? state : { ...noOpenThread, threadId: action.threadId, status: 'opening' };
     case 'closed':
-      return action.threadId === state.threadId ? noOpenThread : state;
+      return noOpenThread;
     case 'sent':
       // One sent while the agent works waits: the agent is still on its turn.
       return state.status === 'idle' ? { ...state, status: 'sending' } : state;
