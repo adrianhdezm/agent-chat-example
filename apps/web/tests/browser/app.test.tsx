@@ -35,6 +35,8 @@ describe('app', () => {
     await expect.element(page.getByRole('button', { name: 'Notes', exact: true })).not.toBeInTheDocument();
 
     // Assert
-    await expect.element(page.getByRole('heading', { name: 'Plans' })).toBeVisible();
+    // Long enough for the late answer to have closed it.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(page.getByRole('heading', { name: 'Plans' }).elements()).toHaveLength(1);
   });
 });

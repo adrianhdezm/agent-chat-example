@@ -5,13 +5,13 @@ import type { OpenThreadAction } from '~/lib/open-thread';
 
 interface RoutedThread {
   readonly open: (threadId: string) => void;
-  /** Closes the thread if it is the one that is open by now. */
+  /** Closes a deleted thread, if it is the one that is open by now. */
   readonly close: (threadId: string) => void;
 }
 
 /**
  * Opens the thread the URL names, and opens and closes threads through the URL, so that a refresh, a link, and Back and Forward open
- * them too. A thread the server said is gone leaves the URL in place of its entry: Back would only find it gone again.
+ * them too. A thread that is gone leaves the URL in place of its entry: Back would only find it gone again.
  */
 export function useRoutedThread(dispatch: Dispatch<OpenThreadAction>, goneThreadId: string | null): RoutedThread {
   const { routedThreadId, navigate } = useThreadRoute();
@@ -34,12 +34,10 @@ export function useRoutedThread(dispatch: Dispatch<OpenThreadAction>, goneThread
   );
 
   const close = useCallback(
-    (closed: string) => {
-      if (closed === routedThreadId) {
-        navigate(null, { replace: true });
-      }
+    (threadId: string) => {
+      dispatch({ type: 'deleted', threadId });
     },
-    [routedThreadId, navigate]
+    [dispatch]
   );
 
   return { open, close };

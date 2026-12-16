@@ -40,7 +40,7 @@ export interface OpenThreadState {
   /** Messages that wait for the agent's turn to end, in order; each joins the entries when its turn starts. */
   readonly queuedMessages: readonly string[];
   readonly error: string | null;
-  /** The thread that was open until the server said it does not have it, so that the URL lets it go too. */
+  /** The thread that was open until it was deleted, or the server said it does not have it, so that the URL lets it go too. */
   readonly goneThreadId: string | null;
   /** The agent picked for the thread before its first message, which sends it; null for the one the thread has. */
   readonly chosenAgentId: string | null;
@@ -49,6 +49,7 @@ export interface OpenThreadState {
 export type OpenThreadAction =
   | { readonly type: 'opened'; readonly threadId: string }
   | { readonly type: 'closed' }
+  | { readonly type: 'deleted'; readonly threadId: string }
   | { readonly type: 'sent' }
   | { readonly type: 'stop_requested' }
   | { readonly type: 'agent_chosen'; readonly agentId: string }
@@ -218,6 +219,9 @@ export function openThreadReducer(state: OpenThreadState, action: OpenThreadActi
       return action.threadId === state.threadId ? state : { ...noOpenThread, threadId: action.threadId, status: 'opening' };
     case 'closed':
       return noOpenThread;
+    case 'deleted':
+      // Another one may have been opened before the server answered.
+      return action.threadId === state.threadId ? closeGone(state) : state;
     case 'sent':
       // One sent while the agent works waits: the agent is still on its turn.
       return state.status === 'idle' ? { ...state, status: 'sending' } : state;
