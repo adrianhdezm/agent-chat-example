@@ -1,10 +1,14 @@
 import { z } from 'zod';
 
+import { tokenUsageSchema } from './turn.ts';
+
 export const threadSchema = z.object({
   id: z.uuid(),
   title: z.string(),
   createdAt: z.iso.datetime(),
-  updatedAt: z.iso.datetime()
+  updatedAt: z.iso.datetime(),
+  /** The tokens of every turn that has ended in it. */
+  usage: tokenUsageSchema
 });
 export type Thread = z.infer<typeof threadSchema>;
 

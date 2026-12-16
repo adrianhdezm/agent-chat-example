@@ -10,6 +10,7 @@ import { SidebarProvider } from '~/components/ui/sidebar';
 import type { OpenThreadContextValue } from '~/contexts/open-thread-context';
 import { type OpenThreadState, noOpenThread } from '~/lib/open-thread';
 
+import { threadOf } from '../utils/stub-api';
 import { StubContexts } from '../utils/stub-contexts';
 
 const thread: OpenThreadState = {
@@ -299,6 +300,24 @@ describe('thread-window', () => {
     await expect.element(page.getByText('4.2s · 1.2K tokens in (900 cached), 30 out')).toBeVisible();
     await expect.element(page.getByRole('button', { name: 'Copy message' })).toBeVisible();
     expect(page.getByText('Done', { exact: true }).query()).toBeNull();
+  });
+
+  it('shows the tokens of the whole thread under its title, once it has any', async () => {
+    const usage = { inputTokens: 52_700, cachedInputTokens: 9_700, outputTokens: 161 };
+    const withUsage = (used: typeof usage) => (
+      <StubContexts threads={{ threads: [{ ...threadOf(1, 'Plans'), usage: used }] }} open={{ threadId: threadOf(1, '').id }}>
+        <SidebarProvider>
+          <ThreadWindow />
+        </SidebarProvider>
+      </StubContexts>
+    );
+    const screen = await render(withUsage({ inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 }));
+    await expect.element(page.getByRole('heading', { name: 'Plans' })).toBeVisible();
+    expect(page.getByText('Total:', { exact: false }).query()).toBeNull();
+
+    await screen.rerender(withUsage(usage));
+
+    await expect.element(page.getByText('Total: 52.7K tokens in (9.7K cached), 161 out')).toBeVisible();
   });
 
   it('shows the messages that wait for the agent', async () => {

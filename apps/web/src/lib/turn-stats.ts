@@ -1,4 +1,4 @@
-import type { TurnEnd } from '~/lib/open-thread';
+import type { TokenUsage, Turn } from '@agent-chat/protocol';
 
 const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 
@@ -12,10 +12,8 @@ function formatDuration(durationMs: number): string {
   return whole < 60 ? `${String(whole)}s` : `${String(Math.floor(whole / 60))}m ${String(whole % 60)}s`;
 }
 
-type TurnStats = Omit<TurnEnd, 'role' | 'outcome'>;
-
 /** The tokens the model read and wrote. Null for none at all: a gateway may not count them, and a refused request uses none. */
-function formatTokens({ inputTokens, cachedInputTokens, outputTokens }: Omit<TurnStats, 'durationMs'>): string | null {
+export function formatTokens({ inputTokens, cachedInputTokens, outputTokens }: TokenUsage): string | null {
   if (inputTokens === 0 && outputTokens === 0) {
     return null;
   }
@@ -24,7 +22,7 @@ function formatTokens({ inputTokens, cachedInputTokens, outputTokens }: Omit<Tur
 }
 
 /** What a turn took, in one line, such as `12s · 52.7K tokens in (9.7K cached), 161 out`. */
-export function formatTurnStats({ durationMs, ...tokens }: TurnStats): string {
+export function formatTurnStats({ durationMs, ...tokens }: Omit<Turn, 'outcome'>): string {
   const tokenText = formatTokens(tokens);
   return tokenText === null ? formatDuration(durationMs) : `${formatDuration(durationMs)} · ${tokenText}`;
 }

@@ -4,7 +4,13 @@ import type { Thread } from '@agent-chat/protocol';
 
 import { type ThreadListAction, type ThreadListState, emptyThreadList, searchThreads, threadListReducer } from '~/lib/thread-list';
 
-const thread = (id: string): Thread => ({ id, title: id, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' });
+const thread = (id: string): Thread => ({
+  id,
+  title: id,
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-01T00:00:00Z',
+  usage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 }
+});
 const failed: ThreadListState = { status: 'ready', threads: [thread('a'), thread('b')], error: 'Could not load the threads' };
 
 describe('thread-list', () => {

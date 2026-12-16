@@ -1,4 +1,4 @@
-import type { ToolInput, TurnOutcome } from '@agent-chat/protocol';
+import type { ToolInput, Turn } from '@agent-chat/protocol';
 
 /**
  * What the agent did, reduced to what a thread shows. A turn runs from `turn_started` to `turn_ended`; the agent can also start one
@@ -10,15 +10,7 @@ export type AgentEvent =
   | { readonly type: 'text'; readonly text: string }
   | { readonly type: 'tool_started'; readonly toolUseId: string; readonly toolName: string; readonly toolInput: ToolInput }
   | { readonly type: 'tool_finished'; readonly toolUseId: string; readonly isError: boolean }
-  | {
-      readonly type: 'turn_ended';
-      readonly outcome: TurnOutcome;
-      readonly durationMs: number;
-      readonly inputTokens: number;
-      /** The part of `inputTokens` that was read from the cache. */
-      readonly cachedInputTokens: number;
-      readonly outputTokens: number;
-    };
+  | { readonly type: 'turn_ended'; readonly turn: Turn };
 
 /**
  * A running agent: messages go in through `send`, and `events` yields what it does until it is closed. One sent during a turn may

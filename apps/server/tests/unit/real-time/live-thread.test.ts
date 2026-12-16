@@ -88,6 +88,31 @@ describe('live-thread', () => {
     ]);
   });
 
+  it('gives the turns so far to who opens the thread, also after the agent that took them died', async () => {
+    // Arrange
+    const { agents, lastEventIs, liveThread, store, threadId } = setUp();
+    liveThread.send('one');
+    agents[0]?.emit({ type: 'text', text: 'Done.' }, turnEnded());
+    await lastEventIs('turn_ended');
+    agents[0]?.close();
+    await lastEventIs('agent_failed');
+
+    // Act
+    liveThread.send('two');
+    agents[1]?.emit(turnEnded('stopped'));
+    await lastEventIs('turn_ended');
+
+    // Assert
+    const [, reply, second] = store.getMessages(threadId);
+    expect(opened(liveThread)).toMatchObject({
+      turns: [
+        { outcome: 'completed', lastMessageId: reply?.id },
+        { outcome: 'stopped', lastMessageId: second?.id }
+      ]
+    });
+    expect(store.getThread(threadId)?.usage).toEqual({ inputTokens: 2400, cachedInputTokens: 1800, outputTokens: 60 });
+  });
+
   it('tells who opens the thread whether the agent is working', async () => {
     // Arrange
     const { agents, lastEventIs, liveThread } = setUp();

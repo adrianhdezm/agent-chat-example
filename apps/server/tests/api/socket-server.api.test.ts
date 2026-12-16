@@ -59,7 +59,10 @@ describe('socket-server', () => {
     const late = await TestClient.connect(server.wsUrl);
     late.send({ type: 'subscribe', threadId });
     await vi.waitFor(() => {
-      expect(late.ofType('subscribed')[0]).toMatchObject({ messages: [{ role: 'user' }, { role: 'assistant' }] });
+      expect(late.ofType('subscribed')[0]).toMatchObject({
+        messages: [{ role: 'user' }, { role: 'assistant' }],
+        turns: [{ outcome: 'completed', outputTokens: 30 }]
+      });
     });
   });
 

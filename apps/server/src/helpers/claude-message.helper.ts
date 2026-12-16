@@ -1,6 +1,6 @@
 import type { SDKMessage, SDKPartialAssistantMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 
-import { type TurnOutcome, toolInputSchema } from '@agent-chat/protocol';
+import { type TokenUsage, type TurnOutcome, toolInputSchema } from '@agent-chat/protocol';
 
 import type { AgentEvent } from '../models/agent.model.ts';
 
@@ -30,17 +30,11 @@ function readToolResults({ message }: Pick<SDKUserMessage, 'message'>): AgentEve
   );
 }
 
-interface TokenCount {
-  readonly inputTokens: number;
-  readonly cachedInputTokens: number;
-  readonly outputTokens: number;
-}
-
-const NO_TOKENS: TokenCount = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
+const NO_TOKENS: TokenUsage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
 
 /** The tokens of every model the agent used so far. The result's own `usage` leaves out a reply that was stopped. */
-function readTokensSoFar({ modelUsage }: SDKResultMessage): TokenCount {
-  return Object.values(modelUsage).reduce<TokenCount>(
+function readTokensSoFar({ modelUsage }: SDKResultMessage): TokenUsage {
+  return Object.values(modelUsage).reduce<TokenUsage>(
     (total, usage) => ({
       inputTokens: total.inputTokens + usage.inputTokens + usage.cacheReadInputTokens + usage.cacheCreationInputTokens,
       cachedInputTokens: total.cachedInputTokens + usage.cacheReadInputTokens,
@@ -55,7 +49,7 @@ function readTokensSoFar({ modelUsage }: SDKResultMessage): TokenCount {
  * the tokens so far, as the SDK gives a running total and a thread shows each turn's own.
  */
 export function createAgentEventReader(): (message: SDKMessage) => AgentEvent[] {
-  let before: TokenCount = NO_TOKENS;
+  let before: TokenUsage = NO_TOKENS;
 
   const readTurnEnd = (result: SDKResultMessage): AgentEvent => {
     const total = readTokensSoFar(result);
@@ -66,14 +60,14 @@ export function createAgentEventReader(): (message: SDKMessage) => AgentEvent[] 
       total.outputTokens < before.outputTokens;
     const start = hasRestarted ? NO_TOKENS : before;
     before = total;
-    return {
-      type: 'turn_ended',
+    const turn = {
       outcome: readOutcome(result),
       durationMs: result.duration_ms,
       inputTokens: total.inputTokens - start.inputTokens,
       cachedInputTokens: total.cachedInputTokens - start.cachedInputTokens,
       outputTokens: total.outputTokens - start.outputTokens
     };
+    return { type: 'turn_ended', turn };
   };
 
   return (message) => {

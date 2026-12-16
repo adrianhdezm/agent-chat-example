@@ -76,7 +76,7 @@ describe('claude-message.helper', () => {
     ['error_during_execution', 'aborted_streaming', 'stopped'],
     ['error_during_execution', 'aborted_tools', 'stopped']
   ])('reads a turn that ended with %s, because of %s, as %s', (subtype, reason, outcome) => {
-    expect(read(result({ subtype, terminal_reason: reason }))).toMatchObject([{ type: 'turn_ended', outcome }]);
+    expect(read(result({ subtype, terminal_reason: reason }))).toMatchObject([{ type: 'turn_ended', turn: { outcome } }]);
   });
 
   it('gives each turn its own tokens from the running totals of every model, and starts again when they do', () => {
@@ -90,11 +90,11 @@ describe('claude-message.helper', () => {
     );
 
     expect(events).toMatchObject([
-      { inputTokens: 6602, cachedInputTokens: 5000, outputTokens: 120 },
-      { inputTokens: 5102, cachedInputTokens: 5000, outputTokens: 50 },
-      { inputTokens: 12, cachedInputTokens: 0, outputTokens: 5 },
-      { inputTokens: 40, cachedInputTokens: 40, outputTokens: 0 },
-      { inputTokens: 100, cachedInputTokens: 0, outputTokens: 9 }
+      { turn: { inputTokens: 6602, cachedInputTokens: 5000, outputTokens: 120 } },
+      { turn: { inputTokens: 5102, cachedInputTokens: 5000, outputTokens: 50 } },
+      { turn: { inputTokens: 12, cachedInputTokens: 0, outputTokens: 5 } },
+      { turn: { inputTokens: 40, cachedInputTokens: 40, outputTokens: 0 } },
+      { turn: { inputTokens: 100, cachedInputTokens: 0, outputTokens: 9 } }
     ]);
   });
 
@@ -102,7 +102,7 @@ describe('claude-message.helper', () => {
     const events = read(result({ subtype: 'success', is_error: true, terminal_reason: 'api_error' }));
 
     expect(events).toEqual([
-      { type: 'turn_ended', outcome: 'failed', durationMs: 1200, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 }
+      { type: 'turn_ended', turn: { outcome: 'failed', durationMs: 1200, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 } }
     ]);
   });
 

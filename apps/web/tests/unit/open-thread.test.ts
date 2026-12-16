@@ -62,6 +62,7 @@ describe('open-thread', () => {
       type: 'subscribed',
       threadId: 'a',
       messages: [],
+      turns: [],
       isWorking: true,
       partialReply: 'Hel',
       queuedMessages: ['And?']
@@ -137,10 +138,49 @@ describe('open-thread', () => {
   it('replaces its messages with the ones it is subscribed with, so a reconnect repeats nothing', () => {
     const state = receive(
       { ...open, entries: [message], status: 'working' },
-      { type: 'subscribed', threadId: 'a', messages: [stored('assistant', 'hi')], isWorking: false, partialReply: null, queuedMessages: [] }
+      {
+        type: 'subscribed',
+        threadId: 'a',
+        messages: [stored('assistant', 'hi')],
+        turns: [],
+        isWorking: false,
+        partialReply: null,
+        queuedMessages: []
+      }
     );
 
     expect(state).toEqual({ ...open, entries: [stored('assistant', 'hi')] });
+  });
+
+  it('shows each turn that ended after the last message said in it, before a reply still being written', () => {
+    // Arrange
+    const turn = { outcome: 'completed', durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 } as const;
+    const messages = [stored('user', 'one'), stored('assistant', 'Done.'), stored('user', 'two')];
+    const [question, reply, next] = messages;
+
+    // Act
+    const state = receive(open, {
+      type: 'subscribed',
+      threadId: 'a',
+      messages,
+      turns: [
+        { ...turn, lastMessageId: 'assistant-Done.' },
+        { ...turn, outcome: 'stopped', lastMessageId: 'assistant-Done.' }
+      ],
+      isWorking: true,
+      partialReply: 'On',
+      queuedMessages: []
+    });
+
+    // Assert
+    expect(state.entries).toEqual([
+      question,
+      reply,
+      { ...turn, role: 'turn_ended' },
+      { ...turn, role: 'turn_ended', outcome: 'stopped' },
+      next,
+      { role: 'assistant', content: 'On', isPartial: true }
+    ]);
   });
 
   it('adds what happens in order, and marks each tool call when it finishes', () => {

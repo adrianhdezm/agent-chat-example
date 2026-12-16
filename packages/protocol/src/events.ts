@@ -1,13 +1,10 @@
 import { z } from 'zod';
 
 import { threadMessageSchema } from './thread.ts';
+import { threadTurnSchema, turnSchema } from './turn.ts';
 
 export const toolInputSchema = z.record(z.string(), z.unknown());
 export type ToolInput = z.infer<typeof toolInputSchema>;
-
-/** How a turn of the agent ended: `stopped` when someone asked it to. */
-export const turnOutcomeSchema = z.enum(['completed', 'stopped', 'failed']);
-export type TurnOutcome = z.infer<typeof turnOutcomeSchema>;
 
 /**
  * What the server sends over the WebSocket, each named for what happened. `subscribed` answers a `subscribe` and replaces what the
@@ -27,6 +24,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     type: z.literal('subscribed'),
     threadId: z.uuid(),
     messages: z.array(threadMessageSchema),
+    /** The turns that have ended, in order. */
+    turns: z.array(threadTurnSchema),
     isWorking: z.boolean(),
     /** What the agent has written so far of a reply it is still writing. */
     partialReply: z.string().nullable(),
@@ -48,14 +47,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('turn_ended'),
     threadId: z.uuid(),
-    outcome: turnOutcomeSchema,
-    durationMs: z.number().nonnegative(),
-    /** What the model read in the turn, cached or not: every step of a turn reads the thread so far again. */
-    inputTokens: z.int().nonnegative(),
-    /** The part of `inputTokens` that was read from the cache. */
-    cachedInputTokens: z.int().nonnegative(),
-    /** What the model wrote in the turn, tool calls and thinking included. */
-    outputTokens: z.int().nonnegative()
+    ...turnSchema.shape
   }),
   z.object({ type: z.literal('thread_deleted'), threadId: z.uuid() }),
   z.object({ type: z.literal('command_rejected'), threadId: z.uuid().nullable(), reason: z.string() }),

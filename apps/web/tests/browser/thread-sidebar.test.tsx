@@ -9,7 +9,13 @@ import { SidebarProvider, SidebarTrigger } from '~/components/ui/sidebar';
 
 import { StubContexts } from '../utils/stub-contexts';
 
-const thread = (id: string, title: string): Thread => ({ id, title, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' });
+const thread = (id: string, title: string): Thread => ({
+  id,
+  title,
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-01T00:00:00Z',
+  usage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 }
+});
 const modifier = navigator.userAgent.includes('Mac') ? 'Meta' : 'Control';
 const threads = [thread('a', 'Plans'), thread('b', 'Notes')];
 

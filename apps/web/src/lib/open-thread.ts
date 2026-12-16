@@ -1,4 +1,4 @@
-import type { ServerEvent, ThreadMessage, ToolInput, TurnOutcome } from '@agent-chat/protocol';
+import type { ServerEvent, ThreadMessage, ToolInput, Turn } from '@agent-chat/protocol';
 
 export interface SpokenMessage extends Pick<ThreadMessage, 'role' | 'content'> {
   /** Set on a reply the agent is still writing. */
@@ -16,15 +16,9 @@ export interface ToolUse {
   readonly status: 'running' | 'done' | 'failed';
 }
 
-/** Where a turn of the agent ended, how, and what it took. Like tool calls, it is not kept: it is gone once the thread is opened again. */
-export interface TurnEnd {
+/** Where a turn of the agent ended, how, and what it took. */
+export interface TurnEnd extends Turn {
   readonly role: 'turn_ended';
-  readonly outcome: TurnOutcome;
-  readonly durationMs: number;
-  readonly inputTokens: number;
-  /** The part of `inputTokens` that was read from the cache. */
-  readonly cachedInputTokens: number;
-  readonly outputTokens: number;
 }
 
 /** Anything the screen shows in a thread: what was said, and what happened in between. */
@@ -96,9 +90,16 @@ function finishTool(entries: readonly ThreadEntry[], toolUseId: string, isError:
   );
 }
 
-function endTurn(entries: readonly ThreadEntry[], turnEnd: TurnEnd): readonly ThreadEntry[] {
-  const { outcome, durationMs, inputTokens, cachedInputTokens, outputTokens } = turnEnd;
-  return [...keepPartialReply(entries), { role: 'turn_ended', outcome, durationMs, inputTokens, cachedInputTokens, outputTokens }];
+function turnEndOf({ outcome, durationMs, inputTokens, cachedInputTokens, outputTokens }: Turn): TurnEnd {
+  return { role: 'turn_ended', outcome, durationMs, inputTokens, cachedInputTokens, outputTokens };
+}
+
+/** What was said so far, with each turn's end after the message it ended on, and the reply still being written. */
+function entriesOf({ messages, turns, partialReply }: Extract<ServerEvent, { type: 'subscribed' }>): readonly ThreadEntry[] {
+  const turnEndsAfter = (messageId: string | null): TurnEnd[] =>
+    turns.filter(({ lastMessageId }) => lastMessageId === messageId).map(turnEndOf);
+  const entries = [...turnEndsAfter(null), ...messages.flatMap((message) => [message, ...turnEndsAfter(message.id)])];
+  return partialReply === null ? entries : [...entries, { role: 'assistant', content: partialReply, isPartial: true }];
 }
 
 type ContentEvent = Extract<ServerEvent, { type: 'message_queued' | 'message_added' | 'message_delta' | 'tool_started' | 'tool_finished' }>;
@@ -146,17 +147,15 @@ function receive(state: OpenThreadState, event: ServerEvent): OpenThreadState {
   switch (event.type) {
     case 'subscribed': {
       // Also follows a reconnect, which may have missed the end of the turn.
-      const { messages, partialReply, isWorking, queuedMessages } = event;
-      const entries =
-        partialReply === null ? messages : [...messages, { role: 'assistant' as const, content: partialReply, isPartial: true }];
-      return { ...state, entries, status: isWorking ? 'working' : 'idle', queuedMessages, error: null };
+      const { isWorking, queuedMessages } = event;
+      return { ...state, entries: entriesOf(event), status: isWorking ? 'working' : 'idle', queuedMessages, error: null };
     }
     case 'turn_started':
       return { ...state, status: 'working' };
     case 'turn_ended':
       return {
         ...state,
-        entries: endTurn(state.entries, { ...event, role: 'turn_ended' }),
+        entries: [...keepPartialReply(state.entries), turnEndOf(event)],
         status: 'idle',
         error: event.outcome === 'failed' ? 'The agent stopped before it was done' : null
       };

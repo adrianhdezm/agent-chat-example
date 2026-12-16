@@ -1,0 +1,29 @@
+import { z } from 'zod';
+
+export const tokenUsageSchema = z.object({
+  /** What the model read, cached or not: every step of a turn reads the thread so far again. */
+  inputTokens: z.int().nonnegative(),
+  /** The part of `inputTokens` that was read from the cache. */
+  cachedInputTokens: z.int().nonnegative(),
+  /** What the model wrote, tool calls and thinking included. */
+  outputTokens: z.int().nonnegative()
+});
+export type TokenUsage = z.infer<typeof tokenUsageSchema>;
+
+/** How a turn of the agent ended: `stopped` when someone asked it to. */
+export const turnOutcomeSchema = z.enum(['completed', 'stopped', 'failed']);
+export type TurnOutcome = z.infer<typeof turnOutcomeSchema>;
+
+/** A turn of the agent that has ended: how, how long it took and the tokens it used. */
+export const turnSchema = tokenUsageSchema.extend({
+  outcome: turnOutcomeSchema,
+  durationMs: z.number().nonnegative()
+});
+export type Turn = z.infer<typeof turnSchema>;
+
+/** A turn as it is kept with its thread. */
+export const threadTurnSchema = turnSchema.extend({
+  /** The last message of the thread when the turn ended, which says where among them it belongs. */
+  lastMessageId: z.uuid().nullable()
+});
+export type ThreadTurn = z.infer<typeof threadTurnSchema>;

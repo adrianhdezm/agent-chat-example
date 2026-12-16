@@ -9,7 +9,7 @@ export type Subscriber = (event: ServerEvent) => void;
 
 /**
  * A thread while the server runs it: its agent, which starts with the first message and then stays up between turns, and the
- * clients that follow it. What was said is in the store.
+ * clients that follow it. What was said, and what each turn took, is in the store.
  */
 export class LiveThread {
   readonly #threadId: string;
@@ -35,13 +35,14 @@ export class LiveThread {
     this.#startAgent = startAgent;
   }
 
-  /** Sends the messages so far, whether the agent is working, its reply so far and the messages that wait, then every new event. */
+  /** Sends the messages and turns so far, whether the agent is working, its reply so far and the messages that wait, then every new event. */
   subscribe(subscriber: Subscriber): void {
     this.#subscribers.add(subscriber);
     subscriber({
       type: 'subscribed',
       threadId: this.#threadId,
       messages: [...this.#store.getMessages(this.#threadId)],
+      turns: [...this.#store.getTurns(this.#threadId)],
       isWorking: this.#isWorking,
       partialReply: this.#partialReply.trim() === '' ? null : this.#partialReply,
       queuedMessages: [...this.#queuedMessages]
@@ -157,10 +158,10 @@ export class LiveThread {
         }
         break;
       case 'turn_ended': {
-        const { outcome, durationMs, inputTokens, cachedInputTokens, outputTokens } = event;
         this.#isWorking = false;
         this.#isStopping = false;
-        this.#broadcast({ type: 'turn_ended', threadId, outcome, durationMs, inputTokens, cachedInputTokens, outputTokens });
+        this.#store.addTurn(threadId, event.turn);
+        this.#broadcast({ type: 'turn_ended', threadId, ...event.turn });
         const next = this.#queuedMessages.shift();
         if (next !== undefined) {
           this.#startTurnWith(next);
