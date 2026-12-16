@@ -1,9 +1,29 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useReducer } from 'react';
 
+import type { ServerEvent } from '@agent-chat/protocol';
+
 import { OpenThreadContext } from '~/contexts/open-thread-context';
 import { useThreadList } from '~/contexts/thread-list-context';
 import { useServerSocket } from '~/hooks/use-server-socket';
 import { noOpenThread, openThreadReducer } from '~/lib/open-thread';
+
+/**
+ * `connected` also comes after every reconnect, and gives the list its first load; a first message gives its thread a title, and a
+ * thread deleted elsewhere leaves it, which a rejected command may be the first to tell.
+ */
+function changesThreadList(event: ServerEvent): boolean {
+  switch (event.type) {
+    case 'message_added':
+      return event.message.role === 'user';
+    case 'connected':
+    case 'turn_ended':
+    case 'thread_deleted':
+    case 'command_rejected':
+      return true;
+    default:
+      return false;
+  }
+}
 
 /** Holds the open thread, live over the WebSocket, and refreshes the thread list when something may have changed it. */
 export function OpenThreadProvider({ children }: { readonly children: ReactNode }) {
@@ -13,10 +33,7 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
 
   const { isConnected, sendCommand } = useServerSocket((event) => {
     dispatch({ type: 'received', event });
-    // `connected` also comes after every reconnect, and gives the list its first load; a first message gives its thread a title,
-    // and a thread deleted elsewhere leaves it.
-    const isUserMessage = event.type === 'message_added' && event.message.role === 'user';
-    if (event.type === 'connected' || isUserMessage || event.type === 'turn_ended' || event.type === 'thread_deleted') {
+    if (changesThreadList(event)) {
       void refresh();
     }
   });

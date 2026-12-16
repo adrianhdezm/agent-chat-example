@@ -54,9 +54,15 @@ function TurnEndLine({ turnEnd }: { readonly turnEnd: TurnEnd }) {
   );
 }
 
+/** Whether the scroller brings a row to the top as it comes in. One that waited would take the reader away from the reply before it. */
+function isAnchor(block: ReturnType<typeof groupToolUses>[number] | undefined): boolean {
+  return block?.role === 'user' && block.hasWaited !== true;
+}
+
 /**
- * The rows of the open thread. The scroller brings a new question to the top. What the agent adds after it is followed here, only
- * while the reader is at the end, and a reply taller than the screen is shown from its start, where the reader stays as it is written.
+ * The rows of the open thread. The scroller brings a new question to the top. One that waited for its turn, and what the agent adds,
+ * are followed here, only while the reader is at the end. A reply taller than the screen is shown from its start, where the reader
+ * stays as it is written.
  */
 function Messages() {
   const { entries, status } = useOpenThread();
@@ -76,11 +82,11 @@ function Messages() {
     return block?.role === 'turn_ended' && block.outcome === 'completed' && blocks[index - 1]?.role === 'assistant';
   };
   const last = blocks.findLastIndex((_block, index) => !isInAnswer(index));
-  const lastRole = blocks[last]?.role;
+  const isLastAnchor = isAnchor(blocks[last]);
 
   const revealLast = useEffectEvent((): void => {
     const row = lastRef.current;
-    if (!row || entries === openedWithRef.current || lastRole === 'user' || (isAwayFromEnd && !isRevealingRef.current)) {
+    if (!row || entries === openedWithRef.current || isLastAnchor || (isAwayFromEnd && !isRevealingRef.current)) {
       return;
     }
     if (reveal(row, 'smooth')) {
@@ -107,7 +113,7 @@ function Messages() {
         key={index}
         ref={index === last ? lastRef : undefined}
         messageId={String(index)}
-        scrollAnchor={block.role === 'user'}
+        scrollAnchor={isAnchor(block)}
         className="[content-visibility:visible]"
       >
         <Row

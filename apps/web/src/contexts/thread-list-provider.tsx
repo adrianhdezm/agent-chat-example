@@ -1,10 +1,11 @@
 import { type ReactNode, useCallback, useMemo, useReducer, useRef } from 'react';
 
 import { ThreadListContext } from '~/contexts/thread-list-context';
+import { usePageReturn } from '~/hooks/use-page-return';
 import * as api from '~/lib/api';
 import { emptyThreadList, threadListReducer } from '~/lib/thread-list';
 
-/** Holds the thread list and the requests that change it. */
+/** Holds the thread list and the requests that change it. It is loaded again when the reader comes back, perhaps from another tab. */
 export function ThreadListProvider({ children }: { readonly children: ReactNode }) {
   const [state, dispatch] = useReducer(threadListReducer, emptyThreadList);
 
@@ -38,6 +39,8 @@ export function ThreadListProvider({ children }: { readonly children: ReactNode 
       }
     }
   }, [fail]);
+
+  usePageReturn(() => void refresh());
 
   const create = useCallback(async () => {
     try {

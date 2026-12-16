@@ -113,7 +113,7 @@ describe('open-thread', () => {
     // Assert
     expect(queued).toMatchObject({ entries: [], queuedMessages: ['And?'], status: 'working' });
     expect(started.queuedMessages).toEqual([]);
-    expect(started.entries.at(-1)).toEqual({ role: 'user', content: 'And?' });
+    expect(started.entries.at(-1)).toEqual({ role: 'user', content: 'And?', hasWaited: true });
   });
 
   it('works again when a message that waited starts its turn', () => {
@@ -180,6 +180,35 @@ describe('open-thread', () => {
       { role: 'assistant', content: 'As far as I' },
       { role: 'turn_ended', outcome: 'stopped', durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 }
     ]);
+  });
+
+  it('keeps what the agent wrote before it died, apart from what the next one writes', () => {
+    const state = receive(
+      open,
+      { type: 'message_delta', threadId: 'a', text: 'As far as I' },
+      { type: 'agent_failed', threadId: 'a', message: 'No agent' },
+      added('user', 'Again?'),
+      added('assistant', 'Yes.')
+    );
+
+    expect(state.entries).toEqual([
+      { role: 'assistant', content: 'As far as I' },
+      { role: 'user', content: 'Again?' },
+      { role: 'assistant', content: 'Yes.' }
+    ]);
+  });
+
+  it('closes a thread that turns out to be gone when it is opened, and keeps what was written in one being read', () => {
+    const rejected: ServerEvent = { type: 'command_rejected', threadId: 'a', reason: 'Thread not found' };
+
+    expect(receive({ ...open, status: 'opening' }, rejected)).toBe(noOpenThread);
+    expect(receive({ ...open, entries: [{ ...message, isPartial: true }], status: 'working', queuedMessages: ['And?'] }, rejected)).toEqual(
+      {
+        ...open,
+        entries: [message, { role: 'user', content: 'And?', hasWaited: true }],
+        error: 'Thread not found'
+      }
+    );
   });
 
   it.each<[string, ServerEvent, string | null]>([

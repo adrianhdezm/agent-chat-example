@@ -132,7 +132,7 @@ describe('socket-server', () => {
     await vi.waitFor(() => {
       expect(client.ofType('command_rejected')).toEqual([
         { type: 'command_rejected', threadId: null, reason: 'Invalid message' },
-        { type: 'command_rejected', threadId, reason: 'Thread not found' }
+        { type: 'command_rejected', threadId, reason: 'This thread is gone. Start a new one to go on.' }
       ]);
     });
   });

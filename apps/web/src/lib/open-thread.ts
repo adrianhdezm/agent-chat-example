@@ -3,6 +3,8 @@ import type { ServerEvent, ThreadMessage, ToolInput, TurnOutcome } from '@agent-
 export interface SpokenMessage extends Pick<ThreadMessage, 'role' | 'content'> {
   /** Set on a reply the agent is still writing. */
   readonly isPartial?: boolean;
+  /** Set on a message that waited for its turn, which can start while the reader is at something else. */
+  readonly hasWaited?: boolean;
 }
 
 export interface ToolUse {
@@ -69,9 +71,23 @@ function addToReply(entries: readonly ThreadEntry[], text: string): readonly Thr
 }
 
 /** Puts a whole message where its reply was being written, or at the end. */
-function addMessage(entries: readonly ThreadEntry[], { role, content }: ThreadMessage): readonly ThreadEntry[] {
-  const partial = role === 'assistant' ? entries.findLastIndex(isPartialReply) : -1;
+function addReply(entries: readonly ThreadEntry[], { role, content }: ThreadMessage): readonly ThreadEntry[] {
+  const partial = entries.findLastIndex(isPartialReply);
   return partial === -1 ? [...entries, { role, content }] : entries.with(partial, { role, content });
+}
+
+/** What the agent wrote of a reply it did not finish stays, as it is. */
+function keepPartialReply(entries: readonly ThreadEntry[]): readonly ThreadEntry[] {
+  return entries.map((entry) => (isPartialReply(entry) ? { role: entry.role, content: entry.content } : entry));
+}
+
+/** Adds a message of the user's, which may be the first of those that waited. */
+function addUserMessage(state: OpenThreadState, { role, content }: ThreadMessage): Pick<OpenThreadState, 'entries' | 'queuedMessages'> {
+  const [first, ...rest] = state.queuedMessages;
+  if (first !== content) {
+    return { entries: [...state.entries, { role, content }], queuedMessages: state.queuedMessages };
+  }
+  return { entries: [...state.entries, { role, content, hasWaited: true }], queuedMessages: rest };
 }
 
 function finishTool(entries: readonly ThreadEntry[], toolUseId: string, isError: boolean): readonly ThreadEntry[] {
@@ -80,11 +96,9 @@ function finishTool(entries: readonly ThreadEntry[], toolUseId: string, isError:
   );
 }
 
-/** What the agent wrote of a reply it did not finish stays, as it is. */
 function endTurn(entries: readonly ThreadEntry[], turnEnd: TurnEnd): readonly ThreadEntry[] {
   const { outcome, durationMs, inputTokens, cachedInputTokens, outputTokens } = turnEnd;
-  const kept = entries.map((entry) => (isPartialReply(entry) ? { role: entry.role, content: entry.content } : entry));
-  return [...kept, { role: 'turn_ended', outcome, durationMs, inputTokens, cachedInputTokens, outputTokens }];
+  return [...keepPartialReply(entries), { role: 'turn_ended', outcome, durationMs, inputTokens, cachedInputTokens, outputTokens }];
 }
 
 type ContentEvent = Extract<ServerEvent, { type: 'message_queued' | 'message_added' | 'message_delta' | 'tool_started' | 'tool_finished' }>;
@@ -98,11 +112,9 @@ function addContent(state: OpenThreadState, event: ContentEvent): OpenThreadStat
       return { ...state, queuedMessages: [...state.queuedMessages, event.content], status, error: null };
     case 'message_added':
       if (event.message.role === 'user') {
-        const [first, ...rest] = state.queuedMessages;
-        const queuedMessages = first === event.message.content ? rest : state.queuedMessages;
-        return { ...state, entries: addMessage(state.entries, event.message), queuedMessages, status, error: null };
+        return { ...state, ...addUserMessage(state, event.message), status, error: null };
       }
-      return { ...state, entries: addMessage(state.entries, event.message) };
+      return { ...state, entries: addReply(state.entries, event.message) };
     case 'message_delta':
       return { ...state, entries: addToReply(state.entries, event.text) };
     case 'tool_started': {
@@ -112,6 +124,18 @@ function addContent(state: OpenThreadState, event: ContentEvent): OpenThreadStat
     case 'tool_finished':
       return { ...state, entries: finishTool(state.entries, event.toolUseId, event.isError) };
   }
+}
+
+/**
+ * The server does not have the thread: it was deleted elsewhere while it was still in the list, or the server started again. One that
+ * was being read stays, with the reason and with what waited, so that nothing written is lost.
+ */
+function loseThread(state: OpenThreadState, reason: string): OpenThreadState {
+  if (state.status === 'opening') {
+    return noOpenThread;
+  }
+  const unanswered = state.queuedMessages.map((content) => ({ role: 'user' as const, content, hasWaited: true }));
+  return { ...state, entries: [...keepPartialReply(state.entries), ...unanswered], status: 'idle', queuedMessages: [], error: reason };
 }
 
 function receive(state: OpenThreadState, event: ServerEvent): OpenThreadState {
@@ -139,9 +163,9 @@ function receive(state: OpenThreadState, event: ServerEvent): OpenThreadState {
     case 'thread_deleted':
       return noOpenThread;
     case 'command_rejected':
-      return { ...state, status: 'idle', error: event.reason };
+      return event.threadId === null ? { ...state, status: 'idle', error: event.reason } : loseThread(state, event.reason);
     case 'agent_failed':
-      return { ...state, status: 'idle', error: event.message };
+      return { ...state, entries: keepPartialReply(state.entries), status: 'idle', error: event.message };
     default:
       return addContent(state, event);
   }

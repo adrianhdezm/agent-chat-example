@@ -280,7 +280,7 @@ describe('thread-window', () => {
   it('shows the messages that wait for the agent', async () => {
     await render(<Screen status="working" queuedMessages={['And the plan?']} />);
 
-    await expect.element(page.getByRole('list', { name: 'Queued messages' })).toHaveTextContent('And the plan?waits for the agent');
+    await expect.element(page.getByRole('list', { name: 'Queued messages' })).toHaveTextContent('And the plan?Queued');
   });
 
   it('announces why the agent stopped', async () => {

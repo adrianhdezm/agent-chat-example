@@ -152,6 +152,7 @@ describe('open-thread-provider', () => {
       1
     ],
     ['and again after a thread was deleted', { type: 'thread_deleted', threadId }, 1],
+    ['and again after a command was rejected, as its thread may be gone', { type: 'command_rejected', threadId, reason: 'Gone' }, 1],
     ['but not after a reply, which changes nothing in it', added('assistant'), 0]
   ])('loads the thread list when it connects, %s', async (_case, event, count) => {
     // Arrange

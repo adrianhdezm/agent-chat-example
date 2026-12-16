@@ -134,6 +134,36 @@ describe('message-list', () => {
       expect(viewport().scrollTop).toBe(100);
     });
 
+    it('leaves a reader where they are when a message that waited starts its turn', async () => {
+      // Arrange
+      const screen = await render(show(history, 'working'));
+      await settle();
+      viewport().dispatchEvent(new WheelEvent('wheel', { bubbles: true }));
+      viewport().scrollTop = 100;
+      await settle();
+
+      // Act
+      await screen.rerender(show([...history, { ...question('It waited'), hasWaited: true }], 'working'));
+      await settle();
+
+      // Assert
+      expect(viewport().scrollTop).toBe(100);
+    });
+
+    it('shows a message that waited to a reader at the end', async () => {
+      // Arrange
+      const screen = await render(show([question('Why?'), answer(4)], 'working'));
+      await settle();
+
+      // Act
+      await screen.rerender(show([question('Why?'), answer(4), { ...question('It waited'), hasWaited: true }], 'working'));
+      await settle();
+
+      // Assert
+      await expect.element(page.getByText('It waited', { exact: false })).toBeInViewport({ ratio: 1 });
+      await expect.element(page.getByText('Thinking...')).toBeInViewport({ ratio: 1 });
+    });
+
     it('scrolls to what a tool opens to, without losing its line', async () => {
       // Arrange
       const toolUse: ToolUse = {

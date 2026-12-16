@@ -45,7 +45,7 @@ function handleConnection(socket: WebSocket, liveThreadRegistry: LiveThreadRegis
     }
     const liveThread = liveThreadRegistry.open(command.threadId);
     if (!liveThread) {
-      send({ type: 'command_rejected', threadId: command.threadId, reason: 'Thread not found' });
+      send({ type: 'command_rejected', threadId: command.threadId, reason: 'This thread is gone. Start a new one to go on.' });
       return;
     }
     if (command.type === 'subscribe' || liveThread !== current) {
