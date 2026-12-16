@@ -4,19 +4,11 @@ import { z } from 'zod';
 import { AsyncQueue } from '../helpers/async-queue.helper.ts';
 import { createAgentEventReader } from '../helpers/claude-message.helper.ts';
 import type { AgentEvent, AgentHarness, ResumeState } from '../models/agent.model.ts';
+import { AGENT_INSTRUCTIONS } from '../models/instructions.model.ts';
 
 const MODEL = 'claude-opus-5-5';
 
 const TOOLS = ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'WebSearch', 'WebFetch'];
-
-const SYSTEM_PROMPT = `You are a helpful AI assistant. You can help users with a wide variety of tasks including:
-- Answering questions
-- Writing and editing text
-- Coding and debugging
-- Analysis and research
-- Creative tasks
-
-Be concise but thorough in your responses.`;
 
 /** What a Claude session leaves to continue it: the SDK's own id for it. */
 const resumeDataSchema = z.object({ sessionId: z.uuid() });
@@ -29,7 +21,7 @@ function optionsIn(cwd: string): Options {
     maxTurns: 100,
     // Replies are shown as they are written.
     includePartialMessages: true,
-    systemPrompt: SYSTEM_PROMPT,
+    systemPrompt: AGENT_INSTRUCTIONS,
     // `tools` is what the agent has, `allowedTools` what runs unasked; `dontAsk` refuses the rest, as nobody can answer.
     tools: TOOLS,
     allowedTools: TOOLS,

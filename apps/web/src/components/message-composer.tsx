@@ -3,6 +3,7 @@ import { type KeyboardEvent, type MouseEvent, type SubmitEvent, useEffect, useId
 
 import { MAX_MESSAGE_LENGTH } from '@agent-chat/protocol';
 
+import { HarnessPicker } from '~/components/harness-picker';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupText, InputGroupTextarea } from '~/components/ui/input-group';
 import { useOpenThread } from '~/contexts/open-thread-context';
 
@@ -134,6 +135,7 @@ export function MessageComposer() {
           className="max-h-[min(15rem,35dvh)] min-h-12 px-3.5 pt-3"
         />
         <InputGroupAddon align="block-end">
+          <HarnessPicker />
           {isTooLong && (
             <InputGroupText id={tooLongId} role="alert" className="text-destructive">
               Too long to send. The limit is {MAX_MESSAGE_LENGTH.toLocaleString('en')} characters.

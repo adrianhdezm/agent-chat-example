@@ -2,12 +2,17 @@ import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from 'drizzle-zod';
 import { z } from 'zod';
 
+import type { HarnessId } from '@agent-chat/protocol';
+
 export const thread = sqliteTable('threads', {
   id: text('id')
     .primaryKey()
     .$defaultFn(() => crypto.randomUUID()),
   title: text('title').notNull(),
   hasOwnTitle: integer('has_own_title', { mode: 'boolean' }).notNull(),
+  harness: text('harness', { enum: ['claude', 'codex'] as const satisfies readonly HarnessId[] })
+    .notNull()
+    .default('claude'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' })
     .notNull()
     .$defaultFn(() => new Date()),
@@ -25,10 +30,18 @@ export const thread = sqliteTable('threads', {
 export const selectThreadSchema = createSelectSchema(thread);
 export const threadIdInputSchema = z.strictObject({ id: z.uuid() });
 export const createThreadInputSchema = createInsertSchema(thread, { title: z.string().min(1).max(200) })
-  .pick({ title: true, hasOwnTitle: true })
+  .pick({ title: true, hasOwnTitle: true, harness: true })
   .strict();
 export const updateThreadInputSchema = createUpdateSchema(thread, { title: z.string().min(1).max(200).optional() })
-  .pick({ title: true, hasOwnTitle: true, updatedAt: true, lastSeenAt: true, lastFinishedAt: true, activeTurnStartedAt: true })
+  .pick({
+    title: true,
+    hasOwnTitle: true,
+    harness: true,
+    updatedAt: true,
+    lastSeenAt: true,
+    lastFinishedAt: true,
+    activeTurnStartedAt: true
+  })
   .extend({ id: z.uuid() })
   .strict();
 

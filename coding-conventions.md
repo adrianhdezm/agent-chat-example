@@ -279,7 +279,8 @@ Rules beyond the house ones, for every package:
 
 Boundaries, enforced in the package's `eslint.config.js`:
 
-- **In `apps/server`, only `services/claude-agent.service.ts` and `helpers/claude-message.helper.ts` import the Agent SDK.**
+- **In `apps/server`, only `services/<harness>-agent.service.ts` and its reader in `helpers/` import that harness's SDK**: the
+  Claude Agent SDK, `@openai/codex-sdk`.
   `real-time/` imports nothing from `services/`. Only `db/` and `daos/` import Drizzle and SQLite, besides the health probe's
   `select 1`, and they import nothing of live threads, services or agents.
 - **In `apps/web`, nothing uses `dangerouslySetInnerHTML`** (`react/no-danger`): the agent's text is untrusted. It is shown only
@@ -348,8 +349,15 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 ### The agent
 
-- **Only `services/claude-agent.service.ts` and `helpers/claude-message.helper.ts` import the Agent SDK.** Everything else
-  sees `AgentHarness` and `AgentSession`, so tests drive a `fakeHarness` and need no credentials.
+- **Each harness is a service and a reader**: `services/<harness>-agent.service.ts` starts its sessions, and
+  `helpers/<harness>-*.helper.ts` reads what its SDK says into `AgentEvent`s. Only they import its SDK. Everything else sees
+  `AgentHarness` and `AgentSession`, so tests drive a `fakeHarness` and need no credentials. The Codex service is tested through its
+  SDK against `tests/fixtures/fake-codex`, which answers as `codex exec` does: check the real one before changing it.
+- **The machine's own agent settings stay out of the threads**: Claude loads no setting sources and no connectors, and Codex has
+  `data/codex/` as its `CODEX_HOME`, with connectors, plugins and skills off.
+- **The server runs the harnesses it has credentials for**, as `server.ts` finds them, and a thread runs on one, its own: the
+  default until its first message, which can name another, and fixed from then on. The instructions every harness gives its agent
+  are in `models/instructions.model.ts`.
 - **A thread's session is continued, not replayed**: the harness gives a `ResumeState` as soon as it knows one, `LiveThread`
   saves it in `thread_sessions` at once, and the next session starts from it. The state is opaque outside its harness and never
   goes to a client. A harness that cannot continue it says `session_reset`, and the thread goes on without what was said.

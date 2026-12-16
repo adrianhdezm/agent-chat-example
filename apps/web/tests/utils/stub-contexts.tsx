@@ -9,6 +9,7 @@ const stubThreadList: ThreadListContextValue = {
   ...emptyThreadList,
   status: 'ready',
   refresh: () => Promise.resolve(),
+  loadHarnesses: () => Promise.resolve(),
   create: () => Promise.resolve(undefined),
   remove: () => Promise.resolve(false)
 };
@@ -19,7 +20,8 @@ const stubOpenThread: OpenThreadContextValue = {
   open: () => undefined,
   close: () => undefined,
   send: () => undefined,
-  stop: () => undefined
+  stop: () => undefined,
+  chooseHarness: () => undefined
 };
 
 interface StubContextsProps {

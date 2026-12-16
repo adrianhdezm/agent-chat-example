@@ -1,6 +1,7 @@
 import express, { type Express } from 'express';
 import { pinoHttp } from 'pino-http';
 
+import { listHarnesses } from './controllers/harness.controller.ts';
 import { getHealth } from './controllers/health.controller.ts';
 import { createThread, deleteThread, getThread, listThreadMessages, listThreads } from './controllers/thread.controller.ts';
 import { logger } from './logger.ts';
@@ -19,6 +20,7 @@ export function createApp(context: AppContext, webRoot?: string): Express {
   app.use(express.json());
 
   app.get('/health', getHealth);
+  app.get('/api/harnesses', listHarnesses);
   app.get('/api/threads', listThreads);
   app.post('/api/threads', createThread);
   app.get('/api/threads/:id', getThread);

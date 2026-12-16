@@ -219,19 +219,28 @@ Through `@openai/codex-sdk` (0.178 when this was written):
   saved id.
 - `prompt` runs one turn, `thread.runStreamed(content, { signal })`; `interrupt` aborts the signal, and the turn ends as
   `stopped`. Each turn is its own `codex exec` process, so a session between turns costs nothing.
-- `thread.started` carries the thread id: `session_resumable`.
+- `thread.started` carries the thread id: `session_resumable`. `codex exec resume` with a thread Codex no longer has fails with
+  `no rollout found for thread id`, before it does anything. The adapter then sends the message to a new thread, and a
+  `thread.started` with another id than the one resumed says `session_reset`.
 - `item.started` and `item.completed` give the tool events, `agent_message` the reply, `turn.completed` the tokens:
-  `input_tokens`, `cached_input_tokens` and `output_tokens` are ours.
+  `input_tokens`, `cached_input_tokens` and `output_tokens` are ours, but for the whole thread so far. The total goes in the
+  resume state, so that a turn's own can be told after a restart too.
 - No message during a turn, and no turn unasked.
 - Its options: `workingDirectory` is `workspace/`, `skipGitRepoCheck` as it is no repository, `approvalPolicy: 'never'` as
-  nobody can answer, and `sandboxMode: 'workspace-write'`: Codex writes only in `workspace/`, and its commands are offline.
-- Credentials: `CODEX_API_KEY` or `OPENAI_API_KEY`, or the machine's `codex login`.
+  nobody can answer, `sandboxMode: 'workspace-write'`: Codex writes only in `workspace/` and the temporary folders, and its commands are offline, and
+  `webSearchMode: 'live'`.
+- Its `CODEX_HOME` is `data/codex/`, so that the machine's own settings, MCP servers, hooks and `AGENTS.md` stay out of the
+  threads, as `settingSources: []` does for Claude. Its `config` turns off what that does not cover: the connectors and
+  plugins of a ChatGPT account, and the skills in `~/.agents`.
+- Credentials: `CODEX_API_KEY` or `OPENAI_API_KEY`, or a `codex login` with that `CODEX_HOME`. `codex exec` reads no `OPENAI_API_KEY`, so
+  the server passes either key to the SDK's `apiKey`, which gives it on as `CODEX_API_KEY`.
 
-To check when it is built:
+What Codex's source and runs of the real binary settled, for `codex exec` 0.178:
 
-- whether `turn.completed`'s tokens are the turn's or the thread's so far (the Claude reader already handles a running total);
-- whether `item.updated` streams an `agent_message` as it is written, or the reply only comes whole;
-- how to give Codex the app's instructions: `ThreadOptions` has no field for them, so they go through `CodexOptions.config`.
+- `turn.completed`'s tokens are the thread's so far, not the turn's own. A turn that is stopped or fails gives none: the next
+  one that completes counts them.
+- An `agent_message` comes only whole, on `item.completed`: a Codex reply is shown at once, not as it is written.
+- The app's instructions go in Codex's `developer_instructions`, through the SDK's `config`.
 
 ### Choosing the harness
 
@@ -239,15 +248,16 @@ A thread starts on the default harness, which can be changed until its first mes
 
 - **The default**: `DEFAULT_HARNESS` in `.env`, else the first harness with credentials. The server starts when at least one
   has them.
-- **The client learns them** from `GET /api/harnesses`: each harness with its name and whether it has credentials, and which is
-  the default. One without credentials shows, disabled.
+- **The client learns them** from `GET /api/harnesses`, each time it connects: each harness, whether the server has its
+  credentials, and which is the default. One without credentials shows, disabled. The names are the client's.
 - **A new thread is on the default**, and `harness` is in the protocol's `Thread`.
 - **While the thread has no message**, a selector beside the message box shows its harness and changes it. The choice stays in
   the open thread's state; nothing is sent until the message is.
 - **The first message carries the choice**: `{ type: 'send', threadId, content, harness }`. The server saves the harness with the
   message, before the agent starts. Once the thread has a message, a `send` whose `harness` is not the thread's is refused with
   `command_rejected`: a second tab that still showed the selector cannot run a message on a harness nobody picked.
-- **From the first message on**, the selector shows the harness, disabled, and the sidebar shows each thread's.
+- **From the first message on**, a label shows the harness in place of the selector. The sidebar shows no harness, so that its
+  rows keep their room for titles.
 
 The choice goes with the first message, not in its own request, so that saving it and starting the agent are one step: a
 request of its own would race the first `send`, and need a rule for a thread that already has a message.

@@ -1,4 +1,4 @@
-import type { ServerEvent, ThreadMessage, ToolInput, Turn } from '@agent-chat/protocol';
+import type { HarnessId, ServerEvent, ThreadMessage, ToolInput, Turn } from '@agent-chat/protocol';
 
 export interface SpokenMessage extends Pick<ThreadMessage, 'role' | 'content'> {
   /** Set on a reply the agent is still writing. */
@@ -42,6 +42,8 @@ export interface OpenThreadState {
   readonly error: string | null;
   /** The thread that was open until the server said it does not have it, so that the URL lets it go too. */
   readonly goneThreadId: string | null;
+  /** The harness picked for the thread before its first message, which sends it; null for the one the thread has. */
+  readonly chosenHarness: HarnessId | null;
 }
 
 export type OpenThreadAction =
@@ -49,6 +51,7 @@ export type OpenThreadAction =
   | { readonly type: 'closed' }
   | { readonly type: 'sent' }
   | { readonly type: 'stop_requested' }
+  | { readonly type: 'harness_chosen'; readonly harness: HarnessId }
   | { readonly type: 'received'; readonly event: ServerEvent };
 
 export const noOpenThread: OpenThreadState = {
@@ -57,8 +60,14 @@ export const noOpenThread: OpenThreadState = {
   status: 'idle',
   queuedMessages: [],
   error: null,
-  goneThreadId: null
+  goneThreadId: null,
+  chosenHarness: null
 };
+
+/** Whether anything has been said in the thread, which fixes its harness. */
+export function hasMessages({ entries }: Pick<OpenThreadState, 'entries'>): boolean {
+  return entries.some(({ role }) => role === 'user' || role === 'assistant');
+}
 
 function closeGone(state: OpenThreadState): OpenThreadState {
   return { ...noOpenThread, goneThreadId: state.threadId };
@@ -198,6 +207,8 @@ export function openThreadReducer(state: OpenThreadState, action: OpenThreadActi
       return state.status === 'idle' ? { ...state, status: 'sending' } : state;
     case 'stop_requested':
       return { ...state, status: 'stopping' };
+    case 'harness_chosen':
+      return { ...state, chosenHarness: action.harness };
     case 'received':
       return receive(state, action.event);
   }

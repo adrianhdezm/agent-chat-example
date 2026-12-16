@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { harnessIdSchema } from './harness.ts';
 import { tokenUsageSchema } from './turn.ts';
 
 /**
@@ -16,6 +17,8 @@ export const threadSchema = z.object({
   updatedAt: z.iso.datetime(),
   /** The tokens of every turn that has ended in it. */
   usage: tokenUsageSchema,
+  /** What runs its agent: the default until its first message, which can choose another, and fixed from then on. */
+  harness: harnessIdSchema,
   status: threadStatusSchema
 });
 export type Thread = z.infer<typeof threadSchema>;

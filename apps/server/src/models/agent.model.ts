@@ -46,6 +46,12 @@ export interface AgentSession {
   close(): void;
 }
 
+/** The harnesses this server can run, as it has their credentials, and the one a new thread runs on. */
+export interface HarnessChoice {
+  readonly harnesses: ReadonlyMap<HarnessId, AgentHarness>;
+  readonly defaultHarness: HarnessId;
+}
+
 /** An agent runtime, such as Claude through its Agent SDK, that runs the sessions of threads. */
 export interface AgentHarness {
   readonly id: HarnessId;

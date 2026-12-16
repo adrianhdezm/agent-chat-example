@@ -1,12 +1,12 @@
 # agent-chat-example
 
-An agent chat app over the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview): a React client, and an Express and WebSocket server that runs one agent per thread. It does what Anthropic's [simple-chatapp](https://github.com/anthropics/claude-agent-sdk-demos/tree/main/simple-chatapp) demo does, rebuilt as a pnpm monorepo.
+An agent chat app over the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) and the [Codex SDK](https://www.npmjs.com/package/@openai/codex-sdk): a React client, and an Express and WebSocket server that runs one agent per thread, on Claude or on Codex. It does what Anthropic's [simple-chatapp](https://github.com/anthropics/claude-agent-sdk-demos/tree/main/simple-chatapp) demo does, rebuilt as a pnpm monorepo.
 
-> **The agent can run commands on your machine.** It has Bash and file tools that run without asking. It starts in `workspace/`, but that folder is not a sandbox. The server only listens on localhost and refuses requests from other websites. Do not expose it to a network.
+> **The agent can run commands on your machine.** It has Bash and file tools that run without asking. It starts in `workspace/`, but for Claude that folder is not a sandbox; Codex runs in its own sandbox, which keeps its writes in `workspace/` and the temporary folders, and its commands offline. The server only listens on localhost and refuses requests from other websites. Do not expose it to a network.
 
 ## Getting started
 
-You need Node 24 or newer, pnpm, and [credentials for Claude](#credentials).
+You need Node 24 or newer, pnpm, and [credentials](#credentials) for Claude, Codex, or both.
 
 ```sh
 pnpm install
@@ -20,43 +20,57 @@ To run the built app from the server alone, use `pnpm build`, then `pnpm start`,
 
 ### Credentials
 
-Set one of these in `.env`. The Agent SDK reads them itself.
+The server runs each agent it has credentials for, and needs at least one. Set them in `.env`.
 
-| For                                           | Set                                                                                             |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| the Anthropic API                             | `ANTHROPIC_API_KEY`, a key from the [Claude Console](https://platform.claude.com/settings/keys) |
-| a gateway or another tool that speaks its API | `ANTHROPIC_BASE_URL`, its address, and `ANTHROPIC_AUTH_TOKEN`, sent as a bearer token           |
+| For                                                     | Set                                                                                             |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Claude, through the Anthropic API                       | `ANTHROPIC_API_KEY`, a key from the [Claude Console](https://platform.claude.com/settings/keys) |
+| Claude, through a gateway or a tool that speaks its API | `ANTHROPIC_BASE_URL`, its address, and `ANTHROPIC_AUTH_TOKEN`, sent as a bearer token           |
+| Codex, through the OpenAI API                           | `OPENAI_API_KEY` or `CODEX_API_KEY`                                                             |
+| Codex, on a ChatGPT plan                                | nothing: log in once for this app, as below                                                     |
 
-With both a key and a token set, the token is used. A gateway has to offer the model named in [claude-agent.service.ts](apps/server/src/services/claude-agent.service.ts).
+With both a key and a token set for Claude, the token is used. A gateway has to offer the model named in [claude-agent.service.ts](apps/server/src/services/claude-agent.service.ts).
+
+Codex keeps its login, its settings and its transcripts in `data/codex/`, not in `~/.codex`, so that the settings, MCP servers and skills of your own Codex stay out of the threads, and its login too. To use a ChatGPT plan, log in from the repository root:
+
+```sh
+mkdir -p data/codex
+CODEX_HOME="$PWD/data/codex" codex login
+```
+
+It runs on Codex's default model; a `data/codex/config.toml` can name another, as `model = "…"`.
+
+A new thread runs on `DEFAULT_HARNESS`, `claude` or `codex`, or else on the first of them with credentials. Until its first message, the picker beside the message box can put it on the other.
 
 ## Layout
 
 ```
-apps/server       Express REST API, WebSocket server, Claude agents
+apps/server       Express REST API, WebSocket server, Claude and Codex agents
 apps/web          React, Vite and Tailwind client
 packages/protocol the protocol: zod schemas and types both apps use
 tooling/          the ESLint and TypeScript configs every package extends
 workspace/        where the agent works (git-ignored)
-data/             the SQLite file that keeps the threads (git-ignored)
+data/             the SQLite file that keeps the threads, and Codex's own folder (git-ignored)
 ```
 
-The model, tools and system prompt are in [apps/server/src/services/claude-agent.service.ts](apps/server/src/services/claude-agent.service.ts). [coding-conventions.md](coding-conventions.md) says how the code is written.
+The instructions every agent has are in [instructions.model.ts](apps/server/src/models/instructions.model.ts); Claude's model and tools in [claude-agent.service.ts](apps/server/src/services/claude-agent.service.ts), and Codex's sandbox in [codex-agent.service.ts](apps/server/src/services/codex-agent.service.ts). [coding-conventions.md](coding-conventions.md) says how the code is written.
 
 ## Protocol
 
-| REST                            |                                                                       |
-| ------------------------------- | --------------------------------------------------------------------- |
-| `GET /api/threads`              | list threads, the most recently active first, with the status of each |
-| `POST /api/threads`             | create a thread, with an optional `title`                             |
-| `GET /api/threads/:id`          | read a thread                                                         |
-| `DELETE /api/threads/:id`       | delete a thread and stop its agent                                    |
-| `GET /api/threads/:id/messages` | read what was said in it                                              |
-| `GET /health`                   | check the server and its database are up                              |
+| REST                            |                                                                            |
+| ------------------------------- | -------------------------------------------------------------------------- |
+| `GET /api/harnesses`            | the agents a thread can run on, which this server can run, and the default |
+| `GET /api/threads`              | list threads, the most recently active first, with the status of each      |
+| `POST /api/threads`             | create a thread, with an optional `title`                                  |
+| `GET /api/threads/:id`          | read a thread                                                              |
+| `DELETE /api/threads/:id`       | delete a thread and stop its agent                                         |
+| `GET /api/threads/:id/messages` | read what was said in it                                                   |
+| `GET /health`                   | check the server and its database are up                                   |
 
 | WebSocket, at `/ws`        |                                                                                                                      |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | client: `subscribe`        | follow a thread, leaving the one before; answered with `subscribed`                                                  |
-| client: `send`             | send a message to a thread's agent                                                                                   |
+| client: `send`             | send a message to a thread's agent; the first can name the agent the thread runs on                                  |
 | client: `stop`             | end the turn the agent is on                                                                                         |
 | server: `connected`        | the connection is ready                                                                                              |
 | server: `subscribed`       | what was said so far, what each turn took, whether the agent is working, its reply so far and the messages that wait |
@@ -69,7 +83,7 @@ The model, tools and system prompt are in [apps/server/src/services/claude-agent
 | server: `turn_ended`       | the turn ended, completed, stopped or failed, with how long it took and the tokens it used                           |
 | server: `threads_changed`  | to every client: a thread was created or deleted, or its status changed                                              |
 | server: `thread_deleted`   | the thread was deleted, here or elsewhere                                                                            |
-| server: `command_rejected` | a command could not be read, or its thread was not found                                                             |
+| server: `command_rejected` | a command could not be read, its thread was not found, or it named another agent than the thread's                   |
 | server: `agent_failed`     | the agent could not start or stop, or stopped unexpectedly                                                           |
 | server: `agent_reset`      | the agent could not pick up the thread where it left off, and goes on without what was said                          |
 
@@ -87,7 +101,9 @@ The schemas are in [packages/protocol/src](packages/protocol/src).
 
 ## Limits
 
-- Threads are kept in SQLite, at `DATABASE_URL`, and a thread's agent picks up where it left off after a restart, from the SDK's own transcripts under `~/.claude/projects/`. A turn under way when the server stops ends as interrupted. Deleting a thread leaves its transcript there.
+- Threads are kept in SQLite, at `DATABASE_URL`, and a thread's agent picks up where it left off after a restart, from the SDK's own transcripts: Claude's under `~/.claude/projects/`, Codex's under `data/codex/sessions/`. A turn under way when the server stops ends as interrupted. Deleting a thread leaves its transcript there.
+- A thread's agent is chosen before its first message, and stays: what was said belongs to one agent.
+- Codex's replies come whole once written, as `codex exec` does not stream them, and it takes no message during a turn.
 - Tool calls are shown as they happen and are not kept: opening the thread again shows what was said and what each turn took.
 - A message sent while the agent works waits for its turn, and cannot be taken back.
 - There are no accounts: whoever uses this machine's browser sees every thread.

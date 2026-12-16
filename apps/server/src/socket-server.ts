@@ -56,7 +56,10 @@ function handleConnection(socket: WebSocket, liveThreadRegistry: LiveThreadRegis
       follow(liveThread);
     }
     if (command.type === 'send') {
-      liveThread.send(command.content);
+      const refusal = liveThread.send(command.content, command.harness);
+      if (refusal !== undefined) {
+        send({ type: 'command_rejected', threadId: command.threadId, reason: refusal });
+      }
     } else if (command.type === 'stop') {
       void liveThread.stop();
     }

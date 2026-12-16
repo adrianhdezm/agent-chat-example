@@ -2,11 +2,16 @@ import { defineConfig } from 'eslint/config';
 
 import { nodeConfig } from '@agent-chat/eslint-config/node';
 
-// Everything else works with AgentHarness and AgentSession, so it can be tested without the SDK or credentials.
-const sdkImport = {
+// Everything else works with AgentHarness and AgentSession, so it can be tested without an SDK or credentials.
+const claudeSdkImport = {
   group: ['@anthropic-ai/claude-agent-sdk'],
   message: 'Only claude-agent.service.ts and claude-message.helper.ts know the SDK; use AgentHarness in models/agent.model.ts.'
 };
+const codexSdkImport = {
+  group: ['@openai/codex-sdk'],
+  message: 'Only codex-agent.service.ts and codex-event.helper.ts know the SDK; use AgentHarness in models/agent.model.ts.'
+};
+const sdkImport = [claudeSdkImport, codexSdkImport];
 
 // The rest reads and writes through the DAOs, so how rows are kept can change in one place.
 const dbImport = {
@@ -30,21 +35,25 @@ export default defineConfig([
   // Each of the next replaces the rule for its files, so they repeat the patterns that still hold there.
   {
     files: ['src/**/*.ts'],
-    rules: restrict(sdkImport, dbImport)
+    rules: restrict(...sdkImport, dbImport)
   },
   {
     files: ['src/services/claude-agent.service.ts', 'src/helpers/claude-message.helper.ts'],
-    rules: restrict(dbImport)
+    rules: restrict(codexSdkImport, dbImport)
+  },
+  {
+    files: ['src/services/codex-agent.service.ts', 'src/helpers/codex-event.helper.ts'],
+    rules: restrict(claudeSdkImport, dbImport)
   },
   {
     // The health probe asks the database itself whether it answers.
     files: ['src/controllers/health.controller.ts'],
-    rules: restrict(sdkImport)
+    rules: restrict(...sdkImport)
   },
   {
     // Live threads are given a harness, so tests can give them a fake one.
     files: ['src/real-time/**/*.ts'],
-    rules: restrict(sdkImport, dbImport, {
+    rules: restrict(...sdkImport, dbImport, {
       group: ['**/services/**'],
       message: 'real-time/ uses AgentHarness in models/agent.model.ts; server.ts passes the service in.'
     })
@@ -52,7 +61,7 @@ export default defineConfig([
   {
     // How threads are saved can change without touching what runs them.
     files: ['src/db/**/*.ts', 'src/daos/**/*.ts'],
-    rules: restrict(sdkImport, {
+    rules: restrict(...sdkImport, {
       group: ['**/real-time/**', '**/services/**', '**/agent.model.ts'],
       message: 'db/ and daos/ are only what is saved: they know nothing of live threads or agents.'
     })

@@ -2,7 +2,7 @@ import type { Thread } from '@agent-chat/protocol';
 
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
 import { hasUnseenEnd, toThread } from '../helpers/thread-row.helper.ts';
-import type { AgentHarness } from '../models/agent.model.ts';
+import type { HarnessChoice } from '../models/agent.model.ts';
 import type { ThreadDaos } from '../models/app-context.model.ts';
 import { NotFoundError } from '../models/error.model.ts';
 import { LiveThread } from './live-thread.ts';
@@ -13,15 +13,20 @@ const DEFAULT_TITLE = 'New Thread';
 export class LiveThreadRegistry {
   readonly #threads = new Map<string, LiveThread>();
   readonly #daos: ThreadDaos;
-  readonly #harness: AgentHarness;
+  readonly #choice: HarnessChoice;
   readonly #listeners = new Set<() => void>();
 
-  constructor(daos: ThreadDaos, harness: AgentHarness) {
+  constructor(daos: ThreadDaos, choice: HarnessChoice) {
     this.#daos = daos;
-    this.#harness = harness;
+    this.#choice = choice;
   }
 
-  /** Calls the listener when a thread is created or deleted, or its status changes. */
+  /** The harnesses this server can run, and the one a new thread runs on. */
+  get choice(): HarnessChoice {
+    return this.#choice;
+  }
+
+  /** Calls the listener when a thread is created or deleted, or its status or harness changes. */
   onThreadsChange(listener: () => void): void {
     this.#listeners.add(listener);
   }
@@ -33,7 +38,8 @@ export class LiveThreadRegistry {
   }
 
   create(title?: string): Thread {
-    const thread = this.describe(this.#daos.threadDao.create({ title: title ?? DEFAULT_TITLE, hasOwnTitle: title !== undefined }));
+    const { defaultHarness: harness } = this.#choice;
+    const thread = this.describe(this.#daos.threadDao.create({ title: title ?? DEFAULT_TITLE, hasOwnTitle: title !== undefined, harness }));
     this.#notify();
     return thread;
   }
@@ -56,7 +62,7 @@ export class LiveThreadRegistry {
     if (existing || !this.#daos.threadDao.get({ id: threadId })) {
       return existing;
     }
-    const thread = new LiveThread(threadId, this.#daos, this.#harness, () => {
+    const thread = new LiveThread(threadId, this.#daos, this.#choice.harnesses, () => {
       this.#notify();
     });
     this.#threads.set(threadId, thread);

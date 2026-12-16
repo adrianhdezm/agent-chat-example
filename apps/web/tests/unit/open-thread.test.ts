@@ -35,7 +35,7 @@ describe('open-thread', () => {
   it('shows nothing of the previous thread once another is opened', () => {
     const state = openThreadReducer({ ...open, entries: [message], status: 'working', error: 'x' }, { type: 'opened', threadId: 'b' });
 
-    expect(state).toEqual({ threadId: 'b', entries: [], status: 'opening', queuedMessages: [], error: null, goneThreadId: null });
+    expect(state).toEqual({ ...noOpenThread, threadId: 'b', status: 'opening' });
   });
 
   it('keeps its messages when it is opened again', () => {

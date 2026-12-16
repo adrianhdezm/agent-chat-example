@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+// Stands in for `codex exec --experimental-json` in tests: reads the prompt from stdin and answers in Codex's JSON lines, from what
+// the prompt asks for. A thread to resume whose id starts with `gone-` is not found, which Codex says on stderr, and does nothing.
+import { randomUUID } from 'node:crypto';
+import { appendFileSync, readFileSync } from 'node:fs';
+
+const args = process.argv.slice(2);
+const resumeAt = args.indexOf('resume');
+const resumedId = resumeAt === -1 ? undefined : args[resumeAt + 1];
+const threadId = resumedId ?? `thread-${randomUUID()}`;
+
+let prompt = '';
+for await (const chunk of process.stdin) {
+  prompt += chunk;
+}
+const log = process.env.FAKE_CODEX_LOG;
+appendFileSync(log, `${JSON.stringify({ threadId, args, prompt, apiKey: process.env.CODEX_API_KEY, home: process.env.CODEX_HOME })}\n`);
+
+if (resumedId?.startsWith('gone-')) {
+  process.stderr.write(`Error: thread/resume: thread/resume failed: no rollout found for thread id ${resumedId} (code -32600)\n`);
+  process.exit(1);
+}
+
+const say = (event) => process.stdout.write(`${JSON.stringify(event)}\n`);
+// As Codex does, what the thread took so far: each turn adds the same.
+const turns = readFileSync(log, 'utf8')
+  .trim()
+  .split('\n')
+  .filter((line) => JSON.parse(line).threadId === threadId).length;
+const usage = {
+  input_tokens: 100 * turns,
+  cached_input_tokens: 40 * turns,
+  cache_write_input_tokens: 0,
+  output_tokens: 5 * turns,
+  reasoning_output_tokens: 0
+};
+
+say({ type: 'thread.started', thread_id: threadId });
+say({ type: 'turn.started' });
+if (prompt.includes('hang')) {
+  await new Promise((resolve) => setTimeout(resolve, 30_000));
+}
+if (prompt.includes('fail')) {
+  say({ type: 'turn.failed', error: { message: 'boom' } });
+  process.exit(1);
+}
+if (prompt.includes('run ls')) {
+  const command = { id: 'c1', type: 'command_execution', command: 'ls', aggregated_output: '' };
+  say({ type: 'item.started', item: { ...command, status: 'in_progress' } });
+  say({ type: 'item.completed', item: { ...command, aggregated_output: 'a.ts\n', exit_code: 0, status: 'completed' } });
+}
+if (prompt.includes('edit')) {
+  say({
+    type: 'item.completed',
+    item: { id: 'f1', type: 'file_change', changes: [{ path: 'a.ts', kind: 'update' }], status: 'completed' }
+  });
+}
+say({ type: 'item.completed', item: { id: 'm1', type: 'agent_message', text: `You said: ${prompt}` } });
+say({ type: 'turn.completed', usage });

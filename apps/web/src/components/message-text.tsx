@@ -6,6 +6,8 @@ import type { SpokenMessage } from '~/lib/open-thread';
 
 interface MessageTextProps {
   readonly message: SpokenMessage;
+  /** Who a reply is from, for a screen reader. */
+  readonly agentName: string;
   /** Whether it is the last thing the agent said in its turn: its answer, rather than a word between two steps. */
   readonly isTurnOver: boolean;
   /** What the turn took, shown under its answer. */
@@ -17,7 +19,7 @@ interface MessageTextProps {
  * a copy button and what the turn took under its answer. A long message of the user's scrolls in its bubble, to leave room for the
  * reply.
  */
-export function MessageText({ message, isTurnOver, turnStats }: MessageTextProps) {
+export function MessageText({ message, agentName, isTurnOver, turnStats }: MessageTextProps) {
   if (message.role === 'user') {
     return (
       <Message align="end">
@@ -36,7 +38,7 @@ export function MessageText({ message, isTurnOver, turnStats }: MessageTextProps
   return (
     <Message>
       <MessageContent className="gap-1">
-        <span className="sr-only">Claude: </span>
+        <span className="sr-only">{agentName}: </span>
         <Markdown text={message.content} />
         {isTurnOver && (
           <MessageFooter className="-ml-1.5 gap-2 px-0">

@@ -14,13 +14,14 @@ describe('thread.dao', () => {
     vi.useRealTimers();
   });
 
-  it('creates a thread with no tokens, nothing seen or finished, and no turn under way', () => {
+  it('creates a thread on Claude unless told, with no tokens, nothing seen or finished, and no turn under way', () => {
     const thread = daos.threadDao.create({ title: 'Plans', hasOwnTitle: true });
 
     expect(daos.threadDao.get(thread)).toEqual({
       id: thread.id,
       title: 'Plans',
       hasOwnTitle: true,
+      harness: 'claude',
       createdAt: new Date('2026-01-01T00:00:00Z'),
       updatedAt: new Date('2026-01-01T00:00:00Z'),
       lastSeenAt: null,

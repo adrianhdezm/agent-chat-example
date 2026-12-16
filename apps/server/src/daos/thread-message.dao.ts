@@ -17,6 +17,13 @@ export class ThreadMessageDao {
     return this.#db.select().from(threadMessage).where(eq(threadMessage.threadId, threadId)).orderBy(asc(threadMessage.position)).all();
   }
 
+  /** Whether anything has been said in the thread. */
+  hasAny({ threadId }: { readonly threadId: string }): boolean {
+    return (
+      this.#db.select({ id: threadMessage.id }).from(threadMessage).where(eq(threadMessage.threadId, threadId)).limit(1).get() !== undefined
+    );
+  }
+
   /** Adds a message after the thread's others, and makes it the thread's last activity. */
   create(input: CreateThreadMessageInput): ThreadMessageRow {
     return this.#db.transaction((tx) => {

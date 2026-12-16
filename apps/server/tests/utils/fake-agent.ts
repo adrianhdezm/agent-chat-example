@@ -1,10 +1,11 @@
-import type { TurnOutcome } from '@agent-chat/protocol';
+import type { HarnessId, TurnOutcome } from '@agent-chat/protocol';
 
 import { AsyncQueue } from '../../src/helpers/async-queue.helper.ts';
-import type { AgentEvent, AgentHarness, AgentSession, ResumeState } from '../../src/models/agent.model.ts';
+import type { AgentEvent, AgentHarness, AgentSession, HarnessChoice, ResumeState } from '../../src/models/agent.model.ts';
 
 /** A session the test drives: it records what it continued and was sent, and yields what the test emits. */
 export class FakeAgentSession implements AgentSession {
+  readonly harness: HarnessId;
   readonly resumedFrom: ResumeState | undefined;
   readonly sent: string[] = [];
   readonly #events = new AsyncQueue<AgentEvent>();
@@ -15,7 +16,8 @@ export class FakeAgentSession implements AgentSession {
     return this.#events;
   }
 
-  constructor(resumedFrom?: ResumeState) {
+  constructor(harness: HarnessId, resumedFrom?: ResumeState) {
+    this.harness = harness;
     this.resumedFrom = resumedFrom;
   }
 
@@ -41,18 +43,36 @@ export class FakeAgentSession implements AgentSession {
   }
 }
 
-/** A Claude harness without Claude, and the sessions it started, in order. */
-export function fakeHarness(): { agents: FakeAgentSession[]; harness: AgentHarness } {
-  const agents: FakeAgentSession[] = [];
+/** A harness without its runtime, Claude's unless told, and the sessions it started, in order. */
+export function fakeHarness(
+  id: HarnessId = 'claude',
+  agents: FakeAgentSession[] = []
+): { agents: FakeAgentSession[]; harness: AgentHarness } {
   return {
     agents,
     harness: {
-      id: 'claude',
+      id,
       start: ({ resumeFrom }) => {
-        const agent = new FakeAgentSession(resumeFrom);
+        const agent = new FakeAgentSession(id, resumeFrom);
         agents.push(agent);
         return agent;
       }
+    }
+  };
+}
+
+/** Claude and Codex without their runtimes, Claude for new threads, and the sessions either started, in order. */
+export function fakeChoice(): { agents: FakeAgentSession[]; choice: HarnessChoice } {
+  const { agents, harness: claude } = fakeHarness('claude');
+  const { harness: codex } = fakeHarness('codex', agents);
+  return {
+    agents,
+    choice: {
+      harnesses: new Map([
+        ['claude', claude],
+        ['codex', codex]
+      ]),
+      defaultHarness: 'claude'
     }
   };
 }

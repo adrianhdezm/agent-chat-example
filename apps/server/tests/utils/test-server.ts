@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { createApp } from '../../src/app.ts';
 import { LiveThreadRegistry } from '../../src/real-time/live-thread-registry.ts';
 import { createSocketServer } from '../../src/socket-server.ts';
-import { type FakeAgentSession, fakeHarness } from './fake-agent.ts';
+import { type FakeAgentSession, fakeChoice } from './fake-agent.ts';
 import { type TestDb, createTestDb } from './test-db.ts';
 
 export interface TestServer {
@@ -17,9 +17,9 @@ export interface TestServer {
 
 /** The real app and WebSocket server on an ephemeral port, with a database in memory and fake agents. */
 export async function startTestServer(): Promise<TestServer> {
-  const { agents, harness } = fakeHarness();
+  const { agents, choice } = fakeChoice();
   const daos = createTestDb();
-  const liveThreadRegistry = new LiveThreadRegistry(daos, harness);
+  const liveThreadRegistry = new LiveThreadRegistry(daos, choice);
   const server = createServer(createApp({ ...daos, liveThreadRegistry }));
   const wss = createSocketServer(server, liveThreadRegistry);
   await new Promise<void>((resolve) => {

@@ -5,6 +5,7 @@ import { page } from 'vitest/browser';
 import { MessageList } from '~/components/message-list';
 import { type OpenThreadState, type SpokenMessage, type ToolUse, noOpenThread } from '~/lib/open-thread';
 
+import { threadOf as listedThread } from '../utils/stub-api';
 import { StubContexts } from '../utils/stub-contexts';
 
 function threadOf(...contents: string[]): OpenThreadState {
@@ -22,6 +23,18 @@ function Screen({ thread }: { readonly thread: OpenThreadState }) {
 }
 
 describe('message-list', () => {
+  it('says which agent a reply is from', async () => {
+    const codexThread = { ...listedThread(1, 'Plans'), harness: 'codex' } as const;
+
+    await render(
+      <StubContexts threads={{ threads: [codexThread] }} open={{ ...threadOf('Hello'), threadId: codexThread.id }}>
+        <MessageList />
+      </StubContexts>
+    );
+
+    await expect.element(page.getByText('Codex:')).toBeInTheDocument();
+  });
+
   it('scrolls to a new message', async () => {
     // Arrange
     const replies = Array.from({ length: 10 }, (_, index) => `Reply ${String(index)}\n${'Some text. '.repeat(40)}`);

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServerEvent } from '@agent-chat/protocol';
 
 import { LiveThreadRegistry } from '../../../src/real-time/live-thread-registry.ts';
-import { fakeHarness, sessionResumable, turnEnded } from '../../utils/fake-agent.ts';
+import { fakeChoice, sessionResumable, turnEnded } from '../../utils/fake-agent.ts';
 import { type TestDb, createTestDb, seedThread } from '../../utils/test-db.ts';
 
 describe('live-thread-registry', () => {
@@ -17,8 +17,8 @@ describe('live-thread-registry', () => {
 
   /** A server that starts on the database the last one left. */
   function startServer() {
-    const { agents, harness } = fakeHarness();
-    const registry = new LiveThreadRegistry(daos, harness);
+    const { agents, choice } = fakeChoice();
+    const registry = new LiveThreadRegistry(daos, choice);
     registry.endInterruptedTurns();
     const statusOf = (id: string) => {
       const thread = daos.threadDao.get({ id });
