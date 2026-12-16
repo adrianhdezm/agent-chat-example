@@ -33,14 +33,14 @@ function queryReducer(_query: string, action: QueryAction): string {
 
 function ThreadListItem({ thread }: { readonly thread: Thread }) {
   const { remove } = useThreadList();
-  const { threadId, open, closeDeleted } = useOpenThread();
+  const { threadId, open, close } = useOpenThread();
   const { setOpenMobile } = useSidebar();
   const isOpen = thread.id === threadId;
 
   const handleDelete = async (): Promise<void> => {
     const isDeleted = await remove(thread.id);
     if (isDeleted) {
-      closeDeleted(thread.id);
+      close(thread.id);
     }
   };
 
@@ -84,7 +84,7 @@ function NoThreads({ isSearching }: { readonly isSearching: boolean }) {
 }
 
 /** The sidebar: the threads, with a search, and the button that starts one. On a phone it lies over the open thread until one is opened. */
-export function ThreadList() {
+export function ThreadSidebar() {
   const { threads, error, create } = useThreadList();
   const { open } = useOpenThread();
   const { setOpenMobile } = useSidebar();

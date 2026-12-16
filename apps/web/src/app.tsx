@@ -1,4 +1,4 @@
-import { ThreadList } from '~/components/thread-list';
+import { ThreadSidebar } from '~/components/thread-sidebar';
 import { ThreadWindow } from '~/components/thread-window';
 import { SidebarProvider } from '~/components/ui/sidebar';
 import { OpenThreadProvider } from '~/contexts/open-thread-provider';
@@ -12,7 +12,7 @@ export function App() {
     <ThreadListProvider>
       <OpenThreadProvider>
         <SidebarProvider defaultOpen={!isSidebarClosed} className="h-dvh">
-          <ThreadList />
+          <ThreadSidebar />
           <ThreadWindow />
         </SidebarProvider>
       </OpenThreadProvider>

@@ -4,7 +4,7 @@ import { CodeBlockCopyButton } from '~/components/ui/code-block';
 import { Message, MessageContent, MessageFooter } from '~/components/ui/message';
 import type { SpokenMessage } from '~/lib/open-thread';
 
-interface ThreadMessageProps {
+interface MessageTextProps {
   readonly message: SpokenMessage;
   /** Whether it is the last thing the agent said in its turn: its answer, rather than a word between two steps. */
   readonly isTurnOver: boolean;
@@ -14,7 +14,7 @@ interface ThreadMessageProps {
  * What someone said: the user's words as they typed them, in a bubble on the right; the agent's as markdown, with a copy button
  * under its answer. A long message of the user's scrolls in its bubble, to leave room for the reply.
  */
-export function ThreadMessage({ message, isTurnOver }: ThreadMessageProps) {
+export function MessageText({ message, isTurnOver }: MessageTextProps) {
   if (message.role === 'user') {
     return (
       <Message align="end">
