@@ -8,7 +8,7 @@ import { type OpenThreadState, type SpokenMessage, type ToolUse, noOpenThread } 
 import { StubContexts } from '../utils/stub-contexts';
 
 function threadOf(...contents: string[]): OpenThreadState {
-  return { ...noOpenThread, threadId: 'a', messages: contents.map((content) => ({ role: 'assistant', content })) };
+  return { ...noOpenThread, threadId: 'a', entries: contents.map((content) => ({ role: 'assistant', content })) };
 }
 
 function Screen({ thread }: { readonly thread: OpenThreadState }) {
@@ -41,8 +41,8 @@ describe('message-list', () => {
       content: Array.from({ length: lines }, (_, index) => `Line ${String(index)}`).join('\n\n')
     });
     const history = [question('First question'), answer(20), question('Second question'), answer(20)];
-    const show = (messages: OpenThreadState['messages'], status: OpenThreadState['status'] = 'idle') => (
-      <Screen thread={{ ...noOpenThread, threadId: 'a', messages, status }} />
+    const show = (entries: OpenThreadState['entries'], status: OpenThreadState['status'] = 'idle') => (
+      <Screen thread={{ ...noOpenThread, threadId: 'a', entries, status }} />
     );
     const viewport = () => page.getByRole('region', { name: 'Messages' }).element();
     const topOf = (text: string) =>

@@ -8,38 +8,38 @@ const message: SpokenMessage = { role: 'assistant', content: 'hi' };
 const open: OpenThreadState = { ...noOpenThread, threadId: 'a' };
 
 function receive(state: OpenThreadState, ...events: ServerEvent[]): OpenThreadState {
-  return events.reduce((current, event) => openThreadReducer(current, { type: 'receive', event }), state);
+  return events.reduce((current, event) => openThreadReducer(current, { type: 'received', event }), state);
 }
 
 describe('open-thread', () => {
   it('shows nothing of the previous thread once another is opened', () => {
-    const state = openThreadReducer({ ...open, messages: [message], status: 'working', error: 'x' }, { type: 'open', threadId: 'b' });
+    const state = openThreadReducer({ ...open, entries: [message], status: 'working', error: 'x' }, { type: 'opened', threadId: 'b' });
 
-    expect(state).toEqual({ threadId: 'b', messages: [], status: 'opening', error: null });
+    expect(state).toEqual({ threadId: 'b', entries: [], status: 'opening', error: null });
   });
 
   it('keeps its messages when it is opened again', () => {
-    const state: OpenThreadState = { ...open, messages: [message] };
+    const state: OpenThreadState = { ...open, entries: [message] };
 
-    expect(openThreadReducer(state, { type: 'open', threadId: 'a' })).toBe(state);
+    expect(openThreadReducer(state, { type: 'opened', threadId: 'a' })).toBe(state);
   });
 
   it.each([
     ['closes when it is deleted', 'a', noOpenThread],
     ['stays open when another is deleted', 'b', open]
   ])('%s', (_case, threadId, state) => {
-    expect(openThreadReducer(open, { type: 'deleted', threadId })).toBe(state);
+    expect(openThreadReducer(open, { type: 'closed', threadId })).toBe(state);
   });
 
   it('shows the agent at work when it is opened in the middle of a turn', () => {
-    const opening = openThreadReducer(noOpenThread, { type: 'open', threadId: 'a' });
+    const opening = openThreadReducer(noOpenThread, { type: 'opened', threadId: 'a' });
 
     expect(receive(opening, { type: 'history', threadId: 'a', messages: [], isWorking: true }).status).toBe('working');
   });
 
   it('is stopping until the turn ends, and keeps what still comes in', () => {
     // Arrange
-    const stopping = openThreadReducer({ ...open, messages: [message], status: 'working' }, { type: 'stopRequested' });
+    const stopping = openThreadReducer({ ...open, entries: [message], status: 'working' }, { type: 'stop_requested' });
 
     // Act
     const late = receive(stopping, { type: 'assistant_message', threadId: 'a', content: 'As far as I' });
@@ -49,7 +49,7 @@ describe('open-thread', () => {
     expect([stopping.status, late.status]).toEqual(['stopping', 'stopping']);
     expect(stopped).toEqual({
       ...open,
-      messages: [message, { role: 'assistant', content: 'As far as I' }, { role: 'stopped' }],
+      entries: [message, { role: 'assistant', content: 'As far as I' }, { role: 'stopped' }],
       status: 'idle',
       error: null
     });
@@ -70,11 +70,11 @@ describe('open-thread', () => {
     const stored = { ...message, id: 'm1', threadId: 'a', createdAt: '2026-01-01T00:00:00Z' };
 
     const state = receive(
-      { ...open, messages: [message], status: 'working' },
+      { ...open, entries: [message], status: 'working' },
       { type: 'history', threadId: 'a', messages: [stored], isWorking: false }
     );
 
-    expect(state).toEqual({ ...open, messages: [stored] });
+    expect(state).toEqual({ ...open, entries: [stored] });
   });
 
   it('adds what happens in order, working until the turn ends', () => {
@@ -85,7 +85,7 @@ describe('open-thread', () => {
 
     // Assert
     expect([asked.status, working.status, answered.status]).toEqual(['working', 'working', 'working']);
-    expect(answered.messages).toEqual([
+    expect(answered.entries).toEqual([
       { role: 'user', content: 'list files' },
       { role: 'tool_use', toolName: 'Bash', toolInput: { command: 'ls' } },
       { role: 'assistant', content: 'None.' }

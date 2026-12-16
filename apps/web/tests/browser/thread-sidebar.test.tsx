@@ -4,7 +4,7 @@ import { page, userEvent } from 'vitest/browser';
 
 import type { Thread } from '@agent-chat/protocol';
 
-import { ThreadList } from '~/components/thread-list';
+import { ThreadSidebar } from '~/components/thread-sidebar';
 import { SidebarProvider, SidebarTrigger } from '~/components/ui/sidebar';
 
 import { StubContexts } from '../utils/stub-contexts';
@@ -13,13 +13,13 @@ const thread = (id: string, title: string): Thread => ({ id, title, createdAt: '
 const modifier = navigator.userAgent.includes('Mac') ? 'Meta' : 'Control';
 const threads = [thread('a', 'Plans'), thread('b', 'Notes')];
 
-describe('thread-list', () => {
+describe('thread-sidebar', () => {
   it('opens the thread it creates', async () => {
     const open = vi.fn();
     await render(
       <StubContexts threads={{ create: () => Promise.resolve(thread('c', 'New Thread')) }} open={{ open }}>
         <SidebarProvider>
-          <ThreadList />
+          <ThreadSidebar />
         </SidebarProvider>
       </StubContexts>
     );
@@ -36,7 +36,7 @@ describe('thread-list', () => {
     await render(
       <StubContexts threads={{ status }}>
         <SidebarProvider>
-          <ThreadList />
+          <ThreadSidebar />
         </SidebarProvider>
       </StubContexts>
     );
@@ -49,7 +49,7 @@ describe('thread-list', () => {
     await render(
       <StubContexts threads={{ create }}>
         <SidebarProvider>
-          <ThreadList />
+          <ThreadSidebar />
         </SidebarProvider>
       </StubContexts>
     );
@@ -64,7 +64,7 @@ describe('thread-list', () => {
     await render(
       <StubContexts>
         <SidebarProvider defaultOpen={false}>
-          <ThreadList />
+          <ThreadSidebar />
         </SidebarProvider>
       </StubContexts>
     );
@@ -84,7 +84,7 @@ describe('thread-list', () => {
     await render(
       <StubContexts threads={{ threads, create: () => Promise.resolve(thread('c', 'New Thread')) }}>
         <SidebarProvider>
-          <ThreadList />
+          <ThreadSidebar />
         </SidebarProvider>
       </StubContexts>
     );
@@ -117,12 +117,12 @@ describe('thread-list', () => {
     ['holds on to a thread when deleting it fails', false, []]
   ])('%s', async (_case, isDeleted, closed) => {
     // Arrange
-    const closeDeleted = vi.fn();
+    const close = vi.fn();
     const remove = vi.fn(() => Promise.resolve(isDeleted));
     await render(
-      <StubContexts threads={{ threads, remove }} open={{ closeDeleted, threadId: 'a' }}>
+      <StubContexts threads={{ threads, remove }} open={{ close, threadId: 'a' }}>
         <SidebarProvider>
-          <ThreadList />
+          <ThreadSidebar />
         </SidebarProvider>
       </StubContexts>
     );
@@ -133,7 +133,7 @@ describe('thread-list', () => {
     // Assert
     await expect.poll(() => remove.mock.calls.length).toBe(1);
     await Promise.resolve();
-    expect(closeDeleted.mock.calls).toEqual(closed);
+    expect(close.mock.calls).toEqual(closed);
   });
 
   describe('on a phone', () => {
@@ -144,7 +144,7 @@ describe('thread-list', () => {
       await render(
         <StubContexts>
           <SidebarProvider>
-            <ThreadList />
+            <ThreadSidebar />
           </SidebarProvider>
         </StubContexts>
       );
@@ -160,7 +160,7 @@ describe('thread-list', () => {
       await render(
         <StubContexts threads={{ threads }} open={{ open }}>
           <SidebarProvider>
-            <ThreadList />
+            <ThreadSidebar />
             <SidebarTrigger />
           </SidebarProvider>
         </StubContexts>

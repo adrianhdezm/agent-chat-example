@@ -15,7 +15,7 @@ import { StubContexts } from '../utils/stub-contexts';
 const thread: OpenThreadState = {
   ...noOpenThread,
   threadId: 'a',
-  messages: [
+  entries: [
     { role: 'user', content: 'list files' },
     { role: 'tool_use', toolName: 'Bash', toolInput: { command: 'ls', description: 'List the files' } }
   ]
@@ -160,7 +160,7 @@ describe('thread-window', () => {
   it('keeps the next message in the box while the agent is thinking', async () => {
     // Arrange
     const send = vi.fn();
-    await render(<Screen send={send} messages={thread.messages.slice(0, 1)} status="working" />);
+    await render(<Screen send={send} entries={thread.entries.slice(0, 1)} status="working" />);
     const input = page.getByRole('textbox', { name: 'Message' });
 
     // Act
@@ -192,7 +192,7 @@ describe('thread-window', () => {
   it('sums up tools used one after the other, and opens to each of them', async () => {
     // Arrange
     const read = { role: 'tool_use', toolName: 'Read', toolInput: { file_path: 'a.ts' } } as const;
-    await render(<Screen messages={[...thread.messages, read, read]} />);
+    await render(<Screen entries={[...thread.entries, read, read]} />);
 
     // Act
     await page.getByRole('button', { name: '3 tool calls Bash, Read ×2' }).click();
@@ -210,14 +210,14 @@ describe('thread-window', () => {
   });
 
   it('does not call a thread empty before its messages are in', async () => {
-    await render(<Screen messages={[]} status="opening" />);
+    await render(<Screen entries={[]} status="opening" />);
 
     await expect.element(page.getByText('Opening the thread')).toBeInTheDocument();
     expect(page.getByText('Ask the Agent a question...').query()).toBeNull();
   });
 
   it('marks where the agent was stopped', async () => {
-    await render(<Screen messages={[...thread.messages, { role: 'stopped' }]} />);
+    await render(<Screen entries={[...thread.entries, { role: 'stopped' }]} />);
 
     await expect.element(page.getByText('Stopped')).toBeVisible();
   });

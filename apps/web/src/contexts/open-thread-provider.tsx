@@ -12,7 +12,7 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
   const { threadId } = state;
 
   const { isConnected, sendCommand } = useServerSocket((event) => {
-    dispatch({ type: 'receive', event });
+    dispatch({ type: 'received', event });
     // `connected` also comes after every reconnect, and gives the list its first load; a first message gives its thread a title.
     if (event.type === 'connected' || event.type === 'user_message' || event.type === 'turn_ended') {
       void refresh();
@@ -27,11 +27,11 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
   }, [isConnected, threadId, sendCommand]);
 
   const open = useCallback((next: string) => {
-    dispatch({ type: 'open', threadId: next });
+    dispatch({ type: 'opened', threadId: next });
   }, []);
 
-  const closeDeleted = useCallback((deleted: string) => {
-    dispatch({ type: 'deleted', threadId: deleted });
+  const close = useCallback((closed: string) => {
+    dispatch({ type: 'closed', threadId: closed });
   }, []);
 
   const send = useCallback(
@@ -47,14 +47,11 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
   const stop = useCallback(() => {
     if (threadId !== null && isConnected) {
       sendCommand({ type: 'stop', threadId });
-      dispatch({ type: 'stopRequested' });
+      dispatch({ type: 'stop_requested' });
     }
   }, [threadId, isConnected, sendCommand]);
 
-  const value = useMemo(
-    () => ({ ...state, isConnected, open, closeDeleted, send, stop }),
-    [state, isConnected, open, closeDeleted, send, stop]
-  );
+  const value = useMemo(() => ({ ...state, isConnected, open, close, send, stop }), [state, isConnected, open, close, send, stop]);
 
   return <OpenThreadContext value={value}>{children}</OpenThreadContext>;
 }

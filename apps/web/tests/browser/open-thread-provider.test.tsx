@@ -23,7 +23,7 @@ function Providers({ children }: { readonly children: ReactNode }) {
 }
 
 function Screen() {
-  const { messages, isConnected, open, send, stop } = useOpenThread();
+  const { entries, isConnected, open, send, stop } = useOpenThread();
   return (
     <>
       <button
@@ -42,7 +42,7 @@ function Screen() {
       </button>
       <button onClick={stop}>Stop</button>
       <p>{isConnected ? 'Online' : 'Offline'}</p>
-      <output>{messages.map((message) => ('content' in message ? message.content : message.role)).join(', ')}</output>
+      <output>{entries.map((entry) => ('content' in entry ? entry.content : entry.role)).join(', ')}</output>
     </>
   );
 }

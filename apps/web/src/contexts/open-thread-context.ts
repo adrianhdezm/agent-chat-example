@@ -5,8 +5,8 @@ import type { OpenThreadState } from '~/lib/open-thread';
 export interface OpenThreadContextValue extends OpenThreadState {
   readonly isConnected: boolean;
   readonly open: (threadId: string) => void;
-  /** Closes the thread if it is the one that is open by now, as it has been deleted. */
-  readonly closeDeleted: (threadId: string) => void;
+  /** Closes the thread if it is the one that is open by now. */
+  readonly close: (threadId: string) => void;
   readonly send: (content: string) => void;
   /** Asks the agent to end its turn where it is. */
   readonly stop: () => void;

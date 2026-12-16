@@ -17,7 +17,7 @@ const stubOpenThread: OpenThreadContextValue = {
   ...noOpenThread,
   isConnected: true,
   open: () => undefined,
-  closeDeleted: () => undefined,
+  close: () => undefined,
   send: () => undefined,
   stop: () => undefined
 };
