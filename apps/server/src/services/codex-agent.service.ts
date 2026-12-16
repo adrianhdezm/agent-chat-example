@@ -55,19 +55,32 @@ async function* runTurn(
 }
 
 export interface CodexHarnessOptions {
-  /** An OpenAI key, which `codex exec` reads only as `CODEX_API_KEY`; without one it uses what `codex login` kept. */
+  /** An OpenAI key, which `codex exec` reads only as `CODEX_API_KEY`; without one it uses what `codex login` kept in its home. */
   readonly apiKey?: string;
   /** The `codex` to run in place of the one the SDK ships, as tests do. */
   readonly codexPath?: string;
 }
 
+/** The environment of the server, with `home` as the folder Codex keeps everything in. */
+function environmentWith(home: string): Record<string, string> {
+  const entries = Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined);
+  return { ...Object.fromEntries(entries), CODEX_HOME: home };
+}
+
 /**
  * Runs Codex agents that work in `cwd`, in Codex's own sandbox. A session is a Codex thread, and continues one by its id: Codex keeps
- * what was said under `~/.codex/sessions/`.
+ * what was said in `home`, under `sessions/`. That is a folder of the app's own, which must exist, rather than `~/.codex`: it keeps
+ * the machine's own Codex settings, MCP servers, hooks and AGENTS.md out of the threads.
  */
-export function createCodexHarness(cwd: string, { apiKey, codexPath }: CodexHarnessOptions = {}): AgentHarness {
+export function createCodexHarness(cwd: string, home: string, { apiKey, codexPath }: CodexHarnessOptions = {}): AgentHarness {
   const codex = new Codex({
-    config: { developer_instructions: AGENT_INSTRUCTIONS },
+    env: environmentWith(home),
+    config: {
+      developer_instructions: AGENT_INSTRUCTIONS,
+      // What `home` does not cover: the connectors and plugins of a ChatGPT account, and the skills in `~/.agents`.
+      features: { apps: false, plugins: false },
+      skills: { include_instructions: false }
+    },
     ...(apiKey === undefined ? {} : { apiKey }),
     ...(codexPath === undefined ? {} : { codexPathOverride: codexPath })
   });

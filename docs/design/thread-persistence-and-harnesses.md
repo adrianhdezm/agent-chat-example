@@ -227,9 +227,12 @@ Through `@openai/codex-sdk` (0.178 when this was written):
   resume state, so that a turn's own can be told after a restart too.
 - No message during a turn, and no turn unasked.
 - Its options: `workingDirectory` is `workspace/`, `skipGitRepoCheck` as it is no repository, `approvalPolicy: 'never'` as
-  nobody can answer, `sandboxMode: 'workspace-write'`: Codex writes only in `workspace/`, and its commands are offline, and
+  nobody can answer, `sandboxMode: 'workspace-write'`: Codex writes only in `workspace/` and the temporary folders, and its commands are offline, and
   `webSearchMode: 'live'`.
-- Credentials: `CODEX_API_KEY` or `OPENAI_API_KEY`, or the machine's `codex login`. `codex exec` reads no `OPENAI_API_KEY`, so
+- Its `CODEX_HOME` is `data/codex/`, so that the machine's own settings, MCP servers, hooks and `AGENTS.md` stay out of the
+  threads, as `settingSources: []` does for Claude. Its `config` turns off what that does not cover: the connectors and
+  plugins of a ChatGPT account, and the skills in `~/.agents`.
+- Credentials: `CODEX_API_KEY` or `OPENAI_API_KEY`, or a `codex login` with that `CODEX_HOME`. `codex exec` reads no `OPENAI_API_KEY`, so
   the server passes either key to the SDK's `apiKey`, which gives it on as `CODEX_API_KEY`.
 
 What Codex's source and runs of the real binary settled, for `codex exec` 0.178:

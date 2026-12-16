@@ -28,15 +28,17 @@ function follow(session: AgentSession) {
 
 describe('codex-agent.service', () => {
   let folder: string;
+  let home: string;
   let log: string;
   const runs = () =>
     readFileSync(log, 'utf8')
       .trim()
       .split('\n')
-      .map((line) => JSON.parse(line) as { args: string[]; prompt: string; apiKey?: string });
+      .map((line) => JSON.parse(line) as { args: string[]; prompt: string; apiKey?: string; home: string });
 
   beforeEach(() => {
     folder = mkdtempSync(path.join(tmpdir(), 'codex-test-'));
+    home = path.join(folder, 'codex-home');
     log = path.join(folder, 'runs.jsonl');
     vi.stubEnv('FAKE_CODEX_LOG', log);
   });
@@ -47,7 +49,7 @@ describe('codex-agent.service', () => {
 
   it('runs each message as a turn of one Codex thread, in the workspace, sandboxed, with the app’s instructions', async () => {
     // Arrange
-    const session = createCodexHarness(folder, { codexPath: FAKE_CODEX }).start({});
+    const session = createCodexHarness(folder, home, { codexPath: FAKE_CODEX }).start({});
     const { events, turnsEnded } = follow(session);
 
     // Act
@@ -78,8 +80,26 @@ describe('codex-agent.service', () => {
     ]);
   });
 
+  it('keeps the machine’s own Codex settings, connectors, plugins and skills out of the thread', async () => {
+    // Arrange
+    vi.stubEnv('CODEX_HOME', '/the/users/own');
+    const session = createCodexHarness(folder, home, { codexPath: FAKE_CODEX }).start({});
+    const { turnsEnded } = follow(session);
+
+    // Act
+    session.prompt('hi');
+    await turnsEnded(1);
+    session.close();
+
+    // Assert
+    expect(runs()[0]?.home).toBe(home);
+    expect(runs()[0]?.args).toEqual(
+      expect.arrayContaining(['features.apps=false', 'features.plugins=false', 'skills.include_instructions=false'])
+    );
+  });
+
   it('gives Codex the key it is given as the one it reads', async () => {
-    const session = createCodexHarness(folder, { codexPath: FAKE_CODEX, apiKey: 'sk-test' }).start({});
+    const session = createCodexHarness(folder, home, { codexPath: FAKE_CODEX, apiKey: 'sk-test' }).start({});
     const { turnsEnded } = follow(session);
 
     session.prompt('hi');
@@ -91,7 +111,7 @@ describe('codex-agent.service', () => {
 
   it('continues a saved thread, and answers in a new one, saying so, when Codex no longer has it', async () => {
     // Arrange
-    const harness = createCodexHarness(folder, { codexPath: FAKE_CODEX });
+    const harness = createCodexHarness(folder, home, { codexPath: FAKE_CODEX });
     const tokensSoFar = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
     const kept = harness.start({ resumeFrom: { harness: 'codex', data: { threadId: 'thread-kept', tokensSoFar } } });
     const lost = harness.start({ resumeFrom: { harness: 'codex', data: { threadId: 'gone-1', tokensSoFar } } });
@@ -119,7 +139,7 @@ describe('codex-agent.service', () => {
 
   it('ends a stopped turn as stopped, and goes on with the next message', async () => {
     // Arrange
-    const session = createCodexHarness(folder, { codexPath: FAKE_CODEX }).start({});
+    const session = createCodexHarness(folder, home, { codexPath: FAKE_CODEX }).start({});
     const { events, turnsEnded } = follow(session);
     session.prompt('hang');
     await vi.waitFor(() => {
@@ -141,7 +161,7 @@ describe('codex-agent.service', () => {
   });
 
   it('ends a failed turn once, and the session lives on', async () => {
-    const session = createCodexHarness(folder, { codexPath: FAKE_CODEX }).start({});
+    const session = createCodexHarness(folder, home, { codexPath: FAKE_CODEX }).start({});
     const { events, turnsEnded } = follow(session);
 
     session.prompt('fail');

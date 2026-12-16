@@ -1,6 +1,5 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
-import os from 'node:os';
 import path from 'node:path';
 
 import { type HarnessId, harnessIdSchema } from '@agent-chat/protocol';
@@ -20,6 +19,8 @@ import { createSocketServer } from './socket-server.ts';
 
 const HOST = '127.0.0.1';
 const ROOT = path.resolve(import.meta.dirname, '../../..');
+/** Codex's own folder for this app, in place of `~/.codex`: its login and its transcripts. */
+const CODEX_HOME = path.join(ROOT, 'data/codex');
 
 /** A setting from `.env`; an empty value, as `.env.example` leaves the keys, is none. */
 function setEnv(name: string): string | undefined {
@@ -41,10 +42,8 @@ function requireEnv(name: string): string {
  */
 const HAS_CREDENTIALS: Record<HarnessId, () => boolean> = {
   claude: () => (setEnv('ANTHROPIC_API_KEY') ?? setEnv('ANTHROPIC_AUTH_TOKEN')) !== undefined,
-  // Or what `codex login` keeps, for a ChatGPT plan.
-  codex: () =>
-    (setEnv('CODEX_API_KEY') ?? setEnv('OPENAI_API_KEY')) !== undefined ||
-    existsSync(path.join(process.env.CODEX_HOME ?? path.join(os.homedir(), '.codex'), 'auth.json'))
+  // Or what `codex login` keeps there, for a ChatGPT plan.
+  codex: () => (setEnv('CODEX_API_KEY') ?? setEnv('OPENAI_API_KEY')) !== undefined || existsSync(path.join(CODEX_HOME, 'auth.json'))
 };
 
 /** The harnesses with their credentials, and `DEFAULT_HARNESS`, which must be one of them, or else the first. */
@@ -53,7 +52,7 @@ function chooseHarnesses(cwd: string): HarnessChoice {
   const codexKey = setEnv('CODEX_API_KEY') ?? setEnv('OPENAI_API_KEY');
   const start: Record<HarnessId, () => AgentHarness> = {
     claude: () => createClaudeHarness(cwd),
-    codex: () => createCodexHarness(cwd, codexKey === undefined ? {} : { apiKey: codexKey })
+    codex: () => createCodexHarness(cwd, CODEX_HOME, codexKey === undefined ? {} : { apiKey: codexKey })
   };
   const available = harnessIdSchema.options.filter((id) => HAS_CREDENTIALS[id]());
   const [first] = available;
@@ -87,6 +86,7 @@ const databaseFile = path.resolve(ROOT, requireEnv('DATABASE_URL'));
 
 const workspace = path.join(ROOT, 'workspace');
 mkdirSync(workspace, { recursive: true });
+mkdirSync(CODEX_HOME, { recursive: true });
 
 mkdirSync(path.dirname(databaseFile), { recursive: true });
 const { sqlite, db } = createDbClient(databaseFile);
