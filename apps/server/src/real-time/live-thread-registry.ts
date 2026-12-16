@@ -1,4 +1,4 @@
-import type { StartAgent } from '../agent/agent.ts';
+import type { StartAgent } from '../models/agent.model.ts';
 import type { ThreadStore } from '../storage/thread-store.ts';
 import { LiveThread } from './live-thread.ts';
 

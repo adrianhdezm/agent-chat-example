@@ -1,5 +1,5 @@
-import type { Agent, AgentEvent, StartAgent } from '../../src/agent/agent.ts';
-import { AsyncQueue } from '../../src/agent/async-queue.ts';
+import { AsyncQueue } from '../../src/helpers/async-queue.helper.ts';
+import type { Agent, AgentEvent, StartAgent } from '../../src/models/agent.model.ts';
 
 /** An agent the test drives: it records what it was sent and yields what the test emits. */
 export class FakeAgent implements Agent {
