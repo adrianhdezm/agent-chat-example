@@ -2,10 +2,10 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 
-import { createClaudeAgentStarter } from './agent/claude-agent.ts';
 import { createApp } from './app.ts';
 import { logger } from './logger.ts';
 import { LiveThreadRegistry } from './real-time/live-thread-registry.ts';
+import { createClaudeAgentStarter } from './services/claude-agent.service.ts';
 import { createSocketServer } from './socket-server.ts';
 import { ThreadStore } from './storage/thread-store.ts';
 

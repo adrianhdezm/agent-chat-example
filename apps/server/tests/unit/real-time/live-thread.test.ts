@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { ServerEvent } from '@agent-chat/shared';
 
-import type { StartAgent } from '../../../src/agent/agent.ts';
+import type { StartAgent } from '../../../src/models/agent.model.ts';
 import { LiveThread } from '../../../src/real-time/live-thread.ts';
 import { ThreadStore } from '../../../src/storage/thread-store.ts';
 import { fakeStarter } from '../../utils/fake-agent.ts';

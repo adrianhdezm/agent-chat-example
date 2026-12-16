@@ -27,7 +27,7 @@ Set one of these in `.env`. The Agent SDK reads them itself.
 | the Anthropic API                             | `ANTHROPIC_API_KEY`, a key from the [Claude Console](https://platform.claude.com/settings/keys) |
 | a gateway or another tool that speaks its API | `ANTHROPIC_BASE_URL`, its address, and `ANTHROPIC_AUTH_TOKEN`, sent as a bearer token           |
 
-With both a key and a token set, the token is used. A gateway has to offer the model named in [claude-agent.ts](apps/server/src/agent/claude-agent.ts).
+With both a key and a token set, the token is used. A gateway has to offer the model named in [claude-agent.service.ts](apps/server/src/services/claude-agent.service.ts).
 
 ## Layout
 
@@ -39,7 +39,7 @@ tooling/          the ESLint and TypeScript configs every package extends
 workspace/        where the agent works (git-ignored)
 ```
 
-The model, tools and system prompt are in [apps/server/src/agent/claude-agent.ts](apps/server/src/agent/claude-agent.ts). [coding-conventions.md](coding-conventions.md) says how the code is written.
+The model, tools and system prompt are in [apps/server/src/services/claude-agent.service.ts](apps/server/src/services/claude-agent.service.ts). [coding-conventions.md](coding-conventions.md) says how the code is written.
 
 ## Protocol
 

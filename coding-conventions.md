@@ -279,8 +279,8 @@ Rules beyond the house ones, for every package:
 
 Boundaries, enforced in the package's `eslint.config.js`:
 
-- **In `apps/server`, only `agent/claude-agent.ts` and `agent/sdk-message-mapper.ts` import the Agent SDK**, and `storage/`
-  imports nothing from `real-time/` or `agent/`.
+- **In `apps/server`, only `services/claude-agent.service.ts` and `helpers/claude-message.helper.ts` import the Agent SDK.**
+  `real-time/` imports nothing from `services/`, and `storage/` nothing of live threads, services or agents.
 - **In `apps/web`, nothing uses `dangerouslySetInnerHTML`** (`react/no-danger`): the agent's text is untrusted. It is shown only
   through `components/markdown.tsx`, which builds React elements: HTML in it stays text, so never add `rehype-raw`, and an image
   becomes a link, so that no address the agent wrote is fetched unasked.
@@ -311,19 +311,22 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 ### The server's folders
 
-- **Express pieces go in a plural folder named for their role, with its suffix** (`controllers/thread.controller.ts`).
-  Everything else goes in a folder named for what it does, and the file says which entity it is for, without a suffix:
-  `storage/thread-store.ts`, `real-time/live-thread.ts`.
+- **Most code goes in a plural folder named for its role, with its suffix**: `controllers/`, `middlewares/`, `models/`,
+  `helpers/` and `services/`, as in `controllers/thread.controller.ts`.
+- **A service connects the server to something outside it**, as `services/claude-agent.service.ts` does to Claude. Only
+  `server.ts` imports one; the rest sees its interface in `models/`.
+- **A helper may be a small general class**, such as `AsyncQueue`: a model has no logic.
+- **What the server itself keeps goes in a folder named for what it does**, and the file says which entity it is for, without
+  a suffix: `storage/thread-store.ts`, `real-time/live-thread.ts`.
 - **`app.ts` builds the HTTP side and `socket-server.ts` the WebSocket side**; `server.ts` starts both.
-- **An interface lives with what implements it**: `Agent` is in `agent/agent.ts`, not in `models/`.
 - **`storage/` is what is saved, `real-time/` what is running**: a live thread has the agent and the clients that follow it, and saves
-  what is said through the store. `storage/` imports nothing from `real-time/` or `agent/`.
+  what is said through the store. `storage/` knows nothing of live threads or agents.
 - **Delete a thread through `LiveThreadRegistry.delete`**, never in the store alone: its agent would go on running.
 
 ### The agent
 
-- **Only `agent/claude-agent.ts` and `agent/sdk-message-mapper.ts` import the Agent SDK.** Everything else sees the
-  `Agent` interface, so tests drive a `FakeAgent` and need no credentials.
+- **Only `services/claude-agent.service.ts` and `helpers/claude-message.helper.ts` import the Agent SDK.** Everything else
+  sees the `Agent` interface, so tests drive a `FakeAgent` and need no credentials.
 - **The store keeps only what was said.** Tool calls go out live, as `tool_use` events, and are gone when the thread is opened
   again.
 - **A message sent while the agent works waits in its queue**; nothing refuses it. The client offers to stop the agent instead.

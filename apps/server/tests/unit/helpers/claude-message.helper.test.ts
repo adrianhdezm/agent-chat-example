@@ -1,15 +1,15 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { describe, expect, it } from 'vitest';
 
-import type { AgentEvent } from '../../../src/agent/agent.ts';
-import { toAgentEvents } from '../../../src/agent/sdk-message-mapper.ts';
+import { toAgentEvents } from '../../../src/helpers/claude-message.helper.ts';
+import type { AgentEvent } from '../../../src/models/agent.model.ts';
 
-/** Maps a message with only the fields the mapper uses; the SDK's carry many more. */
+/** Maps a message with only the fields the helper uses; the SDK's carry many more. */
 function map(message: Record<string, unknown>): AgentEvent[] {
   return toAgentEvents(message as unknown as SDKMessage);
 }
 
-describe('sdk-message-mapper', () => {
+describe('claude-message.helper', () => {
   it('keeps text and tool calls in order and drops thinking and blank text', () => {
     // Arrange
     const content = [

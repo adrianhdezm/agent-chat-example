@@ -1,9 +1,9 @@
 import { query } from '@anthropic-ai/claude-agent-sdk';
 import type { Query, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 
-import type { AgentEvent, StartAgent } from './agent.ts';
-import { AsyncQueue } from './async-queue.ts';
-import { toAgentEvents } from './sdk-message-mapper.ts';
+import { AsyncQueue } from '../helpers/async-queue.helper.ts';
+import { toAgentEvents } from '../helpers/claude-message.helper.ts';
+import type { AgentEvent, StartAgent } from '../models/agent.model.ts';
 
 const MODEL = 'claude-opus-5-5';
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { AsyncQueue } from '../../../src/agent/async-queue.ts';
+import { AsyncQueue } from '../../../src/helpers/async-queue.helper.ts';
 
-describe('async-queue', () => {
+describe('async-queue.helper', () => {
   it('yields what was pushed before and while reading, then ends when closed', async () => {
     // Arrange
     const queue = new AsyncQueue<number>();
