@@ -27,6 +27,7 @@
   --color-accent: var(--muted);
   --color-accent-foreground: var(--foreground);
   --color-success: var(--success);
+  --color-claude: var(--claude);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
@@ -82,6 +83,8 @@
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
   --success: oklch(0.627 0.17 149);
+  /* Claude's own, the same on light and dark. */
+  --claude: #d97757;
   --destructive: oklch(0.577 0.245 27.325);
 
   --sidebar: oklch(0.985 0 0);
