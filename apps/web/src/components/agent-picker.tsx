@@ -71,14 +71,14 @@ export function AgentPicker() {
           <span className="truncate">{chosen.name}</span>
         </SelectValue>
       </SelectTrigger>
-      <SelectContent side="top" align="start" sideOffset={8} alignItemWithTrigger={false} className="w-64 rounded-xl p-1.5">
+      <SelectContent side="top" align="start" sideOffset={8} alignItemWithTrigger={false} className="w-80 rounded-xl p-1.5">
         <SelectGroup className="p-0">
           <SelectLabel className="px-2.5 pt-1.5 pb-2">Agent for this whole thread</SelectLabel>
           {agents.map((agent) => (
             <SelectItem key={agent.id} value={agent.id} disabled={!isAvailable(agent, harnesses)} className="rounded-lg py-2 pr-9 pl-2.5">
               <HarnessIcon harness={agent.harness} className="mt-0.5" />
               {/* Set by hand, as the item does not shrink its text: what is left beside the icon, and beside "Not set up". */}
-              <span className={cn('truncate font-medium', isAvailable(agent, harnesses) ? 'max-w-40' : 'max-w-24')}>{agent.name}</span>
+              <span className={cn('truncate font-medium', isAvailable(agent, harnesses) ? 'max-w-56' : 'max-w-36')}>{agent.name}</span>
               {/* The space is for a screen reader, which would run the two together. */}
               {!isAvailable(agent, harnesses) && <span className="text-muted-foreground"> Not set up</span>}
             </SelectItem>

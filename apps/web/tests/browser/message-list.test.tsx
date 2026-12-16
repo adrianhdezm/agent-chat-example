@@ -242,6 +242,17 @@ describe('message-list', () => {
     await expect.element(page.getByText('const a = 1;')).toBeVisible();
   });
 
+  it('keeps the line breaks the agent wrote, and only those', async () => {
+    const { container } = await render(
+      <Screen thread={threadOf('one\ntwo\nthree\n\n- a\n- b\n\n| x | y |\n| - | - |\n| 1 | 2 |\n\n```text\n1\n2\n```')} />
+    );
+
+    await expect.element(page.getByText('three', { exact: false })).toBeVisible();
+    const typeset = container.querySelector('.typeset');
+    expect(typeset?.querySelector('p')?.innerText).toBe('one\ntwo\nthree');
+    expect(typeset?.querySelectorAll('br')).toHaveLength(2);
+  });
+
   it('links to an image the agent wrote instead of loading it', async () => {
     const { container } = await render(<Screen thread={threadOf('![a chart](https://example.com/chart.png)')} />);
 

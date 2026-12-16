@@ -78,6 +78,56 @@ describe('live-thread-registry', () => {
     });
   });
 
+  it('keeps a message that waited for the turn the server stopped in', () => {
+    const { registry } = startServer();
+    const { id } = registry.create();
+    registry.open(id)?.send('one');
+    registry.open(id)?.send('two');
+
+    registry.closeAll();
+
+    expect(daos.threadMessageDao.listByThread({ threadId: id }).map(({ content }) => content)).toEqual(['one', 'two']);
+  });
+
+  it('keeps what the agent had written of a reply when the server stops, unless it was blank', async () => {
+    // Arrange
+    const before = startServer();
+    const [written, blank] = [before.registry.create(), before.registry.create()];
+    before.registry.open(written.id)?.send('Count');
+    before.registry.open(blank.id)?.send('Count');
+    before.agents[0]?.emit({ type: 'text_delta', text: '1, 2,' }, { type: 'text_delta', text: ' 3' });
+    before.agents[1]?.emit({ type: 'text_delta', text: '\n' });
+    await vi.waitFor(() => {
+      expect(opened(before.registry, written.id)).toMatchObject({ partialReply: '1, 2, 3' });
+    });
+
+    // Act
+    before.registry.closeAll();
+    const after = startServer();
+
+    // Assert
+    const reply = daos.threadMessageDao.listByThread({ threadId: written.id }).at(-1);
+    expect(opened(after.registry, written.id)).toMatchObject({
+      messages: [{ content: 'Count' }, { role: 'assistant', content: '1, 2, 3' }],
+      partialReply: null,
+      turns: [{ outcome: 'interrupted', lastMessageId: reply?.id }]
+    });
+    expect(daos.threadMessageDao.listByThread({ threadId: blank.id })).toHaveLength(1);
+  });
+
+  it('lets go of a reply under way with the thread it is in', async () => {
+    const { agents, registry } = startServer();
+    const { id } = registry.create();
+    registry.open(id)?.send('Count');
+    agents[0]?.emit({ type: 'text_delta', text: '1, 2' });
+    await vi.waitFor(() => {
+      expect(opened(registry, id)).toMatchObject({ partialReply: '1, 2' });
+    });
+
+    expect(registry.delete(id)).toBe(true);
+    expect(daos.threadMessageDao.listByThread({ threadId: id })).toEqual([]);
+  });
+
   it('has a thread’s agent continue its session after a restart', async () => {
     // Arrange
     const before = startServer();

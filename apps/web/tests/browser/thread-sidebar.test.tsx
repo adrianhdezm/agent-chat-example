@@ -184,6 +184,52 @@ describe('thread-sidebar', () => {
     expect(close.mock.calls).toEqual(closed);
   });
 
+  it.each([
+    ['the one after it', 'Plans', 'Notes'],
+    ['the one before it when it was the last', 'Notes', 'Plans']
+  ])('leaves the focus of a deleted thread on %s', async (_case, deleted, focused) => {
+    // Arrange
+    const screenOf = (listed: readonly Thread[]) => (
+      <StubContexts threads={{ threads: listed, remove }}>
+        <SidebarProvider>
+          <ThreadSidebar />
+        </SidebarProvider>
+      </StubContexts>
+    );
+    const remove = vi.fn(() => Promise.resolve(true));
+    const screen = await render(screenOf(threads));
+
+    // Act
+    page
+      .getByRole('button', { name: `Delete ${deleted}` })
+      .element()
+      .focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await userEvent.keyboard('{Tab}{Enter}');
+    await expect.poll(() => remove.mock.calls.length).toBe(1);
+    await screen.rerender(screenOf(threads.filter(({ title }) => title !== deleted)));
+
+    // Assert
+    await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument();
+    await expect.element(page.getByRole('button', { name: focused, exact: true })).toHaveFocus();
+  });
+
+  it('asks whether to delete a thread titled with one long word within its dialog', async () => {
+    await render(
+      <StubContexts threads={{ threads: [thread('a', `https://example.com/${'W'.repeat(40)}`)] }}>
+        <SidebarProvider>
+          <ThreadSidebar />
+        </SidebarProvider>
+      </StubContexts>
+    );
+
+    await page.getByRole('button', { name: /^Delete https/ }).click();
+
+    const dialog = page.getByRole('alertdialog').element();
+    expect(dialog.scrollWidth).toBe(dialog.clientWidth);
+  });
+
   describe('on a phone', () => {
     beforeEach(() => page.viewport(390, 800));
     afterEach(() => page.viewport(1280, 720));

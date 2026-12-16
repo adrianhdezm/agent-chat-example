@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
 import { AgentsPage } from '~/components/agents-page';
@@ -30,6 +30,8 @@ const field = (name: string) => page.getByRole('textbox', { name });
 const card = (name: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) });
 
 describe('agents-page', () => {
+  afterEach(() => page.viewport(1280, 720));
+
   it('shows each agent on a card that leads to its page', async () => {
     await show();
 
@@ -67,6 +69,21 @@ describe('agents-page', () => {
       { name: 'Reviewer', harness: 'codex', model: null, instructions: 'Review code.' },
       undefined
     );
+  });
+
+  it.each([
+    ['on a desktop', 1280],
+    ['on a phone', 390]
+  ])('keeps its buttons in the dialog beside a long link in the instructions %s', async (_case, width) => {
+    await page.viewport(width, 800);
+    await show();
+
+    await button('New agent').click();
+    await field('Instructions').fill(`https://example.com/${'a'.repeat(600)}`);
+
+    const dialog = page.getByRole('dialog').element().getBoundingClientRect();
+    expect(button('Create').element().getBoundingClientRect().right).toBeLessThan(dialog.right);
+    expect(field('Instructions').element().getBoundingClientRect().right).toBeLessThan(dialog.right);
   });
 
   it('stays in the dialog with why when the server refuses', async () => {

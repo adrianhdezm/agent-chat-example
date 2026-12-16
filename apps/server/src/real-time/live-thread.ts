@@ -171,14 +171,19 @@ export class LiveThread {
     }
   }
 
-  /** Tells whoever follows the thread that it was deleted, then closes it. */
+  /** Tells whoever follows the thread that it was deleted, then ends its session. */
   closeAsDeleted(): void {
     this.#broadcast({ type: 'thread_deleted', threadId: this.#threadId });
-    this.close();
+    this.#end();
   }
 
-  /** Ends the agent's session, mid-turn if need be. */
+  /** Ends the agent's session, mid-turn if need be, and keeps what was said. */
   close(): void {
+    this.#keepUnfinished();
+    this.#end();
+  }
+
+  #end(): void {
     this.#isClosed = true;
     clearTimeout(this.#idleTimer);
     this.#session?.close();
@@ -229,11 +234,7 @@ export class LiveThread {
       return;
     }
     this.#session = undefined;
-    // What waited was said all the same, though no agent will answer it.
-    const unanswered = this.#queuedMessages.splice(0);
-    for (const content of unanswered) {
-      this.#addMessage('user', content);
-    }
+    this.#keepUnfinished();
     // The SDK's own message is for the log: it carries the process's raw stderr.
     this.#fail('The agent stopped unexpectedly. Your next message starts it again.');
   }
@@ -309,6 +310,19 @@ export class LiveThread {
     this.#partialReply += text;
     if (this.#partialReply.trim() !== '') {
       this.#broadcast({ type: 'message_delta', threadId: this.#threadId, text: wasShown ? text : this.#partialReply });
+    }
+  }
+
+  /** Saves the reply so far, and what waited for it: said all the same, though the agent will not finish the one or answer the other. */
+  #keepUnfinished(): void {
+    const reply = this.#partialReply;
+    this.#partialReply = '';
+    if (reply.trim() !== '') {
+      this.#addMessage('assistant', reply);
+    }
+    const unanswered = this.#queuedMessages.splice(0);
+    for (const content of unanswered) {
+      this.#addMessage('user', content);
     }
   }
 

@@ -1,5 +1,6 @@
 import { type ComponentProps, memo } from 'react';
 import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown';
+import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
 
 import {
@@ -64,7 +65,8 @@ const components: Components = {
   )
 };
 
-const plugins = [remarkGfm];
+/** Agents break lines to be seen, as in a list without bullets; markdown alone would run them together. */
+const plugins = [remarkGfm, remarkBreaks];
 
 /** The agent's markdown. HTML in it shows as text. Memoized, so a new message does not parse the earlier ones again. */
 export const Markdown = memo(function Markdown({ text }: { readonly text: string }) {

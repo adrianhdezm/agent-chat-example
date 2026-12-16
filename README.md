@@ -114,7 +114,7 @@ The schemas are in [packages/protocol/src](packages/protocol/src).
 
 ## Limits
 
-- Threads are kept in SQLite, at `DATABASE_URL`, and a thread's agent picks up where it left off after a restart, from the SDK's own transcripts: Claude's under `data/claude/projects/`, Codex's under `data/codex/sessions/`. A turn under way when the server stops ends as interrupted. Deleting a thread leaves its transcript there.
+- Threads are kept in SQLite, at `DATABASE_URL`, and a thread's agent picks up where it left off after a restart, from the SDK's own transcripts: Claude's under `data/claude/projects/`, Codex's under `data/codex/sessions/`. A turn under way when the server stops ends as interrupted, and what the agent had written by then is kept. Deleting a thread leaves its transcript there.
 - A thread's agent is chosen before its first message, and stays: what was said belongs to one agent.
 - Codex's replies come whole once written, as `codex exec` does not stream them, and it takes no message during a turn.
 - Tool calls are kept with what the agent gave the tool and whether it failed, not with what the tool answered, which the page never shows.

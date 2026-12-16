@@ -21,16 +21,18 @@ export type AgentListAction =
 
 export const emptyAgentList: AgentListState = { status: 'loading', agents: [], harnesses: null, error: null };
 
-/** The order the server lists them in. */
+/** Compares names as people do, which the server's database cannot: "Helper 2" comes before "Helper 10". */
+const byName = new Intl.Collator(undefined, { numeric: true });
+
 function inOrder(agents: readonly Agent[]): readonly Agent[] {
-  return agents.toSorted((one, other) => Number(other.isBuiltIn) - Number(one.isBuiltIn) || one.name.localeCompare(other.name));
+  return agents.toSorted((one, other) => Number(other.isBuiltIn) - Number(one.isBuiltIn) || byName.compare(one.name, other.name));
 }
 
 /** A request that fails leaves the agents as they were; the next that succeeds clears the error. */
 export function agentListReducer(state: AgentListState, action: AgentListAction): AgentListState {
   switch (action.type) {
     case 'loaded':
-      return { ...state, status: 'ready', agents: action.agents, harnesses: action.harnesses, error: null };
+      return { ...state, status: 'ready', agents: inOrder(action.agents), harnesses: action.harnesses, error: null };
     case 'saved': {
       const others = state.agents.filter(({ id }) => id !== action.agent.id);
       return { ...state, agents: inOrder([...others, action.agent]), error: null };
