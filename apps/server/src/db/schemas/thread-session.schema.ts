@@ -10,7 +10,7 @@ export const threadSession = sqliteTable('thread_sessions', {
   threadId: text('thread_id')
     .primaryKey()
     .references(() => thread.id, { onDelete: 'cascade' }),
-  harness: text('harness', { enum: ['claude'] as const satisfies readonly HarnessId[] }).notNull(),
+  harness: text('harness', { enum: ['claude', 'codex'] as const satisfies readonly HarnessId[] }).notNull(),
   resumeState: text('resume_state', { mode: 'json' }).$type<Json>().notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
     .notNull()

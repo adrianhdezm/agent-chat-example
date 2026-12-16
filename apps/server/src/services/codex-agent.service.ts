@@ -1,0 +1,111 @@
+import { Codex, type Thread, type ThreadOptions } from '@openai/codex-sdk';
+import { z } from 'zod';
+
+import type { TokenUsage } from '@agent-chat/protocol';
+
+import { AsyncQueue } from '../helpers/async-queue.helper.ts';
+import { createCodexEventReader } from '../helpers/codex-event.helper.ts';
+import { logger } from '../logger.ts';
+import type { AgentEvent, AgentHarness } from '../models/agent.model.ts';
+import { AGENT_INSTRUCTIONS } from '../models/instructions.model.ts';
+
+const NO_TOKENS: TokenUsage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
+
+/** What a Codex session leaves to continue it: the id of its Codex thread. */
+const resumeDataSchema = z.object({ threadId: z.string().min(1) });
+
+function threadOptionsIn(cwd: string): ThreadOptions {
+  return {
+    workingDirectory: cwd,
+    // The workspace is no repository, and Codex refuses to work outside one unless told.
+    skipGitRepoCheck: true,
+    // Writes only in the workspace, and its commands stay offline; web search goes through Codex itself.
+    sandboxMode: 'workspace-write',
+    webSearchMode: 'live',
+    // Nobody can answer a question about a command, as with Claude's `dontAsk`.
+    approvalPolicy: 'never'
+  };
+}
+
+/**
+ * One turn: Codex runs each as a `codex exec` of its own, which `signal` stops. A turn that ends without saying how, killed or
+ * failed to start, ends here.
+ */
+async function* runTurn(
+  thread: Thread,
+  content: string,
+  signal: AbortSignal,
+  read: ReturnType<typeof createCodexEventReader>
+): AsyncGenerator<AgentEvent, void> {
+  const startedAt = Date.now();
+  let hasEnded = false;
+  try {
+    const { events } = await thread.runStreamed(content, { signal });
+    for await (const event of events) {
+      const agentEvents = read(event);
+      for (const agentEvent of agentEvents) {
+        hasEnded ||= agentEvent.type === 'turn_ended';
+        yield agentEvent;
+      }
+    }
+  } catch (err) {
+    if (!signal.aborted) {
+      // Its own words are for the log: they carry the process's raw stderr.
+      logger.warn({ err }, 'codex turn failed');
+    }
+  }
+  if (!hasEnded) {
+    const outcome = signal.aborted ? 'stopped' : 'failed';
+    yield { type: 'turn_ended', turn: { outcome, durationMs: Date.now() - startedAt, ...NO_TOKENS } };
+  }
+}
+
+export interface CodexHarnessOptions {
+  /** The `codex` to run in place of the one the SDK ships, as tests do. */
+  readonly codexPath?: string;
+}
+
+/**
+ * Runs Codex agents that work in `cwd`, in Codex's own sandbox. A session is a Codex thread, and continues one by its id: Codex keeps
+ * what was said under `~/.codex/sessions/`.
+ */
+export function createCodexHarness(cwd: string, { codexPath }: CodexHarnessOptions = {}): AgentHarness {
+  const codex = new Codex({
+    config: { developer_instructions: AGENT_INSTRUCTIONS },
+    ...(codexPath === undefined ? {} : { codexPathOverride: codexPath })
+  });
+  return {
+    id: 'codex',
+    start({ resumeFrom }) {
+      const resumedThreadId = resumeDataSchema.safeParse(resumeFrom?.data).data?.threadId;
+      const thread =
+        resumedThreadId === undefined ? codex.startThread(threadOptionsIn(cwd)) : codex.resumeThread(resumedThreadId, threadOptionsIn(cwd));
+      const read = createCodexEventReader(resumedThreadId);
+      const prompts = new AsyncQueue<string>();
+      let turn: AbortController | undefined;
+
+      async function* run(): AsyncGenerator<AgentEvent, void> {
+        for await (const content of prompts) {
+          turn = new AbortController();
+          yield* runTurn(thread, content, turn.signal, read);
+        }
+      }
+
+      return {
+        events: run(),
+        // Codex takes no message during a turn; the thread keeps them until the turn before has ended.
+        prompt(content) {
+          prompts.push(content);
+        },
+        interrupt() {
+          turn?.abort();
+          return Promise.resolve();
+        },
+        close() {
+          prompts.close();
+          turn?.abort();
+        }
+      };
+    }
+  };
+}

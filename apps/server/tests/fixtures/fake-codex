@@ -1,0 +1,44 @@
+#!/usr/bin/env node
+// Stands in for `codex exec --experimental-json` in tests: reads the prompt from stdin and answers in Codex's JSON lines, from what
+// the prompt asks for. A thread to resume whose id starts with `gone-` is not found, so a new one starts, as Codex does.
+import { randomUUID } from 'node:crypto';
+import { appendFileSync } from 'node:fs';
+
+const args = process.argv.slice(2);
+const resumeAt = args.indexOf('resume');
+const resumedId = resumeAt === -1 ? undefined : args[resumeAt + 1];
+const threadId = resumedId && !resumedId.startsWith('gone-') ? resumedId : `thread-${randomUUID()}`;
+
+let prompt = '';
+for await (const chunk of process.stdin) {
+  prompt += chunk;
+}
+if (process.env.FAKE_CODEX_LOG) {
+  appendFileSync(process.env.FAKE_CODEX_LOG, `${JSON.stringify({ args, prompt })}\n`);
+}
+
+const say = (event) => process.stdout.write(`${JSON.stringify(event)}\n`);
+const usage = { input_tokens: 100, cached_input_tokens: 40, cache_write_input_tokens: 0, output_tokens: 5, reasoning_output_tokens: 0 };
+
+say({ type: 'thread.started', thread_id: threadId });
+say({ type: 'turn.started' });
+if (prompt.includes('hang')) {
+  await new Promise((resolve) => setTimeout(resolve, 30_000));
+}
+if (prompt.includes('fail')) {
+  say({ type: 'turn.failed', error: { message: 'boom' } });
+  process.exit(1);
+}
+if (prompt.includes('run ls')) {
+  const command = { id: 'c1', type: 'command_execution', command: 'ls', aggregated_output: '' };
+  say({ type: 'item.started', item: { ...command, status: 'in_progress' } });
+  say({ type: 'item.completed', item: { ...command, aggregated_output: 'a.ts\n', exit_code: 0, status: 'completed' } });
+}
+if (prompt.includes('edit')) {
+  say({
+    type: 'item.completed',
+    item: { id: 'f1', type: 'file_change', changes: [{ path: 'a.ts', kind: 'update' }], status: 'completed' }
+  });
+}
+say({ type: 'item.completed', item: { id: 'm1', type: 'agent_message', text: `You said: ${prompt}` } });
+say({ type: 'turn.completed', usage });

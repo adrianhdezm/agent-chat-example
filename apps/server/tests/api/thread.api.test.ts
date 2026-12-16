@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { threadSchema } from '@agent-chat/protocol';
+import { harnessesSchema, threadSchema } from '@agent-chat/protocol';
 
 import { type TestServer, startTestServer } from '../utils/test-server.ts';
 
@@ -17,7 +17,7 @@ describe('thread API', () => {
     const created = await fetch(`${server.baseUrl}/api/threads`, { method: 'POST' });
     expect(created.status).toBe(201);
     const thread = threadSchema.parse(await created.json());
-    expect(thread.title).toBe('New Thread');
+    expect(thread).toMatchObject({ title: 'New Thread', harness: 'claude' });
 
     expect(await (await fetch(`${server.baseUrl}/api/threads`)).json()).toEqual([thread]);
     expect(await (await fetch(`${server.baseUrl}/api/threads/${thread.id}`)).json()).toEqual(thread);
@@ -54,6 +54,18 @@ describe('thread API', () => {
 
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ status: 'error' });
+  });
+
+  it('lists the harnesses, which this server can run, and the one new threads run on', async () => {
+    const response = await fetch(`${server.baseUrl}/api/harnesses`);
+
+    expect(harnessesSchema.parse(await response.json())).toEqual({
+      harnesses: [
+        { id: 'claude', isAvailable: true },
+        { id: 'codex', isAvailable: true }
+      ],
+      defaultHarness: 'claude'
+    });
   });
 
   it('answers 413 to a body over 100 kB', async () => {

@@ -2,53 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ServerEvent } from '@agent-chat/protocol';
 
-import type { AgentEvent, AgentHarness } from '../../../src/models/agent.model.ts';
-import { IDLE_SESSION_MS, LiveThread } from '../../../src/real-time/live-thread.ts';
-import { fakeHarness, sessionResumable, turnEnded } from '../../utils/fake-agent.ts';
-import { type TestDb, createTestDb, seedThread } from '../../utils/test-db.ts';
-
-/** The databases of the test that is running, closed after it. */
-const databases: TestDb[] = [];
-
-function testDb(): TestDb {
-  const daos = createTestDb();
-  databases.push(daos);
-  return daos;
-}
-
-function setUp(start?: AgentHarness['start']) {
-  const daos = testDb();
-  const thread = seedThread(daos);
-  const { agents, harness } = fakeHarness();
-  const statuses: string[] = [];
-  const liveThread = new LiveThread(thread.id, daos, start ? { ...harness, start } : harness, () => statuses.push(liveThread.status));
-  const events: ServerEvent[] = [];
-  liveThread.subscribe((event) => events.push(event));
-  const lastEventIs = (type: ServerEvent['type']) =>
-    vi.waitFor(() => {
-      expect(events.at(-1)?.type).toBe(type);
-    });
-  const messagesOf = (threadId: string) => daos.threadMessageDao.listByThread({ threadId });
-  return { agents, daos, threadId: thread.id, events, lastEventIs, liveThread, messagesOf, statuses };
-}
-
-/** What a client that opens the thread now is told. */
-function opened(liveThread: LiveThread): ServerEvent | undefined {
-  const events: ServerEvent[] = [];
-  const subscriber = (event: ServerEvent): void => {
-    events.push(event);
-  };
-  liveThread.subscribe(subscriber);
-  liveThread.unsubscribe(subscriber);
-  return events[0];
-}
+import type { AgentEvent } from '../../../src/models/agent.model.ts';
+import { LiveThread } from '../../../src/real-time/live-thread.ts';
+import { fakeHarness, turnEnded } from '../../utils/fake-agent.ts';
+import { closeTestDbs, opened, setUp, testDb } from '../../utils/live-thread-setup.ts';
+import { seedThread } from '../../utils/test-db.ts';
 
 describe('live-thread', () => {
-  afterEach(() => {
-    for (const daos of databases.splice(0)) {
-      daos.close();
-    }
-  });
+  afterEach(closeTestDbs);
 
   it('starts no agent until the first message', () => {
     const { agents, liveThread } = setUp();
@@ -214,7 +175,7 @@ describe('live-thread', () => {
     const daos = testDb();
     const { harness } = fakeHarness();
     const thread = seedThread(daos, title);
-    const liveThread = new LiveThread(thread.id, daos, harness, () => undefined);
+    const liveThread = new LiveThread(thread.id, daos, new Map([[harness.id, harness]]), () => undefined);
 
     liveThread.send('hello');
 
@@ -233,95 +194,14 @@ describe('live-thread', () => {
     expect(startedAt()).toBeNull();
   });
 
-  describe('its session', () => {
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
-    it('is saved as soon as the agent says what continues it, and goes to no client', async () => {
-      const { agents, daos, events, liveThread, threadId } = setUp();
-
-      liveThread.send('hi');
-      agents[0]?.emit(sessionResumable('s1'), { type: 'turn_started' });
-      await vi.waitFor(() => {
-        expect(daos.threadSessionDao.get({ threadId })).toMatchObject({ harness: 'claude', resumeState: { sessionId: 's1' } });
-      });
-
-      expect(JSON.stringify(events)).not.toContain('s1');
-    });
-
-    it('is continued by the next agent when the one before died', async () => {
-      // Arrange
-      const { agents, lastEventIs, liveThread } = setUp();
-      liveThread.send('one');
-      agents[0]?.emit(sessionResumable('s1'), turnEnded());
-      await lastEventIs('turn_ended');
-
-      // Act
-      agents[0]?.close();
-      await lastEventIs('agent_failed');
-      liveThread.send('two');
-
-      // Assert
-      expect(agents[0]?.resumedFrom).toBeUndefined();
-      expect(agents[1]?.resumedFrom).toEqual({ harness: 'claude', data: { sessionId: 's1' } });
-      expect(agents[1]?.sent).toEqual(['two']);
-    });
-
-    it('is closed once it sits idle, without a word to the clients, and continued by the next message', async () => {
-      // Arrange
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-      const { agents, events, lastEventIs, liveThread } = setUp();
-      liveThread.send('one');
-      agents[0]?.emit(sessionResumable('s1'), turnEnded());
-      await lastEventIs('turn_ended');
-      const eventCount = events.length;
-
-      // Act
-      vi.advanceTimersByTime(IDLE_SESSION_MS);
-      await vi.waitFor(() => {
-        expect(agents[0]?.isClosed).toBe(true);
-      });
-      liveThread.send('two');
-
-      // Assert
-      expect(events.slice(eventCount).map(({ type }) => type)).toEqual(['message_added', 'turn_started']);
-      expect(agents[1]?.resumedFrom).toEqual({ harness: 'claude', data: { sessionId: 's1' } });
-    });
-
-    it('stays open while the agent works, however long', () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-      const { agents, liveThread } = setUp();
-
-      liveThread.send('one');
-      vi.advanceTimersByTime(IDLE_SESSION_MS * 2);
-
-      expect(agents[0]?.isClosed).toBe(false);
-    });
-
-    it('is forgotten when it cannot be continued, which the clients are told while the agent goes on', async () => {
-      // Arrange
-      const { agents, daos, lastEventIs, liveThread, threadId } = setUp();
-      daos.threadSessionDao.save({ threadId, harness: 'claude', resumeState: { sessionId: 'gone' } });
-
-      // Act
-      liveThread.send('hi');
-      agents[0]?.emit({ type: 'session_reset' });
-      await lastEventIs('agent_reset');
-
-      // Assert
-      expect(agents[0]?.resumedFrom).toEqual({ harness: 'claude', data: { sessionId: 'gone' } });
-      expect(daos.threadSessionDao.get({ threadId })).toBeNull();
-      expect(liveThread.status).toBe('working');
-    });
-  });
-
   describe('with nobody there', () => {
     function setUpAlone() {
       const daos = testDb();
       const { agents, harness } = fakeHarness();
       const statuses: string[] = [];
-      const liveThread = new LiveThread(seedThread(daos).id, daos, harness, () => statuses.push(liveThread.status));
+      const liveThread = new LiveThread(seedThread(daos).id, daos, new Map([[harness.id, harness]]), () =>
+        statuses.push(liveThread.status)
+      );
       const statusIs = (status: string) =>
         vi.waitFor(() => {
           expect(liveThread.status).toBe(status);

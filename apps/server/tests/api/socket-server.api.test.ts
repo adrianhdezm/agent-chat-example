@@ -16,6 +16,39 @@ describe('socket-server', () => {
   });
   afterEach(() => server.close());
 
+  it('runs a thread on the harness its first message chooses, and refuses another one after', async () => {
+    // Arrange
+    const { id: threadId } = seedThread(server.daos);
+    const client = await TestClient.connect(server.wsUrl);
+
+    // Act
+    client.send({ type: 'send', threadId, content: 'one', harness: 'codex' });
+    await vi.waitFor(() => {
+      expect(server.agents).toHaveLength(1);
+    });
+    server.agents[0]?.emit(turnEnded());
+    await vi.waitFor(() => {
+      expect(client.ofType('turn_ended')).toHaveLength(1);
+    });
+    client.send({ type: 'send', threadId, content: 'two', harness: 'claude' });
+    client.send({ type: 'send', threadId, content: 'three', harness: 'codex' });
+    await vi.waitFor(() => {
+      expect(server.agents[0]?.sent).toEqual(['one', 'three']);
+    });
+
+    // Assert
+    expect(server.agents.map(({ harness }) => harness)).toEqual(['codex']);
+    expect(server.daos.threadDao.get({ id: threadId })?.harness).toBe('codex');
+    expect(client.ofType('command_rejected')).toEqual([
+      {
+        type: 'command_rejected',
+        threadId,
+        reason: 'This thread runs on Codex, which cannot change once something has been said in it.'
+      }
+    ]);
+    expect(client.ofType('threads_changed').length).toBeGreaterThan(0);
+  });
+
   it('sends a turn to every client on the thread, and what was said to one that joins later', async () => {
     // Arrange
     const { id: threadId } = seedThread(server.daos);
