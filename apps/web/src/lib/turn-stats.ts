@@ -12,16 +12,19 @@ function formatDuration(durationMs: number): string {
   return whole < 60 ? `${String(whole)}s` : `${String(Math.floor(whole / 60))}m ${String(whole % 60)}s`;
 }
 
+type TurnStats = Omit<TurnEnd, 'role' | 'outcome'>;
+
 /** The tokens the model read and wrote. Null for none at all: a gateway may not count them, and a refused request uses none. */
-function formatTokens(inputTokens: number, outputTokens: number): string | null {
+function formatTokens({ inputTokens, cachedInputTokens, outputTokens }: Omit<TurnStats, 'durationMs'>): string | null {
   if (inputTokens === 0 && outputTokens === 0) {
     return null;
   }
-  return `${COMPACT.format(inputTokens)} tokens in, ${COMPACT.format(outputTokens)} out`;
+  const cached = cachedInputTokens === 0 ? '' : ` (${COMPACT.format(cachedInputTokens)} cached)`;
+  return `${COMPACT.format(inputTokens)} tokens in${cached}, ${COMPACT.format(outputTokens)} out`;
 }
 
-/** What a turn took, in one line, such as `12s · 43.3K tokens in, 171 out`. */
-export function formatTurnStats({ durationMs, inputTokens, outputTokens }: Omit<TurnEnd, 'role' | 'outcome'>): string {
-  const tokens = formatTokens(inputTokens, outputTokens);
-  return tokens === null ? formatDuration(durationMs) : `${formatDuration(durationMs)} · ${tokens}`;
+/** What a turn took, in one line, such as `12s · 52.7K tokens in (9.7K cached), 161 out`. */
+export function formatTurnStats({ durationMs, ...tokens }: TurnStats): string {
+  const tokenText = formatTokens(tokens);
+  return tokenText === null ? formatDuration(durationMs) : `${formatDuration(durationMs)} · ${tokenText}`;
 }

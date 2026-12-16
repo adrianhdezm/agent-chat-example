@@ -20,7 +20,7 @@ function added(role: ThreadMessage['role'], content: string, threadId = 'a'): Se
 }
 
 function turnEnded(outcome: 'completed' | 'stopped' | 'failed'): ServerEvent {
-  return { type: 'turn_ended', threadId: 'a', outcome, durationMs: 1200, inputTokens: 1200, outputTokens: 30 };
+  return { type: 'turn_ended', threadId: 'a', outcome, durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 };
 }
 
 const toolUse = (toolName: string, status: ToolUse['status'] = 'running'): ToolUse => ({
@@ -90,7 +90,7 @@ describe('open-thread', () => {
       entries: [
         message,
         { role: 'assistant', content: 'As far as I' },
-        { role: 'turn_ended', outcome: 'stopped', durationMs: 1200, inputTokens: 1200, outputTokens: 30 }
+        { role: 'turn_ended', outcome: 'stopped', durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 }
       ],
       status: 'idle',
       error: null
@@ -178,7 +178,7 @@ describe('open-thread', () => {
 
     expect(state.entries).toEqual([
       { role: 'assistant', content: 'As far as I' },
-      { role: 'turn_ended', outcome: 'stopped', durationMs: 1200, inputTokens: 1200, outputTokens: 30 }
+      { role: 'turn_ended', outcome: 'stopped', durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 }
     ]);
   });
 

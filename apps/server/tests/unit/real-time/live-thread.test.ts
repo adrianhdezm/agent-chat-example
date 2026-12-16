@@ -80,7 +80,7 @@ describe('live-thread', () => {
       { type: 'message_delta', threadId, text: 'No' },
       { type: 'message_delta', threadId, text: 'ne.' },
       { type: 'message_added', threadId, message: { role: 'assistant', content: 'None.' } },
-      { type: 'turn_ended', threadId, outcome: 'completed', durationMs: 1000, inputTokens: 1200, outputTokens: 30 }
+      { type: 'turn_ended', threadId, outcome: 'completed', durationMs: 1000, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 }
     ]);
     expect(store.getMessages(threadId)).toMatchObject([
       { role: 'user', content: 'list files' },

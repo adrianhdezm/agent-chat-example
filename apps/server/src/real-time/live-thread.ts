@@ -157,10 +157,10 @@ export class LiveThread {
         }
         break;
       case 'turn_ended': {
-        const { outcome, durationMs, inputTokens, outputTokens } = event;
+        const { outcome, durationMs, inputTokens, cachedInputTokens, outputTokens } = event;
         this.#isWorking = false;
         this.#isStopping = false;
-        this.#broadcast({ type: 'turn_ended', threadId, outcome, durationMs, inputTokens, outputTokens });
+        this.#broadcast({ type: 'turn_ended', threadId, outcome, durationMs, inputTokens, cachedInputTokens, outputTokens });
         const next = this.#queuedMessages.shift();
         if (next !== undefined) {
           this.#startTurnWith(next);

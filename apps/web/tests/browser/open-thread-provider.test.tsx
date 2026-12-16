@@ -148,7 +148,7 @@ describe('open-thread-provider', () => {
     ['and again after a message of the user, which may title its thread', added('user'), 1],
     [
       'and again after the end of a turn',
-      { type: 'turn_ended', threadId, outcome: 'completed', durationMs: 1000, inputTokens: 0, outputTokens: 0 },
+      { type: 'turn_ended', threadId, outcome: 'completed', durationMs: 1000, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },
       1
     ],
     ['and again after a thread was deleted', { type: 'thread_deleted', threadId }, 1],

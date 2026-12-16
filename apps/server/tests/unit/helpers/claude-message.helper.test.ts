@@ -83,20 +83,27 @@ describe('claude-message.helper', () => {
     const events = read(
       result({ modelUsage: { opus: usage(2, 5000, 600, 100), haiku: usage(1000, 0, 0, 20) } }),
       result({ modelUsage: { opus: usage(4, 10_000, 700, 150), haiku: usage(1000, 0, 0, 20) } }),
-      result({ modelUsage: { opus: usage(2, 0, 10, 5) } })
+      result({ modelUsage: { opus: usage(2, 0, 10, 5) } }),
+      result({ modelUsage: { opus: usage(2, 40, 10, 5) } }),
+      // Only the cached total is below the last one.
+      result({ modelUsage: { opus: usage(90, 0, 10, 9) } })
     );
 
     expect(events).toMatchObject([
-      { inputTokens: 6602, outputTokens: 120 },
-      { inputTokens: 5102, outputTokens: 50 },
-      { inputTokens: 12, outputTokens: 5 }
+      { inputTokens: 6602, cachedInputTokens: 5000, outputTokens: 120 },
+      { inputTokens: 5102, cachedInputTokens: 5000, outputTokens: 50 },
+      { inputTokens: 12, cachedInputTokens: 0, outputTokens: 5 },
+      { inputTokens: 40, cachedInputTokens: 40, outputTokens: 0 },
+      { inputTokens: 100, cachedInputTokens: 0, outputTokens: 9 }
     ]);
   });
 
   it('reads a turn that ended on an error of the API as failed, though the SDK calls it a success', () => {
     const events = read(result({ subtype: 'success', is_error: true, terminal_reason: 'api_error' }));
 
-    expect(events).toEqual([{ type: 'turn_ended', outcome: 'failed', durationMs: 1200, inputTokens: 0, outputTokens: 0 }]);
+    expect(events).toEqual([
+      { type: 'turn_ended', outcome: 'failed', durationMs: 1200, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 }
+    ]);
   });
 
   it('reads the start of each turn, and nothing else of the system messages', () => {

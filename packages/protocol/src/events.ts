@@ -52,6 +52,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     durationMs: z.number().nonnegative(),
     /** What the model read in the turn, cached or not: every step of a turn reads the thread so far again. */
     inputTokens: z.int().nonnegative(),
+    /** The part of `inputTokens` that was read from the cache. */
+    cachedInputTokens: z.int().nonnegative(),
     /** What the model wrote in the turn, tool calls and thinking included. */
     outputTokens: z.int().nonnegative()
   }),

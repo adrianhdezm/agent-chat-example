@@ -15,6 +15,8 @@ export type AgentEvent =
       readonly outcome: TurnOutcome;
       readonly durationMs: number;
       readonly inputTokens: number;
+      /** The part of `inputTokens` that was read from the cache. */
+      readonly cachedInputTokens: number;
       readonly outputTokens: number;
     };
 
