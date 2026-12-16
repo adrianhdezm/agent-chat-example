@@ -1,4 +1,4 @@
-import type { Thread } from '@agent-chat/shared';
+import type { Thread } from '@agent-chat/protocol';
 
 /** The threads as the sidebar shows them, and why the last request about them failed. */
 export interface ThreadListState {

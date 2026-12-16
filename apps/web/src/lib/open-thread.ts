@@ -1,4 +1,4 @@
-import type { ServerEvent, ThreadMessage, ToolInput } from '@agent-chat/shared';
+import type { ServerEvent, ThreadMessage, ToolInput } from '@agent-chat/protocol';
 
 export type SpokenMessage = Pick<ThreadMessage, 'role' | 'content'>;
 
@@ -35,7 +35,7 @@ export type OpenThreadAction =
 
 export const noOpenThread: OpenThreadState = { threadId: null, messages: [], status: 'idle', error: null };
 
-/** The turn goes on until its `result`; what still comes in after a request to stop does not take that back. */
+/** The turn goes on until `turn_ended`; what still comes in after a request to stop does not take that back. */
 function turnStatus({ status }: OpenThreadState): OpenThreadState['status'] {
   return status === 'stopping' ? 'stopping' : 'working';
 }
@@ -57,7 +57,7 @@ function receive(state: OpenThreadState, event: ServerEvent): OpenThreadState {
       const { toolName, toolInput } = event;
       return { ...state, messages: [...state.messages, { role: 'tool_use', toolName, toolInput }], status: turnStatus(state) };
     }
-    case 'result':
+    case 'turn_ended':
       return {
         ...state,
         messages: event.outcome === 'stopped' ? [...state.messages, { role: 'stopped' }] : state.messages,
@@ -65,7 +65,7 @@ function receive(state: OpenThreadState, event: ServerEvent): OpenThreadState {
         error: event.outcome === 'failed' ? 'The agent stopped before it was done' : null
       };
     case 'error':
-      return { ...state, status: 'idle', error: event.error };
+      return { ...state, status: 'idle', error: event.message };
   }
 }
 

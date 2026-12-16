@@ -1,7 +1,7 @@
 import { ArrowUpIcon, SquareIcon } from 'lucide-react';
 import { type KeyboardEvent, type MouseEvent, type SubmitEvent, useEffect, useId, useReducer, useRef } from 'react';
 
-import { MAX_MESSAGE_LENGTH } from '@agent-chat/shared';
+import { MAX_MESSAGE_LENGTH } from '@agent-chat/protocol';
 
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupText, InputGroupTextarea } from '~/components/ui/input-group';
 import { useOpenThread } from '~/contexts/open-thread-context';

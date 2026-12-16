@@ -1,7 +1,7 @@
 import { MessagesSquareIcon, Trash2Icon } from 'lucide-react';
 import { useReducer } from 'react';
 
-import type { Thread } from '@agent-chat/shared';
+import type { Thread } from '@agent-chat/protocol';
 
 import { NEW_THREAD, SEARCH_THREADS, ThreadActions } from '~/components/thread-actions';
 import { Alert, AlertDescription } from '~/components/ui/alert';

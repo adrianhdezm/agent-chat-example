@@ -31,7 +31,7 @@
     "vitest-browser-react": "^2.3.0"
   },
   "dependencies": {
-    "@agent-chat/shared": "workspace:*",
+    "@agent-chat/protocol": "workspace:*",
     "@base-ui/react": "^1.9.0",
     "@shadcn/react": "^0.3.1",
     "class-variance-authority": "^0.7.1",

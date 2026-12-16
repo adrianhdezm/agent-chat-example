@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ServerEvent } from '@agent-chat/shared';
+import type { ServerEvent } from '@agent-chat/protocol';
 
 import { type OpenThreadState, type SpokenMessage, type ToolUse, groupToolUses, noOpenThread, openThreadReducer } from '~/lib/open-thread';
 
@@ -43,7 +43,7 @@ describe('open-thread', () => {
 
     // Act
     const late = receive(stopping, { type: 'assistant_message', threadId: 'a', content: 'As far as I' });
-    const stopped = receive(late, { type: 'result', threadId: 'a', outcome: 'stopped' });
+    const stopped = receive(late, { type: 'turn_ended', threadId: 'a', outcome: 'stopped' });
 
     // Assert
     expect([stopping.status, late.status]).toEqual(['stopping', 'stopping']);
@@ -67,7 +67,7 @@ describe('open-thread', () => {
   });
 
   it('replaces its messages with the history, so a reconnect repeats nothing', () => {
-    const stored = { ...message, id: 'm1', threadId: 'a', timestamp: '2026-01-01T00:00:00Z' };
+    const stored = { ...message, id: 'm1', threadId: 'a', createdAt: '2026-01-01T00:00:00Z' };
 
     const state = receive(
       { ...open, messages: [message], status: 'working' },
@@ -93,10 +93,10 @@ describe('open-thread', () => {
   });
 
   it.each<[string, ServerEvent, string | null]>([
-    ['a finished turn', { type: 'result', threadId: 'a', outcome: 'completed' }, null],
-    ['a failed turn', { type: 'result', threadId: 'a', outcome: 'failed' }, 'The agent stopped before it was done'],
-    ['an error', { type: 'error', threadId: 'a', error: 'No agent' }, 'No agent'],
-    ['an error about no thread in particular', { type: 'error', threadId: null, error: 'Invalid message' }, 'Invalid message']
+    ['a finished turn', { type: 'turn_ended', threadId: 'a', outcome: 'completed' }, null],
+    ['a failed turn', { type: 'turn_ended', threadId: 'a', outcome: 'failed' }, 'The agent stopped before it was done'],
+    ['an error', { type: 'error', threadId: 'a', message: 'No agent' }, 'No agent'],
+    ['an error about no thread in particular', { type: 'error', threadId: null, message: 'Invalid message' }, 'Invalid message']
   ])('stops working after %s, with the reason if there is one', (_case, event, error) => {
     expect(receive({ ...open, status: 'working' }, event)).toEqual({ ...open, error });
   });

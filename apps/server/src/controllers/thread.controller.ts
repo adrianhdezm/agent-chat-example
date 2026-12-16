@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import createError from 'http-errors';
 import { z } from 'zod';
 
-import { createThreadSchema } from '@agent-chat/shared';
+import { newThreadSchema } from '@agent-chat/protocol';
 
 const paramsSchema = z.strictObject({ id: z.uuid() });
 
@@ -17,7 +17,7 @@ export async function listThreads(req: Request, res: Response, next: NextFunctio
 export async function createThread(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     // Express leaves the body undefined when the request has none, which means a thread with the default title.
-    const body = createThreadSchema.safeParse(req.body ?? {});
+    const body = newThreadSchema.safeParse(req.body ?? {});
     if (!body.success) {
       throw createError(400, 'Invalid thread', { expose: true, cause: z.flattenError(body.error) });
     }

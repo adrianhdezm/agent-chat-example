@@ -1,4 +1,4 @@
-import type { ToolInput } from '@agent-chat/shared';
+import type { ToolInput } from '@agent-chat/protocol';
 
 const INPUT_LENGTH = 50;
 

@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 
-import type { Thread } from '@agent-chat/shared';
+import type { Thread } from '@agent-chat/protocol';
 
 /** A request the test answers when it wants to, so that it decides what is late. */
 export interface PendingRequest {

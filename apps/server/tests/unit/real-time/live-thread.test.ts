@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { ServerEvent } from '@agent-chat/shared';
+import type { ServerEvent } from '@agent-chat/protocol';
 
 import type { StartAgent } from '../../../src/models/agent.model.ts';
 import { LiveThread } from '../../../src/real-time/live-thread.ts';
@@ -46,10 +46,10 @@ describe('live-thread', () => {
     agents[0]?.emit(
       { type: 'tool_use', toolName: 'Bash', toolInput: { command: 'ls' } },
       { type: 'text', text: 'None.' },
-      { type: 'result', outcome: 'completed' }
+      { type: 'turn_ended', outcome: 'completed' }
     );
     await vi.waitFor(() => {
-      expect(events.at(-1)?.type).toBe('result');
+      expect(events.at(-1)?.type).toBe('turn_ended');
     });
 
     // Assert
@@ -58,7 +58,7 @@ describe('live-thread', () => {
       { type: 'user_message', threadId, content: 'list files' },
       { type: 'tool_use', threadId, toolName: 'Bash', toolInput: { command: 'ls' } },
       { type: 'assistant_message', threadId, content: 'None.' },
-      { type: 'result', threadId, outcome: 'completed' }
+      { type: 'turn_ended', threadId, outcome: 'completed' }
     ]);
     expect(store.getMessages(threadId)).toMatchObject([
       { role: 'user', content: 'list files' },
@@ -87,8 +87,8 @@ describe('live-thread', () => {
     const before = isWorking();
     liveThread.send('one');
     const asked = isWorking();
-    agents[0]?.emit({ type: 'result', outcome: 'completed' });
-    await lastEventIs('result');
+    agents[0]?.emit({ type: 'turn_ended', outcome: 'completed' });
+    await lastEventIs('turn_ended');
     const answered = isWorking();
     liveThread.send('two');
     agents[0]?.close();
@@ -107,9 +107,9 @@ describe('live-thread', () => {
 
     // Act
     await liveThread.stop();
-    agents[0]?.emit({ type: 'text', text: 'As far as I' }, { type: 'result', outcome: 'stopped' });
+    agents[0]?.emit({ type: 'text', text: 'As far as I' }, { type: 'turn_ended', outcome: 'stopped' });
     await vi.waitFor(() => {
-      expect(events.at(-1)).toEqual({ type: 'result', threadId, outcome: 'stopped' });
+      expect(events.at(-1)).toEqual({ type: 'turn_ended', threadId, outcome: 'stopped' });
     });
     await liveThread.stop();
 
@@ -131,7 +131,7 @@ describe('live-thread', () => {
     await liveThread.stop();
 
     // Assert
-    expect(events.at(-1)).toEqual({ type: 'error', threadId, error: 'The agent could not be stopped' });
+    expect(events.at(-1)).toEqual({ type: 'error', threadId, message: 'The agent could not be stopped' });
   });
 
   it('says so when the agent dies, and starts another with the next message', async () => {
@@ -157,6 +157,6 @@ describe('live-thread', () => {
 
     liveThread.send('hi');
 
-    expect(events.at(-1)).toEqual({ type: 'error', threadId, error: 'The agent could not be started' });
+    expect(events.at(-1)).toEqual({ type: 'error', threadId, message: 'The agent could not be started' });
   });
 });

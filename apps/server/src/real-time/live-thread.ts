@@ -1,4 +1,4 @@
-import type { ServerEvent } from '@agent-chat/shared';
+import type { ServerEvent } from '@agent-chat/protocol';
 
 import { logger } from '../logger.ts';
 import type { Agent, AgentEvent, StartAgent } from '../models/agent.model.ts';
@@ -54,7 +54,7 @@ export class LiveThread {
     }
   }
 
-  /** Stops the turn the agent is on, if it still is; its `result` says so to everyone. */
+  /** Stops the turn the agent is on, if it still is; its `turn_ended` says so to everyone. */
   async stop(): Promise<void> {
     const agent = this.#agent;
     if (!agent || !this.#isWorking) {
@@ -109,8 +109,8 @@ export class LiveThread {
 
   #handle(event: AgentEvent): void {
     const threadId = this.#threadId;
-    // Not only since a message: one that waited in the queue starts a turn of its own after the `result` before it.
-    this.#isWorking = event.type !== 'result';
+    // Not only since a message: one that waited in the queue starts a turn of its own after the `turn_ended` before it.
+    this.#isWorking = event.type !== 'turn_ended';
     switch (event.type) {
       case 'text':
         this.#store.addMessage(threadId, { role: 'assistant', content: event.text });
@@ -119,15 +119,15 @@ export class LiveThread {
       case 'tool_use':
         this.#broadcast({ type: 'tool_use', threadId, toolName: event.toolName, toolInput: event.toolInput });
         break;
-      case 'result':
-        this.#broadcast({ type: 'result', threadId, outcome: event.outcome });
+      case 'turn_ended':
+        this.#broadcast({ type: 'turn_ended', threadId, outcome: event.outcome });
         break;
     }
   }
 
-  #broadcastError(error: string): void {
+  #broadcastError(message: string): void {
     this.#isWorking = false;
-    this.#broadcast({ type: 'error', threadId: this.#threadId, error });
+    this.#broadcast({ type: 'error', threadId: this.#threadId, message });
   }
 
   #broadcast(event: ServerEvent): void {

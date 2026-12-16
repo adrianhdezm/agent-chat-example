@@ -16,7 +16,7 @@ export class FakeAgent implements Agent {
     this.sent.push(content);
   }
 
-  /** Only counted: the test emits the `stopped` result that follows. */
+  /** Only counted: the test emits the `turn_ended` that follows. */
   interrupt(): Promise<void> {
     this.interrupts += 1;
     return Promise.resolve();

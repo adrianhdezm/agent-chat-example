@@ -1,7 +1,7 @@
 import type { IncomingMessage, Server } from 'node:http';
 import { type RawData, WebSocket, WebSocketServer } from 'ws';
 
-import { type ClientEvent, type ServerEvent, clientEventSchema } from '@agent-chat/shared';
+import { type ClientCommand, type ServerEvent, clientCommandSchema } from '@agent-chat/protocol';
 
 import { isLocalRequest } from './helpers/local-request.helper.ts';
 import { logger } from './logger.ts';
@@ -11,11 +11,11 @@ import type { LiveThread } from './real-time/live-thread.ts';
 const HEARTBEAT_MS = 30_000;
 const MAX_PAYLOAD_BYTES = 1024 * 1024;
 
-function readClientEvent(data: RawData): ClientEvent | undefined {
+function readClientCommand(data: RawData): ClientCommand | undefined {
   try {
     // ws hands over a Buffer unless `binaryType` is changed, and its toString is the text.
     // eslint-disable-next-line @typescript-eslint/no-base-to-string
-    return clientEventSchema.safeParse(JSON.parse(data.toString())).data;
+    return clientCommandSchema.safeParse(JSON.parse(data.toString())).data;
   } catch {
     return undefined;
   }
@@ -38,22 +38,22 @@ function handleConnection(socket: WebSocket, liveThreadRegistry: LiveThreadRegis
   };
 
   socket.on('message', (data) => {
-    const event = readClientEvent(data);
-    if (!event) {
-      send({ type: 'error', threadId: null, error: 'Invalid message' });
+    const command = readClientCommand(data);
+    if (!command) {
+      send({ type: 'error', threadId: null, message: 'Invalid message' });
       return;
     }
-    const liveThread = liveThreadRegistry.open(event.threadId);
+    const liveThread = liveThreadRegistry.open(command.threadId);
     if (!liveThread) {
-      send({ type: 'error', threadId: event.threadId, error: 'Thread not found' });
+      send({ type: 'error', threadId: command.threadId, message: 'Thread not found' });
       return;
     }
-    if (event.type === 'subscribe' || liveThread !== current) {
+    if (command.type === 'subscribe' || liveThread !== current) {
       follow(liveThread);
     }
-    if (event.type === 'send') {
-      liveThread.send(event.content);
-    } else if (event.type === 'stop') {
+    if (command.type === 'send') {
+      liveThread.send(command.content);
+    } else if (command.type === 'stop') {
       void liveThread.stop();
     }
   });

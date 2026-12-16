@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import type { Thread, ThreadMessage } from '@agent-chat/shared';
+import type { Thread, ThreadMessage } from '@agent-chat/protocol';
 
 const DEFAULT_TITLE = 'New Thread';
 const TITLE_LENGTH = 50;
@@ -54,9 +54,9 @@ export class ThreadStore {
     if (!entry) {
       throw new Error(`Thread ${threadId} not found`);
     }
-    const added: ThreadMessage = { ...message, id: randomUUID(), threadId, timestamp: new Date().toISOString() };
+    const added: ThreadMessage = { ...message, id: randomUUID(), threadId, createdAt: new Date().toISOString() };
     entry.messages.push(added);
-    entry.thread = { ...entry.thread, updatedAt: added.timestamp };
+    entry.thread = { ...entry.thread, updatedAt: added.createdAt };
     if (added.role === 'user' && !entry.hasOwnTitle) {
       entry.thread.title = titleFrom(added.content);
       entry.hasOwnTitle = true;
