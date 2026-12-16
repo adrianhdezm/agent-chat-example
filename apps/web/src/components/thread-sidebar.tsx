@@ -3,6 +3,7 @@ import { useReducer } from 'react';
 
 import type { Thread, ThreadStatus } from '@agent-chat/protocol';
 
+import { ConfirmDelete } from '~/components/confirm-delete';
 import { NEW_THREAD, SEARCH_THREADS, ThreadActions } from '~/components/thread-actions';
 import { ThreadStatusDot } from '~/components/thread-status-dot';
 import { Alert, AlertDescription } from '~/components/ui/alert';
@@ -69,9 +70,14 @@ function ThreadListItem({ thread }: { readonly thread: Thread }) {
         {isConnected && <ThreadStatusDot status={thread.status} />}
         <span className={cn(isUnseen && 'font-semibold')}>{thread.title}</span>
       </SidebarMenuButton>
-      <SidebarMenuAction type="button" showOnHover aria-label={`Delete ${thread.title}`} onClick={() => void handleDelete()}>
+      <ConfirmDelete
+        trigger={<SidebarMenuAction type="button" showOnHover aria-label={`Delete ${thread.title}`} />}
+        title="Delete this thread?"
+        description={<>“{thread.title}” and all that was said in it will be gone for good.</>}
+        onConfirm={() => void handleDelete()}
+      >
         <Trash2Icon />
-      </SidebarMenuAction>
+      </ConfirmDelete>
     </SidebarMenuItem>
   );
 }

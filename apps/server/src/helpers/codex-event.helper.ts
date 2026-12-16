@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { type CommonToolName, type TokenUsage, type ToolInput, tokenUsageSchema } from '@agent-chat/protocol';
 
 import type { AgentEvent } from '../models/agent.model.ts';
+import { withoutShell } from './shell-command.helper.ts';
 import { NO_TOKENS, tokensSince } from './token-usage.helper.ts';
 
 /**
@@ -26,7 +27,7 @@ interface ToolCall {
 function toolCallOf(item: ThreadItem): ToolCall | null {
   switch (item.type) {
     case 'command_execution':
-      return { toolName: 'bash', toolInput: { command: item.command }, isError: item.status === 'failed' };
+      return { toolName: 'bash', toolInput: { command: withoutShell(item.command) }, isError: item.status === 'failed' };
     case 'file_change': {
       const changes = item.changes.map(({ path, kind }) => ({ path, kind: CHANGE_KIND[kind] }));
       return { toolName: 'fileChange', toolInput: { changes }, isError: item.status === 'failed' };
@@ -121,6 +122,12 @@ export function createCodexEventReader(resumed?: CodexResumeData): (event: Threa
     return [{ type: 'turn_ended', turn: { outcome, durationMs: Date.now() - turnStartedAt, ...tokens } }];
   };
 
+  /** Why comes as the last thing said, as Claude gives it: so it is kept with the thread. */
+  const readFailure = (message: string): AgentEvent[] => {
+    const ended = turnEnded('failed', NO_TOKENS);
+    return ended.length === 0 || message.trim() === '' ? ended : [{ type: 'text', text: message }, ...ended];
+  };
+
   const readTurnCompleted = (usage: Usage): AgentEvent[] => {
     const total = readTokensSoFar(usage);
     const tokens = tokensSince(tokensSoFar, total);
@@ -146,8 +153,9 @@ export function createCodexEventReader(resumed?: CodexResumeData): (event: Threa
       case 'turn.completed':
         return readTurnCompleted(event.usage);
       case 'turn.failed':
+        return readFailure(event.error.message);
       case 'error':
-        return turnEnded('failed', NO_TOKENS);
+        return readFailure(event.message);
       default:
         return [];
     }

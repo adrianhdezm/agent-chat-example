@@ -73,7 +73,7 @@ function ComposerButtons({ hasDraft, canSend }: ComposerButtonsProps) {
 
 /**
  * The message box. Enter sends, Shift+Enter starts a new line, and Escape stops the agent. A message sent while the agent works waits
- * for its turn. The draft stays in here, so that typing does not render the messages again.
+ * for its turn. Without a connection only sending has to wait: a disabled box would lose the cursor, and what is typed. The draft stays in here, so that typing does not render the messages again.
  */
 export function MessageComposer() {
   const { status, isConnected, send, stop } = useOpenThread();
@@ -131,7 +131,6 @@ export function MessageComposer() {
           }}
           onKeyDown={handleKeyDown}
           placeholder={isConnected ? 'Type a message...' : 'Connecting...'}
-          disabled={!isConnected}
           className="max-h-[min(15rem,35dvh)] min-h-12 px-3.5 pt-3"
         />
         <InputGroupAddon align="block-end">

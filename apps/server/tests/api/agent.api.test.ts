@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { agentSchema } from '@agent-chat/protocol';
+import { agentSchema, threadSchema } from '@agent-chat/protocol';
 
 import { BUILT_IN_AGENT_ID } from '../../src/db/schemas/agent.schema.ts';
+import { turnEnded } from '../utils/fake-agent.ts';
 import { TestClient } from '../utils/test-client.ts';
 import { seedThread } from '../utils/test-db.ts';
 import { type TestServer, startTestServer } from '../utils/test-server.ts';
@@ -58,7 +59,7 @@ describe('agent API', () => {
     await toldTimes(3);
   });
 
-  it('puts a thread of a deleted agent with the built-in one, and tells every client', async () => {
+  it('puts a thread of a deleted agent with the built-in one once its turn has ended, and tells every client', async () => {
     // Arrange
     const created = await send('POST', '', writer);
     const { id } = agentSchema.parse(await created.json());
@@ -68,17 +69,23 @@ describe('agent API', () => {
     await vi.waitFor(() => {
       expect(client.ofType('turn_started')).toHaveLength(1);
     });
-    const toldBefore = client.ofType('threads_changed').length;
+    const agentOf = async () => {
+      const response = await fetch(`${server.baseUrl}/api/threads/${threadId}`);
+      return threadSchema.parse(await response.json()).agent;
+    };
 
     // Act
     await send('DELETE', `/${id}`);
-
-    // Assert
-    const response = await fetch(`${server.baseUrl}/api/threads/${threadId}`);
-    expect(await response.json()).toMatchObject({ agent: { id: BUILT_IN_AGENT_ID.codex, name: 'Codex', harness: 'codex' } });
+    const agentDuring = await agentOf();
+    const toldBefore = client.ofType('threads_changed').length;
+    server.agents[0]?.emit(turnEnded());
     await vi.waitFor(() => {
       expect(client.ofType('threads_changed').length).toBeGreaterThan(toldBefore);
     });
+
+    // Assert
+    expect(agentDuring).toEqual({ id, name: 'Writer', harness: 'codex' });
+    expect(await agentOf()).toEqual({ id: BUILT_IN_AGENT_ID.codex, name: 'Codex', harness: 'codex' });
   });
 
   it.each([

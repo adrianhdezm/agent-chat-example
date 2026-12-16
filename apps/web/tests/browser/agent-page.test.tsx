@@ -114,7 +114,13 @@ describe('agent-page', () => {
     const remove = vi.fn(() => Promise.resolve());
     await show(writer.id, { remove });
 
-    await button('Delete').click();
+    expect(
+      page
+        .getByRole('banner')
+        .getByRole('button', { name: /Delete/ })
+        .elements()
+    ).toHaveLength(0);
+    await page.getByRole('region', { name: 'Delete this agent' }).getByRole('button', { name: 'Delete agent' }).click();
     const dialog = page.getByRole('alertdialog', { name: 'Delete Writer?' });
     await expect.element(dialog).toBeVisible();
     expect(remove).not.toHaveBeenCalled();
@@ -138,6 +144,6 @@ describe('agent-page', () => {
 
     await expect.element(page.getByText(/This agent is built in/)).toBeVisible();
     expect(page.getByRole('textbox').elements()).toHaveLength(0);
-    expect(button('Delete').elements()).toHaveLength(0);
+    expect(page.getByRole('button', { name: /Delete/ }).elements()).toHaveLength(0);
   });
 });

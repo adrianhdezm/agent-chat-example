@@ -143,6 +143,27 @@ describe('live-thread-registry', () => {
     expect(onThreadsChange).toHaveBeenCalledOnce();
   });
 
+  it('says a thread is with its deleted agent until the turn that agent is on has ended', async () => {
+    // Arrange
+    const { agents, registry } = startServer();
+    const agentRegistry = new AgentRegistry(daos.agentDao, registry);
+    const reviewer = agentRegistry.create({ name: 'Reviewer', harness: 'claude', model: null, instructions: 'Review.' });
+    const { id } = registry.create();
+    registry.open(id)?.send('hi', reviewer.id);
+    const agentOf = () => {
+      const thread = daos.threadDao.get({ id });
+      return thread && registry.describe(thread).agent.name;
+    };
+
+    // Act and assert
+    agentRegistry.delete(reviewer.id);
+    expect(agentOf()).toBe('Reviewer');
+    agents[0]?.emit(turnEnded());
+    await vi.waitFor(() => {
+      expect(agentOf()).toBe('Claude');
+    });
+  });
+
   it('leaves alone the threads that were not working when the server stopped', () => {
     const idle = seedThread(daos);
 

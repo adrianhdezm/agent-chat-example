@@ -1,9 +1,10 @@
-import type { HarnessId, ServerEvent, ThreadMessage, ThreadStatus } from '@agent-chat/protocol';
+import type { HarnessId, ServerEvent, ThreadAgent, ThreadMessage, ThreadStatus } from '@agent-chat/protocol';
 
+import type { ThreadRow } from '../db/schemas/thread.schema.ts';
 import { toThreadAgentColumns } from '../helpers/agent-row.helper.ts';
-import { hasUnseenEnd, toThreadMessage, toThreadToolCall, toThreadTurn } from '../helpers/thread-row.helper.ts';
+import { hasUnseenEnd, toThreadAgent, toThreadMessage, toThreadToolCall, toThreadTurn } from '../helpers/thread-row.helper.ts';
 import { logger } from '../logger.ts';
-import type { AgentEvent, AgentHarness, AgentProfile, AgentSession, ResumeState } from '../models/agent.model.ts';
+import type { AgentEvent, AgentHarness, AgentSession, ResumeState } from '../models/agent.model.ts';
 import type { ThreadDaos } from '../models/app-context.model.ts';
 import { AGENT_INSTRUCTIONS } from '../models/instructions.model.ts';
 
@@ -47,8 +48,10 @@ export class LiveThread {
   #isWorking = false;
   /** Whether the turn the agent is on was asked to stop. */
   #isStopping = false;
-  /** Whether the session closes once the turn it is on has ended: the thread is with another agent by then. */
-  #isLastTurn = false;
+  /** The agent the session was started for. */
+  #sessionAgent: ThreadAgent | undefined;
+  /** Set while that agent ends its last turn: the thread is with another one by now, and the session closes after the turn. */
+  #leavingAgent: ThreadAgent | undefined;
   /** What the agent has written so far of the reply it is writing, empty between replies. */
   #partialReply = '';
   /**
@@ -64,6 +67,11 @@ export class LiveThread {
     this.#daos = daos;
     this.#harnesses = harnesses;
     this.#onStatusChange = onStatusChange;
+  }
+
+  /** The agent on a turn, when the thread is with another one by now. */
+  get leavingAgent(): ThreadAgent | undefined {
+    return this.#leavingAgent;
   }
 
   get status(): ThreadStatus {
@@ -157,7 +165,7 @@ export class LiveThread {
   /** Has the next message start a session of its own, as the thread is with another agent by now. A turn under way ends first. */
   startAnew(): void {
     if (this.#isWorking) {
-      this.#isLastTurn = true;
+      this.#leavingAgent = this.#sessionAgent;
     } else {
       this.#closeSession();
     }
@@ -178,12 +186,14 @@ export class LiveThread {
   }
 
   /** The session, on the thread's harness, started to continue the saved one when there is one of that harness. */
-  #ensureSession(harness: AgentHarness, profile: AgentProfile): AgentSession {
+  #ensureSession(harness: AgentHarness, thread: ThreadRow): AgentSession {
     if (!this.#session) {
+      const profile = { model: thread.model, instructions: thread.instructions || AGENT_INSTRUCTIONS };
       const saved = this.#daos.threadSessionDao.get({ threadId: this.#threadId });
       const resumeFrom: ResumeState | undefined =
         saved?.harness === harness.id ? { harness: saved.harness, data: saved.resumeState } : undefined;
       this.#session = harness.start({ profile, resumeFrom });
+      this.#sessionAgent = toThreadAgent(thread);
       void this.#consumeEvents(this.#session);
     }
     return this.#session;
@@ -233,7 +243,7 @@ export class LiveThread {
     const threadId = this.#threadId;
     if (event.type === 'session_resumable') {
       // What continues the agent before is not for the one after.
-      if (!this.#isLastTurn) {
+      if (!this.#leavingAgent) {
         const { harness, data } = event.state;
         this.#daos.threadSessionDao.save({ threadId, harness, resumeState: data });
       }
@@ -317,8 +327,7 @@ export class LiveThread {
       this.#broadcast({ type: 'agent_reset', threadId: this.#threadId, message: RESET_MESSAGE });
     }
     try {
-      const profile = { model: thread.model, instructions: thread.instructions || AGENT_INSTRUCTIONS };
-      this.#ensureSession(harness, profile).prompt(content);
+      this.#ensureSession(harness, thread).prompt(content);
     } catch (err) {
       logger.error({ err, threadId: this.#threadId }, 'agent did not start');
       this.#fail('The agent could not be started');
@@ -366,8 +375,8 @@ export class LiveThread {
     }
     this.#isWorking = false;
     this.#isStopping = false;
-    if (this.#isLastTurn) {
-      this.#isLastTurn = false;
+    if (this.#leavingAgent) {
+      this.#leavingAgent = undefined;
       this.#closeSession();
     }
     if (this.#session) {

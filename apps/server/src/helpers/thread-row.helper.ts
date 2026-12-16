@@ -1,4 +1,4 @@
-import type { Thread, ThreadMessage, ThreadStatus, ThreadToolCall, ThreadTurn } from '@agent-chat/protocol';
+import type { Thread, ThreadAgent, ThreadMessage, ThreadStatus, ThreadToolCall, ThreadTurn } from '@agent-chat/protocol';
 
 import type { ThreadMessageRow } from '../db/schemas/thread-message.schema.ts';
 import type { ThreadToolCallRow } from '../db/schemas/thread-tool-call.schema.ts';
@@ -10,15 +10,20 @@ export function hasUnseenEnd({ lastFinishedAt, lastSeenAt }: Pick<ThreadRow, 'la
   return lastFinishedAt !== null && (lastSeenAt === null || lastFinishedAt > lastSeenAt);
 }
 
+/** What says which agent a thread is with. */
+export function toThreadAgent({ agentId, agentName, harness }: Pick<ThreadRow, 'agentId' | 'agentName' | 'harness'>): ThreadAgent {
+  return { id: agentId, name: agentName, harness };
+}
+
 export function toThread(row: ThreadRow, status: ThreadStatus): Thread {
-  const { id, title, agentId, agentName, harness, createdAt, updatedAt, inputTokens, cachedInputTokens, outputTokens } = row;
+  const { id, title, createdAt, updatedAt, inputTokens, cachedInputTokens, outputTokens } = row;
   return {
     id,
     title,
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString(),
     usage: { inputTokens, cachedInputTokens, outputTokens },
-    agent: { id: agentId, name: agentName, harness },
+    agent: toThreadAgent(row),
     status
   };
 }

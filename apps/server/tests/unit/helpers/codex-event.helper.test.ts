@@ -137,6 +137,24 @@ describe('codex-event.helper', () => {
     ]);
   });
 
+  it('gives a command without the shell Codex runs it in', () => {
+    const item = { id: 'c1', type: 'command_execution', command: "/bin/zsh -lc 'ls -A1p'", status: 'in_progress' };
+
+    expect(read(undefined, { type: 'item.started', item })).toMatchObject([{ type: 'tool_started', toolInput: { command: 'ls -A1p' } }]);
+  });
+
+  it('gives why a turn failed as the last thing said in it, as Claude does', () => {
+    const message = "The 'gpt-x' model is not supported.";
+
+    const events = read(undefined, { type: 'turn.started' }, { type: 'error', message }, { type: 'turn.failed', error: { message } });
+
+    expect(events).toMatchObject([
+      { type: 'turn_started' },
+      { type: 'text', text: message },
+      { type: 'turn_ended', turn: { outcome: 'failed' } }
+    ]);
+  });
+
   it('ends a failed turn once, though Codex says so twice', () => {
     const events = read(
       undefined,

@@ -1,10 +1,11 @@
-import type { SubmitEvent } from 'react';
+import { Trash2Icon } from 'lucide-react';
+import { type SubmitEvent, useId } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 
 import type { Agent } from '@agent-chat/protocol';
 
 import { AgentFields } from '~/components/agent-fields';
-import { DeleteAgentButton } from '~/components/delete-agent-button';
+import { ConfirmDelete } from '~/components/confirm-delete';
 import { HarnessIcon } from '~/components/harness-icon';
 import { PageHeader } from '~/components/page-header';
 import { Alert, AlertDescription } from '~/components/ui/alert';
@@ -53,6 +54,33 @@ function EditAgentForm({ agent }: { readonly agent: Agent }) {
   );
 }
 
+/** Apart from the rest, at the end: what it does cannot be undone. */
+function DeleteSection({ agent }: { readonly agent: Agent }) {
+  const { remove } = useAgentList();
+  const titleId = useId();
+  return (
+    <section
+      aria-labelledby={titleId}
+      className="mt-4 flex flex-col gap-3 rounded-xl border border-destructive/40 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+    >
+      <div className="text-sm">
+        <h2 id={titleId} className="font-medium">
+          Delete this agent
+        </h2>
+        <p className="text-muted-foreground">Threads already using it go on with plain Claude or Codex.</p>
+      </div>
+      <ConfirmDelete
+        trigger={<Button variant="destructive" className="self-start sm:self-auto" />}
+        title={`Delete ${agent.name}?`}
+        description="You can no longer start a thread with it. Threads already using it go on with plain Claude or Codex, which will not remember what was said in them."
+        onConfirm={() => void remove(agent.id)}
+      >
+        <Trash2Icon /> Delete agent
+      </ConfirmDelete>
+    </section>
+  );
+}
+
 function AgentDetails({ agent }: { readonly agent: Agent }) {
   const { error } = useAgentList();
   return (
@@ -64,17 +92,20 @@ function AgentDetails({ agent }: { readonly agent: Agent }) {
           <p className="truncate text-sm text-muted-foreground">{describeAgent(agent)}</p>
         </div>
       </div>
-      {error !== null && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
       {agent.isBuiltIn ? (
         <p className="text-sm text-muted-foreground">
           This agent is built in, and cannot be changed or deleted. For other instructions or another model, make an agent of your own.
         </p>
       ) : (
-        <EditAgentForm agent={agent} />
+        <>
+          <EditAgentForm agent={agent} />
+          <DeleteSection agent={agent} />
+        </>
+      )}
+      {error !== null && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
     </div>
   );
@@ -97,7 +128,6 @@ export function AgentPage() {
           </Link>
           {agent && <span aria-current="page"> / {agent.name}</span>}
         </nav>
-        {agent && !agent.isBuiltIn && <DeleteAgentButton agent={agent} />}
       </PageHeader>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {agent && <AgentDetails key={agent.id} agent={agent} />}

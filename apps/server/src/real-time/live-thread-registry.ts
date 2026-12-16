@@ -33,10 +33,11 @@ export class LiveThreadRegistry {
     this.#listeners.add(listener);
   }
 
-  /** A thread as the clients see it, with its status. */
+  /** A thread as the clients see it, with its status, and with the agent that is on a turn when that is another by now. */
   describe(thread: ThreadRow): Thread {
     const live = this.#threads.get(thread.id);
-    return toThread(thread, live?.status ?? (hasUnseenEnd(thread) ? 'finished' : 'waiting'));
+    const described = toThread(thread, live?.status ?? (hasUnseenEnd(thread) ? 'finished' : 'waiting'));
+    return live?.leavingAgent ? { ...described, agent: live.leavingAgent } : described;
   }
 
   create(title?: string): Thread {
