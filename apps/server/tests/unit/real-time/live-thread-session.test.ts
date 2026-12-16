@@ -95,7 +95,7 @@ describe('live-thread, its session and its agent', () => {
   describe('its agent', () => {
     const reviewer = { name: 'Reviewer', harness: 'claude', model: 'opus', instructions: 'Review code.' } as const;
 
-    it('is taken as it is with the first message, and stays so when it is changed and deleted', () => {
+    it('is taken as it is with the first message, and stays so when it is changed', () => {
       // Arrange
       const { agents, daos, liveThread, threadId } = setUp();
       const { id } = daos.agentDao.create(reviewer);
@@ -103,7 +103,6 @@ describe('live-thread, its session and its agent', () => {
       // Act
       const refusal = liveThread.send('hi', id);
       daos.agentDao.update({ id, name: 'Other', instructions: 'Do else.' });
-      daos.agentDao.delete({ id });
 
       // Assert
       expect(refusal).toBeUndefined();
@@ -113,6 +112,48 @@ describe('live-thread, its session and its agent', () => {
       expect(liveThread.send('more', BUILT_IN_AGENT_ID.claude)).toBe(
         'This thread is with Reviewer, which cannot change once something has been said in it.'
       );
+    });
+
+    it('makes way for another once the turn it is on has ended, also for a message that waited', async () => {
+      // Arrange
+      const { agents, daos, events, liveThread, threadId } = setUp();
+      liveThread.send('one');
+      liveThread.send('two');
+
+      // Act
+      liveThread.startAnew();
+      expect(agents[0]?.isClosed).toBe(false);
+      agents[0]?.emit({ type: 'text', text: 'first' }, sessionResumable('old'), turnEnded());
+      await vi.waitFor(() => {
+        expect(agents).toHaveLength(2);
+      });
+
+      // Assert
+      expect(agents[0]).toMatchObject({ sent: ['one'], isClosed: true });
+      expect(agents[1]).toMatchObject({ sent: ['two'], resumedFrom: undefined });
+      expect(daos.threadSessionDao.get({ threadId })).toBeNull();
+      expect(events.map(({ type }) => type).slice(-3)).toEqual(['message_added', 'turn_started', 'agent_reset']);
+    });
+
+    it('makes way at once between turns, and the clients are told with the next message only', async () => {
+      // Arrange
+      const { agents, events, lastEventIs, liveThread } = setUp();
+      liveThread.send('one');
+      agents[0]?.emit(turnEnded());
+      await lastEventIs('turn_ended');
+
+      // Act
+      liveThread.startAnew();
+      expect(agents[0]?.isClosed).toBe(true);
+      await lastEventIs('turn_ended');
+      liveThread.send('two');
+      agents[1]?.emit(sessionResumable('new'), turnEnded());
+      await lastEventIs('turn_ended');
+      liveThread.send('three');
+
+      // Assert
+      expect(agents[1]?.sent).toEqual(['two', 'three']);
+      expect(events.filter(({ type }) => type === 'agent_reset')).toHaveLength(1);
     });
 
     it('is told what every agent is when it has no instructions of its own', () => {

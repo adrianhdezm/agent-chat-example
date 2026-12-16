@@ -12,7 +12,7 @@ export const thread = sqliteTable('threads', {
     .$defaultFn(() => crypto.randomUUID()),
   title: text('title').notNull(),
   hasOwnTitle: integer('has_own_title', { mode: 'boolean' }).notNull(),
-  // Its agent, copied as the thread begins. No foreign key: the agent can change or go, and the thread goes on with this one.
+  // Its agent, copied as the thread begins: the agent can change, and the thread goes on with this one.
   agentId: text('agent_id').notNull().default(BUILT_IN_AGENT_ID.claude),
   agentName: text('agent_name').notNull().default('Claude'),
   harness: text('harness', { enum: ['claude', 'codex'] as const satisfies readonly HarnessId[] })
@@ -59,4 +59,7 @@ export const updateThreadInputSchema = createUpdateSchema(thread, { title: z.str
 export type ThreadRow = z.infer<typeof selectThreadSchema>;
 export type ThreadIdInput = z.infer<typeof threadIdInputSchema>;
 export type CreateThreadInput = z.infer<typeof createThreadInputSchema>;
+/** What a thread has of its agent. */
+export type ThreadAgentInput = Pick<CreateThreadInput, 'agentId' | 'agentName' | 'harness' | 'model' | 'instructions'>;
+export type ThreadOfAgentInput = Pick<ThreadRow, 'agentId' | 'harness'>;
 export type UpdateThreadInput = z.infer<typeof updateThreadInputSchema>;

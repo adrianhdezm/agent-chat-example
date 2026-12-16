@@ -365,7 +365,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **An agent is a harness with a model and instructions of its own**, a row in `agents`. Each harness has a built-in one, which the
   migration added with the ids in `BUILT_IN_AGENT_ID`. In the code of the harnesses, `Agent…` still means the runtime.
 - **A thread copies its agent into its own row** with its first message, which can name one, and runs on the copy: an agent that is
-  changed or deleted changes no thread. A harness gets the copy as an `AgentProfile`.
+  changed changes no thread. A harness gets the copy as an `AgentProfile`. The threads of one that is deleted go on with the
+  built-in agent of the harness they run on, in a new session: the old one would stay the agent it began with.
 - **The server runs the harnesses it has credentials for**, as `server.ts` finds them. The instructions of an agent that has none
   are in `models/instructions.model.ts`.
 - **A thread's session is continued, not replayed**: the harness gives a `ResumeState` as soon as it knows one, `LiveThread`

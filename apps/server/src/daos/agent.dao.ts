@@ -53,7 +53,7 @@ export class AgentDao implements Dao<AgentRow, CreateAgentInput, UpdateAgentInpu
     return row;
   }
 
-  /** Deletes the agent. The threads with it have a copy of their own. */
+  /** Deletes the agent. The threads with it are another's to move: `AgentRegistry` does. */
   delete({ id }: IdInput): void {
     const { changes } = this.#db.delete(agent).where(eq(agent.id, id)).run();
     if (changes === 0) {

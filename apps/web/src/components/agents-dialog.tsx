@@ -45,7 +45,8 @@ function DeleteButton({ agent }: { readonly agent: Agent }) {
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {agent.name}?</AlertDialogTitle>
           <AlertDialogDescription>
-            You can no longer start a thread with it. Threads already using it keep working as before.
+            You can no longer start a thread with it. Threads already using it go on with plain Claude or Codex, which will not remember
+            what was said in them.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

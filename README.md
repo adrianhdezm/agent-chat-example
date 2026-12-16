@@ -48,7 +48,7 @@ A new thread is with Claude or Codex, whichever `DEFAULT_HARNESS` names, or else
 
 ### Agents
 
-An agent is Claude or Codex with a name, a model and instructions of its own. Make, change and delete them under **Agents** in the sidebar; they are kept in the database. Claude and Codex as they are come built in, and cannot be changed. A thread keeps its agent as it was at the first message: changing or deleting the agent later is for new threads only.
+An agent is Claude or Codex with a name, a model and instructions of its own. Make, change and delete them under **Agents** in the sidebar; they are kept in the database. Claude and Codex as they are come built in, and cannot be changed. A thread keeps its agent as it was at the first message: changing the agent later is for new threads only. When an agent is deleted, its threads go on with plain Claude or Codex, which does not remember what was said in them before.
 
 ## Layout
 
@@ -71,7 +71,7 @@ The instructions every agent has are in [instructions.model.ts](apps/server/src/
 | `GET /api/agents`               | list the agents a thread can be with, the built-in ones first                 |
 | `POST /api/agents`              | create an agent, with a `name`, `harness`, `model` and `instructions`         |
 | `PATCH /api/agents/:id`         | change some of these, for new threads                                         |
-| `DELETE /api/agents/:id`        | delete an agent; threads that began with it keep it                           |
+| `DELETE /api/agents/:id`        | delete an agent; its threads go on with the built-in one                      |
 | `GET /api/threads`              | list threads, the most recently active first, with the status of each         |
 | `POST /api/threads`             | create a thread, with an optional `title`                                     |
 | `GET /api/threads/:id`          | read a thread                                                                 |

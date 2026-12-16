@@ -4,14 +4,20 @@ import type { AgentDao } from '../daos/agent.dao.ts';
 import type { AgentRow } from '../db/schemas/agent.schema.ts';
 import { ConflictError } from '../models/conflict-error.model.ts';
 import { NotFoundError } from '../models/error.model.ts';
+import type { LiveThreadRegistry } from './live-thread-registry.ts';
 
-/** What changes the agents a thread can be with, and tells who shows them. Threads that began with one keep it as it was. */
+/**
+ * What changes the agents a thread can be with, and tells who shows them. Threads that began with one keep it as it was when it is
+ * changed, and go on with the built-in one of their harness when it is deleted.
+ */
 export class AgentRegistry {
   readonly #agentDao: AgentDao;
+  readonly #liveThreadRegistry: LiveThreadRegistry;
   readonly #listeners = new Set<() => void>();
 
-  constructor(agentDao: AgentDao) {
+  constructor(agentDao: AgentDao, liveThreadRegistry: LiveThreadRegistry) {
     this.#agentDao = agentDao;
+    this.#liveThreadRegistry = liveThreadRegistry;
   }
 
   /** Calls the listener when an agent is created, changed or deleted. */
@@ -38,6 +44,8 @@ export class AgentRegistry {
 
   delete(id: string): void {
     this.#requireOwn(id);
+    // First, so that no thread is left with an agent that is gone.
+    this.#liveThreadRegistry.moveToBuiltIn(id);
     this.#agentDao.delete({ id });
     this.#notify();
   }

@@ -1,6 +1,6 @@
-import type { Thread } from '@agent-chat/protocol';
+import { type HarnessId, type Thread, harnessIdSchema } from '@agent-chat/protocol';
 
-import { BUILT_IN_AGENT_ID } from '../db/schemas/agent.schema.ts';
+import { type AgentRow, BUILT_IN_AGENT_ID } from '../db/schemas/agent.schema.ts';
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
 import { toThreadAgentColumns } from '../helpers/agent-row.helper.ts';
 import { hasUnseenEnd, toThread } from '../helpers/thread-row.helper.ts';
@@ -40,11 +40,7 @@ export class LiveThreadRegistry {
   }
 
   create(title?: string): Thread {
-    const id = BUILT_IN_AGENT_ID[this.#choice.defaultHarness];
-    const agent = this.#daos.agentDao.get({ id });
-    if (!agent) {
-      throw new NotFoundError('Agent', id);
-    }
+    const agent = this.#builtInAgent(this.#choice.defaultHarness);
     const input = { title: title ?? DEFAULT_TITLE, hasOwnTitle: title !== undefined, ...toThreadAgentColumns(agent) };
     const thread = this.describe(this.#daos.threadDao.create(input));
     this.#notify();
@@ -87,12 +83,37 @@ export class LiveThreadRegistry {
     return isDeleted;
   }
 
+  /**
+   * Has the threads with an agent go on with the built-in one of their harness, which is not always that of the agent: it may have
+   * been changed since. A session would stay the agent it began with, so they start anew, without what was said before.
+   */
+  moveToBuiltIn(agentId: string): void {
+    const moved = harnessIdSchema.options.flatMap((harness) =>
+      this.#daos.threadDao.replaceAgent({ agentId, harness }, toThreadAgentColumns(this.#builtInAgent(harness)))
+    );
+    for (const id of moved) {
+      this.#threads.get(id)?.startAnew();
+    }
+    if (moved.length > 0) {
+      this.#notify();
+    }
+  }
+
   /** Stops every agent; the threads stay saved. */
   closeAll(): void {
     for (const thread of this.#threads.values()) {
       thread.close();
     }
     this.#threads.clear();
+  }
+
+  #builtInAgent(harness: HarnessId): AgentRow {
+    const id = BUILT_IN_AGENT_ID[harness];
+    const agent = this.#daos.agentDao.get({ id });
+    if (!agent) {
+      throw new NotFoundError('Agent', id);
+    }
+    return agent;
   }
 
   #deleteSaved(threadId: string): boolean {

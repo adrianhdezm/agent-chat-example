@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ServerEvent } from '@agent-chat/protocol';
 
+import { BUILT_IN_AGENT_ID } from '../../../src/db/schemas/agent.schema.ts';
+import { AgentRegistry } from '../../../src/real-time/agent-registry.ts';
 import { LiveThreadRegistry } from '../../../src/real-time/live-thread-registry.ts';
 import { fakeChoice, sessionResumable, turnEnded } from '../../utils/fake-agent.ts';
 import { type TestDb, createTestDb, seedThread } from '../../utils/test-db.ts';
@@ -103,6 +105,42 @@ describe('live-thread-registry', () => {
     registry.delete(id);
 
     expect(daos.threadSessionDao.get({ threadId: id })).toBeNull();
+  });
+
+  it('puts the threads of a deleted agent with the built-in one of the harness they run on, which starts anew', () => {
+    // Arrange
+    const { agents, registry } = startServer();
+    const agentRegistry = new AgentRegistry(daos.agentDao, registry);
+    const reviewer = agentRegistry.create({ name: 'Reviewer', harness: 'claude', model: 'opus', instructions: 'Review.' });
+    const other = agentRegistry.create({ name: 'Other', harness: 'claude', model: null, instructions: '' });
+    const begin = (agentId: string): string => {
+      const { id } = registry.create();
+      registry.open(id)?.send('hi', agentId);
+      daos.threadSessionDao.save({ threadId: id, harness: 'claude', resumeState: { sessionId: id } });
+      return id;
+    };
+    const onClaude = begin(reviewer.id);
+    agentRegistry.update(reviewer.id, { harness: 'codex' });
+    const onCodex = begin(reviewer.id);
+    const withOther = begin(other.id);
+    const onThreadsChange = vi.fn();
+    registry.onThreadsChange(onThreadsChange);
+
+    // Act
+    agentRegistry.delete(reviewer.id);
+
+    // Assert
+    const plain = { model: null, instructions: '' };
+    expect(daos.threadDao.get({ id: onClaude })).toMatchObject({ agentId: BUILT_IN_AGENT_ID.claude, agentName: 'Claude', ...plain });
+    expect(daos.threadDao.get({ id: onCodex })).toMatchObject({ agentId: BUILT_IN_AGENT_ID.codex, agentName: 'Codex', ...plain });
+    expect(daos.threadDao.get({ id: withOther })).toMatchObject({ agentId: other.id, agentName: 'Other' });
+    expect([onClaude, onCodex, withOther].map((threadId) => daos.threadSessionDao.get({ threadId }) !== null)).toEqual([
+      false,
+      false,
+      true
+    ]);
+    expect(agents.map(({ isClosed }) => isClosed)).toEqual([false, false, false]);
+    expect(onThreadsChange).toHaveBeenCalledOnce();
   });
 
   it('leaves alone the threads that were not working when the server stopped', () => {

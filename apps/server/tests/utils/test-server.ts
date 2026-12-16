@@ -21,7 +21,7 @@ export async function startTestServer(): Promise<TestServer> {
   const { agents, choice } = fakeChoice();
   const daos = createTestDb();
   const liveThreadRegistry = new LiveThreadRegistry(daos, choice);
-  const agentRegistry = new AgentRegistry(daos.agentDao);
+  const agentRegistry = new AgentRegistry(daos.agentDao, liveThreadRegistry);
   const server = createServer(createApp({ ...daos, agentRegistry, liveThreadRegistry }));
   const wss = createSocketServer(server, liveThreadRegistry, agentRegistry);
   await new Promise<void>((resolve) => {
