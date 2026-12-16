@@ -48,6 +48,11 @@ describe('open-thread', () => {
     expect(openThreadReducer({ ...open, entries: [message], status: 'working' }, { type: 'closed' })).toBe(noOpenThread);
   });
 
+  it('closes a deleted thread only if it is still the open one', () => {
+    expect(openThreadReducer(open, { type: 'deleted', threadId: 'a' })).toEqual({ ...noOpenThread, goneThreadId: 'a' });
+    expect(openThreadReducer(open, { type: 'deleted', threadId: 'b' })).toBe(open);
+  });
+
   it('closes when the server says it was deleted, and remembers it is gone', () => {
     const state = receive({ ...open, entries: [message], status: 'working' }, { type: 'thread_deleted', threadId: 'a' });
 

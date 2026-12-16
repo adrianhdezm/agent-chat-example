@@ -1,6 +1,5 @@
-import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render } from 'vitest-browser-react';
+import { cleanup } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
 
 import type { ServerEvent } from '@agent-chat/protocol';
@@ -9,9 +8,10 @@ import { AgentListProvider } from '~/contexts/agent-list-provider';
 import { useOpenThread } from '~/contexts/open-thread-context';
 import { OpenThreadProvider } from '~/contexts/open-thread-provider';
 import { ThreadListProvider } from '~/contexts/thread-list-provider';
-import { hashOfThread } from '~/lib/thread-route';
+import { pathOfThread } from '~/lib/thread-route';
 
 import { type FakeSocket, stubSocket } from '../utils/fake-socket';
+import { renderRoutes } from '../utils/render-routes';
 import { type PendingRequest, bothHarnesses, claude, codex, stubApi, threadOf } from '../utils/stub-api';
 
 const { id: threadId } = threadOf(1, 'Plans');
@@ -27,16 +27,6 @@ const reply: ServerEvent = {
     createdAt: '2026-01-01T00:00:00.000Z'
   }
 };
-
-function Providers({ children }: { readonly children: ReactNode }) {
-  return (
-    <ThreadListProvider>
-      <AgentListProvider>
-        <OpenThreadProvider>{children}</OpenThreadProvider>
-      </AgentListProvider>
-    </ThreadListProvider>
-  );
-}
 
 function Screen() {
   const { entries, isConnected, open, send, stop, chooseAgent } = useOpenThread();
@@ -70,12 +60,22 @@ function Screen() {
   );
 }
 
-const click = (name: string) => page.getByRole('button', { name }).click();
+const routes = [
+  {
+    path: '*',
+    element: (
+      <ThreadListProvider>
+        <AgentListProvider>
+          <OpenThreadProvider>
+            <Screen />
+          </OpenThreadProvider>
+        </AgentListProvider>
+      </ThreadListProvider>
+    )
+  }
+];
 
-/** Leaves the URL without a thread, as a test may have put one in it. */
-function clearUrl(): void {
-  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
-}
+const click = (name: string) => page.getByRole('button', { name }).click();
 
 /** The socket of that number, once the app has opened it. */
 async function socketAtOf(sockets: FakeSocket[], index: number): Promise<FakeSocket> {
@@ -87,6 +87,12 @@ async function socketAtOf(sockets: FakeSocket[], index: number): Promise<FakeSoc
   return socket;
 }
 
+/** Opens the thread, and waits until the server is asked for it: it says nothing of it before. */
+async function openThread(socket: FakeSocket): Promise<void> {
+  await click('Open');
+  await expect.poll(() => socket.commands).toContainEqual({ type: 'subscribe', threadId });
+}
+
 describe('open-thread-provider', () => {
   let sockets: FakeSocket[];
   let requests: PendingRequest[];
@@ -94,24 +100,22 @@ describe('open-thread-provider', () => {
   const socketAt = (index: number) => socketAtOf(sockets, index);
 
   beforeEach(async () => {
-    clearUrl();
     sockets = stubSocket();
     requests = stubApi();
-    await render(<Screen />, { wrapper: Providers });
+    await renderRoutes(routes);
   });
   // Unmounted before the real WebSocket is back: a URL event the browser fires late would have it send through a fake one.
   afterEach(async () => {
     await cleanup();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
-    clearUrl();
   });
 
   it('tells the server which thread is open, and what to do in it', async () => {
     const socket = await socketAt(0);
     socket.accept();
 
-    await click('Open');
+    await openThread(socket);
     await click('Send');
     await click('Stop');
 
@@ -134,7 +138,7 @@ describe('open-thread-provider', () => {
     };
     answer('/api/agents', agents);
     answer('/api/harnesses', bothHarnesses);
-    await click('Open');
+    await openThread(socket);
     socket.receive({
       type: 'subscribed',
       threadId,
@@ -164,7 +168,7 @@ describe('open-thread-provider', () => {
     // Arrange
     const first = await socketAt(0);
     first.accept();
-    await click('Open');
+    await openThread(first);
 
     // Act
     first.dropUntilRetry();
@@ -181,6 +185,7 @@ describe('open-thread-provider', () => {
     // Arrange
     const socket = await socketAt(0);
     await click('Open');
+    await expect.poll(() => window.location.hash).toBe(`#${pathOfThread(threadId)}`);
 
     // Act
     await click('Send');
@@ -196,7 +201,7 @@ describe('open-thread-provider', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const socket = await socketAt(0);
     socket.accept();
-    await click('Open');
+    await openThread(socket);
 
     // Act
     socket.receiveRaw('{');
@@ -233,14 +238,14 @@ describe('open-thread-provider', () => {
 
     await click('Open');
 
-    expect(window.location.hash).toBe(hashOfThread(threadId));
+    await expect.poll(() => window.location.hash).toBe(`#${pathOfThread(threadId)}`);
   });
 
   it('opens the thread a link names', async () => {
     const socket = await socketAt(0);
     socket.accept();
 
-    window.location.hash = hashOfThread(threadId);
+    window.location.hash = `#${pathOfThread(threadId)}`;
 
     await expect.poll(() => socket.commands).toEqual([{ type: 'subscribe', threadId }]);
   });
@@ -252,13 +257,13 @@ describe('open-thread-provider', () => {
     // Arrange
     const socket = await socketAt(0);
     socket.accept();
-    await click('Open');
+    await openThread(socket);
 
     // Act
     socket.receive(event);
 
     // Assert
-    await expect.poll(() => window.location.hash).toBe('');
+    await expect.poll(() => window.location.hash).toBe('#/');
   });
 });
 
@@ -266,17 +271,16 @@ describe('open-thread-provider after a refresh', () => {
   afterEach(async () => {
     await cleanup();
     vi.unstubAllGlobals();
-    clearUrl();
   });
 
   it('opens the thread the URL names', async () => {
     // Arrange
-    window.history.replaceState(null, '', hashOfThread(threadId));
+    window.history.replaceState(null, '', `#${pathOfThread(threadId)}`);
     const sockets = stubSocket();
     stubApi();
 
     // Act
-    await render(<Screen />, { wrapper: Providers });
+    await renderRoutes(routes);
     const socket = await socketAtOf(sockets, 0);
     socket.accept();
 
