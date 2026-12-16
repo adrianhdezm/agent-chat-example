@@ -1,7 +1,7 @@
 import { type Query, type SDKUserMessage, query } from '@anthropic-ai/claude-agent-sdk';
 
 import { AsyncQueue } from '../helpers/async-queue.helper.ts';
-import { toAgentEvents } from '../helpers/claude-message.helper.ts';
+import { createAgentEventReader } from '../helpers/claude-message.helper.ts';
 import type { AgentEvent, StartAgent } from '../models/agent.model.ts';
 
 const MODEL = 'claude-opus-5-5';
@@ -18,8 +18,9 @@ const SYSTEM_PROMPT = `You are a helpful AI assistant. You can help users with a
 Be concise but thorough in your responses.`;
 
 async function* readEvents(messages: Query): AsyncGenerator<AgentEvent, void> {
+  const read = createAgentEventReader();
   for await (const message of messages) {
-    yield* toAgentEvents(message);
+    yield* read(message);
   }
 }
 
@@ -33,6 +34,8 @@ export function createClaudeAgentStarter(cwd: string): StartAgent {
         cwd,
         model: MODEL,
         maxTurns: 100,
+        // Replies are shown as they are written.
+        includePartialMessages: true,
         systemPrompt: SYSTEM_PROMPT,
         // `tools` is what the agent has, `allowedTools` what runs unasked; `dontAsk` refuses the rest, as nobody can answer.
         tools: TOOLS,

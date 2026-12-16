@@ -1,12 +1,17 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { describe, expect, it } from 'vitest';
 
-import { toAgentEvents } from '../../../src/helpers/claude-message.helper.ts';
+import { createAgentEventReader } from '../../../src/helpers/claude-message.helper.ts';
 import type { AgentEvent } from '../../../src/models/agent.model.ts';
 
-/** Maps a message with only the fields the helper uses; the SDK's carry many more. */
-function map(message: Record<string, unknown>): AgentEvent[] {
-  return toAgentEvents(message as unknown as SDKMessage);
+/** Reads messages with only the fields the helper uses, in order, with one reader; the SDK's carry many more. */
+function read(...messages: Record<string, unknown>[]): AgentEvent[] {
+  const reader = createAgentEventReader();
+  return messages.flatMap((message) => reader(message as unknown as SDKMessage));
+}
+
+function result(fields: Record<string, unknown>): Record<string, unknown> {
+  return { type: 'result', subtype: 'success', duration_ms: 1200, total_cost_usd: 0, ...fields };
 }
 
 describe('claude-message.helper', () => {
@@ -20,12 +25,43 @@ describe('claude-message.helper', () => {
     ];
 
     // Act
-    const events = map({ type: 'assistant', message: { content } });
+    const events = read({ type: 'assistant', message: { content } });
 
     // Assert
     expect(events).toEqual([
       { type: 'text', text: 'Looking.' },
-      { type: 'tool_use', toolName: 'Bash', toolInput: { command: 'ls' } }
+      { type: 'tool_started', toolUseId: 't1', toolName: 'Bash', toolInput: { command: 'ls' } }
+    ]);
+  });
+
+  it('reads the pieces of the reply being written, and not those of a subagent or of a tool call', () => {
+    const delta = (delta: Record<string, unknown>, parent: string | null = null) => ({
+      type: 'stream_event',
+      parent_tool_use_id: parent,
+      event: { type: 'content_block_delta', index: 0, delta }
+    });
+
+    const events = read(
+      delta({ type: 'text_delta', text: 'Look' }),
+      delta({ type: 'input_json_delta', partial_json: '{"com' }),
+      delta({ type: 'text_delta', text: 'ing' }, 't1'),
+      { type: 'stream_event', parent_tool_use_id: null, event: { type: 'message_stop' } }
+    );
+
+    expect(events).toEqual([{ type: 'text_delta', text: 'Look' }]);
+  });
+
+  it('reads which tool calls finished, and which failed', () => {
+    const content = [
+      { type: 'tool_result', tool_use_id: 't1', content: 'a.txt' },
+      { type: 'tool_result', tool_use_id: 't2', content: 'No such file', is_error: true }
+    ];
+
+    const events = read({ type: 'user', message: { role: 'user', content } }, { type: 'user', message: { role: 'user', content: 'hi' } });
+
+    expect(events).toEqual([
+      { type: 'tool_finished', toolUseId: 't1', isError: false },
+      { type: 'tool_finished', toolUseId: 't2', isError: true }
     ]);
   });
 
@@ -36,10 +72,26 @@ describe('claude-message.helper', () => {
     ['error_during_execution', 'aborted_streaming', 'stopped'],
     ['error_during_execution', 'aborted_tools', 'stopped']
   ])('reads a turn that ended with %s, because of %s, as %s', (subtype, reason, outcome) => {
-    expect(map({ type: 'result', subtype, terminal_reason: reason })).toEqual([{ type: 'turn_ended', outcome }]);
+    expect(read(result({ subtype, terminal_reason: reason }))).toMatchObject([{ type: 'turn_ended', outcome }]);
   });
 
-  it.each(['user', 'system'])('shows nothing of a %s message', (type) => {
-    expect(map({ type, message: { content: [{ type: 'tool_result', tool_use_id: 't1', content: 'a.txt' }] } })).toEqual([]);
+  it('gives each turn its own cost from the running total, and starts again when the total does', () => {
+    const events = read(result({ total_cost_usd: 0.25 }), result({ total_cost_usd: 0.75 }), result({ total_cost_usd: 0.125 }));
+
+    expect(events.map((event) => (event.type === 'turn_ended' ? event.costUsd : undefined))).toEqual([0.25, 0.5, 0.125]);
+  });
+
+  it.each([
+    [undefined, false],
+    [0, false],
+    [2, true]
+  ])('reads %s messages waiting after a turn as whether another starts at once: %s', (queued, isNextTurnQueued) => {
+    expect(read(result({ queued_turn_count: queued }))).toEqual([
+      { type: 'turn_ended', outcome: 'completed', durationMs: 1200, costUsd: 0, isNextTurnQueued }
+    ]);
+  });
+
+  it('shows nothing of a system message', () => {
+    expect(read({ type: 'system', subtype: 'init' })).toEqual([]);
   });
 });

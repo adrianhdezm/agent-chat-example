@@ -40,12 +40,12 @@ function handleConnection(socket: WebSocket, liveThreadRegistry: LiveThreadRegis
   socket.on('message', (data) => {
     const command = readClientCommand(data);
     if (!command) {
-      send({ type: 'error', threadId: null, message: 'Invalid message' });
+      send({ type: 'command_rejected', threadId: null, reason: 'Invalid message' });
       return;
     }
     const liveThread = liveThreadRegistry.open(command.threadId);
     if (!liveThread) {
-      send({ type: 'error', threadId: command.threadId, message: 'Thread not found' });
+      send({ type: 'command_rejected', threadId: command.threadId, reason: 'Thread not found' });
       return;
     }
     if (command.type === 'subscribe' || liveThread !== current) {

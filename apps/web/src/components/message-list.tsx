@@ -1,4 +1,4 @@
-import { CircleStopIcon, LoaderCircleIcon } from 'lucide-react';
+import { CircleAlertIcon, CircleCheckIcon, CircleStopIcon, LoaderCircleIcon } from 'lucide-react';
 import { useEffectEvent, useLayoutEffect, useRef } from 'react';
 
 import { MessageText } from '~/components/message-text';
@@ -13,10 +13,11 @@ import {
   MessageScrollerViewport,
   useMessageScrollerScrollable
 } from '~/components/ui/message-scroller';
-import { Trace, TraceIcon, TraceLine, TraceTitle } from '~/components/ui/trace';
+import { Trace, TraceDescription, TraceIcon, TraceLine, TraceTitle } from '~/components/ui/trace';
 import { useOpenThread } from '~/contexts/open-thread-context';
 import { useReveal } from '~/hooks/use-reveal';
-import { groupToolUses } from '~/lib/open-thread';
+import { type TurnEnd, groupToolUses } from '~/lib/open-thread';
+import { formatTurnStats } from '~/lib/turn-stats';
 
 function Thinking() {
   return (
@@ -31,14 +32,23 @@ function Thinking() {
   );
 }
 
-function Stopped() {
+const TURN_END = {
+  completed: { icon: CircleCheckIcon, title: 'Done' },
+  stopped: { icon: CircleStopIcon, title: 'Stopped' },
+  failed: { icon: CircleAlertIcon, title: 'Failed' }
+} as const;
+
+/** Where a turn ended, how, and what it took. */
+function TurnEndLine({ turnEnd }: { readonly turnEnd: TurnEnd }) {
+  const { icon: Icon, title } = TURN_END[turnEnd.outcome];
   return (
     <Trace>
-      <TraceLine>
+      <TraceLine status={turnEnd.outcome === 'failed' ? 'error' : undefined}>
         <TraceIcon>
-          <CircleStopIcon />
+          <Icon />
         </TraceIcon>
-        <TraceTitle>Stopped</TraceTitle>
+        <TraceTitle>{title}</TraceTitle>
+        <TraceDescription>{formatTurnStats(turnEnd)}</TraceDescription>
       </TraceLine>
     </Trace>
   );
@@ -46,7 +56,7 @@ function Stopped() {
 
 /**
  * The rows of the open thread. The scroller brings a new question to the top. What the agent adds after it is followed here, only
- * while the reader is at the end, and a reply taller than the screen is shown from its start: replies arrive whole.
+ * while the reader is at the end, and a reply taller than the screen is shown from its start, where the reader stays as it is written.
  */
 function Messages() {
   const { entries, status } = useOpenThread();
@@ -60,8 +70,13 @@ function Messages() {
   const openedWithRef = useRef(entries);
 
   const blocks = groupToolUses(entries);
-  const last = blocks.length - 1;
-  const lastRole = blocks.at(-1)?.role;
+  // A turn that ended well says so under its answer, not on a row of its own.
+  const isInAnswer = (index: number): boolean => {
+    const block = blocks[index];
+    return block?.role === 'turn_ended' && block.outcome === 'completed' && blocks[index - 1]?.role === 'assistant';
+  };
+  const last = blocks.findLastIndex((_block, index) => !isInAnswer(index));
+  const lastRole = blocks[last]?.role;
 
   const revealLast = useEffectEvent((): void => {
     const row = lastRef.current;
@@ -82,9 +97,10 @@ function Messages() {
   }, [entries, status]);
 
   return blocks.map((block, index) => {
-    const isLastWorking = isWorking && index === last;
-    const next = blocks[index + 1]?.role;
-    const isTurnOver = index === last ? !isWorking : next === 'user' || next === 'stopped';
+    if (isInAnswer(index)) {
+      return null;
+    }
+    const next = blocks[index + 1];
     return (
       // Measured as it is: the guessed height of a row out of sight makes the scroller overshoot, then jump back.
       <MessageScrollerItem
@@ -94,14 +110,39 @@ function Messages() {
         scrollAnchor={block.role === 'user'}
         className="[content-visibility:visible]"
       >
-        {block.role === 'tool_uses' && <ToolUses toolUses={block.toolUses} isRunning={isLastWorking} />}
-        {block.role === 'stopped' && <Stopped />}
-        {(block.role === 'user' || block.role === 'assistant') && <MessageText message={block} isTurnOver={isTurnOver} />}
-        {/* Not a row of its own: when a reply takes the place of a row, the scroller goes to an older question. */}
-        {isLastWorking && block.role !== 'tool_uses' && <Thinking />}
+        <Row
+          block={block}
+          isLastWorking={isWorking && index === last}
+          isTurnOver={index === last ? !isWorking : next?.role === 'user' || next?.role === 'turn_ended'}
+          turnEnd={next?.role === 'turn_ended' && isInAnswer(index + 1) ? next : undefined}
+        />
       </MessageScrollerItem>
     );
   });
+}
+
+interface RowProps {
+  readonly block: ReturnType<typeof groupToolUses>[number];
+  /** Whether it is the last row while the agent works. */
+  readonly isLastWorking: boolean;
+  readonly isTurnOver: boolean;
+  /** The end of the turn, when it is shown under this row's answer. */
+  readonly turnEnd: TurnEnd | undefined;
+}
+
+function Row({ block, isLastWorking, isTurnOver, turnEnd }: RowProps) {
+  const isPartial = block.role === 'assistant' && block.isPartial === true;
+  return (
+    <>
+      {block.role === 'tool_uses' && <ToolUses toolUses={block.toolUses} isRunning={isLastWorking} />}
+      {block.role === 'turn_ended' && <TurnEndLine turnEnd={block} />}
+      {(block.role === 'user' || block.role === 'assistant') && (
+        <MessageText message={block} isTurnOver={isTurnOver} turnStats={turnEnd && formatTurnStats(turnEnd)} />
+      )}
+      {/* Not a row of its own: when a reply takes the place of a row, the scroller goes to an older question. */}
+      {isLastWorking && block.role !== 'tool_uses' && !isPartial && <Thinking />}
+    </>
+  );
 }
 
 /** The messages of the open thread, and what the agent is doing. It opens on the last turn. */

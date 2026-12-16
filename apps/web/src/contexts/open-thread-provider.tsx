@@ -13,13 +13,15 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
 
   const { isConnected, sendCommand } = useServerSocket((event) => {
     dispatch({ type: 'received', event });
-    // `connected` also comes after every reconnect, and gives the list its first load; a first message gives its thread a title.
-    if (event.type === 'connected' || event.type === 'user_message' || event.type === 'turn_ended') {
+    // `connected` also comes after every reconnect, and gives the list its first load; a first message gives its thread a title,
+    // and a thread deleted elsewhere leaves it.
+    const isUserMessage = event.type === 'message_added' && event.message.role === 'user';
+    if (event.type === 'connected' || isUserMessage || event.type === 'turn_ended' || event.type === 'thread_deleted') {
       void refresh();
     }
   });
 
-  // Also after a reconnect: the `history` it is answered with has what was missed.
+  // Also after a reconnect: the `subscribed` it is answered with has what was missed.
   useEffect(() => {
     if (isConnected && threadId !== null) {
       sendCommand({ type: 'subscribe', threadId });

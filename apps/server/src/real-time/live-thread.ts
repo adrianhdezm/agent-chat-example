@@ -19,6 +19,10 @@ export class LiveThread {
   #agent: Agent | undefined;
   #isClosed = false;
   #isWorking = false;
+  /** What the agent has written so far of the reply it is writing, empty between replies. */
+  #partialReply = '';
+  /** Messages the agent has that wait for their turn, saved when it starts: saved at once, they would come before the reply they wait for. */
+  #queuedMessages: string[] = [];
 
   constructor(threadId: string, store: ThreadStore, startAgent: StartAgent) {
     this.#threadId = threadId;
@@ -26,14 +30,16 @@ export class LiveThread {
     this.#startAgent = startAgent;
   }
 
-  /** Sends the messages so far, with whether the agent is working, then every new event. */
+  /** Sends the messages so far, whether the agent is working, its reply so far and the messages that wait, then every new event. */
   subscribe(subscriber: Subscriber): void {
     this.#subscribers.add(subscriber);
     subscriber({
-      type: 'history',
+      type: 'subscribed',
       threadId: this.#threadId,
       messages: [...this.#store.getMessages(this.#threadId)],
-      isWorking: this.#isWorking
+      isWorking: this.#isWorking,
+      partialReply: this.#partialReply.trim() === '' ? null : this.#partialReply,
+      queuedMessages: [...this.#queuedMessages]
     });
   }
 
@@ -43,14 +49,17 @@ export class LiveThread {
 
   /** Passes a message to the agent, which takes it up after its current turn when it is still on one. */
   send(content: string): void {
-    this.#store.addMessage(this.#threadId, { role: 'user', content });
-    this.#isWorking = true;
-    this.#broadcast({ type: 'user_message', threadId: this.#threadId, content });
+    this.#queuedMessages.push(content);
+    if (this.#isWorking) {
+      this.#broadcast({ type: 'message_queued', threadId: this.#threadId, content });
+    } else {
+      this.#startTurn();
+    }
     try {
       this.#ensureAgent().send(content);
     } catch (err) {
       logger.error({ err, threadId: this.#threadId }, 'agent did not start');
-      this.#broadcastError('The agent could not be started');
+      this.#fail('The agent could not be started');
     }
   }
 
@@ -66,9 +75,15 @@ export class LiveThread {
       // When the agent has gone, whoever follows its events says so.
       if (this.#agent === agent && !this.#isClosed) {
         logger.error({ err, threadId: this.#threadId }, 'agent did not stop');
-        this.#broadcastError('The agent could not be stopped');
+        this.#fail('The agent could not be stopped');
       }
     }
+  }
+
+  /** Tells whoever follows the thread that it was deleted, then closes it. */
+  closeAsDeleted(): void {
+    this.#broadcast({ type: 'thread_deleted', threadId: this.#threadId });
+    this.close();
   }
 
   /** Ends the agent, mid-turn if need be. */
@@ -103,31 +118,81 @@ export class LiveThread {
     if (!this.#isClosed) {
       this.#agent = undefined;
       // The SDK's own message is for the log: it carries the process's raw stderr.
-      this.#broadcastError('The agent stopped unexpectedly. Your next message starts a new one, which does not know this thread.');
+      this.#fail('The agent stopped unexpectedly. Your next message starts a new one, which does not know this thread.');
     }
   }
 
   #handle(event: AgentEvent): void {
     const threadId = this.#threadId;
-    // Not only since a message: one that waited in the queue starts a turn of its own after the `turn_ended` before it.
-    this.#isWorking = event.type !== 'turn_ended';
+    // Also a turn the server did not see coming: a message sent just as the one before ended can start one.
+    if (event.type !== 'turn_ended') {
+      this.#startTurn();
+    }
+    if (event.type !== 'text_delta') {
+      this.#partialReply = '';
+    }
     switch (event.type) {
-      case 'text':
-        this.#store.addMessage(threadId, { role: 'assistant', content: event.text });
-        this.#broadcast({ type: 'assistant_message', threadId, content: event.text });
+      case 'text_delta':
+        this.#addToReply(event.text);
         break;
-      case 'tool_use':
-        this.#broadcast({ type: 'tool_use', threadId, toolName: event.toolName, toolInput: event.toolInput });
+      case 'text': {
+        const message = this.#store.addMessage(threadId, { role: 'assistant', content: event.text });
+        this.#broadcast({ type: 'message_added', threadId, message });
         break;
-      case 'turn_ended':
-        this.#broadcast({ type: 'turn_ended', threadId, outcome: event.outcome });
+      }
+      case 'tool_started': {
+        const { toolUseId, toolName, toolInput } = event;
+        this.#broadcast({ type: 'tool_started', threadId, toolUseId, toolName, toolInput });
         break;
+      }
+      case 'tool_finished':
+        this.#broadcast({ type: 'tool_finished', threadId, toolUseId: event.toolUseId, isError: event.isError });
+        break;
+      case 'turn_ended': {
+        const { outcome, durationMs, costUsd } = event;
+        this.#isWorking = false;
+        this.#broadcast({ type: 'turn_ended', threadId, outcome, durationMs, costUsd });
+        // A message that waited for this turn starts the next at once.
+        if (event.isNextTurnQueued) {
+          this.#startTurn();
+        }
+        break;
+      }
     }
   }
 
-  #broadcastError(message: string): void {
+  /** Sends a piece of the reply, once the reply has more than blank space: a blank one never becomes a message. */
+  #addToReply(text: string): void {
+    const wasShown = this.#partialReply.trim() !== '';
+    this.#partialReply += text;
+    if (this.#partialReply.trim() !== '') {
+      this.#broadcast({ type: 'message_delta', threadId: this.#threadId, text: wasShown ? text : this.#partialReply });
+    }
+  }
+
+  /** Says the messages that waited, which the turn takes up: the agent may take several in one. */
+  #startTurn(): void {
+    if (!this.#isWorking) {
+      this.#isWorking = true;
+      this.#addQueuedMessages();
+      this.#broadcast({ type: 'turn_started', threadId: this.#threadId });
+    }
+  }
+
+  #addQueuedMessages(): void {
+    const queued = this.#queuedMessages.splice(0);
+    for (const content of queued) {
+      const message = this.#store.addMessage(this.#threadId, { role: 'user', content });
+      this.#broadcast({ type: 'message_added', threadId: this.#threadId, message });
+    }
+  }
+
+  /** What waited was said all the same, though the agent that had it is gone. */
+  #fail(message: string): void {
     this.#isWorking = false;
-    this.#broadcast({ type: 'error', threadId: this.#threadId, message });
+    this.#partialReply = '';
+    this.#addQueuedMessages();
+    this.#broadcast({ type: 'agent_failed', threadId: this.#threadId, message });
   }
 
   #broadcast(event: ServerEvent): void {

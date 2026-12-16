@@ -1,3 +1,5 @@
+import type { TurnOutcome } from '@agent-chat/protocol';
+
 import { AsyncQueue } from '../../src/helpers/async-queue.helper.ts';
 import type { Agent, AgentEvent, StartAgent } from '../../src/models/agent.model.ts';
 
@@ -45,4 +47,9 @@ export function fakeStarter(): { agents: FakeAgent[]; startAgent: StartAgent } {
       return agent;
     }
   };
+}
+
+/** The last event of a turn that took a second and cost a cent, with no message waiting after it unless the test says so. */
+export function turnEnded(outcome: TurnOutcome = 'completed', isNextTurnQueued = false): AgentEvent {
+  return { type: 'turn_ended', outcome, durationMs: 1000, costUsd: 0.01, isNextTurnQueued };
 }

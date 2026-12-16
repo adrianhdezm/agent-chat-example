@@ -97,6 +97,27 @@ describe('message-list', () => {
       expect(viewport().scrollTop).toBeGreaterThan(0);
     });
 
+    it('follows a reply as it is written, until its start reaches the top', async () => {
+      // Arrange
+      const screen = await render(show([...history, question('Third question')], 'working'));
+      await settle();
+      const reply = (lines: number) => Array.from({ length: lines }, (_, index) => `Written ${String(index)}`).join('\n\n');
+      const writing = (lines: number) =>
+        show([...history, question('Third question'), { role: 'assistant', content: reply(lines), isPartial: true }], 'working');
+
+      // Act
+      for (const lines of [5, 15, 30, 60]) {
+        await screen.rerender(writing(lines));
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      await settle();
+
+      // Assert
+      await expect.element(page.getByText('Written 0', { exact: true })).toBeInViewport();
+      await expect.element(page.getByText('Written 59', { exact: true })).not.toBeInViewport();
+      expect(topOf('Third question')).toBeLessThan(0);
+    });
+
     it('leaves a reader who has scrolled away where they are', async () => {
       // Arrange
       const screen = await render(show(history, 'working'));
@@ -115,7 +136,13 @@ describe('message-list', () => {
 
     it('scrolls to what a tool opens to, without losing its line', async () => {
       // Arrange
-      const toolUse: ToolUse = { role: 'tool_use', toolName: 'Write', toolInput: { content: 'text\n'.repeat(40) } };
+      const toolUse: ToolUse = {
+        role: 'tool_use',
+        toolUseId: 't1',
+        toolName: 'Write',
+        toolInput: { content: 'text\n'.repeat(40) },
+        status: 'done'
+      };
       await render(show([...history, toolUse]));
       await settle();
       const line = page.getByRole('button', { name: /^Write/ });

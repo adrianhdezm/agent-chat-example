@@ -8,7 +8,7 @@ export const threadSchema = z.object({
 });
 export type Thread = z.infer<typeof threadSchema>;
 
-/** What was said in a thread. Tool calls are only sent live, as `tool_use` events, and are not kept. */
+/** What was said in a thread. Tool calls are only sent live, as `tool_started` and `tool_finished` events, and are not kept. */
 export const threadMessageSchema = z.object({
   id: z.uuid(),
   threadId: z.uuid(),

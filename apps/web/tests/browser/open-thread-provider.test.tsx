@@ -14,6 +14,14 @@ import { type PendingRequest, stubApi, threadOf } from '../utils/stub-api';
 
 const { id: threadId } = threadOf(1, 'Plans');
 
+function added(role: 'user' | 'assistant'): ServerEvent {
+  return {
+    type: 'message_added',
+    threadId,
+    message: { id: '00000000-0000-4000-8000-000000000001', threadId, role, content: 'hi', createdAt: '2026-01-01T00:00:00.000Z' }
+  };
+}
+
 function Providers({ children }: { readonly children: ReactNode }) {
   return (
     <ThreadListProvider>
@@ -129,7 +137,7 @@ describe('open-thread-provider', () => {
     // Act
     socket.receiveRaw('{');
     socket.receiveRaw('{"type":"unheard_of"}');
-    socket.receive({ type: 'assistant_message', threadId, content: 'hello' });
+    socket.receive({ type: 'message_delta', threadId, text: 'hello' });
 
     // Assert
     await expect.element(page.getByRole('status')).toHaveTextContent('hello');
@@ -137,9 +145,10 @@ describe('open-thread-provider', () => {
   });
 
   it.each<[string, ServerEvent, number]>([
-    ['and again after a message of the user, which may title its thread', { type: 'user_message', threadId, content: 'hi' }, 1],
-    ['and again after the end of a turn', { type: 'turn_ended', threadId, outcome: 'completed' }, 1],
-    ['but not after a reply, which changes nothing in it', { type: 'assistant_message', threadId, content: 'hi' }, 0]
+    ['and again after a message of the user, which may title its thread', added('user'), 1],
+    ['and again after the end of a turn', { type: 'turn_ended', threadId, outcome: 'completed', durationMs: 1000, costUsd: 0 }, 1],
+    ['and again after a thread was deleted', { type: 'thread_deleted', threadId }, 1],
+    ['but not after a reply, which changes nothing in it', added('assistant'), 0]
   ])('loads the thread list when it connects, %s', async (_case, event, count) => {
     // Arrange
     const socket = await socketAt(0);

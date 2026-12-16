@@ -27,7 +27,7 @@ export class LiveThreadRegistry {
   /** Deletes the thread for good and stops its agent. Whether there was one to delete. */
   delete(threadId: string): boolean {
     const isDeleted = this.#store.deleteThread(threadId);
-    this.#threads.get(threadId)?.close();
+    this.#threads.get(threadId)?.closeAsDeleted();
     this.#threads.delete(threadId);
     return isDeleted;
   }

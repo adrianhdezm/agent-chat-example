@@ -17,9 +17,11 @@ const thread: OpenThreadState = {
   threadId: 'a',
   entries: [
     { role: 'user', content: 'list files' },
-    { role: 'tool_use', toolName: 'Bash', toolInput: { command: 'ls', description: 'List the files' } }
+    { role: 'tool_use', toolUseId: 't1', toolName: 'Bash', toolInput: { command: 'ls', description: 'List the files' }, status: 'done' }
   ]
 };
+
+const read = { role: 'tool_use', toolUseId: 't2', toolName: 'Read', toolInput: { file_path: 'a.ts' }, status: 'done' } as const;
 
 function Screen(open: Partial<OpenThreadContextValue>) {
   return (
@@ -191,7 +193,6 @@ describe('thread-window', () => {
 
   it('sums up tools used one after the other, and opens to each of them', async () => {
     // Arrange
-    const read = { role: 'tool_use', toolName: 'Read', toolInput: { file_path: 'a.ts' } } as const;
     await render(<Screen entries={[...thread.entries, read, read]} />);
 
     // Act
@@ -216,10 +217,57 @@ describe('thread-window', () => {
     expect(page.getByText('Ask the Agent a question...').query()).toBeNull();
   });
 
-  it('marks where the agent was stopped', async () => {
-    await render(<Screen entries={[...thread.entries, { role: 'stopped' }]} />);
+  it('marks a tool call that failed', async () => {
+    await render(<Screen entries={[{ ...read, status: 'failed' }]} />);
+
+    await expect.element(page.getByRole('button', { name: 'Read a.ts (failed)' })).toBeVisible();
+  });
+
+  it('says how many tool calls failed once the agent is done with them', async () => {
+    await render(<Screen entries={[...thread.entries, { ...read, status: 'failed' }]} />);
+
+    await expect.element(page.getByRole('button', { name: '2 tool calls Bash, Read 1 failed' })).toBeVisible();
+  });
+
+  it('shows a reply as it is written, with no copy button yet', async () => {
+    await render(
+      <Screen
+        entries={[
+          { role: 'user', content: 'list files' },
+          { role: 'assistant', content: 'As far', isPartial: true }
+        ]}
+        status="working"
+      />
+    );
+
+    await expect.element(page.getByText('As far')).toBeVisible();
+    expect(page.getByText('Thinking...').query()).toBeNull();
+    expect(page.getByRole('button', { name: 'Copy message' }).query()).toBeNull();
+  });
+
+  it('marks where the agent was stopped, and what the turn took', async () => {
+    await render(<Screen entries={[...thread.entries, { role: 'turn_ended', outcome: 'stopped', durationMs: 4200, costUsd: 0.03 }]} />);
 
     await expect.element(page.getByText('Stopped')).toBeVisible();
+    await expect.element(page.getByText('4.2s · $0.03')).toBeVisible();
+  });
+
+  it('shows what a finished turn took under its answer', async () => {
+    const answer = { role: 'assistant', content: 'None here.' } as const;
+
+    await render(
+      <Screen entries={[...thread.entries, answer, { role: 'turn_ended', outcome: 'completed', durationMs: 4200, costUsd: 0.03 }]} />
+    );
+
+    await expect.element(page.getByText('4.2s · $0.03')).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Copy message' })).toBeVisible();
+    expect(page.getByText('Done', { exact: true }).query()).toBeNull();
+  });
+
+  it('shows the messages that wait for the agent', async () => {
+    await render(<Screen status="working" queuedMessages={['And the plan?']} />);
+
+    await expect.element(page.getByRole('list', { name: 'Queued messages' })).toHaveTextContent('And the plan?waits for the agent');
   });
 
   it('announces why the agent stopped', async () => {
