@@ -50,8 +50,10 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     threadId: z.uuid(),
     outcome: turnOutcomeSchema,
     durationMs: z.number().nonnegative(),
-    /** An estimate, from the SDK's price list. */
-    costUsd: z.number().nonnegative()
+    /** What the model read in the turn, cached or not: every step of a turn reads the thread so far again. */
+    inputTokens: z.int().nonnegative(),
+    /** What the model wrote in the turn, tool calls and thinking included. */
+    outputTokens: z.int().nonnegative()
   }),
   z.object({ type: z.literal('thread_deleted'), threadId: z.uuid() }),
   z.object({ type: z.literal('command_rejected'), threadId: z.uuid().nullable(), reason: z.string() }),

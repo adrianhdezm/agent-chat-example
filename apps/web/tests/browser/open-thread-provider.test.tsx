@@ -146,7 +146,11 @@ describe('open-thread-provider', () => {
 
   it.each<[string, ServerEvent, number]>([
     ['and again after a message of the user, which may title its thread', added('user'), 1],
-    ['and again after the end of a turn', { type: 'turn_ended', threadId, outcome: 'completed', durationMs: 1000, costUsd: 0 }, 1],
+    [
+      'and again after the end of a turn',
+      { type: 'turn_ended', threadId, outcome: 'completed', durationMs: 1000, inputTokens: 0, outputTokens: 0 },
+      1
+    ],
     ['and again after a thread was deleted', { type: 'thread_deleted', threadId }, 1],
     ['but not after a reply, which changes nothing in it', added('assistant'), 0]
   ])('loads the thread list when it connects, %s', async (_case, event, count) => {

@@ -65,7 +65,7 @@ The model, tools and system prompt are in [apps/server/src/services/claude-agent
 | server: `tool_started`     | the agent started using a tool, with its input                                                  |
 | server: `tool_finished`    | the tool finished, or failed                                                                    |
 | server: `turn_started`     | the agent started a turn                                                                        |
-| server: `turn_ended`       | the turn ended, completed, stopped or failed, with how long it took and what it cost            |
+| server: `turn_ended`       | the turn ended, completed, stopped or failed, with how long it took and the tokens it used      |
 | server: `thread_deleted`   | the thread was deleted, here or elsewhere                                                       |
 | server: `command_rejected` | a command could not be read, or its thread was not found                                        |
 | server: `agent_failed`     | the agent could not start or stop, or stopped unexpectedly                                      |

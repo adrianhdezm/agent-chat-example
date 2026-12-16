@@ -14,7 +14,8 @@ export type AgentEvent =
       readonly type: 'turn_ended';
       readonly outcome: TurnOutcome;
       readonly durationMs: number;
-      readonly costUsd: number;
+      readonly inputTokens: number;
+      readonly outputTokens: number;
     };
 
 /**

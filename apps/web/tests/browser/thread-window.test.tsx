@@ -246,20 +246,30 @@ describe('thread-window', () => {
   });
 
   it('marks where the agent was stopped, and what the turn took', async () => {
-    await render(<Screen entries={[...thread.entries, { role: 'turn_ended', outcome: 'stopped', durationMs: 4200, costUsd: 0.03 }]} />);
+    await render(
+      <Screen
+        entries={[...thread.entries, { role: 'turn_ended', outcome: 'stopped', durationMs: 4200, inputTokens: 1200, outputTokens: 30 }]}
+      />
+    );
 
     await expect.element(page.getByText('Stopped')).toBeVisible();
-    await expect.element(page.getByText('4.2s · $0.03')).toBeVisible();
+    await expect.element(page.getByText('4.2s · 1.2K tokens in, 30 out')).toBeVisible();
   });
 
   it('shows what a finished turn took under its answer', async () => {
     const answer = { role: 'assistant', content: 'None here.' } as const;
 
     await render(
-      <Screen entries={[...thread.entries, answer, { role: 'turn_ended', outcome: 'completed', durationMs: 4200, costUsd: 0.03 }]} />
+      <Screen
+        entries={[
+          ...thread.entries,
+          answer,
+          { role: 'turn_ended', outcome: 'completed', durationMs: 4200, inputTokens: 1200, outputTokens: 30 }
+        ]}
+      />
     );
 
-    await expect.element(page.getByText('4.2s · $0.03')).toBeVisible();
+    await expect.element(page.getByText('4.2s · 1.2K tokens in, 30 out')).toBeVisible();
     await expect.element(page.getByRole('button', { name: 'Copy message' })).toBeVisible();
     expect(page.getByText('Done', { exact: true }).query()).toBeNull();
   });

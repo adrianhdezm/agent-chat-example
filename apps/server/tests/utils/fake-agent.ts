@@ -49,7 +49,7 @@ export function fakeStarter(): { agents: FakeAgent[]; startAgent: StartAgent } {
   };
 }
 
-/** The last event of a turn that took a second and cost a cent. */
+/** The last event of a turn that took a second, read 1200 tokens and wrote 30. */
 export function turnEnded(outcome: TurnOutcome = 'completed'): AgentEvent {
-  return { type: 'turn_ended', outcome, durationMs: 1000, costUsd: 0.01 };
+  return { type: 'turn_ended', outcome, durationMs: 1000, inputTokens: 1200, outputTokens: 30 };
 }

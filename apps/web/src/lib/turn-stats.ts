@@ -1,3 +1,7 @@
+import type { TurnEnd } from '~/lib/open-thread';
+
+const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+
 /** How long a turn took: to the tenth of a second under ten seconds, then to the second. */
 function formatDuration(durationMs: number): string {
   const seconds = durationMs / 1000;
@@ -8,16 +12,16 @@ function formatDuration(durationMs: number): string {
   return whole < 60 ? `${String(whole)}s` : `${String(Math.floor(whole / 60))}m ${String(whole % 60)}s`;
 }
 
-/** An estimated cost to the cent, or that it was under one. Null for no cost at all: a gateway may not count it. */
-function formatCost(costUsd: number): string | null {
-  if (costUsd <= 0) {
+/** The tokens the model read and wrote. Null for none at all: a gateway may not count them, and a refused request uses none. */
+function formatTokens(inputTokens: number, outputTokens: number): string | null {
+  if (inputTokens === 0 && outputTokens === 0) {
     return null;
   }
-  return costUsd < 0.01 ? '<$0.01' : `$${costUsd.toFixed(2)}`;
+  return `${COMPACT.format(inputTokens)} tokens in, ${COMPACT.format(outputTokens)} out`;
 }
 
-/** What a turn took, in one line, such as `12s · $0.03`. */
-export function formatTurnStats({ durationMs, costUsd }: { readonly durationMs: number; readonly costUsd: number }): string {
-  const cost = formatCost(costUsd);
-  return cost === null ? formatDuration(durationMs) : `${formatDuration(durationMs)} · ${cost}`;
+/** What a turn took, in one line, such as `12s · 43.3K tokens in, 171 out`. */
+export function formatTurnStats({ durationMs, inputTokens, outputTokens }: Omit<TurnEnd, 'role' | 'outcome'>): string {
+  const tokens = formatTokens(inputTokens, outputTokens);
+  return tokens === null ? formatDuration(durationMs) : `${formatDuration(durationMs)} · ${tokens}`;
 }

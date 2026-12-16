@@ -11,7 +11,11 @@ function read(...messages: Record<string, unknown>[]): AgentEvent[] {
 }
 
 function result(fields: Record<string, unknown>): Record<string, unknown> {
-  return { type: 'result', subtype: 'success', is_error: false, duration_ms: 1200, total_cost_usd: 0, ...fields };
+  return { type: 'result', subtype: 'success', is_error: false, duration_ms: 1200, modelUsage: {}, ...fields };
+}
+
+function usage(inputTokens: number, cacheReadInputTokens: number, cacheCreationInputTokens: number, outputTokens: number) {
+  return { inputTokens, cacheReadInputTokens, cacheCreationInputTokens, outputTokens };
 }
 
 describe('claude-message.helper', () => {
@@ -75,16 +79,24 @@ describe('claude-message.helper', () => {
     expect(read(result({ subtype, terminal_reason: reason }))).toMatchObject([{ type: 'turn_ended', outcome }]);
   });
 
-  it('gives each turn its own cost from the running total, and starts again when the total does', () => {
-    const events = read(result({ total_cost_usd: 0.25 }), result({ total_cost_usd: 0.75 }), result({ total_cost_usd: 0.125 }));
+  it('gives each turn its own tokens from the running totals of every model, and starts again when they do', () => {
+    const events = read(
+      result({ modelUsage: { opus: usage(2, 5000, 600, 100), haiku: usage(1000, 0, 0, 20) } }),
+      result({ modelUsage: { opus: usage(4, 10_000, 700, 150), haiku: usage(1000, 0, 0, 20) } }),
+      result({ modelUsage: { opus: usage(2, 0, 10, 5) } })
+    );
 
-    expect(events.map((event) => (event.type === 'turn_ended' ? event.costUsd : undefined))).toEqual([0.25, 0.5, 0.125]);
+    expect(events).toMatchObject([
+      { inputTokens: 6602, outputTokens: 120 },
+      { inputTokens: 5102, outputTokens: 50 },
+      { inputTokens: 12, outputTokens: 5 }
+    ]);
   });
 
   it('reads a turn that ended on an error of the API as failed, though the SDK calls it a success', () => {
     const events = read(result({ subtype: 'success', is_error: true, terminal_reason: 'api_error' }));
 
-    expect(events).toEqual([{ type: 'turn_ended', outcome: 'failed', durationMs: 1200, costUsd: 0 }]);
+    expect(events).toEqual([{ type: 'turn_ended', outcome: 'failed', durationMs: 1200, inputTokens: 0, outputTokens: 0 }]);
   });
 
   it('reads the start of each turn, and nothing else of the system messages', () => {

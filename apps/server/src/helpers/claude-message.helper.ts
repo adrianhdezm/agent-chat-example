@@ -30,23 +30,37 @@ function readToolResults({ message }: Pick<SDKUserMessage, 'message'>): AgentEve
   );
 }
 
+interface TokenCount {
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+}
+
+/** The tokens of every model the agent used so far. The result's own `usage` leaves out a reply that was stopped. */
+function readTokensSoFar({ modelUsage }: SDKResultMessage): TokenCount {
+  return Object.values(modelUsage).reduce<TokenCount>(
+    (total, usage) => ({
+      inputTokens: total.inputTokens + usage.inputTokens + usage.cacheReadInputTokens + usage.cacheCreationInputTokens,
+      outputTokens: total.outputTokens + usage.outputTokens
+    }),
+    { inputTokens: 0, outputTokens: 0 }
+  );
+}
+
 /**
  * Reads the messages of one agent, in order, each reduced to what a thread shows of it, which for most kinds is nothing. It keeps
- * the cost so far, as the SDK gives a running total and a thread shows each turn's own.
+ * the tokens so far, as the SDK gives a running total and a thread shows each turn's own.
  */
 export function createAgentEventReader(): (message: SDKMessage) => AgentEvent[] {
-  let costSoFar = 0;
+  let before: TokenCount = { inputTokens: 0, outputTokens: 0 };
 
   const readTurnEnd = (result: SDKResultMessage): AgentEvent => {
+    const total = readTokensSoFar(result);
     // A total below the last one started again from zero.
-    const costUsd = result.total_cost_usd >= costSoFar ? result.total_cost_usd - costSoFar : result.total_cost_usd;
-    costSoFar = result.total_cost_usd;
-    return {
-      type: 'turn_ended',
-      outcome: readOutcome(result),
-      durationMs: result.duration_ms,
-      costUsd
-    };
+    const hasRestarted = total.inputTokens < before.inputTokens || total.outputTokens < before.outputTokens;
+    const inputTokens = hasRestarted ? total.inputTokens : total.inputTokens - before.inputTokens;
+    const outputTokens = hasRestarted ? total.outputTokens : total.outputTokens - before.outputTokens;
+    before = total;
+    return { type: 'turn_ended', outcome: readOutcome(result), durationMs: result.duration_ms, inputTokens, outputTokens };
   };
 
   return (message) => {

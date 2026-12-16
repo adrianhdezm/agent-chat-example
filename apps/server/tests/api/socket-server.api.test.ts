@@ -37,7 +37,7 @@ describe('socket-server', () => {
     for (const client of [sender, watcher]) {
       await vi.waitFor(() => {
         expect(client.ofType('turn_ended')).toEqual([
-          { type: 'turn_ended', threadId, outcome: 'completed', durationMs: 1000, costUsd: 0.01 }
+          { type: 'turn_ended', threadId, outcome: 'completed', durationMs: 1000, inputTokens: 1200, outputTokens: 30 }
         ]);
       });
       expect(client.events.slice(-5).map(({ type }) => type)).toEqual([

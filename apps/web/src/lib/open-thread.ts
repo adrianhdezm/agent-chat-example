@@ -19,7 +19,8 @@ export interface TurnEnd {
   readonly role: 'turn_ended';
   readonly outcome: TurnOutcome;
   readonly durationMs: number;
-  readonly costUsd: number;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
 }
 
 /** Anything the screen shows in a thread: what was said, and what happened in between. */
@@ -78,9 +79,10 @@ function finishTool(entries: readonly ThreadEntry[], toolUseId: string, isError:
 }
 
 /** What the agent wrote of a reply it did not finish stays, as it is. */
-function endTurn(entries: readonly ThreadEntry[], { outcome, durationMs, costUsd }: TurnEnd): readonly ThreadEntry[] {
+function endTurn(entries: readonly ThreadEntry[], turnEnd: TurnEnd): readonly ThreadEntry[] {
+  const { outcome, durationMs, inputTokens, outputTokens } = turnEnd;
   const kept = entries.map((entry) => (isPartialReply(entry) ? { role: entry.role, content: entry.content } : entry));
-  return [...kept, { role: 'turn_ended', outcome, durationMs, costUsd }];
+  return [...kept, { role: 'turn_ended', outcome, durationMs, inputTokens, outputTokens }];
 }
 
 type ContentEvent = Extract<ServerEvent, { type: 'message_queued' | 'message_added' | 'message_delta' | 'tool_started' | 'tool_finished' }>;
