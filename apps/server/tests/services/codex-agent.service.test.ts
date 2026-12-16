@@ -160,6 +160,43 @@ describe('codex-agent.service', () => {
     ]);
   });
 
+  it('stops a turn that was asked to stop before it began', async () => {
+    // Arrange
+    const session = createCodexHarness(folder, home, { codexPath: FAKE_CODEX }).start({});
+    const { events, turnsEnded } = follow(session);
+
+    // Act
+    session.prompt('hang');
+    await session.interrupt();
+    await turnsEnded(1);
+    session.prompt('next');
+    await turnsEnded(2);
+    session.close();
+
+    // Assert
+    expect(events.filter(({ type }) => type === 'turn_ended')).toMatchObject([
+      { turn: { outcome: 'stopped' } },
+      { turn: { outcome: 'completed' } }
+    ]);
+  });
+
+  // The SDK does not handle the error of writing to a process that has ended, which would end the server.
+  it('survives a stop while Codex is still given a long message', async () => {
+    // Arrange
+    const session = createCodexHarness(folder, home, { codexPath: FAKE_CODEX }).start({});
+    const { events, turnsEnded } = follow(session);
+
+    // Act
+    session.prompt(`hang ${'long '.repeat(200_000)}`);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await session.interrupt();
+    await turnsEnded(1);
+    session.close();
+
+    // Assert
+    expect(events.at(-1)).toMatchObject({ type: 'turn_ended', turn: { outcome: 'stopped' } });
+  });
+
   it('ends a failed turn once, and the session lives on', async () => {
     const session = createCodexHarness(folder, home, { codexPath: FAKE_CODEX }).start({});
     const { events, turnsEnded } = follow(session);
