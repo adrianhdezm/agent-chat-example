@@ -240,7 +240,28 @@ What Codex's source and runs of the real binary settled, for `codex exec` 0.178:
 - `turn.completed`'s tokens are the thread's so far, not the turn's own. A turn that is stopped or fails gives none: the next
   one that completes counts them.
 - An `agent_message` comes only whole, on `item.completed`: a Codex reply is shown at once, not as it is written.
+  `runStreamed` streams events, not text: nothing came in the 10 seconds Codex took to write a reply of 400 words, nor was
+  there an `item.updated`, which the reader passes over.
 - The app's instructions go in Codex's `developer_instructions`, through the SDK's `config`.
+
+#### Tried and left: `codex app-server`
+
+`codex app-server`, a long-running process spoken to in JSON-RPC, does give a reply as it is written. A prototype of the harness
+over it worked with the real binary, in [#28](https://github.com/adrianhdezm/agent-chat-example/pull/28), and needed no change in
+the client. We stay with the SDK: live tool calls are enough, and the app-server is experimental and would leave us a client of our
+own to keep up.
+
+What it would take, as 0.178 behaved, if replies have to be shown as they are written:
+
+- It reads no API key from its environment. The key goes in `account/login/start`, and
+  `cli_auth_credentials_store="ephemeral"` keeps it off the disk.
+- A turn can be interrupted only once `turn/started` came. Asked before, Codex refuses, and the turn goes on.
+- An interrupt does not end the commands the turn runs. `thread/backgroundTerminals/*` does, which needs `experimentalApi`.
+- A command outlives an app-server that is killed rather than closed.
+- `thread/tokenUsage/updated` comes after each step, so a stopped turn has the tokens of the steps it finished.
+- It can go on with a thread the SDK started, and the SDK with one of its own: the resume state is the same.
+
+Look first at whether a newer SDK gives partial replies, as that would be a small change to the reader.
 
 ### Choosing the harness
 
