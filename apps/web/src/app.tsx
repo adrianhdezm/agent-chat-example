@@ -1,6 +1,5 @@
 import { Outlet } from 'react-router';
 
-import { AgentsDialog } from '~/components/agents-dialog';
 import { ThreadSidebar } from '~/components/thread-sidebar';
 import { SidebarProvider } from '~/components/ui/sidebar';
 import { AgentListProvider } from '~/contexts/agent-list-provider';
@@ -19,7 +18,6 @@ export function App() {
           <SidebarProvider defaultOpen={!isSidebarClosed} className="h-dvh">
             <ThreadSidebar />
             <Outlet />
-            <AgentsDialog />
           </SidebarProvider>
         </OpenThreadProvider>
       </AgentListProvider>

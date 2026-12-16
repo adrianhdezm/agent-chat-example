@@ -51,17 +51,7 @@ export function AgentListProvider({ children }: { readonly children: ReactNode }
     }
   }, []);
 
-  const openManager = useCallback(() => {
-    dispatch({ type: 'manager_opened' });
-  }, []);
-  const closeManager = useCallback(() => {
-    dispatch({ type: 'manager_closed' });
-  }, []);
-
-  const value = useMemo(
-    () => ({ ...state, refresh, save, remove, openManager, closeManager }),
-    [state, refresh, save, remove, openManager, closeManager]
-  );
+  const value = useMemo(() => ({ ...state, refresh, save, remove }), [state, refresh, save, remove]);
 
   return <AgentListContext value={value}>{children}</AgentListContext>;
 }

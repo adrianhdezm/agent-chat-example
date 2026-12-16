@@ -20,7 +20,6 @@ import {
   SidebarRail,
   useSidebar
 } from '~/components/ui/sidebar';
-import { useAgentList } from '~/contexts/agent-list-context';
 import { useOpenThread } from '~/contexts/open-thread-context';
 import { useThreadList } from '~/contexts/thread-list-context';
 import { useShortcut } from '~/hooks/use-shortcut';
@@ -100,7 +99,6 @@ function NoThreads({ isSearching }: { readonly isSearching: boolean }) {
 export function ThreadSidebar() {
   const { threads, error, create } = useThreadList();
   const { open } = useOpenThread();
-  const { openManager } = useAgentList();
   const { setOpenMobile } = useSidebar();
   const [query, dispatch] = useReducer(queryReducer, '');
   const found = searchThreads(threads, query);
@@ -135,9 +133,8 @@ export function ThreadSidebar() {
             dispatch({ type: 'edited', query: text });
           }}
           onCreate={() => void handleCreate()}
-          onManageAgents={() => {
+          onLeave={() => {
             setOpenMobile(false);
-            openManager();
           }}
         />
         {error !== null && (

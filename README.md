@@ -48,7 +48,7 @@ A new thread is with Claude or Codex, whichever `DEFAULT_HARNESS` names, or else
 
 ### Agents
 
-An agent is Claude or Codex with a name, a model and instructions of its own. Make, change and delete them under **Agents** in the sidebar; they are kept in the database. Claude and Codex as they are come built in, and cannot be changed. A thread keeps its agent as it was at the first message: changing the agent later is for new threads only. When an agent is deleted, its threads go on with plain Claude or Codex, which does not remember what was said in them before.
+An agent is Claude or Codex with a name, a model and instructions of its own. **Agents** in the sidebar shows them all and makes new ones; each has a page of its own, where it is changed and deleted. They are kept in the database. Claude and Codex as they are come built in, and cannot be changed. A thread keeps its agent as it was at the first message: changing the agent later is for new threads only. When an agent is deleted, its threads go on with plain Claude or Codex, which does not remember what was said in them before.
 
 ## Layout
 

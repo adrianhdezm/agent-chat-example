@@ -1,0 +1,82 @@
+import { describe, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
+
+import { AgentsPage } from '~/components/agents-page';
+import { SidebarProvider } from '~/components/ui/sidebar';
+import type { AgentListContextValue } from '~/contexts/agent-list-context';
+
+import { renderRoutes } from '../utils/render-routes';
+import { agentOf, claude, codex } from '../utils/stub-api';
+import { StubContexts } from '../utils/stub-contexts';
+
+const writer = { ...agentOf(3, 'Writer', 'codex'), model: 'gpt-x', instructions: 'Write.' };
+
+const show = (agents: Partial<AgentListContextValue> = {}) =>
+  renderRoutes([
+    {
+      path: '*',
+      element: (
+        <StubContexts agents={{ agents: [claude, codex, writer], ...agents }}>
+          <SidebarProvider>
+            <AgentsPage />
+          </SidebarProvider>
+        </StubContexts>
+      )
+    }
+  ]);
+
+const button = (name: string) => page.getByRole('button', { name, exact: true });
+const field = (name: string) => page.getByRole('textbox', { name });
+const card = (name: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) });
+
+describe('agents-page', () => {
+  it('shows each agent on a card that leads to its page', async () => {
+    await show();
+
+    await expect.element(card('Writer')).toHaveTextContent('WriterCodex, gpt-xWrite.');
+    await expect.element(card('Claude')).toHaveTextContent('ClaudeClaude, default modelBuilt inNo instructions of its own.');
+    await card('Writer').getByText('Write.', { exact: true }).click({ force: true });
+
+    await expect.poll(() => window.location.hash).toBe(`#/agents/${writer.id}`);
+  });
+
+  it('marks the agents the server cannot run', async () => {
+    await show({ harnesses: { harnesses: [{ id: 'claude', isAvailable: true }], defaultHarness: 'claude' } });
+
+    await expect.element(card('Writer').getByText('Not set up')).toBeVisible();
+    expect(card('Claude').getByText('Not set up').elements()).toHaveLength(0);
+  });
+
+  it('makes an agent in a dialog, ready to type in, which closes once it is saved', async () => {
+    // Arrange
+    const save = vi.fn(() => Promise.resolve(undefined));
+    await show({ save });
+
+    // Act
+    await button('New agent').click();
+    await expect.element(field('Name')).toHaveFocus();
+    await field('Name').fill(' Reviewer ');
+    await page.getByRole('combobox', { name: 'Runs on' }).click();
+    await page.getByRole('option', { name: 'Codex' }).click();
+    await field('Instructions').fill('Review code.');
+    await button('Create').click();
+
+    // Assert
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+    expect(save).toHaveBeenCalledExactlyOnceWith(
+      { name: 'Reviewer', harness: 'codex', model: null, instructions: 'Review code.' },
+      undefined
+    );
+  });
+
+  it('stays in the dialog with why when the server refuses', async () => {
+    await show({ save: () => Promise.resolve('There is already an agent named Claude') });
+
+    await button('New agent').click();
+    await field('Name').fill('Claude');
+    await button('Create').click();
+
+    await expect.element(page.getByRole('alert')).toHaveTextContent('There is already an agent named Claude');
+    await expect.element(field('Name')).toHaveValue('Claude');
+  });
+});

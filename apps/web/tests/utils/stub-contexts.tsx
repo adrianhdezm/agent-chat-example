@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { MemoryRouter, useInRouterContext } from 'react-router';
 
 import { AgentListContext, type AgentListContextValue } from '~/contexts/agent-list-context';
 import { OpenThreadContext, type OpenThreadContextValue } from '~/contexts/open-thread-context';
@@ -24,9 +25,7 @@ const stubAgentList: AgentListContextValue = {
   harnesses: bothHarnesses,
   refresh: () => Promise.resolve(),
   save: () => Promise.resolve(undefined),
-  remove: () => Promise.resolve(),
-  openManager: () => undefined,
-  closeManager: () => undefined
+  remove: () => Promise.resolve()
 };
 
 const stubOpenThread: OpenThreadContextValue = {
@@ -46,13 +45,18 @@ interface StubContextsProps {
   readonly children: ReactNode;
 }
 
-/** The contexts the components read, without a server: connected, with the built-in agents, and empty but for what the test passes. */
+/**
+ * The contexts the components read, without a server: connected, with the built-in agents, and empty but for what the test passes. Also
+ * a router for their links, unless the test has one.
+ */
 export function StubContexts({ threads, open, agents, children }: StubContextsProps) {
-  return (
+  const isRouted = useInRouterContext();
+  const screen = (
     <ThreadListContext value={{ ...stubThreadList, ...threads }}>
       <AgentListContext value={{ ...stubAgentList, ...agents }}>
         <OpenThreadContext value={{ ...stubOpenThread, ...open }}>{children}</OpenThreadContext>
       </AgentListContext>
     </ThreadListContext>
   );
+  return isRouted ? screen : <MemoryRouter>{screen}</MemoryRouter>;
 }
