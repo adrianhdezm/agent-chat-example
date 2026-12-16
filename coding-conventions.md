@@ -244,13 +244,13 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 
 ### Layout
 
-| Package                 | Is                                                              | May import            |
-| ----------------------- | --------------------------------------------------------------- | --------------------- |
-| `apps/server`           | the REST API, the WebSocket server and the agents               | `protocol`, `tooling/*` |
-| `apps/web`              | the React client                                                | `protocol`, `tooling/*` |
-| `packages/protocol`     | the thread protocol: zod schemas and the types inferred from them | `tooling/*`           |
-| `tooling/eslint-config` | the ESLint configs the others extend                            | `tooling/tsconfig`    |
-| `tooling/tsconfig`      | the compiler options the others extend                          | nothing here          |
+| Package                 | Is                                                                | May import              |
+| ----------------------- | ----------------------------------------------------------------- | ----------------------- |
+| `apps/server`           | the REST API, the WebSocket server and the agents                 | `protocol`, `tooling/*` |
+| `apps/web`              | the React client                                                  | `protocol`, `tooling/*` |
+| `packages/protocol`     | the thread protocol: zod schemas and the types inferred from them | `tooling/*`             |
+| `tooling/eslint-config` | the ESLint configs the others extend                              | `tooling/tsconfig`      |
+| `tooling/tsconfig`      | the compiler options the others extend                            | nothing here            |
 
 - **A change to what travels between client and server starts in `packages/protocol`**; neither app declares its own copy.
 - **Both sides parse what they receive** with its schemas, over HTTP and over the WebSocket.
@@ -304,8 +304,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   "Thinking..." goes inside the last row; a row that is replaced sends the reader to an older question.
 - **Pages are React Router routes**, in `src/routes.tsx`, beside the sidebar that `App` puts around them. They are in the URL's
   hash, so the server has one page to serve. A path is a constant in `lib/`, which the route and the links to it share. A page
-  about something that is deleted while it is open leads away with `replace`; a URL that never had anything shows `NotFound`
-  and stays as it is.
+  about something that is deleted while it is open leads away with `replace`; a URL that never had anything shows a
+  `NoticePage` and stays as it is. Its picture is one of `components/pictures.tsx`, in the theme's `brain`, `signal` and `spark`.
 - **Deleting for good goes through `ConfirmDelete`**, which asks first, wherever the button is.
 - **A form keeps what was changed, not a copy of what it changes**, as `lib/agent-form.ts` does: the rest follows what the server
   says, and `UnsavedChangesGuard` knows when leaving would lose something.

@@ -1,9 +1,10 @@
-import { CircleAlertIcon, MessageCircleOffIcon, MessagesSquareIcon } from 'lucide-react';
+import { CircleAlertIcon, MessagesSquareIcon } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { MessageComposer } from '~/components/message-composer';
 import { MessageList } from '~/components/message-list';
-import { NotFound } from '~/components/not-found';
+import { NoticePage } from '~/components/notice';
+import { ThreadNotFoundPicture } from '~/components/pictures';
 import { QueuedMessages } from '~/components/queued-messages';
 import { ThreadHeader } from '~/components/thread-header';
 import { Alert, AlertDescription } from '~/components/ui/alert';
@@ -33,15 +34,15 @@ export function ThreadWindow() {
 
   if (status === 'not_found') {
     return (
-      <NotFound
-        icon={MessageCircleOffIcon}
+      <NoticePage
+        picture={<ThreadNotFoundPicture />}
         title="Thread not found"
         description="It may have been deleted, or the link is wrong. Your other threads are in the sidebar."
       >
         <Link to="/" className={buttonVariants()}>
           Go to the start
         </Link>
-      </NotFound>
+      </NoticePage>
     );
   }
   return (

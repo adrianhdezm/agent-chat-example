@@ -1,7 +1,7 @@
-import { CompassIcon } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 
-import { NotFound } from '~/components/not-found';
+import { NoticePage } from '~/components/notice';
+import { PageNotFoundPicture } from '~/components/pictures';
 import { buttonVariants } from '~/components/ui/button';
 import { AGENTS_PATH } from '~/lib/agent-route';
 import { cn } from '~/lib/utils';
@@ -10,8 +10,8 @@ import { cn } from '~/lib/utils';
 export function PageNotFound() {
   const { pathname } = useLocation();
   return (
-    <NotFound
-      icon={CompassIcon}
+    <NoticePage
+      picture={<PageNotFoundPicture />}
       title="Page not found"
       description={
         <>
@@ -26,6 +26,6 @@ export function PageNotFound() {
       <Link to={AGENTS_PATH} className={cn(buttonVariants({ variant: 'outline' }))}>
         See all agents
       </Link>
-    </NotFound>
+    </NoticePage>
   );
 }

@@ -53,6 +53,36 @@ describe('app', () => {
     await expect.element(page.getByRole('heading', { name: to, exact: true })).toBeVisible();
   });
 
+  it('says that it failed to start, with why, and can be left for the start', async () => {
+    // Arrange
+    vi.spyOn(console, 'error').mockReturnValue();
+    const cookie = vi.spyOn(document, 'cookie', 'get').mockImplementation(() => {
+      throw new Error('No cookies here');
+    });
+
+    // Act and assert
+    await renderRoutes(routes);
+    await expect.element(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
+    await expect.element(page.getByText('No cookies here')).toBeVisible();
+    cookie.mockRestore();
+    await page.getByRole('link', { name: 'Go to the start' }).click();
+    await expect.element(page.getByRole('heading', { name: 'Welcome to Simple Threads' })).toBeVisible();
+  });
+
+  it('keeps the sidebar beside a page that fails', async () => {
+    vi.spyOn(console, 'error').mockReturnValue();
+    const Broken = () => {
+      throw new Error('Broken');
+    };
+    const [app] = routes;
+    const pages = app?.children?.[0];
+
+    await renderRoutes([{ ...app, index: false, children: [{ ...pages, index: false, children: [{ path: '*', element: <Broken /> }] }] }]);
+
+    await expect.element(page.getByRole('img', { name: /dizzy brain/ })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'New Thread', exact: true })).toBeVisible();
+  });
+
   it('says that the server does not have the thread a link names', async () => {
     // Arrange
     stubApi();

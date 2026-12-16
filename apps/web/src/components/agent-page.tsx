@@ -1,4 +1,4 @@
-import { BotOffIcon, Trash2Icon } from 'lucide-react';
+import { Trash2Icon } from 'lucide-react';
 import { type SubmitEvent, useId, useReducer } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 
@@ -7,8 +7,9 @@ import type { Agent } from '@agent-chat/protocol';
 import { AgentFields } from '~/components/agent-fields';
 import { ConfirmDelete } from '~/components/confirm-delete';
 import { HarnessIcon } from '~/components/harness-icon';
-import { NotFound } from '~/components/not-found';
+import { NoticePage } from '~/components/notice';
 import { PageHeader } from '~/components/page-header';
+import { AgentNotFoundPicture } from '~/components/pictures';
 import { Alert, AlertDescription } from '~/components/ui/alert';
 import { Button, buttonVariants } from '~/components/ui/button';
 import { SidebarInset } from '~/components/ui/sidebar';
@@ -126,11 +127,11 @@ export function AgentPage() {
     return agentId === shownId ? (
       <Navigate to={AGENTS_PATH} replace />
     ) : (
-      <NotFound icon={BotOffIcon} title="Agent not found" description="It may have been deleted, or the link is wrong.">
+      <NoticePage picture={<AgentNotFoundPicture />} title="Agent not found" description="It may have been deleted, or the link is wrong.">
         <Link to={AGENTS_PATH} className={buttonVariants()}>
           See all agents
         </Link>
-      </NotFound>
+      </NoticePage>
     );
   }
   return (
