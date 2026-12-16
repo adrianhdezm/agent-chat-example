@@ -101,6 +101,25 @@ describe('codex-agent.service', () => {
     );
   });
 
+  it('keeps every key from the commands, and Claude’s from Codex itself', async () => {
+    // Arrange
+    vi.stubEnv('ANTHROPIC_API_KEY', 'not-for-codex');
+    const session = createCodexHarness(folder, home, { codexPath: FAKE_CODEX, apiKey: 'sk-test' }).start({ profile });
+    const { turnsEnded } = follow(session);
+
+    // Act
+    session.prompt('hi');
+    await turnsEnded(1);
+    session.close();
+
+    // Assert
+    expect(runs()[0]).toMatchObject({ apiKey: 'sk-test' });
+    expect(runs()[0]).not.toHaveProperty('anthropicKey');
+    expect(runs()[0]?.args).toContain(
+      'shell_environment_policy.exclude=["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY"]'
+    );
+  });
+
   it('runs each agent on the model it names', async () => {
     const harness = createCodexHarness(folder, home, { codexPath: FAKE_CODEX });
     const session = harness.start({ profile: { model: 'gpt-x', instructions: 'Review code.' } });
