@@ -8,6 +8,7 @@ import type { ServerEvent } from '@agent-chat/protocol';
 import { useOpenThread } from '~/contexts/open-thread-context';
 import { OpenThreadProvider } from '~/contexts/open-thread-provider';
 import { ThreadListProvider } from '~/contexts/thread-list-provider';
+import { hashOfThread } from '~/lib/thread-route';
 
 import { type FakeSocket, stubSocket } from '../utils/fake-socket';
 import { type PendingRequest, stubApi, threadOf } from '../utils/stub-api';
@@ -61,21 +62,29 @@ function Screen() {
 
 const click = (name: string) => page.getByRole('button', { name }).click();
 
+/** Leaves the URL without a thread, as a test may have put one in it. */
+function clearUrl(): void {
+  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+}
+
+/** The socket of that number, once the app has opened it. */
+async function socketAtOf(sockets: FakeSocket[], index: number): Promise<FakeSocket> {
+  await expect.poll(() => sockets.length).toBe(index + 1);
+  const socket = sockets[index];
+  if (!socket) {
+    throw new Error(`No socket ${String(index)}`);
+  }
+  return socket;
+}
+
 describe('open-thread-provider', () => {
   let sockets: FakeSocket[];
   let requests: PendingRequest[];
 
-  /** The socket of that number, once the app has opened it. */
-  async function socketAt(index: number): Promise<FakeSocket> {
-    await expect.poll(() => sockets.length).toBe(index + 1);
-    const socket = sockets[index];
-    if (!socket) {
-      throw new Error(`No socket ${String(index)}`);
-    }
-    return socket;
-  }
+  const socketAt = (index: number) => socketAtOf(sockets, index);
 
   beforeEach(async () => {
+    clearUrl();
     sockets = stubSocket();
     requests = stubApi();
     await render(<Screen />, { wrapper: Providers });
@@ -83,6 +92,7 @@ describe('open-thread-provider', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    clearUrl();
   });
 
   it('tells the server which thread is open, and what to do in it', async () => {
@@ -164,5 +174,59 @@ describe('open-thread-provider', () => {
 
     // Assert
     expect(requests).toHaveLength(1 + count);
+  });
+  it('puts the thread it opens in the URL', async () => {
+    (await socketAt(0)).accept();
+
+    await click('Open');
+
+    expect(window.location.hash).toBe(hashOfThread(threadId));
+  });
+
+  it('opens the thread a link names', async () => {
+    const socket = await socketAt(0);
+    socket.accept();
+
+    window.location.hash = hashOfThread(threadId);
+
+    await expect.poll(() => socket.commands).toEqual([{ type: 'subscribe', threadId }]);
+  });
+
+  it.each<[string, ServerEvent]>([
+    ['the server does not have', { type: 'command_rejected', threadId, reason: 'Thread not found' }],
+    ['was deleted elsewhere', { type: 'thread_deleted', threadId }]
+  ])('takes a thread that %s out of the URL', async (_case, event) => {
+    // Arrange
+    const socket = await socketAt(0);
+    socket.accept();
+    await click('Open');
+
+    // Act
+    socket.receive(event);
+
+    // Assert
+    await expect.poll(() => window.location.hash).toBe('');
+  });
+});
+
+describe('open-thread-provider after a refresh', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    clearUrl();
+  });
+
+  it('opens the thread the URL names', async () => {
+    // Arrange
+    window.history.replaceState(null, '', hashOfThread(threadId));
+    const sockets = stubSocket();
+    stubApi();
+
+    // Act
+    await render(<Screen />, { wrapper: Providers });
+    const socket = await socketAtOf(sockets, 0);
+    socket.accept();
+
+    // Assert
+    await expect.poll(() => socket.commands).toEqual([{ type: 'subscribe', threadId }]);
   });
 });

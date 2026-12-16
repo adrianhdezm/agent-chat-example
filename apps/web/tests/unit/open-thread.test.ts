@@ -35,7 +35,7 @@ describe('open-thread', () => {
   it('shows nothing of the previous thread once another is opened', () => {
     const state = openThreadReducer({ ...open, entries: [message], status: 'working', error: 'x' }, { type: 'opened', threadId: 'b' });
 
-    expect(state).toEqual({ threadId: 'b', entries: [], status: 'opening', queuedMessages: [], error: null });
+    expect(state).toEqual({ threadId: 'b', entries: [], status: 'opening', queuedMessages: [], error: null, goneThreadId: null });
   });
 
   it('keeps its messages when it is opened again', () => {
@@ -44,15 +44,20 @@ describe('open-thread', () => {
     expect(openThreadReducer(state, { type: 'opened', threadId: 'a' })).toBe(state);
   });
 
-  it.each([
-    ['closes when it is deleted', 'a', noOpenThread],
-    ['stays open when another is deleted', 'b', open]
-  ])('%s', (_case, threadId, state) => {
-    expect(openThreadReducer(open, { type: 'closed', threadId })).toBe(state);
+  it('shows nothing once it is closed', () => {
+    expect(openThreadReducer({ ...open, entries: [message], status: 'working' }, { type: 'closed' })).toBe(noOpenThread);
   });
 
-  it('closes when the server says it was deleted', () => {
-    expect(receive({ ...open, entries: [message], status: 'working' }, { type: 'thread_deleted', threadId: 'a' })).toBe(noOpenThread);
+  it('closes when the server says it was deleted, and remembers it is gone', () => {
+    const state = receive({ ...open, entries: [message], status: 'working' }, { type: 'thread_deleted', threadId: 'a' });
+
+    expect(state).toEqual({ ...noOpenThread, goneThreadId: 'a' });
+  });
+
+  it('forgets a thread that was gone once another is opened', () => {
+    const state = openThreadReducer({ ...noOpenThread, goneThreadId: 'a' }, { type: 'opened', threadId: 'b' });
+
+    expect(state.goneThreadId).toBeNull();
   });
 
   it('shows the agent at work, and what it has written so far, when it is opened in the middle of a turn', () => {
@@ -249,7 +254,7 @@ describe('open-thread', () => {
   it('closes a thread that turns out to be gone when it is opened, and keeps what was written in one being read', () => {
     const rejected: ServerEvent = { type: 'command_rejected', threadId: 'a', reason: 'Thread not found' };
 
-    expect(receive({ ...open, status: 'opening' }, rejected)).toBe(noOpenThread);
+    expect(receive({ ...open, status: 'opening' }, rejected)).toEqual({ ...noOpenThread, goneThreadId: 'a' });
     expect(receive({ ...open, entries: [{ ...message, isPartial: true }], status: 'working', queuedMessages: ['And?'] }, rejected)).toEqual(
       {
         ...open,
