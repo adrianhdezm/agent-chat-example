@@ -10,8 +10,6 @@ export interface AgentListContextValue extends AgentListState {
   /** Creates an agent, or changes the one with the id. Says why when it could not. */
   readonly save: (input: NewAgent, agentId?: string) => Promise<string | undefined>;
   readonly remove: (agentId: string) => Promise<void>;
-  readonly openManager: () => void;
-  readonly closeManager: () => void;
 }
 
 export const AgentListContext = createContext<AgentListContextValue | null>(null);

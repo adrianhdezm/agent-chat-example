@@ -302,13 +302,17 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `hooks/use-reveal.ts`, not `scrollIntoView`. Its rows are only ever added to the end, so a passing state such as
   "Thinking..." goes inside the last row; a row that is replaced sends the reader to an older question.
 - **Pages are React Router routes**, in `src/routes.tsx`, beside the sidebar that `App` puts around them. They are in the URL's
-  hash, so the server has one page to serve. A path is a constant in `lib/`, which the route and the links to it share.
+  hash, so the server has one page to serve. A path is a constant in `lib/`, which the route and the links to it share. A page
+  about something that is gone leads away with `replace`.
+- **A form keeps what was changed, not a copy of what it changes**, as `lib/agent-form.ts` does: the rest follows what the server
+  says, and `UnsavedChangesGuard` knows when leaving would lose something.
 - **The URL says which thread is open**, as `#/threads/<id>`, and only `hooks/use-routed-thread.ts` reads or changes it. Opening a
   thread adds to the history; closing one replaces its entry, as does letting go of one the server no longer has, so Back
   never returns to a thread that is gone.
 - **Only `hooks/use-server-socket.ts` opens the WebSocket**: it connects, reconnects, and reads and sends what the protocol allows.
   Which events matter, and what to ask for after a reconnect, is up to the provider that uses it.
-- **Component tests stub the contexts** with `tests/utils/stub-contexts.tsx`, so they need no server. A provider's own tests fake
+- **Component tests stub the contexts** with `tests/utils/stub-contexts.tsx`, so they need no server. One about the URL renders with
+  `render-routes.tsx`, in a router like the app's. A provider's own tests fake
   what it talks to: `stub-api.ts` for the requests, `fake-socket.ts` for the WebSocket.
 - **`components/ui/` comes from the shadcn CLI**, in the `base-nova` style, and is the project's code once added. So do
   `hooks/use-mobile.ts`, `hooks/use-highlighted-code.ts` and `lib/highlighter.tsx`; `eslint.config.js` names them, and another

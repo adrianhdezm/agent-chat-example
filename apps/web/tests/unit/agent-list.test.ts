@@ -27,11 +27,14 @@ describe('agent-list', () => {
     expect(names(renamed)).toEqual(['Claude', 'Writer', 'Zoologist']);
   });
 
-  it('keeps the agents when a request fails, and forgets why once its screen is closed', () => {
-    const failed = agentListReducer({ ...ready, isManaging: true }, { type: 'failed', error: 'No' });
+  it('keeps the agents when a request fails, and forgets why once another succeeds', () => {
+    const failed = agentListReducer(ready, { type: 'failed', error: 'No' });
 
     expect(failed).toMatchObject({ status: 'ready', agents: ready.agents, error: 'No' });
-    expect(agentListReducer(failed, { type: 'manager_closed' })).toMatchObject({ isManaging: false, error: null });
+    expect(agentListReducer(failed, { type: 'deleted', agentId: 'writer' })).toMatchObject({
+      agents: [agent('Claude', true)],
+      error: null
+    });
   });
 
   it('knows an agent is available by its harness, and none before the server said', () => {

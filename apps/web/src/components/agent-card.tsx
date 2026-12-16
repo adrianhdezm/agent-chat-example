@@ -1,0 +1,38 @@
+import { Link } from 'react-router';
+
+import type { Agent } from '@agent-chat/protocol';
+
+import { HarnessIcon } from '~/components/harness-icon';
+import { Badge } from '~/components/ui/badge';
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
+import { useAgentList } from '~/contexts/agent-list-context';
+import { describeAgent, isAvailable } from '~/lib/agent-list';
+import { pathOfAgent } from '~/lib/agent-route';
+
+/** An agent at a glance. All of it leads to the agent's own page. */
+export function AgentCard({ agent }: { readonly agent: Agent }) {
+  const { harnesses } = useAgentList();
+  const isSetUp = harnesses === null || isAvailable(agent, harnesses);
+  return (
+    <Card className="relative h-full transition-colors focus-within:ring-2 focus-within:ring-ring hover:bg-muted/50">
+      <CardHeader>
+        <CardTitle className="flex min-w-0 items-center gap-2">
+          <HarnessIcon harness={agent.harness} className="size-5" />
+          {/* Stretched over the card, so that a click anywhere is one on the link. */}
+          <Link to={pathOfAgent(agent.id)} className="truncate outline-none after:absolute after:inset-0">
+            {agent.name}
+          </Link>
+        </CardTitle>
+        <CardDescription className="truncate">{describeAgent(agent)}</CardDescription>
+        {(agent.isBuiltIn || !isSetUp) && (
+          <CardAction>
+            <Badge variant={isSetUp ? 'secondary' : 'outline'}>{isSetUp ? 'Built in' : 'Not set up'}</Badge>
+          </CardAction>
+        )}
+      </CardHeader>
+      <CardContent>
+        <p className="line-clamp-3 wrap-anywhere text-muted-foreground">{agent.instructions || 'No instructions of its own.'}</p>
+      </CardContent>
+    </Card>
+  );
+}

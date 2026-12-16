@@ -1,0 +1,64 @@
+import { PlusIcon } from 'lucide-react';
+import { type SubmitEvent, useReducer } from 'react';
+
+import { AgentFields } from '~/components/agent-fields';
+import { Alert, AlertDescription } from '~/components/ui/alert';
+import { Button } from '~/components/ui/button';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '~/components/ui/dialog';
+import { useAgentForm } from '~/hooks/use-agent-form';
+
+function NewAgentForm({ onDone }: { readonly onDone: () => void }) {
+  const { fields, status, error, edit, submit } = useAgentForm();
+
+  const create = async (): Promise<void> => {
+    const isSaved = await submit();
+    if (isSaved) {
+      onDone();
+    }
+  };
+
+  const handleSubmit = (event: SubmitEvent): void => {
+    event.preventDefault();
+    void create();
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="flex min-h-0 flex-col gap-4">
+      <AgentFields fields={fields} onEdit={edit} />
+      {error !== null && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      <div className="flex justify-end gap-2">
+        <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
+        <Button type="submit" disabled={status === 'saving'} focusableWhenDisabled className="aria-disabled:opacity-50">
+          Create
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** The button that makes a new agent, in a dialog. A click beside the dialog does not close it: what was written would be lost. */
+export function NewAgentDialog() {
+  const [isOpen, setOpen] = useReducer((_isOpen: boolean, next: boolean) => next, false);
+  return (
+    <Dialog open={isOpen} onOpenChange={setOpen} disablePointerDismissal>
+      <DialogTrigger render={<Button size="sm" />}>
+        <PlusIcon /> New agent
+      </DialogTrigger>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>New agent</DialogTitle>
+          <DialogDescription>Leave the instructions empty to use those of the built-in agents.</DialogDescription>
+        </DialogHeader>
+        <NewAgentForm
+          onDone={() => {
+            setOpen(false);
+          }}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}

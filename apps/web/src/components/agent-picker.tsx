@@ -1,4 +1,5 @@
 import { cn } from 'cn';
+import { useNavigate } from 'react-router';
 
 import { HarnessIcon } from '~/components/harness-icon';
 import { InputGroupText } from '~/components/ui/input-group';
@@ -16,9 +17,10 @@ import { useAgentList } from '~/contexts/agent-list-context';
 import { useOpenThread } from '~/contexts/open-thread-context';
 import { useThreadList } from '~/contexts/thread-list-context';
 import { isAvailable } from '~/lib/agent-list';
+import { AGENTS_PATH } from '~/lib/agent-route';
 import { hasMessages } from '~/lib/open-thread';
 
-/** The row that opens the agents' own screen, rather than picking one. No agent has it for an id. */
+/** The row that leads to the agents' page, rather than picking one. No agent has it for an id. */
 const MANAGE = 'manage';
 
 /**
@@ -27,7 +29,8 @@ const MANAGE = 'manage';
  */
 export function AgentPicker() {
   const { threads } = useThreadList();
-  const { agents, harnesses, openManager } = useAgentList();
+  const { agents, harnesses } = useAgentList();
+  const navigate = useNavigate();
   const openThread = useOpenThread();
   const thread = threads.find(({ id }) => id === openThread.threadId);
   if (!thread || agents.length === 0) {
@@ -53,7 +56,7 @@ export function AgentPicker() {
       value={chosen.id}
       onValueChange={(next) => {
         if (next === MANAGE) {
-          openManager();
+          void navigate(AGENTS_PATH);
         } else if (next !== null) {
           openThread.chooseAgent(next);
         }

@@ -1,4 +1,4 @@
-import { SidebarTrigger } from '~/components/ui/sidebar';
+import { PageHeader } from '~/components/page-header';
 import { useOpenThread } from '~/contexts/open-thread-context';
 import { useThreadList } from '~/contexts/thread-list-context';
 import { formatTokens } from '~/lib/turn-stats';
@@ -12,8 +12,7 @@ export function ThreadHeader() {
   const tokens = thread && formatTokens(thread.usage);
 
   return (
-    <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
-      <SidebarTrigger />
+    <PageHeader>
       {threadId !== null && (
         <>
           <div className="min-w-0 flex-1">
@@ -26,6 +25,6 @@ export function ThreadHeader() {
           </p>
         </>
       )}
-    </header>
+    </PageHeader>
   );
 }

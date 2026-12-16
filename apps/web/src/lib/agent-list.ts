@@ -1,5 +1,7 @@
 import type { Agent, Harnesses } from '@agent-chat/protocol';
 
+import { HARNESS_NAME } from '~/lib/harness-name';
+
 /** The agents a thread can be with, and why the last request about them failed. */
 export interface AgentListState {
   /** Whether the server's agents are in. */
@@ -8,8 +10,6 @@ export interface AgentListState {
   readonly agents: readonly Agent[];
   /** What the server can run an agent on; null until it says. */
   readonly harnesses: Harnesses | null;
-  /** Whether the screen to manage them is open. */
-  readonly isManaging: boolean;
   readonly error: string | null;
 }
 
@@ -17,11 +17,9 @@ export type AgentListAction =
   | { readonly type: 'loaded'; readonly agents: readonly Agent[]; readonly harnesses: Harnesses }
   | { readonly type: 'saved'; readonly agent: Agent }
   | { readonly type: 'deleted'; readonly agentId: string }
-  | { readonly type: 'failed'; readonly error: string }
-  | { readonly type: 'manager_opened' }
-  | { readonly type: 'manager_closed' };
+  | { readonly type: 'failed'; readonly error: string };
 
-export const emptyAgentList: AgentListState = { status: 'loading', agents: [], harnesses: null, isManaging: false, error: null };
+export const emptyAgentList: AgentListState = { status: 'loading', agents: [], harnesses: null, error: null };
 
 /** The order the server lists them in. */
 function inOrder(agents: readonly Agent[]): readonly Agent[] {
@@ -41,11 +39,12 @@ export function agentListReducer(state: AgentListState, action: AgentListAction)
       return { ...state, agents: state.agents.filter(({ id }) => id !== action.agentId), error: null };
     case 'failed':
       return { ...state, status: state.status === 'ready' ? 'ready' : 'failed', error: action.error };
-    case 'manager_opened':
-      return { ...state, isManaging: true };
-    case 'manager_closed':
-      return { ...state, isManaging: false, error: null };
   }
+}
+
+/** What an agent runs on, and with which model. */
+export function describeAgent({ harness, model }: Pick<Agent, 'harness' | 'model'>): string {
+  return `${HARNESS_NAME[harness]}, ${model ?? 'default model'}`;
 }
 
 /** Whether the server can run the agent: it has the credentials of its harness. */

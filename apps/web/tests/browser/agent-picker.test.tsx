@@ -6,6 +6,7 @@ import { AgentPicker } from '~/components/agent-picker';
 import type { AgentListContextValue } from '~/contexts/agent-list-context';
 import type { OpenThreadContextValue } from '~/contexts/open-thread-context';
 
+import { renderRoutes } from '../utils/render-routes';
 import { agentOf, bothHarnesses, claude, codex, threadOf } from '../utils/stub-api';
 import { StubContexts } from '../utils/stub-contexts';
 
@@ -65,15 +66,14 @@ describe('agent-picker', () => {
     }
   });
 
-  it('opens the agents’ own screen, which picks none', async () => {
-    const openManager = vi.fn();
+  it('leads to the agents’ page, which picks none', async () => {
     const chooseAgent = vi.fn();
-    await render(<Screen open={{ chooseAgent }} agents={{ openManager }} />);
+    await renderRoutes([{ path: '*', element: <Screen open={{ chooseAgent }} /> }]);
 
     await picker().click();
     await page.getByRole('option', { name: 'Manage agents…' }).click();
 
-    expect(openManager).toHaveBeenCalledOnce();
+    await expect.poll(() => window.location.hash).toBe('#/agents');
     expect(chooseAgent).not.toHaveBeenCalled();
   });
 });

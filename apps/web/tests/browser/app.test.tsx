@@ -50,6 +50,22 @@ describe('app', () => {
     await heading('Notes');
   });
 
+  it('goes from a thread to the agents and back', async () => {
+    const requests = stubApi();
+    await renderRoutes(routes);
+    await page.getByRole('button', { name: 'New Thread', exact: true }).click();
+    requests[0]?.answer(threadOf(1, 'Plans'));
+    await expect.element(page.getByRole('heading', { name: 'Plans' })).toBeVisible();
+
+    const link = page.getByRole('link', { name: 'Agents' });
+    await link.click();
+    await expect.element(page.getByRole('heading', { name: 'Agents' })).toBeVisible();
+    await expect.element(link).toHaveAttribute('aria-current', 'page');
+    window.history.back();
+
+    await expect.element(page.getByRole('heading', { name: 'Plans' })).toBeVisible();
+  });
+
   it('leaves the thread opened while another was being deleted', async () => {
     // Arrange
     const requests = stubApi();

@@ -1,8 +1,10 @@
 import { BotIcon, PlusIcon, SearchIcon } from 'lucide-react';
 import type { Ref } from 'react';
+import { Link, useMatch } from 'react-router';
 
 import { SidebarInput, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '~/components/ui/sidebar';
 import { type Shortcut, ariaShortcut, shortcutLabel } from '~/hooks/use-shortcut';
+import { AGENTS_PATH } from '~/lib/agent-route';
 import { cn } from '~/lib/utils';
 
 export const NEW_THREAD: Shortcut = { key: 'O', withShift: true };
@@ -28,11 +30,13 @@ interface ThreadActionsProps {
   readonly searchRef: Ref<HTMLInputElement>;
   readonly onSearch: (query: string) => void;
   readonly onCreate: () => void;
-  readonly onManageAgents: () => void;
+  /** Called when a row leads to another page. */
+  readonly onLeave: () => void;
 }
 
-/** What can be done from the sidebar: start a thread, search them by title, or manage the agents they can be with. */
-export function ThreadActions({ query, searchRef, onSearch, onCreate, onManageAgents }: ThreadActionsProps) {
+/** What can be done from the sidebar: start a thread, search them by title, or go to the agents they can be with. */
+export function ThreadActions({ query, searchRef, onSearch, onCreate, onLeave }: ThreadActionsProps) {
+  const isOnAgents = useMatch(`${AGENTS_PATH}/*`) !== null;
   return (
     <SidebarMenu className="gap-0.5">
       <SidebarMenuItem>
@@ -62,7 +66,12 @@ export function ThreadActions({ query, searchRef, onSearch, onCreate, onManageAg
         {query === '' && <ShortcutHint shortcut={SEARCH_THREADS} className="absolute top-2 right-2 peer-focus:hidden" />}
       </SidebarMenuItem>
       <SidebarMenuItem>
-        <SidebarMenuButton type="button" aria-haspopup="dialog" onClick={onManageAgents}>
+        <SidebarMenuButton
+          render={<Link to={AGENTS_PATH} />}
+          isActive={isOnAgents}
+          aria-current={isOnAgents ? 'page' : undefined}
+          onClick={onLeave}
+        >
           <BotIcon />
           <span>Agents</span>
         </SidebarMenuButton>
