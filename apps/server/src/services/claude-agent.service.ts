@@ -42,7 +42,10 @@ export function createClaudeAgentStarter(cwd: string): StartAgent {
         allowedTools: TOOLS,
         permissionMode: 'dontAsk',
         // Keeps the machine's own Claude Code settings, hooks and CLAUDE.md files out of the thread.
-        settingSources: []
+        settingSources: [],
+        // Keeps out the connectors of the Claude account too, which the sources do not cover: tens of thousands of tokens in every
+        // thread, for tools that `dontAsk` refuses.
+        strictMcpConfig: true
       }
     });
 
