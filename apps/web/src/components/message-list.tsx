@@ -15,7 +15,9 @@ import {
 } from '~/components/ui/message-scroller';
 import { Trace, TraceDescription, TraceIcon, TraceLine, TraceTitle } from '~/components/ui/trace';
 import { useOpenThread } from '~/contexts/open-thread-context';
+import { useThreadList } from '~/contexts/thread-list-context';
 import { useReveal } from '~/hooks/use-reveal';
+import { HARNESS_NAME } from '~/lib/harness-name';
 import { type TurnEnd, groupToolUses } from '~/lib/open-thread';
 import { formatTurnStats } from '~/lib/turn-stats';
 
@@ -69,7 +71,11 @@ function isAnchor(block: ReturnType<typeof groupToolUses>[number] | undefined): 
  * stays as it is written.
  */
 function Messages() {
-  const { entries, status } = useOpenThread();
+  const { threadId, entries, status } = useOpenThread();
+  const { threads } = useThreadList();
+  const thread = threads.find(({ id }) => id === threadId);
+  // Until the list is in, nobody knows which one it is.
+  const agentName = thread ? HARNESS_NAME[thread.harness] : 'Agent';
   const isWorking = status === 'working' || status === 'stopping';
   const reveal = useReveal();
   // As of this render, so before the rows it adds: whether something was already out of sight below.
@@ -122,6 +128,7 @@ function Messages() {
       >
         <Row
           block={block}
+          agentName={agentName}
           isLastWorking={isWorking && index === last}
           isTurnOver={index === last ? !isWorking : next?.role === 'user' || next?.role === 'turn_ended'}
           turnEnd={next?.role === 'turn_ended' && isInAnswer(index + 1) ? next : undefined}
@@ -133,6 +140,7 @@ function Messages() {
 
 interface RowProps {
   readonly block: ReturnType<typeof groupToolUses>[number];
+  readonly agentName: string;
   /** Whether it is the last row while the agent works. */
   readonly isLastWorking: boolean;
   readonly isTurnOver: boolean;
@@ -140,14 +148,14 @@ interface RowProps {
   readonly turnEnd: TurnEnd | undefined;
 }
 
-function Row({ block, isLastWorking, isTurnOver, turnEnd }: RowProps) {
+function Row({ block, agentName, isLastWorking, isTurnOver, turnEnd }: RowProps) {
   const isPartial = block.role === 'assistant' && block.isPartial === true;
   return (
     <>
       {block.role === 'tool_uses' && <ToolUses toolUses={block.toolUses} isRunning={isLastWorking} />}
       {block.role === 'turn_ended' && <TurnEndLine turnEnd={block} />}
       {(block.role === 'user' || block.role === 'assistant') && (
-        <MessageText message={block} isTurnOver={isTurnOver} turnStats={turnEnd && formatTurnStats(turnEnd)} />
+        <MessageText message={block} agentName={agentName} isTurnOver={isTurnOver} turnStats={turnEnd && formatTurnStats(turnEnd)} />
       )}
       {/* Not a row of its own: when a reply takes the place of a row, the scroller goes to an older question. */}
       {isLastWorking && block.role !== 'tool_uses' && !isPartial && <Thinking />}

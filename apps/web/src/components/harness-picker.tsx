@@ -1,12 +1,11 @@
-import { type HarnessId, harnessIdSchema } from '@agent-chat/protocol';
+import { harnessIdSchema } from '@agent-chat/protocol';
 
 import { InputGroupText } from '~/components/ui/input-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/components/ui/select';
 import { useOpenThread } from '~/contexts/open-thread-context';
 import { useThreadList } from '~/contexts/thread-list-context';
+import { HARNESS_NAME } from '~/lib/harness-name';
 import { hasMessages } from '~/lib/open-thread';
-
-const HARNESS_NAME: Record<HarnessId, string> = { claude: 'Claude', codex: 'Codex' };
 
 /**
  * Which agent runs the open thread. It can be changed until the first message, which takes the choice to the server; from then on a
