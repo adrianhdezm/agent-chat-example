@@ -5,11 +5,19 @@ import type {
   SDKSystemMessage,
   SDKUserMessage
 } from '@anthropic-ai/claude-agent-sdk';
+import { z } from 'zod';
 
-import { type CommonToolName, type TokenUsage, type TurnOutcome, toolInputSchema } from '@agent-chat/protocol';
+import { type CommonToolName, type TokenUsage, type TurnOutcome, tokenUsageSchema, toolInputSchema } from '@agent-chat/protocol';
 
 import type { AgentEvent } from '../models/agent.model.ts';
 import { NO_TOKENS, tokensSince } from './token-usage.helper.ts';
+
+/**
+ * What a Claude session leaves to continue it: the SDK's own id for it, and the tokens it took so far, which the SDK goes on counting
+ * from. A session saved before they were has none.
+ */
+export const claudeResumeDataSchema = z.object({ sessionId: z.uuid(), tokensSoFar: tokenUsageSchema.default(NO_TOKENS) });
+export type ClaudeResumeData = z.infer<typeof claudeResumeDataSchema>;
 
 /** Claude's tools that have a common name; the rest keep their own, such as `WebFetch`. */
 const COMMON_TOOL_NAMES: Partial<Record<string, CommonToolName>> = {
@@ -62,11 +70,17 @@ function readTokensSoFar({ modelUsage }: SDKResultMessage): TokenUsage {
 
 /**
  * Reads the messages of one session, in order, each reduced to what a thread shows of it, which for most kinds is nothing. It keeps
- * the tokens so far, as the SDK gives a running total and a thread shows each turn's own.
+ * the tokens so far, as the SDK gives a running total and a thread shows each turn's own. `resumed` is the session it continues, whose
+ * tokens that total has too.
  */
-export function createAgentEventReader(): (message: SDKMessage) => AgentEvent[] {
-  let before: TokenUsage = NO_TOKENS;
-  let sessionId: string | undefined;
+export function createAgentEventReader(resumed?: ClaudeResumeData): (message: SDKMessage) => AgentEvent[] {
+  let tokensSoFar: TokenUsage = resumed?.tokensSoFar ?? NO_TOKENS;
+  let sessionId = resumed?.sessionId;
+
+  const resumableFrom = (id: string): AgentEvent => ({
+    type: 'session_resumable',
+    state: { harness: 'claude', data: { sessionId: id, tokensSoFar } }
+  });
 
   /** A turn starts; the first, and any that names another session, gives what continues the session. */
   const readInit = ({ session_id: id }: SDKSystemMessage): AgentEvent[] => {
@@ -74,21 +88,22 @@ export function createAgentEventReader(): (message: SDKMessage) => AgentEvent[] 
       return [{ type: 'turn_started' }];
     }
     sessionId = id;
-    return [{ type: 'session_resumable', state: { harness: 'claude', data: { sessionId: id } } }, { type: 'turn_started' }];
+    return [resumableFrom(id), { type: 'turn_started' }];
   };
 
-  const readTurnEnd = (result: SDKResultMessage): AgentEvent => {
+  const readTurnEnd = (result: SDKResultMessage): AgentEvent[] => {
     const total = readTokensSoFar(result);
-    const tokens = tokensSince(before, total);
-    before = total;
+    const tokens = tokensSince(tokensSoFar, total);
+    tokensSoFar = total;
     const turn = { outcome: readOutcome(result), durationMs: result.duration_ms, ...tokens };
-    return { type: 'turn_ended', turn };
+    const resumable = sessionId === undefined ? [] : [resumableFrom(sessionId)];
+    return [...resumable, { type: 'turn_ended', turn }];
   };
 
   return (message) => {
     switch (message.type) {
       case 'result':
-        return [readTurnEnd(message)];
+        return readTurnEnd(message);
       case 'system':
         // The SDK sends its `init` again at the start of every turn.
         return message.subtype === 'init' ? readInit(message) : [];
