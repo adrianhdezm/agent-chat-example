@@ -283,7 +283,8 @@ Where the next section says harness, what is chosen is now an agent, by its id, 
 - Two agents are built in, plain Claude and plain Codex, added by the migration under fixed ids.
 - A thread copies its agent into its own row with its first message: `agent_id`, `agent_name`, `harness`, `model` and
   `instructions`. A change to the agent does not reach a thread that has begun.
-- Deleting the agent puts its threads with the built-in agent of the harness each runs on, once a turn under way has ended. They
+- Deleting the agent puts its threads with the built-in agent of the harness each runs on, once a turn under way has ended; until
+  then the clients see the agent that is on it. They
   start a new session, without what was said before: a resumed one was seen to stay the agent it began with, on both harnesses.
   The clients get an `agent_reset` with the next message.
 - `AgentRegistry` is to agents what `LiveThreadRegistry` is to threads: every change goes through it, and it has the WebSocket
