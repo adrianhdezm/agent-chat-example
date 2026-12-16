@@ -71,6 +71,7 @@ The model, tools and system prompt are in [apps/server/src/services/claude-agent
 | server: `thread_deleted`   | the thread was deleted, here or elsewhere                                                                            |
 | server: `command_rejected` | a command could not be read, or its thread was not found                                                             |
 | server: `agent_failed`     | the agent could not start or stop, or stopped unexpectedly                                                           |
+| server: `agent_reset`      | the agent could not pick up the thread where it left off, and goes on without what was said                          |
 
 The schemas are in [packages/protocol/src](packages/protocol/src).
 
@@ -86,8 +87,8 @@ The schemas are in [packages/protocol/src](packages/protocol/src).
 
 ## Limits
 
-- Threads are kept in SQLite, at `DATABASE_URL`. A turn under way when the server stops ends as interrupted, and after a restart a thread's agent starts again without remembering what was said. The SDK keeps its own transcripts under `~/.claude/projects/`.
+- Threads are kept in SQLite, at `DATABASE_URL`, and a thread's agent picks up where it left off after a restart, from the SDK's own transcripts under `~/.claude/projects/`. A turn under way when the server stops ends as interrupted. Deleting a thread leaves its transcript there.
 - Tool calls are shown as they happen and are not kept: opening the thread again shows what was said and what each turn took.
 - A message sent while the agent works waits for its turn, and cannot be taken back.
 - There are no accounts: whoever uses this machine's browser sees every thread.
-- Each thread keeps its agent process running until the thread is deleted or the server stops.
+- A thread's agent process stops after 30 minutes without a turn, and with it whatever it left running in the background, such as a dev server; the next message starts it again where it left off.

@@ -2,7 +2,7 @@ import type { Thread } from '@agent-chat/protocol';
 
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
 import { hasUnseenEnd, toThread } from '../helpers/thread-row.helper.ts';
-import type { StartAgent } from '../models/agent.model.ts';
+import type { AgentHarness } from '../models/agent.model.ts';
 import type { ThreadDaos } from '../models/app-context.model.ts';
 import { NotFoundError } from '../models/error.model.ts';
 import { LiveThread } from './live-thread.ts';
@@ -13,12 +13,12 @@ const DEFAULT_TITLE = 'New Thread';
 export class LiveThreadRegistry {
   readonly #threads = new Map<string, LiveThread>();
   readonly #daos: ThreadDaos;
-  readonly #startAgent: StartAgent;
+  readonly #harness: AgentHarness;
   readonly #listeners = new Set<() => void>();
 
-  constructor(daos: ThreadDaos, startAgent: StartAgent) {
+  constructor(daos: ThreadDaos, harness: AgentHarness) {
     this.#daos = daos;
-    this.#startAgent = startAgent;
+    this.#harness = harness;
   }
 
   /** Calls the listener when a thread is created or deleted, or its status changes. */
@@ -56,7 +56,7 @@ export class LiveThreadRegistry {
     if (existing || !this.#daos.threadDao.get({ id: threadId })) {
       return existing;
     }
-    const thread = new LiveThread(threadId, this.#daos, this.#startAgent, () => {
+    const thread = new LiveThread(threadId, this.#daos, this.#harness, () => {
       this.#notify();
     });
     this.#threads.set(threadId, thread);

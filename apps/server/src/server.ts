@@ -4,12 +4,13 @@ import path from 'node:path';
 
 import { createApp } from './app.ts';
 import { ThreadMessageDao } from './daos/thread-message.dao.ts';
+import { ThreadSessionDao } from './daos/thread-session.dao.ts';
 import { ThreadTurnDao } from './daos/thread-turn.dao.ts';
 import { ThreadDao } from './daos/thread.dao.ts';
 import { applyMigrations, createDbClient } from './db/client.ts';
 import { logger } from './logger.ts';
 import { LiveThreadRegistry } from './real-time/live-thread-registry.ts';
-import { createClaudeAgentStarter } from './services/claude-agent.service.ts';
+import { createClaudeHarness } from './services/claude-agent.service.ts';
 import { createSocketServer } from './socket-server.ts';
 
 const HOST = '127.0.0.1';
@@ -53,8 +54,13 @@ mkdirSync(path.dirname(databaseFile), { recursive: true });
 const { sqlite, db } = createDbClient(databaseFile);
 applyMigrations(db);
 
-const daos = { threadDao: new ThreadDao(db), threadMessageDao: new ThreadMessageDao(db), threadTurnDao: new ThreadTurnDao(db) };
-const liveThreadRegistry = new LiveThreadRegistry(daos, createClaudeAgentStarter(workspace));
+const daos = {
+  threadDao: new ThreadDao(db),
+  threadMessageDao: new ThreadMessageDao(db),
+  threadTurnDao: new ThreadTurnDao(db),
+  threadSessionDao: new ThreadSessionDao(db)
+};
+const liveThreadRegistry = new LiveThreadRegistry(daos, createClaudeHarness(workspace));
 liveThreadRegistry.endInterruptedTurns();
 const server = createServer(createApp({ db, ...daos, liveThreadRegistry }, webRoot));
 const socketServer = createSocketServer(server, liveThreadRegistry);

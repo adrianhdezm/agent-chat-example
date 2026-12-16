@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render } from 'vitest-browser-react';
+import { cleanup, render } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
 
 import type { ServerEvent } from '@agent-chat/protocol';
@@ -89,7 +89,9 @@ describe('open-thread-provider', () => {
     requests = stubApi();
     await render(<Screen />, { wrapper: Providers });
   });
-  afterEach(() => {
+  // Unmounted before the real WebSocket is back: a URL event the browser fires late would have it send through a fake one.
+  afterEach(async () => {
+    await cleanup();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     clearUrl();
@@ -210,7 +212,8 @@ describe('open-thread-provider', () => {
 });
 
 describe('open-thread-provider after a refresh', () => {
-  afterEach(() => {
+  afterEach(async () => {
+    await cleanup();
     vi.unstubAllGlobals();
     clearUrl();
   });

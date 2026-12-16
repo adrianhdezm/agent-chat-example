@@ -1,10 +1,11 @@
 import type { TurnOutcome } from '@agent-chat/protocol';
 
 import { AsyncQueue } from '../../src/helpers/async-queue.helper.ts';
-import type { Agent, AgentEvent, StartAgent } from '../../src/models/agent.model.ts';
+import type { AgentEvent, AgentHarness, AgentSession, ResumeState } from '../../src/models/agent.model.ts';
 
-/** An agent the test drives: it records what it was sent and yields what the test emits. */
-export class FakeAgent implements Agent {
+/** A session the test drives: it records what it continued and was sent, and yields what the test emits. */
+export class FakeAgentSession implements AgentSession {
+  readonly resumedFrom: ResumeState | undefined;
   readonly sent: string[] = [];
   readonly #events = new AsyncQueue<AgentEvent>();
   interrupts = 0;
@@ -14,7 +15,11 @@ export class FakeAgent implements Agent {
     return this.#events;
   }
 
-  send(content: string): void {
+  constructor(resumedFrom?: ResumeState) {
+    this.resumedFrom = resumedFrom;
+  }
+
+  prompt(content: string): void {
     this.sent.push(content);
   }
 
@@ -36,17 +41,25 @@ export class FakeAgent implements Agent {
   }
 }
 
-/** A `StartAgent` and the agents it started, in order. */
-export function fakeStarter(): { agents: FakeAgent[]; startAgent: StartAgent } {
-  const agents: FakeAgent[] = [];
+/** A Claude harness without Claude, and the sessions it started, in order. */
+export function fakeHarness(): { agents: FakeAgentSession[]; harness: AgentHarness } {
+  const agents: FakeAgentSession[] = [];
   return {
     agents,
-    startAgent: () => {
-      const agent = new FakeAgent();
-      agents.push(agent);
-      return agent;
+    harness: {
+      id: 'claude',
+      start: ({ resumeFrom }) => {
+        const agent = new FakeAgentSession(resumeFrom);
+        agents.push(agent);
+        return agent;
+      }
     }
   };
+}
+
+/** What a session says to save, as Claude's says it. */
+export function sessionResumable(sessionId: string): AgentEvent {
+  return { type: 'session_resumable', state: { harness: 'claude', data: { sessionId } } };
 }
 
 /** The last event of a turn that took a second, read 1200 tokens, 900 of them cached, and wrote 30. */

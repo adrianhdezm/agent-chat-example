@@ -178,6 +178,9 @@ function receive(state: OpenThreadState, event: ServerEvent): OpenThreadState {
       return event.threadId === null ? { ...state, status: 'idle', error: event.reason } : loseThread(state, event.reason);
     case 'agent_failed':
       return { ...state, entries: keepPartialReply(state.entries), status: 'idle', error: event.message };
+    case 'agent_reset':
+      // Said, not failed: the agent goes on with the turn.
+      return { ...state, error: event.message };
     default:
       return addContent(state, event);
   }
