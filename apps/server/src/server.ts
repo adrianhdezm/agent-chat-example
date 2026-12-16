@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
+import { z } from 'zod';
 
 import { type HarnessId, harnessIdSchema } from '@agent-chat/protocol';
 
@@ -15,6 +16,7 @@ import type { AgentHarness, HarnessChoice } from './models/agent.model.ts';
 import { LiveThreadRegistry } from './real-time/live-thread-registry.ts';
 import { createClaudeHarness } from './services/claude-agent.service.ts';
 import { createCodexHarness } from './services/codex-agent.service.ts';
+import { createCodexStreamingHarness } from './services/codex-streaming-agent.service.ts';
 import { createSocketServer } from './socket-server.ts';
 
 const HOST = '127.0.0.1';
@@ -50,9 +52,12 @@ const HAS_CREDENTIALS: Record<HarnessId, () => boolean> = {
 function chooseHarnesses(cwd: string): HarnessChoice {
   // `codex exec` reads no OPENAI_API_KEY, so it is passed on as its own.
   const codexKey = setEnv('CODEX_API_KEY') ?? setEnv('OPENAI_API_KEY');
+  // A prototype, to be chosen until it proves itself.
+  const runtime = z.enum(['sdk', 'app-server']).parse(setEnv('CODEX_RUNTIME') ?? 'sdk');
+  const createCodex = runtime === 'sdk' ? createCodexHarness : createCodexStreamingHarness;
   const start: Record<HarnessId, () => AgentHarness> = {
     claude: () => createClaudeHarness(cwd),
-    codex: () => createCodexHarness(cwd, CODEX_HOME, codexKey === undefined ? {} : { apiKey: codexKey })
+    codex: () => createCodex(cwd, CODEX_HOME, codexKey === undefined ? {} : { apiKey: codexKey })
   };
   const available = harnessIdSchema.options.filter((id) => HAS_CREDENTIALS[id]());
   const [first] = available;

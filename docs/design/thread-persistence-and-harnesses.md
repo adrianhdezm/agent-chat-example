@@ -242,6 +242,28 @@ What Codex's source and runs of the real binary settled, for `codex exec` 0.178:
 - An `agent_message` comes only whole, on `item.completed`: a Codex reply is shown at once, not as it is written.
 - The app's instructions go in Codex's `developer_instructions`, through the SDK's `config`.
 
+### Codex over its app-server (prototype)
+
+`CODEX_RUNTIME=app-server` runs Codex over `codex app-server` in place of the SDK, so that its replies are shown as they are
+written. The SDK is the default. Both save the same resume state, so a thread can go on with either.
+
+- One process runs every thread, from the first session to the last, in JSON-RPC over stdin and stdout
+  (`codex-app-server.service.ts`). When it dies, its turns end as failed, and the next message starts another one.
+- `item/agentMessage/delta` is our `text_delta`. `thread/tokenUsage/updated` comes after each step of a turn, so that a stopped
+  turn has the tokens of the steps it finished.
+- What runs of 0.178 showed:
+  - It reads no API key from its environment: the key goes in `account/login/start`, and
+    `cli_auth_credentials_store="ephemeral"` keeps it off the disk.
+  - A turn can be interrupted only once `turn/started` came. Asked before, Codex refuses, and the turn goes on.
+  - An interrupt ends the turn, not the commands it runs. `thread/backgroundTerminals/*` ends those, which needs
+    `experimentalApi`.
+- Before it can replace the SDK:
+  - OpenAI marks `app-server` as experimental, and its messages are parsed with our own schemas: one it renames is passed over
+    in silence. Its version has to stay pinned, and be tried again with each update.
+  - The session and the process have no automated tests yet, only their reader. They were tried by hand against the real one.
+  - A command outlives an app-server that is killed, rather than closed.
+  - A `codex login` is not tried with it, nor is a turn the model leaves hanging: nothing here limits how long one takes.
+
 ### Choosing the harness
 
 A thread starts on the default harness, which can be changed until its first message is sent.
