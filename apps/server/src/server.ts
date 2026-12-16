@@ -21,6 +21,12 @@ import { createSocketServer } from './socket-server.ts';
 const HOST = '127.0.0.1';
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 
+/** A setting from `.env`; an empty value, as `.env.example` leaves the keys, is none. */
+function setEnv(name: string): string | undefined {
+  const value = process.env[name];
+  return value === '' ? undefined : value;
+}
+
 function requireEnv(name: string): string {
   const value = process.env[name];
   if (!value) {
@@ -34,18 +40,21 @@ function requireEnv(name: string): string {
  * and fails at start when none can run.
  */
 const HAS_CREDENTIALS: Record<HarnessId, () => boolean> = {
-  // An empty value, as `.env.example` leaves them, is none.
-  claude: () => Boolean(process.env.ANTHROPIC_API_KEY) || Boolean(process.env.ANTHROPIC_AUTH_TOKEN),
+  claude: () => (setEnv('ANTHROPIC_API_KEY') ?? setEnv('ANTHROPIC_AUTH_TOKEN')) !== undefined,
   // Or what `codex login` keeps, for a ChatGPT plan.
   codex: () =>
-    Boolean(process.env.CODEX_API_KEY) ||
-    Boolean(process.env.OPENAI_API_KEY) ||
+    (setEnv('CODEX_API_KEY') ?? setEnv('OPENAI_API_KEY')) !== undefined ||
     existsSync(path.join(process.env.CODEX_HOME ?? path.join(os.homedir(), '.codex'), 'auth.json'))
 };
 
 /** The harnesses with their credentials, and `DEFAULT_HARNESS`, which must be one of them, or else the first. */
 function chooseHarnesses(cwd: string): HarnessChoice {
-  const start: Record<HarnessId, () => AgentHarness> = { claude: () => createClaudeHarness(cwd), codex: () => createCodexHarness(cwd) };
+  // `codex exec` reads no OPENAI_API_KEY, so it is passed on as its own.
+  const codexKey = setEnv('CODEX_API_KEY') ?? setEnv('OPENAI_API_KEY');
+  const start: Record<HarnessId, () => AgentHarness> = {
+    claude: () => createClaudeHarness(cwd),
+    codex: () => createCodexHarness(cwd, codexKey === undefined ? {} : { apiKey: codexKey })
+  };
   const available = harnessIdSchema.options.filter((id) => HAS_CREDENTIALS[id]());
   const [first] = available;
   if (first === undefined) {
@@ -53,8 +62,8 @@ function chooseHarnesses(cwd: string): HarnessChoice {
       'No credentials for an agent: set ANTHROPIC_API_KEY (or ANTHROPIC_AUTH_TOKEN) for Claude, or OPENAI_API_KEY for Codex, in .env'
     );
   }
-  const asked = process.env.DEFAULT_HARNESS;
-  const defaultHarness = asked ? harnessIdSchema.parse(asked) : first;
+  const asked = setEnv('DEFAULT_HARNESS');
+  const defaultHarness = asked === undefined ? first : harnessIdSchema.parse(asked);
   if (!available.includes(defaultHarness)) {
     throw new Error(`DEFAULT_HARNESS is ${defaultHarness}, which has no credentials in .env`);
   }

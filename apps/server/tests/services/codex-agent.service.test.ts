@@ -33,7 +33,7 @@ describe('codex-agent.service', () => {
     readFileSync(log, 'utf8')
       .trim()
       .split('\n')
-      .map((line) => JSON.parse(line) as { args: string[]; prompt: string });
+      .map((line) => JSON.parse(line) as { args: string[]; prompt: string; apiKey?: string });
 
   beforeEach(() => {
     folder = mkdtempSync(path.join(tmpdir(), 'codex-test-'));
@@ -74,6 +74,17 @@ describe('codex-agent.service', () => {
       { type: 'text', text: 'You said: again' },
       { type: 'turn_ended', turn: { outcome: 'completed' } }
     ]);
+  });
+
+  it('gives Codex the key it is given as the one it reads', async () => {
+    const session = createCodexHarness(folder, { codexPath: FAKE_CODEX, apiKey: 'sk-test' }).start({});
+    const { turnsEnded } = follow(session);
+
+    session.prompt('hi');
+    await turnsEnded(1);
+    session.close();
+
+    expect(runs()[0]?.apiKey).toBe('sk-test');
   });
 
   it('continues a saved thread, and says so when Codex no longer has it', async () => {

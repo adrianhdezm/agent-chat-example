@@ -61,6 +61,8 @@ async function* runTurn(
 }
 
 export interface CodexHarnessOptions {
+  /** An OpenAI key, which `codex exec` reads only as `CODEX_API_KEY`; without one it uses what `codex login` kept. */
+  readonly apiKey?: string;
   /** The `codex` to run in place of the one the SDK ships, as tests do. */
   readonly codexPath?: string;
 }
@@ -69,9 +71,10 @@ export interface CodexHarnessOptions {
  * Runs Codex agents that work in `cwd`, in Codex's own sandbox. A session is a Codex thread, and continues one by its id: Codex keeps
  * what was said under `~/.codex/sessions/`.
  */
-export function createCodexHarness(cwd: string, { codexPath }: CodexHarnessOptions = {}): AgentHarness {
+export function createCodexHarness(cwd: string, { apiKey, codexPath }: CodexHarnessOptions = {}): AgentHarness {
   const codex = new Codex({
     config: { developer_instructions: AGENT_INSTRUCTIONS },
+    ...(apiKey === undefined ? {} : { apiKey }),
     ...(codexPath === undefined ? {} : { codexPathOverride: codexPath })
   });
   return {
