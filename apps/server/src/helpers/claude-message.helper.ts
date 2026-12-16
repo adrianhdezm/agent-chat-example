@@ -9,6 +9,7 @@ import type {
 import { type CommonToolName, type TokenUsage, type TurnOutcome, toolInputSchema } from '@agent-chat/protocol';
 
 import type { AgentEvent } from '../models/agent.model.ts';
+import { NO_TOKENS, tokensSince } from './token-usage.helper.ts';
 
 /** Claude's tools that have a common name; the rest keep their own, such as `WebFetch`. */
 const COMMON_TOOL_NAMES: Partial<Record<string, CommonToolName>> = {
@@ -47,8 +48,6 @@ function readToolResults({ message }: Pick<SDKUserMessage, 'message'>): AgentEve
   );
 }
 
-const NO_TOKENS: TokenUsage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
-
 /** The tokens of every model the agent used so far. The result's own `usage` leaves out a reply that was stopped. */
 function readTokensSoFar({ modelUsage }: SDKResultMessage): TokenUsage {
   return Object.values(modelUsage).reduce<TokenUsage>(
@@ -80,20 +79,9 @@ export function createAgentEventReader(): (message: SDKMessage) => AgentEvent[] 
 
   const readTurnEnd = (result: SDKResultMessage): AgentEvent => {
     const total = readTokensSoFar(result);
-    // A total below the last one started again from zero.
-    const hasRestarted =
-      total.inputTokens < before.inputTokens ||
-      total.cachedInputTokens < before.cachedInputTokens ||
-      total.outputTokens < before.outputTokens;
-    const start = hasRestarted ? NO_TOKENS : before;
+    const tokens = tokensSince(before, total);
     before = total;
-    const turn = {
-      outcome: readOutcome(result),
-      durationMs: result.duration_ms,
-      inputTokens: total.inputTokens - start.inputTokens,
-      cachedInputTokens: total.cachedInputTokens - start.cachedInputTokens,
-      outputTokens: total.outputTokens - start.outputTokens
-    };
+    const turn = { outcome: readOutcome(result), durationMs: result.duration_ms, ...tokens };
     return { type: 'turn_ended', turn };
   };
 

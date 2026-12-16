@@ -1,10 +1,17 @@
-import type { ThreadEvent, ThreadItem } from '@openai/codex-sdk';
+import type { ThreadEvent, ThreadItem, Usage } from '@openai/codex-sdk';
+import { z } from 'zod';
 
-import type { CommonToolName, TokenUsage, ToolInput } from '@agent-chat/protocol';
+import { type CommonToolName, type TokenUsage, type ToolInput, tokenUsageSchema } from '@agent-chat/protocol';
 
 import type { AgentEvent } from '../models/agent.model.ts';
+import { NO_TOKENS, tokensSince } from './token-usage.helper.ts';
 
-const NO_TOKENS: TokenUsage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
+/**
+ * What a Codex session leaves to continue it: the id of its Codex thread, and the tokens the thread took so far, which Codex goes on
+ * counting from.
+ */
+export const codexResumeDataSchema = z.object({ threadId: z.string().min(1), tokensSoFar: tokenUsageSchema });
+export type CodexResumeData = z.infer<typeof codexResumeDataSchema>;
 
 const CHANGE_KIND = { add: 'added', update: 'updated', delete: 'deleted' } as const;
 
@@ -35,28 +42,11 @@ function toolCallOf(item: ThreadItem): ToolCall | null {
   }
 }
 
-/**
- * Reads the events of one Codex session, across its turns, each reduced to what a thread shows of it. `resumedThreadId` is the
- * thread the session asked to continue: one with another id has started in its place, as Codex no longer had it.
- */
-export function createCodexEventReader(resumedThreadId?: string): (event: ThreadEvent) => AgentEvent[] {
-  let threadId = resumedThreadId;
-  let turnStartedAt = Date.now();
-  /** Codex can say a turn failed twice, as an `error` and a `turn.failed`. */
-  let hasTurnEnded = false;
+/** Reads the items of a turn, a reply or a tool call each, as they start and as they are done. */
+function createItemReader() {
   const startedTools = new Set<string>();
 
-  const readThreadStarted = (id: string): AgentEvent[] => {
-    if (id === threadId) {
-      return [];
-    }
-    const wasLost = threadId !== undefined;
-    threadId = id;
-    const resumable: AgentEvent = { type: 'session_resumable', state: { harness: 'codex', data: { threadId: id } } };
-    return wasLost ? [{ type: 'session_reset' }, resumable] : [resumable];
-  };
-
-  const readItemStarted = (item: ThreadItem): AgentEvent[] => {
+  const started = (item: ThreadItem): AgentEvent[] => {
     const call = toolCallOf(item);
     if (!call || startedTools.has(item.id)) {
       return [];
@@ -66,7 +56,7 @@ export function createCodexEventReader(resumedThreadId?: string): (event: Thread
     return [{ type: 'tool_started', toolUseId: item.id, toolName: call.toolName, nativeToolName, toolInput: call.toolInput }];
   };
 
-  const readItemCompleted = (item: ThreadItem): AgentEvent[] => {
+  const completed = (item: ThreadItem): AgentEvent[] => {
     if (item.type === 'agent_message') {
       return item.text.trim() === '' ? [] : [{ type: 'text', text: item.text }];
     }
@@ -75,9 +65,46 @@ export function createCodexEventReader(resumedThreadId?: string): (event: Thread
       return [];
     }
     // Some items, such as file changes, come only once they are done.
-    const started = readItemStarted(item);
+    const start = started(item);
     startedTools.delete(item.id);
-    return [...started, { type: 'tool_finished', toolUseId: item.id, isError: call.isError }];
+    return [...start, { type: 'tool_finished', toolUseId: item.id, isError: call.isError }];
+  };
+
+  return { started, completed };
+}
+
+/** The tokens of the thread so far; the input counts the cached part too, as ours does. */
+function readTokensSoFar(usage: Usage): TokenUsage {
+  return { inputTokens: usage.input_tokens, cachedInputTokens: usage.cached_input_tokens, outputTokens: usage.output_tokens };
+}
+
+/**
+ * Reads the events of one Codex session, across its turns, each reduced to what a thread shows of it. `resumed` is the thread the
+ * session asked to continue: one with another id has started in its place, as Codex no longer had it. Codex gives the tokens of the
+ * thread so far, and only as a turn completes: those of a turn that was stopped or failed count with the next.
+ */
+export function createCodexEventReader(resumed?: CodexResumeData): (event: ThreadEvent) => AgentEvent[] {
+  let threadId = resumed?.threadId;
+  let tokensSoFar = resumed?.tokensSoFar ?? NO_TOKENS;
+  let turnStartedAt = Date.now();
+  /** Codex can say a turn failed twice, as an `error` and a `turn.failed`. */
+  let hasTurnEnded = false;
+  const items = createItemReader();
+
+  const resumableFrom = (id: string): AgentEvent => ({
+    type: 'session_resumable',
+    state: { harness: 'codex', data: { threadId: id, tokensSoFar } }
+  });
+
+  const readThreadStarted = (id: string): AgentEvent[] => {
+    if (id === threadId) {
+      return [];
+    }
+    const wasLost = threadId !== undefined;
+    threadId = id;
+    tokensSoFar = NO_TOKENS;
+    const resumable = resumableFrom(id);
+    return wasLost ? [{ type: 'session_reset' }, resumable] : [resumable];
   };
 
   const turnEnded = (outcome: 'completed' | 'failed', tokens: TokenUsage): AgentEvent[] => {
@@ -86,6 +113,14 @@ export function createCodexEventReader(resumedThreadId?: string): (event: Thread
     }
     hasTurnEnded = true;
     return [{ type: 'turn_ended', turn: { outcome, durationMs: Date.now() - turnStartedAt, ...tokens } }];
+  };
+
+  const readTurnCompleted = (usage: Usage): AgentEvent[] => {
+    const total = readTokensSoFar(usage);
+    const tokens = tokensSince(tokensSoFar, total);
+    tokensSoFar = total;
+    const resumable = threadId === undefined ? [] : [resumableFrom(threadId)];
+    return [...resumable, ...turnEnded('completed', tokens)];
   };
 
   return (event) => {
@@ -97,14 +132,11 @@ export function createCodexEventReader(resumedThreadId?: string): (event: Thread
         hasTurnEnded = false;
         return [{ type: 'turn_started' }];
       case 'item.started':
-        return readItemStarted(event.item);
+        return items.started(event.item);
       case 'item.completed':
-        return readItemCompleted(event.item);
-      case 'turn.completed': {
-        // Codex counts the turn's own tokens; its input counts the cached part too, as ours does.
-        const { input_tokens: inputTokens, cached_input_tokens: cachedInputTokens, output_tokens: outputTokens } = event.usage;
-        return turnEnded('completed', { inputTokens, cachedInputTokens, outputTokens });
-      }
+        return items.completed(event.item);
+      case 'turn.completed':
+        return readTurnCompleted(event.usage);
       case 'turn.failed':
       case 'error':
         return turnEnded('failed', NO_TOKENS);

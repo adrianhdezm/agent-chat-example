@@ -223,7 +223,8 @@ Through `@openai/codex-sdk` (0.178 when this was written):
   `no rollout found for thread id`, before it does anything. The adapter then sends the message to a new thread, and a
   `thread.started` with another id than the one resumed says `session_reset`.
 - `item.started` and `item.completed` give the tool events, `agent_message` the reply, `turn.completed` the tokens:
-  `input_tokens`, `cached_input_tokens` and `output_tokens` are ours.
+  `input_tokens`, `cached_input_tokens` and `output_tokens` are ours, but for the whole thread so far. The total goes in the
+  resume state, so that a turn's own can be told after a restart too.
 - No message during a turn, and no turn unasked.
 - Its options: `workingDirectory` is `workspace/`, `skipGitRepoCheck` as it is no repository, `approvalPolicy: 'never'` as
   nobody can answer, `sandboxMode: 'workspace-write'`: Codex writes only in `workspace/`, and its commands are offline, and
@@ -231,9 +232,10 @@ Through `@openai/codex-sdk` (0.178 when this was written):
 - Credentials: `CODEX_API_KEY` or `OPENAI_API_KEY`, or the machine's `codex login`. `codex exec` reads no `OPENAI_API_KEY`, so
   the server passes either key to the SDK's `apiKey`, which gives it on as `CODEX_API_KEY`.
 
-What Codex's source settled, for `codex exec` 0.178:
+What Codex's source and runs of the real binary settled, for `codex exec` 0.178:
 
-- `turn.completed`'s tokens are the turn's own: exec takes the thread's running total from before the turn off them.
+- `turn.completed`'s tokens are the thread's so far, not the turn's own. A turn that is stopped or fails gives none: the next
+  one that completes counts them.
 - An `agent_message` comes only whole, on `item.completed`: a Codex reply is shown at once, not as it is written.
 - The app's instructions go in Codex's `developer_instructions`, through the SDK's `config`.
 

@@ -1,18 +1,11 @@
 import { Codex, type Thread, type ThreadEvent, type ThreadOptions } from '@openai/codex-sdk';
-import { z } from 'zod';
-
-import type { TokenUsage } from '@agent-chat/protocol';
 
 import { AsyncQueue } from '../helpers/async-queue.helper.ts';
-import { createCodexEventReader } from '../helpers/codex-event.helper.ts';
+import { codexResumeDataSchema, createCodexEventReader } from '../helpers/codex-event.helper.ts';
+import { NO_TOKENS } from '../helpers/token-usage.helper.ts';
 import { logger } from '../logger.ts';
 import type { AgentEvent, AgentHarness } from '../models/agent.model.ts';
 import { AGENT_INSTRUCTIONS } from '../models/instructions.model.ts';
-
-const NO_TOKENS: TokenUsage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
-
-/** What a Codex session leaves to continue it: the id of its Codex thread. */
-const resumeDataSchema = z.object({ threadId: z.string().min(1) });
 
 /** What `codex exec` says of a thread to resume that it no longer has, before it does anything else. The SDK has no way to ask first. */
 const LOST_THREAD = 'no rollout found for thread id';
@@ -81,10 +74,10 @@ export function createCodexHarness(cwd: string, { apiKey, codexPath }: CodexHarn
   return {
     id: 'codex',
     start({ resumeFrom }) {
-      const resumedThreadId = resumeDataSchema.safeParse(resumeFrom?.data).data?.threadId;
+      const resumed = codexResumeDataSchema.safeParse(resumeFrom?.data).data;
       let thread: Thread =
-        resumedThreadId === undefined ? codex.startThread(threadOptionsIn(cwd)) : codex.resumeThread(resumedThreadId, threadOptionsIn(cwd));
-      const read = createCodexEventReader(resumedThreadId);
+        resumed === undefined ? codex.startThread(threadOptionsIn(cwd)) : codex.resumeThread(resumed.threadId, threadOptionsIn(cwd));
+      const read = createCodexEventReader(resumed);
       const prompts = new AsyncQueue<string>();
       let turn: AbortController | undefined;
 

@@ -69,10 +69,12 @@ describe('codex-agent.service', () => {
       { type: 'tool_started', toolName: 'bash', toolInput: { command: 'ls' } },
       { type: 'tool_finished', isError: false },
       { type: 'text', text: 'You said: run ls' },
+      { type: 'session_resumable', state: { data: { threadId, tokensSoFar: { inputTokens: 100 } } } },
       { type: 'turn_ended', turn: { outcome: 'completed', inputTokens: 100, cachedInputTokens: 40, outputTokens: 5 } },
       { type: 'turn_started' },
       { type: 'text', text: 'You said: again' },
-      { type: 'turn_ended', turn: { outcome: 'completed' } }
+      { type: 'session_resumable', state: { data: { threadId, tokensSoFar: { inputTokens: 200 } } } },
+      { type: 'turn_ended', turn: { outcome: 'completed', inputTokens: 100, cachedInputTokens: 40, outputTokens: 5 } }
     ]);
   });
 
@@ -90,8 +92,9 @@ describe('codex-agent.service', () => {
   it('continues a saved thread, and answers in a new one, saying so, when Codex no longer has it', async () => {
     // Arrange
     const harness = createCodexHarness(folder, { codexPath: FAKE_CODEX });
-    const kept = harness.start({ resumeFrom: { harness: 'codex', data: { threadId: 'thread-kept' } } });
-    const lost = harness.start({ resumeFrom: { harness: 'codex', data: { threadId: 'gone-1' } } });
+    const tokensSoFar = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
+    const kept = harness.start({ resumeFrom: { harness: 'codex', data: { threadId: 'thread-kept', tokensSoFar } } });
+    const lost = harness.start({ resumeFrom: { harness: 'codex', data: { threadId: 'gone-1', tokensSoFar } } });
     const keptEvents = follow(kept);
     const lostEvents = follow(lost);
 
@@ -109,6 +112,7 @@ describe('codex-agent.service', () => {
       { type: 'session_resumable' },
       { type: 'turn_started' },
       { type: 'text', text: 'You said: hi' },
+      { type: 'session_resumable' },
       { type: 'turn_ended', turn: { outcome: 'completed' } }
     ]);
   });
