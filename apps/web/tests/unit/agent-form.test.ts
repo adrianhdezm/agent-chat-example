@@ -29,6 +29,16 @@ describe('agent-form', () => {
     expect(agentFormReducer(saving, { type: 'saved', changes: submitted })).toEqual({ changes: {}, status: 'saved', error: null });
   });
 
+  it('forgets why the agent was refused once something is changed', () => {
+    const refused: AgentFormState = { changes: { name: 'Claude' }, status: 'editing', error: 'Taken' };
+
+    expect(agentFormReducer(refused, { type: 'edited', changes: { name: 'Claud' } })).toEqual({
+      changes: { name: 'Claud' },
+      status: 'editing',
+      error: null
+    });
+  });
+
   it('keeps the changes when they are refused, and forgets them when they are discarded', () => {
     const refused = agentFormReducer({ changes: { name: 'Claude' }, status: 'saving', error: null }, { type: 'refused', error: 'Taken' });
 

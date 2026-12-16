@@ -219,11 +219,25 @@ describe('thread-window', () => {
     expect(send).toHaveBeenCalledExactlyOnceWith(content);
   });
 
-  it('takes no message while disconnected', async () => {
-    await render(<Screen isConnected={false} />);
+  it('keeps the cursor and the draft while disconnected, and sends nothing until it is back', async () => {
+    // Arrange
+    const send = vi.fn();
+    const input = page.getByRole('textbox', { name: 'Message' });
+    const screen = await render(<Screen send={send} />);
+    await userEvent.keyboard('one');
 
+    // Act
+    await screen.rerender(<Screen send={send} isConnected={false} />);
     await expect.element(page.getByRole('status')).toHaveTextContent('Disconnected');
-    await expect.element(page.getByRole('textbox', { name: 'Message' })).toBeDisabled();
+    await userEvent.keyboard(' two{Enter}');
+
+    // Assert
+    await expect.element(page.getByRole('button', { name: 'Send' })).toBeDisabled();
+    expect(send).not.toHaveBeenCalled();
+    await screen.rerender(<Screen send={send} />);
+    await expect.element(input).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(send).toHaveBeenCalledExactlyOnceWith('one two');
   });
 
   it('opens a tool call to its whole input', async () => {

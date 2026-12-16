@@ -39,7 +39,8 @@ function changesSince({ name, harness, model, instructions }: Partial<AgentField
 export function agentFormReducer(state: AgentFormState, action: AgentFormAction): AgentFormState {
   switch (action.type) {
     case 'edited':
-      return { ...state, changes: { ...state.changes, ...action.changes }, status: state.status === 'saving' ? 'saving' : 'editing' };
+      // What was wrong may be right by now; saving says so if it is not.
+      return { changes: { ...state.changes, ...action.changes }, status: state.status === 'saving' ? 'saving' : 'editing', error: null };
     case 'discarded':
       return untouchedForm;
     case 'submitted':
