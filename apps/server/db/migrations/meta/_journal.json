@@ -36,6 +36,13 @@
       "when": 1797454371358,
       "tag": "20261216205251_agents",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797464998828,
+      "tag": "20261216234958_environments",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { BUILT_IN_AGENT_ID } from '../../../src/db/schemas/agent.schema.ts';
+import { DEFAULT_ENVIRONMENT_ID } from '../../../src/db/schemas/environment.schema.ts';
 import { AGENT_INSTRUCTIONS } from '../../../src/models/instructions.model.ts';
 import { IDLE_SESSION_MS } from '../../../src/real-time/live-thread.ts';
 import { sessionResumable, turnEnded } from '../../utils/fake-agent.ts';
@@ -101,15 +102,15 @@ describe('live-thread, its session and its agent', () => {
       const { id } = daos.agentDao.create(reviewer);
 
       // Act
-      const refusal = liveThread.send('hi', id);
+      const refusal = liveThread.send('hi', { agentId: id });
       daos.agentDao.update({ id, name: 'Other', instructions: 'Do else.' });
 
       // Assert
       expect(refusal).toBeUndefined();
       expect(agents[0]?.profile).toEqual({ model: 'opus', instructions: 'Review code.' });
       expect(daos.threadDao.get({ id: threadId })).toMatchObject({ agentId: id, agentName: 'Reviewer', instructions: 'Review code.' });
-      expect(liveThread.send('more', id)).toBeUndefined();
-      expect(liveThread.send('more', BUILT_IN_AGENT_ID.claude)).toBe(
+      expect(liveThread.send('more', { agentId: id })).toBeUndefined();
+      expect(liveThread.send('more', { agentId: BUILT_IN_AGENT_ID.claude })).toBe(
         'This thread is with Reviewer, which cannot change once something has been said in it.'
       );
     });
@@ -167,7 +168,7 @@ describe('live-thread, its session and its agent', () => {
     it('refuses one that is gone, and keeps the message out', () => {
       const { liveThread, messagesOf, threadId } = setUp();
 
-      const refusal = liveThread.send('hi', crypto.randomUUID());
+      const refusal = liveThread.send('hi', { agentId: crypto.randomUUID() });
 
       expect(refusal).toBe('That agent is gone. Pick another one.');
       expect(messagesOf(threadId)).toEqual([]);
@@ -176,7 +177,7 @@ describe('live-thread, its session and its agent', () => {
     it('refuses one on a harness this server cannot run, and keeps the message out', () => {
       const { agents, daos, liveThread, messagesOf, threadId } = setUp();
 
-      const refusal = liveThread.send('hi', BUILT_IN_AGENT_ID.codex);
+      const refusal = liveThread.send('hi', { agentId: BUILT_IN_AGENT_ID.codex });
 
       expect(refusal).toBe('Codex is not set up on this server.');
       expect(agents).toHaveLength(0);
@@ -195,6 +196,31 @@ describe('live-thread, its session and its agent', () => {
       expect(events.at(-1)).toMatchObject({ message: 'This thread runs on Codex, which is not set up on this server.' });
       // Seen by whoever follows the thread, as any end of a turn.
       expect(liveThread.status).toBe('waiting');
+    });
+  });
+
+  describe('its environment', () => {
+    it('is the workspace itself for a thread from before there were any, which can still take one until something is said', () => {
+      const before = setUp();
+      before.liveThread.send('hi');
+      expect(before.agents[0]?.cwd).toBe('/workspace');
+
+      const { agents, daos, liveThread } = setUp();
+      const { id } = daos.environmentDao.create({ name: 'App', folder: 'app' });
+      expect(liveThread.send('hi', { environmentId: id })).toBeUndefined();
+      expect(agents[0]?.cwd).toBe('/workspace/app/shared');
+    });
+
+    it('leaves the thread as it was when the agent or the environment chosen with it is gone', () => {
+      const { agents, daos, liveThread, threadId } = setUp();
+      const gone = '7d8f7a52-5f0e-4d5e-9a3b-0c5f2d1e8a11';
+
+      const { id: agentId } = daos.agentDao.create({ name: 'Reviewer', harness: 'claude', model: null, instructions: '' });
+
+      expect(liveThread.send('hi', { agentId, environmentId: gone })).toBe('That environment is gone. Pick another one.');
+      expect(liveThread.send('hi', { agentId: gone, environmentId: DEFAULT_ENVIRONMENT_ID })).toBe('That agent is gone. Pick another one.');
+      expect(agents).toHaveLength(0);
+      expect(daos.threadDao.get({ id: threadId })).toMatchObject({ agentId: BUILT_IN_AGENT_ID.claude, environmentId: null });
     });
   });
 });

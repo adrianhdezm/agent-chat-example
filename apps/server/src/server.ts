@@ -6,6 +6,7 @@ import { type HarnessId, harnessIdSchema } from '@cortex/protocol';
 
 import { createApp } from './app.ts';
 import { AgentDao } from './daos/agent.dao.ts';
+import { EnvironmentDao } from './daos/environment.dao.ts';
 import { ThreadMessageDao } from './daos/thread-message.dao.ts';
 import { ThreadSessionDao } from './daos/thread-session.dao.ts';
 import { ThreadToolCallDao } from './daos/thread-tool-call.dao.ts';
@@ -16,9 +17,11 @@ import { resolveFolder } from './helpers/folder.helper.ts';
 import { logger } from './logger.ts';
 import type { AgentHarness, HarnessChoice } from './models/agent.model.ts';
 import { AgentRegistry } from './real-time/agent-registry.ts';
+import { EnvironmentRegistry } from './real-time/environment-registry.ts';
 import { LiveThreadRegistry } from './real-time/live-thread-registry.ts';
 import { createClaudeHarness } from './services/claude-agent.service.ts';
 import { createCodexHarness } from './services/codex-agent.service.ts';
+import { createWorkspace } from './services/workspace.service.ts';
 import { createSocketServer } from './socket-server.ts';
 
 const HOST = '127.0.0.1';
@@ -39,7 +42,7 @@ const HARNESS_HOME: Record<HarnessId, string> = {
   codex: resolveFolder(ROOT, setEnv('CODEX_HOME') ?? 'data/codex')
 };
 
-/** Where the agents start, and the only folder Codex's sandbox lets it write in besides the temporary ones. */
+/** The folder of the environments, in which each thread works in its own environment's. */
 const WORKSPACE = resolveFolder(ROOT, setEnv('WORKSPACE_DIR') ?? 'data/workspace');
 
 /**
@@ -69,12 +72,12 @@ const HAS_CREDENTIALS: Record<HarnessId, () => boolean> = {
 };
 
 /** The harnesses with their credentials, and `DEFAULT_HARNESS`, which must be one of them, or else the first. */
-function chooseHarnesses(cwd: string, database: string): HarnessChoice {
+function chooseHarnesses(database: string): HarnessChoice {
   // `codex exec` reads no OPENAI_API_KEY, so it is passed on as its own.
   const codexKey = setEnv('CODEX_API_KEY') ?? setEnv('OPENAI_API_KEY');
   const start: Record<HarnessId, () => AgentHarness> = {
-    claude: () => createClaudeHarness(cwd, HARNESS_HOME.claude, privatePaths(database)),
-    codex: () => createCodexHarness(cwd, HARNESS_HOME.codex, codexKey === undefined ? {} : { apiKey: codexKey })
+    claude: () => createClaudeHarness(HARNESS_HOME.claude, privatePaths(database)),
+    codex: () => createCodexHarness(HARNESS_HOME.codex, codexKey === undefined ? {} : { apiKey: codexKey })
   };
   const available = harnessIdSchema.options.filter((id) => HAS_CREDENTIALS[id]());
   const [first] = available;
@@ -106,7 +109,6 @@ const port = Number(requireEnv('PORT'));
 const webRoot = findWebRoot();
 const databaseFile = path.resolve(ROOT, requireEnv('DATABASE_URL'));
 
-mkdirSync(WORKSPACE, { recursive: true });
 mkdirSync(HARNESS_HOME.claude, { recursive: true });
 mkdirSync(HARNESS_HOME.codex, { recursive: true });
 
@@ -116,21 +118,25 @@ applyMigrations(db);
 
 const daos = {
   agentDao: new AgentDao(db),
+  environmentDao: new EnvironmentDao(db),
   threadDao: new ThreadDao(db),
   threadMessageDao: new ThreadMessageDao(db),
   threadTurnDao: new ThreadTurnDao(db),
   threadToolCallDao: new ThreadToolCallDao(db),
   threadSessionDao: new ThreadSessionDao(db)
 };
-const harnessChoice = chooseHarnesses(WORKSPACE, databaseFile);
+const harnessChoice = chooseHarnesses(databaseFile);
 logger.info(`Harnesses: ${[...harnessChoice.harnesses.keys()].join(', ')}; new threads run on ${harnessChoice.defaultHarness}`);
-logger.info(`Agents work in ${WORKSPACE}`);
+logger.info(`Environments are in ${WORKSPACE}`);
 logger.info(`Claude keeps its files in ${HARNESS_HOME.claude}, Codex in ${HARNESS_HOME.codex}`);
-const liveThreadRegistry = new LiveThreadRegistry(daos, harnessChoice);
+const workspace = createWorkspace(WORKSPACE);
+const liveThreadRegistry = new LiveThreadRegistry(daos, harnessChoice, workspace);
 liveThreadRegistry.endInterruptedTurns();
 const agentRegistry = new AgentRegistry(daos.agentDao, liveThreadRegistry);
-const server = createServer(createApp({ db, ...daos, agentRegistry, liveThreadRegistry }, webRoot));
-const socketServer = createSocketServer(server, liveThreadRegistry, agentRegistry);
+const environmentRegistry = new EnvironmentRegistry(daos.environmentDao, workspace);
+const registries = { agentRegistry, environmentRegistry, liveThreadRegistry };
+const server = createServer(createApp({ db, ...daos, ...registries }, webRoot));
+const socketServer = createSocketServer(server, registries);
 
 server.listen(port, HOST, () => {
   logger.info(`Server running at http://localhost:${String(port)}`);

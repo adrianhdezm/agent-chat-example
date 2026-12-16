@@ -62,6 +62,6 @@ export interface AgentProfile {
 /** An agent runtime, such as Claude through its Agent SDK, that runs the sessions of threads. */
 export interface AgentHarness {
   readonly id: HarnessId;
-  /** Starts a session of the agent that `profile` makes, which continues `resumeFrom` when the harness still has it. */
-  start(options: { readonly profile: AgentProfile; readonly resumeFrom?: ResumeState }): AgentSession;
+  /** Starts a session of the agent that `profile` makes, in the folder `cwd`, which continues `resumeFrom` when the harness still has it. */
+  start(options: { readonly profile: AgentProfile; readonly cwd: string; readonly resumeFrom?: ResumeState }): AgentSession;
 }

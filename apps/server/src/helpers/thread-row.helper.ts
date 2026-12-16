@@ -1,4 +1,4 @@
-import type { Thread, ThreadAgent, ThreadMessage, ThreadStatus, ThreadToolCall, ThreadTurn } from '@cortex/protocol';
+import type { Thread, ThreadAgent, ThreadEnvironment, ThreadMessage, ThreadStatus, ThreadToolCall, ThreadTurn } from '@cortex/protocol';
 
 import type { ThreadMessageRow } from '../db/schemas/thread-message.schema.ts';
 import type { ThreadToolCallRow } from '../db/schemas/thread-tool-call.schema.ts';
@@ -15,6 +15,10 @@ export function toThreadAgent({ agentId, agentName, harness }: Pick<ThreadRow, '
   return { id: agentId, name: agentName, harness };
 }
 
+function toThreadEnvironment({ environmentId, environmentName }: ThreadRow): ThreadEnvironment | null {
+  return environmentId === null || environmentName === null ? null : { id: environmentId, name: environmentName };
+}
+
 export function toThread(row: ThreadRow, status: ThreadStatus): Thread {
   const { id, title, createdAt, updatedAt, inputTokens, cachedInputTokens, outputTokens } = row;
   return {
@@ -24,6 +28,7 @@ export function toThread(row: ThreadRow, status: ThreadStatus): Thread {
     updatedAt: updatedAt.toISOString(),
     usage: { inputTokens, cachedInputTokens, outputTokens },
     agent: toThreadAgent(row),
+    environment: toThreadEnvironment(row),
     status
   };
 }

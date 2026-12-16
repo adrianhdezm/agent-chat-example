@@ -20,6 +20,9 @@ export const thread = sqliteTable('threads', {
     .default('claude'),
   model: text('model'),
   instructions: text('instructions').notNull().default(''),
+  // Null for one that began before there were environments.
+  environmentId: text('environment_id'),
+  environmentName: text('environment_name'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' })
     .notNull()
     .$defaultFn(() => new Date()),
@@ -37,7 +40,17 @@ export const thread = sqliteTable('threads', {
 export const selectThreadSchema = createSelectSchema(thread);
 export const threadIdInputSchema = z.strictObject({ id: z.uuid() });
 export const createThreadInputSchema = createInsertSchema(thread, { title: z.string().min(1).max(200) })
-  .pick({ title: true, hasOwnTitle: true, agentId: true, agentName: true, harness: true, model: true, instructions: true })
+  .pick({
+    title: true,
+    hasOwnTitle: true,
+    agentId: true,
+    agentName: true,
+    harness: true,
+    model: true,
+    instructions: true,
+    environmentId: true,
+    environmentName: true
+  })
   .strict();
 export const updateThreadInputSchema = createUpdateSchema(thread, { title: z.string().min(1).max(200).optional() })
   .pick({
@@ -48,6 +61,8 @@ export const updateThreadInputSchema = createUpdateSchema(thread, { title: z.str
     harness: true,
     model: true,
     instructions: true,
+    environmentId: true,
+    environmentName: true,
     updatedAt: true,
     lastSeenAt: true,
     lastFinishedAt: true,

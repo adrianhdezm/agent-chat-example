@@ -1,4 +1,14 @@
-import { type Agent, type Harnesses, type NewAgent, type Thread, agentSchema, harnessesSchema, threadSchema } from '@cortex/protocol';
+import {
+  type Agent,
+  type Environment,
+  type Harnesses,
+  type NewAgent,
+  type Thread,
+  agentSchema,
+  environmentSchema,
+  harnessesSchema,
+  threadSchema
+} from '@cortex/protocol';
 
 import { ApiError } from '~/lib/api-error';
 
@@ -37,6 +47,12 @@ export async function fetchAgents(): Promise<Agent[]> {
   const response = await request('/agents');
   const body: unknown = await response.json();
   return agentSchema.array().parse(body);
+}
+
+export async function fetchEnvironments(): Promise<Environment[]> {
+  const response = await request('/environments');
+  const body: unknown = await response.json();
+  return environmentSchema.array().parse(body);
 }
 
 /** Creates an agent, or changes the one with the id. */

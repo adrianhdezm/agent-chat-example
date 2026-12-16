@@ -5,6 +5,7 @@ import { page } from 'vitest/browser';
 import type { ServerEvent } from '@cortex/protocol';
 
 import { AgentListProvider } from '~/contexts/agent-list-provider';
+import { EnvironmentListProvider } from '~/contexts/environment-list-provider';
 import { useOpenThread } from '~/contexts/open-thread-context';
 import { OpenThreadProvider } from '~/contexts/open-thread-provider';
 import { ThreadListProvider } from '~/contexts/thread-list-provider';
@@ -12,7 +13,7 @@ import { pathOfThread } from '~/lib/thread-route';
 
 import { type FakeSocket, stubSocket } from '../utils/fake-socket';
 import { renderRoutes } from '../utils/render-routes';
-import { type PendingRequest, bothHarnesses, claude, codex, stubApi, threadOf } from '../utils/stub-api';
+import { type PendingRequest, bothHarnesses, claude, codex, environmentOf, stubApi, threadOf } from '../utils/stub-api';
 
 const { id: threadId } = threadOf(1, 'Plans');
 
@@ -28,8 +29,10 @@ const reply: ServerEvent = {
   }
 };
 
+const app = environmentOf(2, 'App');
+
 function Screen() {
-  const { entries, isConnected, open, send, stop, chooseAgent } = useOpenThread();
+  const { entries, isConnected, open, send, stop, chooseAgent, chooseEnvironment } = useOpenThread();
   return (
     <>
       <button
@@ -38,6 +41,13 @@ function Screen() {
         }}
       >
         Codex
+      </button>
+      <button
+        onClick={() => {
+          chooseEnvironment(app.id);
+        }}
+      >
+        App
       </button>
       <button
         onClick={() => {
@@ -66,9 +76,11 @@ const routes = [
     element: (
       <ThreadListProvider>
         <AgentListProvider>
-          <OpenThreadProvider>
-            <Screen />
-          </OpenThreadProvider>
+          <EnvironmentListProvider>
+            <OpenThreadProvider>
+              <Screen />
+            </OpenThreadProvider>
+          </EnvironmentListProvider>
         </AgentListProvider>
       </ThreadListProvider>
     )
@@ -127,8 +139,12 @@ describe('open-thread-provider', () => {
   });
 
   it.each([
-    ['sends the agent chosen with the first message only', [claude, codex], { agentId: codex.id }],
-    ['does not send an agent that was deleted since it was chosen', [claude], {}]
+    [
+      'sends the agent and the environment chosen with the first message only',
+      [claude, codex],
+      { agentId: codex.id, environmentId: app.id }
+    ],
+    ['does not send an agent that was deleted since it was chosen', [claude], { environmentId: app.id }]
   ])('%s', async (_case, agents, chosen) => {
     // Arrange
     const socket = await socketAt(0);
@@ -152,6 +168,7 @@ describe('open-thread-provider', () => {
 
     // Act
     await click('Codex');
+    await click('App');
     await click('Send');
     socket.receive({ ...reply, message: { ...reply.message, role: 'user', content: 'hi' } });
     await expect.element(page.getByRole('status')).toHaveTextContent('hi');

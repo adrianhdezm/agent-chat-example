@@ -44,6 +44,8 @@ export interface OpenThreadState {
   readonly goneThreadId: string | null;
   /** The agent picked for the thread before its first message, which sends it; null for the one the thread has. */
   readonly chosenAgentId: string | null;
+  /** The environment picked for it, in the same way. */
+  readonly chosenEnvironmentId: string | null;
 }
 
 export type OpenThreadAction =
@@ -54,6 +56,7 @@ export type OpenThreadAction =
   | { readonly type: 'sent' }
   | { readonly type: 'stop_requested' }
   | { readonly type: 'agent_chosen'; readonly agentId: string }
+  | { readonly type: 'environment_chosen'; readonly environmentId: string }
   | { readonly type: 'received'; readonly event: ServerEvent };
 
 export const noOpenThread: OpenThreadState = {
@@ -63,7 +66,8 @@ export const noOpenThread: OpenThreadState = {
   queuedMessages: [],
   error: null,
   goneThreadId: null,
-  chosenAgentId: null
+  chosenAgentId: null,
+  chosenEnvironmentId: null
 };
 
 /** Whether anything has been said in the thread, which fixes its agent. */
@@ -233,6 +237,8 @@ export function openThreadReducer(state: OpenThreadState, action: OpenThreadActi
       return { ...state, status: 'stopping' };
     case 'agent_chosen':
       return { ...state, chosenAgentId: action.agentId };
+    case 'environment_chosen':
+      return { ...state, chosenEnvironmentId: action.environmentId };
     case 'received':
       return receive(state, action.event);
   }

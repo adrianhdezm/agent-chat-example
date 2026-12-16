@@ -3,9 +3,11 @@ import type { AddressInfo } from 'node:net';
 
 import { createApp } from '../../src/app.ts';
 import { AgentRegistry } from '../../src/real-time/agent-registry.ts';
+import { EnvironmentRegistry } from '../../src/real-time/environment-registry.ts';
 import { LiveThreadRegistry } from '../../src/real-time/live-thread-registry.ts';
 import { createSocketServer } from '../../src/socket-server.ts';
 import { type FakeAgentSession, fakeChoice } from './fake-agent.ts';
+import { fakeWorkspace } from './fake-workspace.ts';
 import { type TestDb, createTestDb } from './test-db.ts';
 
 export interface TestServer {
@@ -20,10 +22,13 @@ export interface TestServer {
 export async function startTestServer(): Promise<TestServer> {
   const { agents, choice } = fakeChoice();
   const daos = createTestDb();
-  const liveThreadRegistry = new LiveThreadRegistry(daos, choice);
+  const workspace = fakeWorkspace();
+  const liveThreadRegistry = new LiveThreadRegistry(daos, choice, workspace);
   const agentRegistry = new AgentRegistry(daos.agentDao, liveThreadRegistry);
-  const server = createServer(createApp({ ...daos, agentRegistry, liveThreadRegistry }));
-  const wss = createSocketServer(server, liveThreadRegistry, agentRegistry);
+  const environmentRegistry = new EnvironmentRegistry(daos.environmentDao, workspace);
+  const registries = { agentRegistry, environmentRegistry, liveThreadRegistry };
+  const server = createServer(createApp({ ...daos, ...registries }));
+  const wss = createSocketServer(server, registries);
   await new Promise<void>((resolve) => {
     server.listen(0, '127.0.0.1', resolve);
   });

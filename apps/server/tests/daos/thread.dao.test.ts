@@ -27,6 +27,8 @@ describe('thread.dao', () => {
       harness: 'claude',
       model: null,
       instructions: '',
+      environmentId: null,
+      environmentName: null,
       createdAt: new Date('2026-01-01T00:00:00Z'),
       updatedAt: new Date('2026-01-01T00:00:00Z'),
       lastSeenAt: null,

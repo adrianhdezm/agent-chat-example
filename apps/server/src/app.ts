@@ -2,6 +2,7 @@ import express, { type Express } from 'express';
 import { pinoHttp } from 'pino-http';
 
 import { createAgent, deleteAgent, listAgents, updateAgent } from './controllers/agent.controller.ts';
+import { createEnvironment, listEnvironments } from './controllers/environment.controller.ts';
 import { listHarnesses } from './controllers/harness.controller.ts';
 import { getHealth } from './controllers/health.controller.ts';
 import { createThread, deleteThread, getThread, listThreadMessages, listThreads } from './controllers/thread.controller.ts';
@@ -18,6 +19,8 @@ function addRoutes(app: Express): void {
   app.post('/api/agents', createAgent);
   app.patch('/api/agents/:id', updateAgent);
   app.delete('/api/agents/:id', deleteAgent);
+  app.get('/api/environments', listEnvironments);
+  app.post('/api/environments', createEnvironment);
   app.get('/api/threads', listThreads);
   app.post('/api/threads', createThread);
   app.get('/api/threads/:id', getThread);

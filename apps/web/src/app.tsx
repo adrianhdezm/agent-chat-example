@@ -3,6 +3,7 @@ import { Outlet } from 'react-router';
 import { ThreadSidebar } from '~/components/thread-sidebar';
 import { SidebarProvider } from '~/components/ui/sidebar';
 import { AgentListProvider } from '~/contexts/agent-list-provider';
+import { EnvironmentListProvider } from '~/contexts/environment-list-provider';
 import { OpenThreadProvider } from '~/contexts/open-thread-provider';
 import { ThreadListProvider } from '~/contexts/thread-list-provider';
 
@@ -14,12 +15,14 @@ export function App() {
   return (
     <ThreadListProvider>
       <AgentListProvider>
-        <OpenThreadProvider>
-          <SidebarProvider defaultOpen={!isSidebarClosed} className="h-dvh">
-            <ThreadSidebar />
-            <Outlet />
-          </SidebarProvider>
-        </OpenThreadProvider>
+        <EnvironmentListProvider>
+          <OpenThreadProvider>
+            <SidebarProvider defaultOpen={!isSidebarClosed} className="h-dvh">
+              <ThreadSidebar />
+              <Outlet />
+            </SidebarProvider>
+          </OpenThreadProvider>
+        </EnvironmentListProvider>
       </AgentListProvider>
     </ThreadListProvider>
   );

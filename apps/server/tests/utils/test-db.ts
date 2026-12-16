@@ -1,4 +1,5 @@
 import { AgentDao } from '../../src/daos/agent.dao.ts';
+import { EnvironmentDao } from '../../src/daos/environment.dao.ts';
 import { ThreadMessageDao } from '../../src/daos/thread-message.dao.ts';
 import { ThreadSessionDao } from '../../src/daos/thread-session.dao.ts';
 import { ThreadToolCallDao } from '../../src/daos/thread-tool-call.dao.ts';
@@ -20,6 +21,7 @@ export function createTestDb(): TestDb {
   return {
     db,
     agentDao: new AgentDao(db),
+    environmentDao: new EnvironmentDao(db),
     threadDao: new ThreadDao(db),
     threadMessageDao: new ThreadMessageDao(db),
     threadTurnDao: new ThreadTurnDao(db),

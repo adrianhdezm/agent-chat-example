@@ -374,6 +374,10 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `CREDENTIAL_VARIABLES`, and a file an agent must not read in `privatePaths` in `server.ts`.
 - **An agent is a harness with a model and instructions of its own**, a row in `agents`. Each harness has a built-in one, which the
   migration added with the ids in `BUILT_IN_AGENT_ID`. In the code of the harnesses, `Agent…` still means the runtime.
+- **An environment is a folder agents work in**, a row in `environments` made through `EnvironmentRegistry`, with a default one the
+  migration added. A thread chooses it with its first message, as its agent. `Workspace` in `models/` is the only way to its folder,
+  and the folder never changes: a harness finds what was said by where it worked. A thread without one is from before there were
+  any, and is in the workspace itself.
 - **A thread copies its agent into its own row** with its first message, which can name one, and runs on the copy: an agent that is
   changed changes no thread. A harness gets the copy as an `AgentProfile`. The threads of one that is deleted go on with the
   built-in agent of the harness they run on, in a new session: the old one would stay the agent it began with.
