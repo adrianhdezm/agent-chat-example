@@ -305,7 +305,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Pages are React Router routes**, in `src/routes.tsx`, beside the sidebar that `App` puts around them. They are in the URL's
   hash, so the server has one page to serve. A path is a constant in `lib/`, which the route and the links to it share. A page
   about something that is deleted while it is open leads away with `replace`; a URL that never had anything shows a
-  `NoticePage` and stays as it is. Its picture is one of `components/pictures.tsx`, in the theme's `brain`, `signal` and `spark`. The app's icon, `public/icon.svg`,
+  `NoticePage` and stays as it is. Its picture is one of `components/pictures.tsx`, in the theme's `brain`, `signal` and `spark`: shades of one blue, with grey for what is missing. The app's icon, `public/icon.svg`,
   has the same brain; the tab and the sidebar both use that file.
 - **Deleting for good goes through `ConfirmDelete`**, which asks first, wherever the button is.
 - **A form keeps what was changed, not a copy of what it changes**, as `lib/agent-form.ts` does: the rest follows what the server
