@@ -70,6 +70,6 @@ describe('harness-picker', () => {
 
     await picker().click();
 
-    await expect.element(page.getByRole('option', { name: /Codex/ })).toHaveAttribute('aria-disabled', 'true');
+    await expect.element(page.getByRole('option', { name: 'Codex Not set up' })).toHaveAttribute('aria-disabled', 'true');
   });
 });
