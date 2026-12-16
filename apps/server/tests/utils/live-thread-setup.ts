@@ -5,6 +5,7 @@ import type { ServerEvent } from '@cortex/protocol';
 import type { AgentHarness } from '../../src/models/agent.model.ts';
 import { LiveThread } from '../../src/real-time/live-thread.ts';
 import { fakeHarness } from './fake-agent.ts';
+import { fakeWorkspace } from './fake-workspace.ts';
 import { type TestDb, createTestDb, seedThread } from './test-db.ts';
 
 /** The databases of the test that is running, closed after it. */
@@ -30,7 +31,7 @@ export function setUp(start?: AgentHarness['start']) {
   const { agents, harness } = fakeHarness();
   const statuses: string[] = [];
   const harnesses = new Map([[harness.id, start ? { ...harness, start } : harness]]);
-  const liveThread = new LiveThread(thread.id, daos, harnesses, () => statuses.push(liveThread.status));
+  const liveThread = new LiveThread(thread.id, daos, { harnesses, workspace: fakeWorkspace() }, () => statuses.push(liveThread.status));
   const events: ServerEvent[] = [];
   liveThread.subscribe((event) => events.push(event));
   const lastEventIs = (type: ServerEvent['type']) =>

@@ -11,6 +11,7 @@ const thread = (id: string): Thread => ({
   updatedAt: '2026-01-01T00:00:00Z',
   usage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },
   agent: { id: 'c', name: 'Claude', harness: 'claude' },
+  environment: null,
   status: 'waiting'
 });
 const failed: ThreadListState = {

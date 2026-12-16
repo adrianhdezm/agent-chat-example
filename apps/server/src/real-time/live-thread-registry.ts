@@ -1,12 +1,15 @@
 import { type HarnessId, type Thread, harnessIdSchema } from '@cortex/protocol';
 
 import { type AgentRow, BUILT_IN_AGENT_ID } from '../db/schemas/agent.schema.ts';
+import { DEFAULT_ENVIRONMENT_ID, type EnvironmentRow } from '../db/schemas/environment.schema.ts';
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
 import { toThreadAgentColumns } from '../helpers/agent-row.helper.ts';
+import { toThreadEnvironmentColumns } from '../helpers/environment-row.helper.ts';
 import { hasUnseenEnd, toThread } from '../helpers/thread-row.helper.ts';
 import type { HarnessChoice } from '../models/agent.model.ts';
 import type { ThreadDaos } from '../models/app-context.model.ts';
 import { NotFoundError } from '../models/error.model.ts';
+import type { Workspace } from '../models/workspace.model.ts';
 import { LiveThread } from './live-thread.ts';
 
 const DEFAULT_TITLE = 'New Thread';
@@ -16,11 +19,13 @@ export class LiveThreadRegistry {
   readonly #threads = new Map<string, LiveThread>();
   readonly #daos: ThreadDaos;
   readonly #choice: HarnessChoice;
+  readonly #workspace: Workspace;
   readonly #listeners = new Set<() => void>();
 
-  constructor(daos: ThreadDaos, choice: HarnessChoice) {
+  constructor(daos: ThreadDaos, choice: HarnessChoice, workspace: Workspace) {
     this.#daos = daos;
     this.#choice = choice;
+    this.#workspace = workspace;
   }
 
   /** The harnesses this server can run, and the one whose built-in agent a new thread is with. */
@@ -42,7 +47,13 @@ export class LiveThreadRegistry {
 
   create(title?: string): Thread {
     const agent = this.#builtInAgent(this.#choice.defaultHarness);
-    const input = { title: title ?? DEFAULT_TITLE, hasOwnTitle: title !== undefined, ...toThreadAgentColumns(agent) };
+    const environment = this.#defaultEnvironment();
+    const input = {
+      title: title ?? DEFAULT_TITLE,
+      hasOwnTitle: title !== undefined,
+      ...toThreadAgentColumns(agent),
+      ...toThreadEnvironmentColumns(environment)
+    };
     const thread = this.describe(this.#daos.threadDao.create(input));
     this.#notify();
     return thread;
@@ -66,7 +77,7 @@ export class LiveThreadRegistry {
     if (existing || !this.#daos.threadDao.get({ id: threadId })) {
       return existing;
     }
-    const thread = new LiveThread(threadId, this.#daos, this.#choice.harnesses, () => {
+    const thread = new LiveThread(threadId, this.#daos, { harnesses: this.#choice.harnesses, workspace: this.#workspace }, () => {
       this.#notify();
     });
     this.#threads.set(threadId, thread);
@@ -115,6 +126,14 @@ export class LiveThreadRegistry {
       throw new NotFoundError('Agent', id);
     }
     return agent;
+  }
+
+  #defaultEnvironment(): EnvironmentRow {
+    const environment = this.#daos.environmentDao.get({ id: DEFAULT_ENVIRONMENT_ID });
+    if (!environment) {
+      throw new NotFoundError('Environment', DEFAULT_ENVIRONMENT_ID);
+    }
+    return environment;
   }
 
   #deleteSaved(threadId: string): boolean {

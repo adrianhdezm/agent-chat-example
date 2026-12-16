@@ -2,13 +2,15 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, useInRouterContext } from 'react-router';
 
 import { AgentListContext, type AgentListContextValue } from '~/contexts/agent-list-context';
+import { EnvironmentListContext, type EnvironmentListContextValue } from '~/contexts/environment-list-context';
 import { OpenThreadContext, type OpenThreadContextValue } from '~/contexts/open-thread-context';
 import { ThreadListContext, type ThreadListContextValue } from '~/contexts/thread-list-context';
 import { emptyAgentList } from '~/lib/agent-list';
+import { emptyEnvironmentList } from '~/lib/environment-list';
 import { noOpenThread } from '~/lib/open-thread';
 import { emptyThreadList } from '~/lib/thread-list';
 
-import { bothHarnesses, claude, codex } from './stub-api';
+import { bothHarnesses, claude, codex, defaultEnvironment } from './stub-api';
 
 const stubThreadList: ThreadListContextValue = {
   ...emptyThreadList,
@@ -28,6 +30,12 @@ const stubAgentList: AgentListContextValue = {
   remove: () => Promise.resolve()
 };
 
+const stubEnvironmentList: EnvironmentListContextValue = {
+  ...emptyEnvironmentList,
+  environments: [defaultEnvironment],
+  refresh: () => Promise.resolve()
+};
+
 const stubOpenThread: OpenThreadContextValue = {
   ...noOpenThread,
   isConnected: true,
@@ -35,13 +43,15 @@ const stubOpenThread: OpenThreadContextValue = {
   close: () => undefined,
   send: () => undefined,
   stop: () => undefined,
-  chooseAgent: () => undefined
+  chooseAgent: () => undefined,
+  chooseEnvironment: () => undefined
 };
 
 interface StubContextsProps {
   readonly threads?: Partial<ThreadListContextValue>;
   readonly open?: Partial<OpenThreadContextValue>;
   readonly agents?: Partial<AgentListContextValue>;
+  readonly environments?: Partial<EnvironmentListContextValue>;
   readonly children: ReactNode;
 }
 
@@ -49,12 +59,14 @@ interface StubContextsProps {
  * The contexts the components read, without a server: connected, with the built-in agents, and empty but for what the test passes. Also
  * a router for their links, unless the test has one.
  */
-export function StubContexts({ threads, open, agents, children }: StubContextsProps) {
+export function StubContexts({ threads, open, agents, environments, children }: StubContextsProps) {
   const isRouted = useInRouterContext();
   const screen = (
     <ThreadListContext value={{ ...stubThreadList, ...threads }}>
       <AgentListContext value={{ ...stubAgentList, ...agents }}>
-        <OpenThreadContext value={{ ...stubOpenThread, ...open }}>{children}</OpenThreadContext>
+        <EnvironmentListContext value={{ ...stubEnvironmentList, ...environments }}>
+          <OpenThreadContext value={{ ...stubOpenThread, ...open }}>{children}</OpenThreadContext>
+        </EnvironmentListContext>
       </AgentListContext>
     </ThreadListContext>
   );

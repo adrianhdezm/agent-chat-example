@@ -4,6 +4,7 @@ import { type KeyboardEvent, type MouseEvent, type SubmitEvent, useEffect, useId
 import { MAX_MESSAGE_LENGTH } from '@cortex/protocol';
 
 import { AgentPicker } from '~/components/agent-picker';
+import { EnvironmentPicker } from '~/components/environment-picker';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupText, InputGroupTextarea } from '~/components/ui/input-group';
 import { useOpenThread } from '~/contexts/open-thread-context';
 
@@ -134,6 +135,7 @@ export function MessageComposer() {
           className="max-h-[min(15rem,35dvh)] min-h-12 px-3.5 pt-3"
         />
         <InputGroupAddon align="block-end">
+          <EnvironmentPicker />
           <AgentPicker />
           {isTooLong && (
             <InputGroupText id={tooLongId} role="alert" className="text-destructive">

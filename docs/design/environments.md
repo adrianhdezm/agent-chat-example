@@ -80,7 +80,7 @@ sandbox of its own binary, without a model.
 already is refused, also when that environment is archived.
 
 **The default environment** is built in, as plain Claude and plain Codex are. It has no repositories, cannot be archived, and is
-in `data/workspace/default`. A thread without another choice uses it. Its network access can be changed, and is off to begin with: Claude's commands lose the
+in `data/workspace/default/shared`. A thread without another choice uses it. Its network access can be changed, and is off to begin with: Claude's commands lose the
 network they have today until websites are allowed. Its own web search and web fetch are not commands, and go on working.
 
 **Threads from before** have no environment, and go on in `data/workspace/` itself, where their memory is. If `WORKSPACE_DIR`
@@ -130,6 +130,9 @@ data/workspace/fundamental-sample/
   copies/<id>/fundamental-ngx-registry-sample  what agents work on
   notes/<thread id>/                           where a read-only agent can write
 ```
+
+Without repositories there is `shared/` instead, one folder for all its threads. It is one level down so that adding a repository
+later does not put the working copies inside what those threads can change.
 
 An agent starts in `copies/<id>`, not in the repository: there Codex can commit, and all the repositories are in reach.
 

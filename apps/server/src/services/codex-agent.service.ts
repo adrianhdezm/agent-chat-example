@@ -101,11 +101,11 @@ function environmentWith(home: string): Record<string, string> {
 }
 
 /**
- * Runs Codex agents that work in `cwd`, in Codex's own sandbox. A session is a Codex thread, and continues one by its id: Codex keeps
+ * Runs Codex agents, each in a folder of its own and in Codex's own sandbox. A session is a Codex thread, and continues one by its id: Codex keeps
  * what was said in `home`, under `sessions/`. It must exist, and is a folder of the app's own rather than `~/.codex`: that keeps
  * the machine's own Codex settings, MCP servers, hooks and AGENTS.md out of the threads.
  */
-export function createCodexHarness(cwd: string, home: string, { apiKey, codexPath }: CodexHarnessOptions = {}): AgentHarness {
+export function createCodexHarness(home: string, { apiKey, codexPath }: CodexHarnessOptions = {}): AgentHarness {
   const createCodex = ({ instructions }: AgentProfile): Codex =>
     new Codex({
       env: environmentWith(home),
@@ -122,7 +122,7 @@ export function createCodexHarness(cwd: string, home: string, { apiKey, codexPat
     });
   return {
     id: 'codex',
-    start({ profile, resumeFrom }) {
+    start({ profile, cwd, resumeFrom }) {
       const codex = createCodex(profile);
       const threadOptions = threadOptionsIn(cwd, profile);
       const resumed = codexResumeDataSchema.safeParse(resumeFrom?.data).data;

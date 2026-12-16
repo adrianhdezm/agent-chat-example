@@ -1,0 +1,66 @@
+import { BoxIcon } from 'lucide-react';
+
+import { InputGroupText } from '~/components/ui/input-group';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '~/components/ui/select';
+import { useEnvironmentList } from '~/contexts/environment-list-context';
+import { useOpenThread } from '~/contexts/open-thread-context';
+import { useThreadList } from '~/contexts/thread-list-context';
+import { hasMessages } from '~/lib/open-thread';
+
+/**
+ * Which environment the open thread is in, changed until the first message as the agent is. Nothing while there is only the default
+ * one, nor for a thread from before there were any.
+ */
+export function EnvironmentPicker() {
+  const { threads } = useThreadList();
+  const { environments } = useEnvironmentList();
+  const openThread = useOpenThread();
+  const thread = threads.find(({ id }) => id === openThread.threadId);
+  if (!thread?.environment || environments.length < 2) {
+    return null;
+  }
+  if (hasMessages(openThread)) {
+    return (
+      <InputGroupText className="h-8 min-w-0 gap-1.5 pl-[5px] font-medium">
+        <BoxIcon aria-hidden="true" />
+        <span className="truncate">
+          <span className="sr-only">Environment: </span>
+          {thread.environment.name}
+        </span>
+      </InputGroupText>
+    );
+  }
+
+  const chosen = environments.find(({ id }) => id === openThread.chosenEnvironmentId) ?? thread.environment;
+  return (
+    <Select
+      value={chosen.id}
+      onValueChange={(next) => {
+        if (next !== null) {
+          openThread.chooseEnvironment(next);
+        }
+      }}
+    >
+      <SelectTrigger
+        aria-label="Environment"
+        className="-ml-1 max-w-64 min-w-0 rounded-full border-transparent px-2 font-medium hover:bg-muted data-popup-open:bg-muted dark:bg-transparent dark:hover:bg-muted"
+      >
+        <SelectValue>
+          <BoxIcon />
+          <span className="truncate">{chosen.name}</span>
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent side="top" align="start" sideOffset={8} alignItemWithTrigger={false} className="w-72 rounded-xl p-1.5">
+        <SelectGroup className="p-0">
+          <SelectLabel className="px-2.5 pt-1.5 pb-2">Environment for this whole thread</SelectLabel>
+          {environments.map((environment) => (
+            <SelectItem key={environment.id} value={environment.id} className="rounded-lg py-2 pr-9 pl-2.5">
+              <BoxIcon className="mt-0.5" />
+              <span className="max-w-48 truncate font-medium">{environment.name}</span>
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
+  );
+}

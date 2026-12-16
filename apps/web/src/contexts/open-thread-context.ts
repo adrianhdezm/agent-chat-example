@@ -12,6 +12,8 @@ export interface OpenThreadContextValue extends OpenThreadState {
   readonly stop: () => void;
   /** Picks the agent the thread is to be with, which its first message sends. */
   readonly chooseAgent: (agentId: string) => void;
+  /** Picks the environment it is to be in, in the same way. */
+  readonly chooseEnvironment: (environmentId: string) => void;
 }
 
 export const OpenThreadContext = createContext<OpenThreadContextValue | null>(null);

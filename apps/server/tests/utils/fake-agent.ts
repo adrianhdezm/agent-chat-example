@@ -7,6 +7,8 @@ import type { AgentEvent, AgentHarness, AgentProfile, AgentSession, HarnessChoic
 export class FakeAgentSession implements AgentSession {
   readonly harness: HarnessId;
   readonly profile: AgentProfile;
+  /** The folder it was started in. */
+  readonly cwd: string;
   readonly resumedFrom: ResumeState | undefined;
   readonly sent: string[] = [];
   readonly #events = new AsyncQueue<AgentEvent>();
@@ -17,10 +19,11 @@ export class FakeAgentSession implements AgentSession {
     return this.#events;
   }
 
-  constructor(harness: HarnessId, profile: AgentProfile, resumedFrom?: ResumeState) {
+  constructor(harness: HarnessId, { profile, cwd, resumeFrom }: Parameters<AgentHarness['start']>[0]) {
     this.harness = harness;
     this.profile = profile;
-    this.resumedFrom = resumedFrom;
+    this.cwd = cwd;
+    this.resumedFrom = resumeFrom;
   }
 
   prompt(content: string): void {
@@ -54,8 +57,8 @@ export function fakeHarness(
     agents,
     harness: {
       id,
-      start: ({ profile, resumeFrom }) => {
-        const agent = new FakeAgentSession(id, profile, resumeFrom);
+      start: (options) => {
+        const agent = new FakeAgentSession(id, options);
         agents.push(agent);
         return agent;
       }
