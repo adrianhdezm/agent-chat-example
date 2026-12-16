@@ -21,14 +21,18 @@ function readClientCommand(data: RawData): ClientCommand | undefined {
   }
 }
 
+function sendEvent(socket: WebSocket, event: ServerEvent): void {
+  if (socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify(event));
+  }
+}
+
 /** Connects one client, which follows one thread at a time: opening another leaves the one before. */
 function handleConnection(socket: WebSocket, liveThreadRegistry: LiveThreadRegistry): void {
   let current: LiveThread | undefined;
 
   const send = (event: ServerEvent): void => {
-    if (socket.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify(event));
-    }
+    sendEvent(socket, event);
   };
 
   const follow = (liveThread: LiveThread): void => {
@@ -94,6 +98,11 @@ export function createSocketServer(server: Server, liveThreadRegistry: LiveThrea
   const heartbeat = startHeartbeat(wss);
   wss.on('connection', (socket) => {
     handleConnection(socket, liveThreadRegistry);
+  });
+  liveThreadRegistry.onThreadsChange(() => {
+    for (const client of wss.clients) {
+      sendEvent(client, { type: 'threads_changed' });
+    }
   });
   wss.on('close', () => {
     clearInterval(heartbeat);

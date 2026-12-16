@@ -324,7 +324,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **`app.ts` builds the HTTP side and `socket-server.ts` the WebSocket side**; `server.ts` starts both.
 - **`storage/` is what is saved, `real-time/` what is running**: a live thread has the agent and the clients that follow it, and saves
   what is said through the store. `storage/` knows nothing of live threads or agents.
-- **Delete a thread through `LiveThreadRegistry.delete`**, never in the store alone: its agent would go on running.
+- **Create and delete a thread through `LiveThreadRegistry`**, never in the store alone: the other clients would not hear of it, and the
+  agent of a deleted one would go on running.
 
 ### The agent
 

@@ -4,6 +4,7 @@ import { useReducer } from 'react';
 import type { Thread } from '@agent-chat/protocol';
 
 import { NEW_THREAD, SEARCH_THREADS, ThreadActions } from '~/components/thread-actions';
+import { ThreadStatusDot } from '~/components/thread-status-dot';
 import { Alert, AlertDescription } from '~/components/ui/alert';
 import {
   Sidebar,
@@ -33,9 +34,10 @@ function queryReducer(_query: string, action: QueryAction): string {
 
 function ThreadListItem({ thread }: { readonly thread: Thread }) {
   const { remove } = useThreadList();
-  const { threadId, open, close } = useOpenThread();
+  const { threadId, isConnected, open, close } = useOpenThread();
   const { setOpenMobile } = useSidebar();
   const isOpen = thread.id === threadId;
+  const threadStatus = thread.isWorking ? 'The agent is working' : 'Waiting for you';
 
   const handleDelete = async (): Promise<void> => {
     const isDeleted = await remove(thread.id);
@@ -50,11 +52,14 @@ function ThreadListItem({ thread }: { readonly thread: Thread }) {
         type="button"
         isActive={isOpen}
         aria-current={isOpen ? 'true' : undefined}
+        // Also what a screen reader says after the title. Out of touch with the server, the page cannot know.
+        title={isConnected ? threadStatus : undefined}
         onClick={() => {
           open(thread.id);
           setOpenMobile(false);
         }}
       >
+        {isConnected && <ThreadStatusDot isWorking={thread.isWorking} />}
         <span>{thread.title}</span>
       </SidebarMenuButton>
       <SidebarMenuAction type="button" showOnHover aria-label={`Delete ${thread.title}`} onClick={() => void handleDelete()}>

@@ -43,14 +43,14 @@ The model, tools and system prompt are in [apps/server/src/services/claude-agent
 
 ## Protocol
 
-| REST                            |                                              |
-| ------------------------------- | -------------------------------------------- |
-| `GET /api/threads`              | list threads, the most recently active first |
-| `POST /api/threads`             | create a thread, with an optional `title`    |
-| `GET /api/threads/:id`          | read a thread                                |
-| `DELETE /api/threads/:id`       | delete a thread and stop its agent           |
-| `GET /api/threads/:id/messages` | read what was said in it                     |
-| `GET /health`                   | check the server is up                       |
+| REST                            |                                                                            |
+| ------------------------------- | -------------------------------------------------------------------------- |
+| `GET /api/threads`              | list threads, the most recently active first, with whether each is working |
+| `POST /api/threads`             | create a thread, with an optional `title`                                  |
+| `GET /api/threads/:id`          | read a thread                                                              |
+| `DELETE /api/threads/:id`       | delete a thread and stop its agent                                         |
+| `GET /api/threads/:id/messages` | read what was said in it                                                   |
+| `GET /health`                   | check the server is up                                                     |
 
 | WebSocket, at `/ws`        |                                                                                                                      |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -66,6 +66,7 @@ The model, tools and system prompt are in [apps/server/src/services/claude-agent
 | server: `tool_finished`    | the tool finished, or failed                                                                                         |
 | server: `turn_started`     | the agent started a turn                                                                                             |
 | server: `turn_ended`       | the turn ended, completed, stopped or failed, with how long it took and the tokens it used                           |
+| server: `threads_changed`  | to every client: a thread was created or deleted, or started or ended a turn                                         |
 | server: `thread_deleted`   | the thread was deleted, here or elsewhere                                                                            |
 | server: `command_rejected` | a command could not be read, or its thread was not found                                                             |
 | server: `agent_failed`     | the agent could not start or stop, or stopped unexpectedly                                                           |

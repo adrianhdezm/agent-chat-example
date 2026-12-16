@@ -141,7 +141,7 @@ function loseThread(state: OpenThreadState, reason: string): OpenThreadState {
 
 function receive(state: OpenThreadState, event: ServerEvent): OpenThreadState {
   // An event of the thread that was open a moment ago can still arrive; a rejection without a thread is about this one.
-  if (event.type === 'connected' || (event.threadId !== null && event.threadId !== state.threadId)) {
+  if (event.type === 'connected' || event.type === 'threads_changed' || (event.threadId !== null && event.threadId !== state.threadId)) {
     return state;
   }
   switch (event.type) {

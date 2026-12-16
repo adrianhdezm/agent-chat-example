@@ -15,6 +15,7 @@ export class LiveThread {
   readonly #threadId: string;
   readonly #store: ThreadStore;
   readonly #startAgent: StartAgent;
+  readonly #onTurnChange: () => void;
   readonly #subscribers = new Set<Subscriber>();
   #agent: Agent | undefined;
   #isClosed = false;
@@ -29,10 +30,16 @@ export class LiveThread {
    */
   #queuedMessages: string[] = [];
 
-  constructor(threadId: string, store: ThreadStore, startAgent: StartAgent) {
+  /** `onTurnChange` is called each time the agent starts working or stops, once the store has what changed with it. */
+  constructor(threadId: string, store: ThreadStore, startAgent: StartAgent, onTurnChange: () => void) {
     this.#threadId = threadId;
     this.#store = store;
     this.#startAgent = startAgent;
+    this.#onTurnChange = onTurnChange;
+  }
+
+  get isWorking(): boolean {
+    return this.#isWorking;
   }
 
   /** Sends the messages and turns so far, whether the agent is working, its reply so far and the messages that wait, then every new event. */
@@ -162,6 +169,7 @@ export class LiveThread {
         this.#isStopping = false;
         this.#store.addTurn(threadId, event.turn);
         this.#broadcast({ type: 'turn_ended', threadId, ...event.turn });
+        this.#onTurnChange();
         const next = this.#queuedMessages.shift();
         if (next !== undefined) {
           this.#startTurnWith(next);
@@ -196,6 +204,7 @@ export class LiveThread {
     if (!this.#isWorking) {
       this.#isWorking = true;
       this.#broadcast({ type: 'turn_started', threadId: this.#threadId });
+      this.#onTurnChange();
     }
   }
 
@@ -209,6 +218,7 @@ export class LiveThread {
     this.#isStopping = false;
     this.#partialReply = '';
     this.#broadcast({ type: 'agent_failed', threadId: this.#threadId, message });
+    this.#onTurnChange();
   }
 
   #broadcast(event: ServerEvent): void {

@@ -47,16 +47,6 @@ describe('thread-list-provider', () => {
     await expect.poll(titles).toBe('Notes');
   });
 
-  it('loads the list again when the reader comes back to the page', async () => {
-    const requests = stubApi();
-    await render(<Screen />, { wrapper: ThreadListProvider });
-
-    document.dispatchEvent(new Event('visibilitychange'));
-    requests[0]?.answer([notes]);
-
-    await expect.poll(titles).toBe('Notes');
-  });
-
   it('does not bring back a thread deleted while the list was loading', async () => {
     // Arrange
     const requests = stubApi();

@@ -14,13 +14,17 @@ import { type PendingRequest, stubApi, threadOf } from '../utils/stub-api';
 
 const { id: threadId } = threadOf(1, 'Plans');
 
-function added(role: 'user' | 'assistant'): ServerEvent {
-  return {
-    type: 'message_added',
+const reply: ServerEvent = {
+  type: 'message_added',
+  threadId,
+  message: {
+    id: '00000000-0000-4000-8000-000000000001',
     threadId,
-    message: { id: '00000000-0000-4000-8000-000000000001', threadId, role, content: 'hi', createdAt: '2026-01-01T00:00:00.000Z' }
-  };
-}
+    role: 'assistant',
+    content: 'hi',
+    createdAt: '2026-01-01T00:00:00.000Z'
+  }
+};
 
 function Providers({ children }: { readonly children: ReactNode }) {
   return (
@@ -145,15 +149,9 @@ describe('open-thread-provider', () => {
   });
 
   it.each<[string, ServerEvent, number]>([
-    ['and again after a message of the user, which may title its thread', added('user'), 1],
-    [
-      'and again after the end of a turn',
-      { type: 'turn_ended', threadId, outcome: 'completed', durationMs: 1000, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },
-      1
-    ],
-    ['and again after a thread was deleted', { type: 'thread_deleted', threadId }, 1],
+    ['and again when the server says it changed', { type: 'threads_changed' }, 1],
     ['and again after a command was rejected, as its thread may be gone', { type: 'command_rejected', threadId, reason: 'Gone' }, 1],
-    ['but not after a reply, which changes nothing in it', added('assistant'), 0]
+    ['but not after a reply, which changes nothing in it', reply, 0]
   ])('loads the thread list when it connects, %s', async (_case, event, count) => {
     // Arrange
     const socket = await socketAt(0);

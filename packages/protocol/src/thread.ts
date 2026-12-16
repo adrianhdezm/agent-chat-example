@@ -8,7 +8,9 @@ export const threadSchema = z.object({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   /** The tokens of every turn that has ended in it. */
-  usage: tokenUsageSchema
+  usage: tokenUsageSchema,
+  /** Whether its agent is on a turn; otherwise it waits for a message. */
+  isWorking: z.boolean()
 });
 export type Thread = z.infer<typeof threadSchema>;
 

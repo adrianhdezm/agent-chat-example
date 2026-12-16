@@ -2,6 +2,8 @@ import { once } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 
+import { threadSchema } from '@agent-chat/protocol';
+
 import { turnEnded } from '../utils/fake-agent.ts';
 import { TestClient } from '../utils/test-client.ts';
 import { type TestServer, startTestServer } from '../utils/test-server.ts';
@@ -48,13 +50,8 @@ describe('socket-server', () => {
           }
         ]);
       });
-      expect(client.events.slice(-5).map(({ type }) => type)).toEqual([
-        'message_added',
-        'turn_started',
-        'tool_started',
-        'message_added',
-        'turn_ended'
-      ]);
+      const types = client.events.map(({ type }) => type).filter((type) => type !== 'threads_changed');
+      expect(types.slice(-5)).toEqual(['message_added', 'turn_started', 'tool_started', 'message_added', 'turn_ended']);
     }
     const late = await TestClient.connect(server.wsUrl);
     late.send({ type: 'subscribe', threadId });
@@ -120,6 +117,33 @@ describe('socket-server', () => {
     await vi.waitFor(() => {
       expect(client.ofType('thread_deleted')).toEqual([{ type: 'thread_deleted', threadId }]);
     });
+  });
+
+  it('tells every client when a thread is created, works, waits again and is deleted', async () => {
+    // Arrange
+    const [client, other] = await Promise.all([TestClient.connect(server.wsUrl), TestClient.connect(server.wsUrl)]);
+    const changes = (count: number) =>
+      vi.waitFor(() => {
+        expect(other.events.map(({ type }) => type)).toEqual(['connected', ...Array<string>(count).fill('threads_changed')]);
+      });
+    const list = async () => threadSchema.array().parse(await (await fetch(`${server.baseUrl}/api/threads`)).json());
+
+    // Act
+    const created = threadSchema.parse(await (await fetch(`${server.baseUrl}/api/threads`, { method: 'POST' })).json());
+    await changes(1);
+    client.send({ type: 'send', threadId: created.id, content: 'hi' });
+    await changes(2);
+    const working = await list();
+    server.agents[0]?.emit(turnEnded());
+    await changes(3);
+    const waiting = await list();
+    await fetch(`${server.baseUrl}/api/threads/${created.id}`, { method: 'DELETE' });
+    await changes(4);
+
+    // Assert
+    expect(created.isWorking).toBe(false);
+    expect(working).toMatchObject([{ id: created.id, title: 'hi', isWorking: true }]);
+    expect(waiting).toMatchObject([{ id: created.id, isWorking: false, usage: { outputTokens: 30 } }]);
   });
 
   it('rejects a command it cannot read or whose thread it cannot find, and stays connected', async () => {

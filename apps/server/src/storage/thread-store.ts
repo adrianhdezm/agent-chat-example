@@ -5,11 +5,14 @@ import type { Thread, ThreadMessage, ThreadTurn, TokenUsage, Turn } from '@agent
 const DEFAULT_TITLE = 'New Thread';
 const TITLE_LENGTH = 50;
 
+/** A thread as it is saved: whether its agent works is not the store's to know. */
+export type StoredThread = Omit<Thread, 'isWorking'>;
+
 /** A message before the store gives it an id, its thread and a time. */
 export type NewThreadMessage = Pick<ThreadMessage, 'role' | 'content'>;
 
 interface Entry {
-  thread: Thread;
+  thread: StoredThread;
   /** Whether the title was given or taken from a message, not the default one. */
   hasOwnTitle: boolean;
   readonly messages: ThreadMessage[];
@@ -32,20 +35,20 @@ function addUsage(total: TokenUsage, turn: TokenUsage): TokenUsage {
 export class ThreadStore {
   readonly #entries = new Map<string, Entry>();
 
-  createThread(title?: string): Thread {
+  createThread(title?: string): StoredThread {
     const now = new Date().toISOString();
     const usage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
-    const thread: Thread = { id: randomUUID(), title: title ?? DEFAULT_TITLE, createdAt: now, updatedAt: now, usage };
+    const thread: StoredThread = { id: randomUUID(), title: title ?? DEFAULT_TITLE, createdAt: now, updatedAt: now, usage };
     this.#entries.set(thread.id, { thread, hasOwnTitle: title !== undefined, messages: [], turns: [] });
     return thread;
   }
 
-  getThread(id: string): Thread | undefined {
+  getThread(id: string): StoredThread | undefined {
     return this.#entries.get(id)?.thread;
   }
 
   /** Every thread, the most recently active first. */
-  listThreads(): Thread[] {
+  listThreads(): StoredThread[] {
     return [...this.#entries.values()].map(({ thread }) => thread).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 

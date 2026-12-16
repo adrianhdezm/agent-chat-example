@@ -9,13 +9,15 @@ const thread = (id: string): Thread => ({
   title: id,
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
-  usage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 }
+  usage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },
+  isWorking: false
 });
 const failed: ThreadListState = { status: 'ready', threads: [thread('a'), thread('b')], error: 'Could not load the threads' };
 
 describe('thread-list', () => {
   it.each<[string, ThreadListAction, string[]]>([
     ['replaces the threads with those loaded', { type: 'loaded', threads: [thread('c')] }, ['c']],
+    ['shows a new thread once, though it was loaded before', { type: 'created', thread: thread('b') }, ['b', 'a']],
     ['puts a new thread first', { type: 'created', thread: thread('c') }, ['c', 'a', 'b']],
     ['drops a deleted thread', { type: 'deleted', threadId: 'a' }, ['b']]
   ])('%s, and clears the last error', (_case, action, ids) => {

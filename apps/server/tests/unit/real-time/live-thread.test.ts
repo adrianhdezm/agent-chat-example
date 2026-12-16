@@ -11,14 +11,15 @@ function setUp(start?: StartAgent) {
   const store = new ThreadStore();
   const thread = store.createThread();
   const { agents, startAgent } = fakeStarter();
-  const liveThread = new LiveThread(thread.id, store, start ?? startAgent);
+  const turnChanges: boolean[] = [];
+  const liveThread = new LiveThread(thread.id, store, start ?? startAgent, () => turnChanges.push(liveThread.isWorking));
   const events: ServerEvent[] = [];
   liveThread.subscribe((event) => events.push(event));
   const lastEventIs = (type: ServerEvent['type']) =>
     vi.waitFor(() => {
       expect(events.at(-1)?.type).toBe(type);
     });
-  return { agents, threadId: thread.id, events, lastEventIs, liveThread, store };
+  return { agents, threadId: thread.id, events, lastEventIs, liveThread, store, turnChanges };
 }
 
 /** What a client that opens the thread now is told. */
@@ -164,6 +165,19 @@ describe('live-thread', () => {
     ]);
     expect(store.getMessages(threadId).map(({ content }) => content)).toEqual(['one', 'Done.', 'two']);
     expect(opened(liveThread)).toMatchObject({ isWorking: true, queuedMessages: [] });
+  });
+
+  it('reports each time its agent starts working and stops, also by dying', async () => {
+    const { agents, lastEventIs, liveThread, turnChanges } = setUp();
+
+    liveThread.send('one');
+    agents[0]?.emit({ type: 'text', text: 'Done.' }, turnEnded());
+    await lastEventIs('turn_ended');
+    liveThread.send('two');
+    agents[0]?.close();
+    await lastEventIs('agent_failed');
+
+    expect(turnChanges).toEqual([true, false, true, false]);
   });
 
   it('gives each message that waited a turn of its own', async () => {
