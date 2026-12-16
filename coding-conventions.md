@@ -342,7 +342,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Migrations only**: `pnpm --filter server db:generate --name <name>` writes one from the schema files, and it is committed.
   The server applies what the database lacks when it starts; `db:migrate` does the same without starting it. There is no
   `db:push`, and a merged migration is never edited.
-- **`DATABASE_URL` is the file's path from the repository root**, as `workspace/` is; `data/` is git-ignored.
+- **`DATABASE_URL` is the file's path from the repository root**, as every folder in `.env` is; `data/`, where all of them are by
+  default, is git-ignored.
 - **A message and a turn have a `position` in their thread**, which orders them: two can share a millisecond.
 - **A turn under way is marked on its thread**, `active_turn_started_at`, until it ends. At start, before it listens, the server
   ends each marked turn as `interrupted`: no agent runs it any longer. A thread is `finished` while its `last_finished_at` is

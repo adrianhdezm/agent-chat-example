@@ -16,7 +16,7 @@ harness, accounts.
 
 ## Decisions
 
-1. **The app stays local.** The agents run on this machine, in `workspace/`, and the server only listens on localhost.
+1. **The app stays local.** The agents run on this machine, in `data/workspace/`, and the server only listens on localhost.
 2. **The harness layer is ours.** The [AI SDK harnesses](#references) are a reference for its shape: we take ideas, not code, and
    depend on none of their packages. Their Claude Code and Codex adapters also need a network sandbox, which a local app does
    not have.
@@ -100,7 +100,7 @@ guide has them, and become ISO strings where a row turns into the protocol's typ
 
 - `createDbClient` opens the file and sets `journal_mode = WAL` and `foreign_keys = ON`: SQLite ignores `on delete cascade`
   without the second, on every connection.
-- `DATABASE_URL` in `.env` is the file's path, from the repository root, as `workspace/` is; `data/` is ignored by git.
+- `DATABASE_URL` in `.env` is the file's path, from the repository root, as `WORKSPACE_DIR` is; `data/` is ignored by git.
   `server.ts` and `drizzle.config.ts` both resolve it from the root and throw when it is unset.
 - `db:generate --name <name>` writes a migration and `db:migrate` applies one; there is no `db:push`. The first one is
   `init`.
@@ -236,8 +236,8 @@ Through `@openai/codex-sdk` (0.178 when this was written):
   `input_tokens`, `cached_input_tokens` and `output_tokens` are ours, but for the whole thread so far. The total goes in the
   resume state, so that a turn's own can be told after a restart too.
 - No message during a turn, and no turn unasked.
-- Its options: `workingDirectory` is `workspace/`, `skipGitRepoCheck` as it is no repository, `approvalPolicy: 'never'` as
-  nobody can answer, `sandboxMode: 'workspace-write'`: Codex writes only in `workspace/` and the temporary folders, and its commands are offline, and
+- Its options: `workingDirectory` is `data/workspace/` or `WORKSPACE_DIR`, `skipGitRepoCheck` as it may be no repository, `approvalPolicy: 'never'` as
+  nobody can answer, `sandboxMode: 'workspace-write'`: Codex writes only there and in the temporary folders, and its commands are offline, and
   `webSearchMode: 'live'`.
 - Its `CODEX_HOME` is `data/codex/`, unless `.env` names another, so that the machine's own settings, MCP servers, hooks and `AGENTS.md` stay out of the
   threads, as `settingSources: []` does for Claude. Its `config` turns off what that does not cover: the connectors and

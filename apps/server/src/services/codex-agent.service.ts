@@ -13,7 +13,7 @@ const LOST_THREAD = 'no rollout found for thread id';
 function threadOptionsIn(cwd: string): ThreadOptions {
   return {
     workingDirectory: cwd,
-    // The workspace is no repository, and Codex refuses to work outside one unless told.
+    // The workspace need not be a repository, and Codex refuses to work outside one unless told.
     skipGitRepoCheck: true,
     // Writes only in the workspace, and its commands stay offline; web search goes through Codex itself.
     sandboxMode: 'workspace-write',

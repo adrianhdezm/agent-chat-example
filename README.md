@@ -2,7 +2,7 @@
 
 An agent chat app over the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) and the [Codex SDK](https://www.npmjs.com/package/@openai/codex-sdk): a React client, and an Express and WebSocket server that runs one agent per thread, on Claude or on Codex. It does what Anthropic's [simple-chatapp](https://github.com/anthropics/claude-agent-sdk-demos/tree/main/simple-chatapp) demo does, rebuilt as a pnpm monorepo.
 
-> **The agent can run commands on your machine.** It has Bash and file tools that run without asking. It starts in `workspace/`, but for Claude that folder is not a sandbox; Codex runs in its own sandbox, which keeps its writes in `workspace/` and the temporary folders, and its commands offline. The server only listens on localhost and refuses requests from other websites. Do not expose it to a network.
+> **The agent can run commands on your machine.** It has Bash and file tools that run without asking. It starts in `data/workspace/`, but for Claude that folder is not a sandbox; Codex runs in its own sandbox, which keeps its writes in `data/workspace/` and the temporary folders, and its commands offline. The server only listens on localhost and refuses requests from other websites. Do not expose it to a network.
 
 ## Getting started
 
@@ -42,6 +42,8 @@ CODEX_HOME="$PWD/data/codex" codex login
 
 It runs on Codex's default model; a `data/codex/config.toml` can name another, as `model = "…"`.
 
+The agents work in `data/workspace/`. `WORKSPACE_DIR` in `.env` names another folder, such as a project of yours: both agents can then change its files without asking, so use one that is in git. Claude keeps its memory of a thread by the folder it worked in, so a Claude thread from before starts over, and says so.
+
 A new thread runs on `DEFAULT_HARNESS`, `claude` or `codex`, or else on the first of them with credentials. Until its first message, the picker beside the message box can put it on the other.
 
 ## Layout
@@ -51,8 +53,8 @@ apps/server       Express REST API, WebSocket server, Claude and Codex agents
 apps/web          React, Vite and Tailwind client
 packages/protocol the protocol: zod schemas and types both apps use
 tooling/          the ESLint and TypeScript configs every package extends
-workspace/        where the agent works (git-ignored)
-data/             the SQLite file that keeps the threads, and Claude's and Codex's own folders (git-ignored)
+data/             what the app keeps: the threads in SQLite, Claude's and Codex's own folders,
+                  and workspace/, where the agents work (git-ignored)
 ```
 
 The instructions every agent has are in [instructions.model.ts](apps/server/src/models/instructions.model.ts); Claude's model and tools in [claude-agent.service.ts](apps/server/src/services/claude-agent.service.ts), and Codex's sandbox in [codex-agent.service.ts](apps/server/src/services/codex-agent.service.ts). [coding-conventions.md](coding-conventions.md) says how the code is written.

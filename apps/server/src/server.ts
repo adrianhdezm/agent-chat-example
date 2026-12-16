@@ -37,6 +37,9 @@ const HARNESS_HOME: Record<HarnessId, string> = {
   codex: resolveFolder(ROOT, setEnv('CODEX_HOME') ?? 'data/codex')
 };
 
+/** Where the agents start, and the only folder Codex's sandbox lets it write in besides the temporary ones. */
+const WORKSPACE = resolveFolder(ROOT, setEnv('WORKSPACE_DIR') ?? 'data/workspace');
+
 function requireEnv(name: string): string {
   const value = process.env[name];
   if (!value) {
@@ -93,8 +96,7 @@ const port = Number(requireEnv('PORT'));
 const webRoot = findWebRoot();
 const databaseFile = path.resolve(ROOT, requireEnv('DATABASE_URL'));
 
-const workspace = path.join(ROOT, 'workspace');
-mkdirSync(workspace, { recursive: true });
+mkdirSync(WORKSPACE, { recursive: true });
 mkdirSync(HARNESS_HOME.claude, { recursive: true });
 mkdirSync(HARNESS_HOME.codex, { recursive: true });
 
@@ -109,8 +111,9 @@ const daos = {
   threadToolCallDao: new ThreadToolCallDao(db),
   threadSessionDao: new ThreadSessionDao(db)
 };
-const harnessChoice = chooseHarnesses(workspace);
+const harnessChoice = chooseHarnesses(WORKSPACE);
 logger.info(`Agents: ${[...harnessChoice.harnesses.keys()].join(', ')}; new threads run on ${harnessChoice.defaultHarness}`);
+logger.info(`Agents work in ${WORKSPACE}`);
 logger.info(`Claude keeps its files in ${HARNESS_HOME.claude}, Codex in ${HARNESS_HOME.codex}`);
 const liveThreadRegistry = new LiveThreadRegistry(daos, harnessChoice);
 liveThreadRegistry.endInterruptedTurns();
