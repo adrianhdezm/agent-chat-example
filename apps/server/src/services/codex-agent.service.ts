@@ -24,6 +24,35 @@ function threadOptionsIn(cwd: string): ThreadOptions {
 }
 
 /**
+ * Codex's events for a message, from a `codex exec` of its own. `signal` stops it once it has begun, not sooner: the SDK leaves the
+ * error of a process that ends while it is given the message to nobody, which would end the server.
+ */
+async function* streamTurn(thread: Thread, content: string, signal: AbortSignal): AsyncGenerator<ThreadEvent, void> {
+  // It can have been stopped while it waited for the process before it to end.
+  signal.throwIfAborted();
+  const running = new AbortController();
+  const stop = (): void => {
+    running.abort();
+  };
+  const { events } = await thread.runStreamed(content, { signal: running.signal });
+  let hasBegun = false;
+  try {
+    for await (const event of events) {
+      if (!hasBegun) {
+        hasBegun = true;
+        signal.addEventListener('abort', stop, { once: true });
+        if (signal.aborted) {
+          stop();
+        }
+      }
+      yield event;
+    }
+  } finally {
+    signal.removeEventListener('abort', stop);
+  }
+}
+
+/**
  * One turn: Codex runs each as a `codex exec` of its own, which `signal` stops. A turn that ends without saying how, killed or
  * failed to start, ends here.
  */
@@ -91,29 +120,27 @@ export function createCodexHarness(cwd: string, home: string, { apiKey, codexPat
       let thread: Thread =
         resumed === undefined ? codex.startThread(threadOptionsIn(cwd)) : codex.resumeThread(resumed.threadId, threadOptionsIn(cwd));
       const read = createCodexEventReader(resumed);
-      const prompts = new AsyncQueue<string>();
+      const prompts = new AsyncQueue<{ readonly content: string; readonly signal: AbortSignal }>();
+      /** Of the last message: its turn begins only once the process of the one before has ended, but can be stopped from the start. */
       let turn: AbortController | undefined;
 
       /** Codex's events for a message. One for a thread it has lost goes to a new thread, whose other id tells the reader. */
       async function* stream(content: string, signal: AbortSignal): AsyncGenerator<ThreadEvent, void> {
         try {
-          const { events } = await thread.runStreamed(content, { signal });
-          yield* events;
+          yield* streamTurn(thread, content, signal);
         } catch (err) {
           if (!(err instanceof Error && err.message.includes(LOST_THREAD))) {
             throw err;
           }
           thread = codex.startThread(threadOptionsIn(cwd));
-          const { events } = await thread.runStreamed(content, { signal });
-          yield* events;
+          yield* streamTurn(thread, content, signal);
         }
       }
 
       async function* run(): AsyncGenerator<AgentEvent, void> {
-        for await (const content of prompts) {
-          turn = new AbortController();
-          const events = stream(content, turn.signal);
-          yield* runTurn(events, turn.signal, read);
+        for await (const { content, signal } of prompts) {
+          const events = stream(content, signal);
+          yield* runTurn(events, signal, read);
         }
       }
 
@@ -121,7 +148,8 @@ export function createCodexHarness(cwd: string, home: string, { apiKey, codexPat
         events: run(),
         // Codex takes no message during a turn; the thread keeps them until the turn before has ended.
         prompt(content) {
-          prompts.push(content);
+          turn = new AbortController();
+          prompts.push({ content, signal: turn.signal });
         },
         interrupt() {
           turn?.abort();

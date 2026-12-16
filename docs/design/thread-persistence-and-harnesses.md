@@ -218,7 +218,10 @@ Through `@openai/codex-sdk` (0.178 when this was written):
 - One `Codex` for the server. A session is a Codex thread: `startThread(options)`, or `resumeThread(id, options)` with the
   saved id.
 - `prompt` runs one turn, `thread.runStreamed(content, { signal })`; `interrupt` aborts the signal, and the turn ends as
-  `stopped`. Each turn is its own `codex exec` process, so a session between turns costs nothing.
+  `stopped`. Each turn is its own `codex exec` process, so a session between turns costs nothing. The process of a turn ends a
+  moment after its last event, and the next turn waits for that, so a stop can come before its turn has begun. One that comes
+  before the process has given its first event waits for it: the SDK does not handle the error of a process that ends while it
+  is given a long message, which would end the server.
 - `thread.started` carries the thread id: `session_resumable`. `codex exec resume` with a thread Codex no longer has fails with
   `no rollout found for thread id`, before it does anything. The adapter then sends the message to a new thread, and a
   `thread.started` with another id than the one resumed says `session_reset`.
