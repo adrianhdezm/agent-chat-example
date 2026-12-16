@@ -10,6 +10,7 @@ import { SidebarProvider } from '~/components/ui/sidebar';
 import type { OpenThreadContextValue } from '~/contexts/open-thread-context';
 import { type OpenThreadState, noOpenThread } from '~/lib/open-thread';
 
+import { threadOf } from '../utils/stub-api';
 import { StubContexts } from '../utils/stub-contexts';
 
 const thread: OpenThreadState = {
@@ -17,9 +18,11 @@ const thread: OpenThreadState = {
   threadId: 'a',
   entries: [
     { role: 'user', content: 'list files' },
-    { role: 'tool_use', toolName: 'Bash', toolInput: { command: 'ls', description: 'List the files' } }
+    { role: 'tool_use', toolUseId: 't1', toolName: 'Bash', toolInput: { command: 'ls', description: 'List the files' }, status: 'done' }
   ]
 };
+
+const read = { role: 'tool_use', toolUseId: 't2', toolName: 'Read', toolInput: { file_path: 'a.ts' }, status: 'done' } as const;
 
 function Screen(open: Partial<OpenThreadContextValue>) {
   return (
@@ -62,18 +65,43 @@ describe('thread-window', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it.each(['opening', 'sending', 'working', 'stopping'] as const)('takes no message while it is %s', async (status) => {
+  it('takes no message while it is opening', async () => {
     // Arrange
     const send = vi.fn();
-    await render(<Screen send={send} status={status} />);
+    await render(<Screen send={send} status="opening" />);
+    const input = page.getByRole('textbox', { name: 'Message' });
 
     // Act
-    await page.getByRole('textbox', { name: 'Message' }).fill('next');
+    await input.fill('next');
     await userEvent.keyboard('{Enter}');
 
     // Assert
     expect(send).not.toHaveBeenCalled();
-    await expect.element(page.getByRole('textbox', { name: 'Message' })).toHaveValue('next');
+    await expect.element(input).toHaveValue('next');
+  });
+
+  it.each(['sending', 'working', 'stopping'] as const)('takes another message while it is %s, with Enter or the button', async (status) => {
+    // Arrange
+    const send = vi.fn();
+    await render(<Screen send={send} status={status} />);
+    const input = page.getByRole('textbox', { name: 'Message' });
+
+    // Act
+    await input.fill('next');
+    await userEvent.keyboard('{Enter}');
+    await input.fill('and then');
+    await page.getByRole('button', { name: 'Send' }).click();
+
+    // Assert
+    expect(send.mock.calls).toEqual([['next'], ['and then']]);
+    await expect.element(input).toHaveValue('');
+  });
+
+  it('offers only to stop while the agent works and there is no draft', async () => {
+    await render(<Screen status="working" />);
+
+    await expect.element(page.getByRole('button', { name: 'Stop' })).toBeVisible();
+    expect(page.getByRole('button', { name: 'Send' }).query()).toBeNull();
   });
 
   it('stops the agent with the button or Escape, and keeps the draft', async () => {
@@ -113,6 +141,21 @@ describe('thread-window', () => {
 
     // Assert
     await expect.element(page.getByRole('button', { name: 'Stop' })).toBeVisible();
+    expect(stop).not.toHaveBeenCalled();
+  });
+
+  it('does not stop the agent with the second click of a double one on Send while it works', async () => {
+    // Arrange
+    const stop = vi.fn();
+    const send = vi.fn();
+    await render(<Screen status="working" send={send} stop={stop} />);
+    await page.getByRole('textbox', { name: 'Message' }).fill('next');
+
+    // Act
+    await page.getByRole('button', { name: 'Send' }).dblClick();
+
+    // Assert
+    expect(send).toHaveBeenCalledOnce();
     expect(stop).not.toHaveBeenCalled();
   });
 
@@ -157,22 +200,6 @@ describe('thread-window', () => {
     expect(send).toHaveBeenCalledExactlyOnceWith(content);
   });
 
-  it('keeps the next message in the box while the agent is thinking', async () => {
-    // Arrange
-    const send = vi.fn();
-    await render(<Screen send={send} entries={thread.entries.slice(0, 1)} status="working" />);
-    const input = page.getByRole('textbox', { name: 'Message' });
-
-    // Act
-    await input.fill('next');
-    await userEvent.keyboard('{Enter}');
-
-    // Assert
-    await expect.element(page.getByText('Thinking...')).toBeVisible();
-    await expect.element(input).toHaveValue('next');
-    expect(send).not.toHaveBeenCalled();
-  });
-
   it('takes no message while disconnected', async () => {
     await render(<Screen isConnected={false} />);
 
@@ -191,7 +218,6 @@ describe('thread-window', () => {
 
   it('sums up tools used one after the other, and opens to each of them', async () => {
     // Arrange
-    const read = { role: 'tool_use', toolName: 'Read', toolInput: { file_path: 'a.ts' } } as const;
     await render(<Screen entries={[...thread.entries, read, read]} />);
 
     // Act
@@ -216,10 +242,88 @@ describe('thread-window', () => {
     expect(page.getByText('Ask the Agent a question...').query()).toBeNull();
   });
 
-  it('marks where the agent was stopped', async () => {
-    await render(<Screen entries={[...thread.entries, { role: 'stopped' }]} />);
+  it('marks a tool call that failed', async () => {
+    await render(<Screen entries={[{ ...read, status: 'failed' }]} />);
+
+    await expect.element(page.getByRole('button', { name: 'Read a.ts (failed)' })).toBeVisible();
+  });
+
+  it('says how many tool calls failed once the agent is done with them', async () => {
+    await render(<Screen entries={[...thread.entries, { ...read, status: 'failed' }]} />);
+
+    await expect.element(page.getByRole('button', { name: '2 tool calls Bash, Read 1 failed' })).toBeVisible();
+  });
+
+  it('shows a reply as it is written, with no copy button yet', async () => {
+    await render(
+      <Screen
+        entries={[
+          { role: 'user', content: 'list files' },
+          { role: 'assistant', content: 'As far', isPartial: true }
+        ]}
+        status="working"
+      />
+    );
+
+    await expect.element(page.getByText('As far')).toBeVisible();
+    expect(page.getByText('Thinking...').query()).toBeNull();
+    expect(page.getByRole('button', { name: 'Copy message' }).query()).toBeNull();
+  });
+
+  it('marks where the agent was stopped, and what the turn took', async () => {
+    await render(
+      <Screen
+        entries={[
+          ...thread.entries,
+          { role: 'turn_ended', outcome: 'stopped', durationMs: 4200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 }
+        ]}
+      />
+    );
 
     await expect.element(page.getByText('Stopped')).toBeVisible();
+    await expect.element(page.getByText('4.2s · 1.2K tokens in (900 cached), 30 out')).toBeVisible();
+  });
+
+  it('shows what a finished turn took under its answer', async () => {
+    const answer = { role: 'assistant', content: 'None here.' } as const;
+
+    await render(
+      <Screen
+        entries={[
+          ...thread.entries,
+          answer,
+          { role: 'turn_ended', outcome: 'completed', durationMs: 4200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 }
+        ]}
+      />
+    );
+
+    await expect.element(page.getByText('4.2s · 1.2K tokens in (900 cached), 30 out')).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Copy message' })).toBeVisible();
+    expect(page.getByText('Done', { exact: true }).query()).toBeNull();
+  });
+
+  it('shows the tokens of the whole thread under its title, once it has any', async () => {
+    const usage = { inputTokens: 52_700, cachedInputTokens: 9_700, outputTokens: 161 };
+    const withUsage = (used: typeof usage) => (
+      <StubContexts threads={{ threads: [{ ...threadOf(1, 'Plans'), usage: used }] }} open={{ threadId: threadOf(1, '').id }}>
+        <SidebarProvider>
+          <ThreadWindow />
+        </SidebarProvider>
+      </StubContexts>
+    );
+    const screen = await render(withUsage({ inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 }));
+    await expect.element(page.getByRole('heading', { name: 'Plans' })).toBeVisible();
+    expect(page.getByText('Total:', { exact: false }).query()).toBeNull();
+
+    await screen.rerender(withUsage(usage));
+
+    await expect.element(page.getByText('Total: 52.7K tokens in (9.7K cached), 161 out')).toBeVisible();
+  });
+
+  it('shows the messages that wait for the agent', async () => {
+    await render(<Screen status="working" queuedMessages={['And the plan?']} />);
+
+    await expect.element(page.getByRole('list', { name: 'Queued messages' })).toHaveTextContent('And the plan?Queued');
   });
 
   it('announces why the agent stopped', async () => {

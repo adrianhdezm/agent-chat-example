@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ServerEvent } from '@agent-chat/protocol';
+import type { ServerEvent, ThreadMessage } from '@agent-chat/protocol';
 
 import { type OpenThreadState, type SpokenMessage, type ToolUse, groupToolUses, noOpenThread, openThreadReducer } from '~/lib/open-thread';
 
@@ -11,11 +11,31 @@ function receive(state: OpenThreadState, ...events: ServerEvent[]): OpenThreadSt
   return events.reduce((current, event) => openThreadReducer(current, { type: 'received', event }), state);
 }
 
+function stored(role: ThreadMessage['role'], content: string): ThreadMessage {
+  return { id: `${role}-${content}`, threadId: 'a', role, content, createdAt: '2026-01-01T00:00:00Z' };
+}
+
+function added(role: ThreadMessage['role'], content: string, threadId = 'a'): ServerEvent {
+  return { type: 'message_added', threadId, message: { ...stored(role, content), threadId } };
+}
+
+function turnEnded(outcome: 'completed' | 'stopped' | 'failed'): ServerEvent {
+  return { type: 'turn_ended', threadId: 'a', outcome, durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 };
+}
+
+const toolUse = (toolName: string, status: ToolUse['status'] = 'running'): ToolUse => ({
+  role: 'tool_use',
+  toolUseId: toolName,
+  toolName,
+  toolInput: {},
+  status
+});
+
 describe('open-thread', () => {
   it('shows nothing of the previous thread once another is opened', () => {
     const state = openThreadReducer({ ...open, entries: [message], status: 'working', error: 'x' }, { type: 'opened', threadId: 'b' });
 
-    expect(state).toEqual({ threadId: 'b', entries: [], status: 'opening', error: null });
+    expect(state).toEqual({ threadId: 'b', entries: [], status: 'opening', queuedMessages: [], error: null });
   });
 
   it('keeps its messages when it is opened again', () => {
@@ -31,10 +51,29 @@ describe('open-thread', () => {
     expect(openThreadReducer(open, { type: 'closed', threadId })).toBe(state);
   });
 
-  it('shows the agent at work when it is opened in the middle of a turn', () => {
+  it('closes when the server says it was deleted', () => {
+    expect(receive({ ...open, entries: [message], status: 'working' }, { type: 'thread_deleted', threadId: 'a' })).toBe(noOpenThread);
+  });
+
+  it('shows the agent at work, and what it has written so far, when it is opened in the middle of a turn', () => {
     const opening = openThreadReducer(noOpenThread, { type: 'opened', threadId: 'a' });
 
-    expect(receive(opening, { type: 'history', threadId: 'a', messages: [], isWorking: true }).status).toBe('working');
+    const state = receive(opening, {
+      type: 'subscribed',
+      threadId: 'a',
+      messages: [],
+      turns: [],
+      isWorking: true,
+      partialReply: 'Hel',
+      queuedMessages: ['And?']
+    });
+
+    expect(state).toEqual({
+      ...open,
+      entries: [{ role: 'assistant', content: 'Hel', isPartial: true }],
+      status: 'working',
+      queuedMessages: ['And?']
+    });
   });
 
   it('is stopping until the turn ends, and keeps what still comes in', () => {
@@ -42,68 +81,195 @@ describe('open-thread', () => {
     const stopping = openThreadReducer({ ...open, entries: [message], status: 'working' }, { type: 'stop_requested' });
 
     // Act
-    const late = receive(stopping, { type: 'assistant_message', threadId: 'a', content: 'As far as I' });
-    const stopped = receive(late, { type: 'turn_ended', threadId: 'a', outcome: 'stopped' });
+    const late = receive(stopping, added('assistant', 'As far as I'));
+    const stopped = receive(late, turnEnded('stopped'));
 
     // Assert
     expect([stopping.status, late.status]).toEqual(['stopping', 'stopping']);
     expect(stopped).toEqual({
       ...open,
-      entries: [message, { role: 'assistant', content: 'As far as I' }, { role: 'stopped' }],
+      entries: [
+        message,
+        { role: 'assistant', content: 'As far as I' },
+        { role: 'turn_ended', outcome: 'stopped', durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 }
+      ],
       status: 'idle',
       error: null
     });
   });
 
-  it('is sending until the server has the message', () => {
-    const sending = openThreadReducer(open, { type: 'sent' });
+  it.each<[OpenThreadState['status'], OpenThreadState['status']]>([
+    ['sending', 'working'],
+    ['idle', 'idle'],
+    ['stopping', 'stopping']
+  ])('is %s until the server has the message, then %s until a turn starts or ends', (before, after) => {
+    expect(receive({ ...open, status: before }, added('user', 'hi')).status).toBe(after);
+  });
 
-    expect(sending.status).toBe('sending');
-    expect(receive(sending, { type: 'user_message', threadId: 'a', content: 'hi' }).status).toBe('working');
+  it.each<[OpenThreadState['status'], OpenThreadState['status']]>([
+    ['idle', 'sending'],
+    ['working', 'working'],
+    ['stopping', 'stopping']
+  ])('is, when a message is sent while it is %s, %s', (before, after) => {
+    expect(openThreadReducer({ ...open, status: before }, { type: 'sent' }).status).toBe(after);
+  });
+
+  it('keeps a message sent while the agent works apart, until its turn starts', () => {
+    // Act
+    const queued = receive({ ...open, status: 'sending' }, { type: 'message_queued', threadId: 'a', content: 'And?' });
+    const started = receive(queued, turnEnded('completed'), added('user', 'And?'), { type: 'turn_started', threadId: 'a' });
+
+    // Assert
+    expect(queued).toMatchObject({ entries: [], queuedMessages: ['And?'], status: 'working' });
+    expect(started.queuedMessages).toEqual([]);
+    expect(started.entries.at(-1)).toEqual({ role: 'user', content: 'And?', hasWaited: true });
+  });
+
+  it('works again when a message that waited starts its turn', () => {
+    const ended = receive({ ...open, status: 'working' }, turnEnded('completed'));
+
+    expect([ended.status, receive(ended, { type: 'turn_started', threadId: 'a' }).status]).toEqual(['idle', 'working']);
   });
 
   it('ignores an event of another thread', () => {
-    expect(receive(open, { type: 'assistant_message', threadId: 'b', content: 'hi' })).toEqual(open);
+    expect(receive(open, added('assistant', 'hi', 'b'))).toEqual(open);
   });
 
-  it('replaces its messages with the history, so a reconnect repeats nothing', () => {
-    const stored = { ...message, id: 'm1', threadId: 'a', createdAt: '2026-01-01T00:00:00Z' };
-
+  it('replaces its messages with the ones it is subscribed with, so a reconnect repeats nothing', () => {
     const state = receive(
       { ...open, entries: [message], status: 'working' },
-      { type: 'history', threadId: 'a', messages: [stored], isWorking: false }
+      {
+        type: 'subscribed',
+        threadId: 'a',
+        messages: [stored('assistant', 'hi')],
+        turns: [],
+        isWorking: false,
+        partialReply: null,
+        queuedMessages: []
+      }
     );
 
-    expect(state).toEqual({ ...open, entries: [stored] });
+    expect(state).toEqual({ ...open, entries: [stored('assistant', 'hi')] });
   });
 
-  it('adds what happens in order, working until the turn ends', () => {
+  it('shows each turn that ended after the last message said in it, before a reply still being written', () => {
+    // Arrange
+    const turn = { outcome: 'completed', durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 } as const;
+    const messages = [stored('user', 'one'), stored('assistant', 'Done.'), stored('user', 'two')];
+    const [question, reply, next] = messages;
+
     // Act
-    const asked = receive(open, { type: 'user_message', threadId: 'a', content: 'list files' });
-    const working = receive(asked, { type: 'tool_use', threadId: 'a', toolName: 'Bash', toolInput: { command: 'ls' } });
-    const answered = receive(working, { type: 'assistant_message', threadId: 'a', content: 'None.' });
+    const state = receive(open, {
+      type: 'subscribed',
+      threadId: 'a',
+      messages,
+      turns: [
+        { ...turn, lastMessageId: 'assistant-Done.' },
+        { ...turn, outcome: 'stopped', lastMessageId: 'assistant-Done.' }
+      ],
+      isWorking: true,
+      partialReply: 'On',
+      queuedMessages: []
+    });
 
     // Assert
-    expect([asked.status, working.status, answered.status]).toEqual(['working', 'working', 'working']);
-    expect(answered.entries).toEqual([
+    expect(state.entries).toEqual([
+      question,
+      reply,
+      { ...turn, role: 'turn_ended' },
+      { ...turn, role: 'turn_ended', outcome: 'stopped' },
+      next,
+      { role: 'assistant', content: 'On', isPartial: true }
+    ]);
+  });
+
+  it('adds what happens in order, and marks each tool call when it finishes', () => {
+    // Act
+    const state = receive(
+      open,
+      added('user', 'list files'),
+      { type: 'tool_started', threadId: 'a', toolUseId: 't1', toolName: 'Bash', toolInput: { command: 'ls' } },
+      { type: 'tool_started', threadId: 'a', toolUseId: 't2', toolName: 'Read', toolInput: {} },
+      { type: 'tool_finished', threadId: 'a', toolUseId: 't2', isError: true },
+      { type: 'tool_finished', threadId: 'a', toolUseId: 't1', isError: false },
+      added('assistant', 'None.')
+    );
+
+    // Assert
+    expect(state.entries).toEqual([
       { role: 'user', content: 'list files' },
-      { role: 'tool_use', toolName: 'Bash', toolInput: { command: 'ls' } },
+      { role: 'tool_use', toolUseId: 't1', toolName: 'Bash', toolInput: { command: 'ls' }, status: 'done' },
+      { role: 'tool_use', toolUseId: 't2', toolName: 'Read', toolInput: {}, status: 'failed' },
       { role: 'assistant', content: 'None.' }
     ]);
   });
 
+  it('writes a reply out as its pieces come, in the place the whole of it then takes', () => {
+    // Act
+    const writing = receive(open, added('user', 'hi'), { type: 'message_delta', threadId: 'a', text: 'Hel' });
+    const written = receive(writing, { type: 'message_delta', threadId: 'a', text: 'lo' });
+    const whole = receive(written, added('assistant', 'Hello'));
+
+    // Assert
+    expect(written.entries).toEqual([
+      { role: 'user', content: 'hi' },
+      { role: 'assistant', content: 'Hello', isPartial: true }
+    ]);
+    expect(whole.entries).toEqual([
+      { role: 'user', content: 'hi' },
+      { role: 'assistant', content: 'Hello' }
+    ]);
+  });
+
+  it('keeps what the agent wrote of a reply it was stopped in', () => {
+    const state = receive(open, { type: 'message_delta', threadId: 'a', text: 'As far as I' }, turnEnded('stopped'));
+
+    expect(state.entries).toEqual([
+      { role: 'assistant', content: 'As far as I' },
+      { role: 'turn_ended', outcome: 'stopped', durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 }
+    ]);
+  });
+
+  it('keeps what the agent wrote before it died, apart from what the next one writes', () => {
+    const state = receive(
+      open,
+      { type: 'message_delta', threadId: 'a', text: 'As far as I' },
+      { type: 'agent_failed', threadId: 'a', message: 'No agent' },
+      added('user', 'Again?'),
+      added('assistant', 'Yes.')
+    );
+
+    expect(state.entries).toEqual([
+      { role: 'assistant', content: 'As far as I' },
+      { role: 'user', content: 'Again?' },
+      { role: 'assistant', content: 'Yes.' }
+    ]);
+  });
+
+  it('closes a thread that turns out to be gone when it is opened, and keeps what was written in one being read', () => {
+    const rejected: ServerEvent = { type: 'command_rejected', threadId: 'a', reason: 'Thread not found' };
+
+    expect(receive({ ...open, status: 'opening' }, rejected)).toBe(noOpenThread);
+    expect(receive({ ...open, entries: [{ ...message, isPartial: true }], status: 'working', queuedMessages: ['And?'] }, rejected)).toEqual(
+      {
+        ...open,
+        entries: [message, { role: 'user', content: 'And?', hasWaited: true }],
+        error: 'Thread not found'
+      }
+    );
+  });
+
   it.each<[string, ServerEvent, string | null]>([
-    ['a finished turn', { type: 'turn_ended', threadId: 'a', outcome: 'completed' }, null],
-    ['a failed turn', { type: 'turn_ended', threadId: 'a', outcome: 'failed' }, 'The agent stopped before it was done'],
-    ['an error', { type: 'error', threadId: 'a', message: 'No agent' }, 'No agent'],
-    ['an error about no thread in particular', { type: 'error', threadId: null, message: 'Invalid message' }, 'Invalid message']
+    ['a finished turn', turnEnded('completed'), null],
+    ['a failed turn', turnEnded('failed'), 'The agent stopped before it was done'],
+    ['a failed agent', { type: 'agent_failed', threadId: 'a', message: 'No agent' }, 'No agent'],
+    ['a rejected command', { type: 'command_rejected', threadId: 'a', reason: 'Thread not found' }, 'Thread not found'],
+    ['a command rejected unread', { type: 'command_rejected', threadId: null, reason: 'Invalid message' }, 'Invalid message']
   ])('stops working after %s, with the reason if there is one', (_case, event, error) => {
-    expect(receive({ ...open, status: 'working' }, event)).toEqual({ ...open, error });
+    expect(receive({ ...open, status: 'working' }, event)).toMatchObject({ status: 'idle', error });
   });
 
   it('groups the tool calls between two messages, in order', () => {
-    const toolUse = (toolName: string): ToolUse => ({ role: 'tool_use', toolName, toolInput: {} });
-
     const blocks = groupToolUses([toolUse('Glob'), toolUse('Read'), message, toolUse('Edit')]);
 
     expect(blocks).toEqual([

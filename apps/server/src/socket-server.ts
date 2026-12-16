@@ -21,14 +21,18 @@ function readClientCommand(data: RawData): ClientCommand | undefined {
   }
 }
 
+function sendEvent(socket: WebSocket, event: ServerEvent): void {
+  if (socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify(event));
+  }
+}
+
 /** Connects one client, which follows one thread at a time: opening another leaves the one before. */
 function handleConnection(socket: WebSocket, liveThreadRegistry: LiveThreadRegistry): void {
   let current: LiveThread | undefined;
 
   const send = (event: ServerEvent): void => {
-    if (socket.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify(event));
-    }
+    sendEvent(socket, event);
   };
 
   const follow = (liveThread: LiveThread): void => {
@@ -40,12 +44,12 @@ function handleConnection(socket: WebSocket, liveThreadRegistry: LiveThreadRegis
   socket.on('message', (data) => {
     const command = readClientCommand(data);
     if (!command) {
-      send({ type: 'error', threadId: null, message: 'Invalid message' });
+      send({ type: 'command_rejected', threadId: null, reason: 'Invalid message' });
       return;
     }
     const liveThread = liveThreadRegistry.open(command.threadId);
     if (!liveThread) {
-      send({ type: 'error', threadId: command.threadId, message: 'Thread not found' });
+      send({ type: 'command_rejected', threadId: command.threadId, reason: 'This thread is gone. Start a new one to go on.' });
       return;
     }
     if (command.type === 'subscribe' || liveThread !== current) {
@@ -94,6 +98,11 @@ export function createSocketServer(server: Server, liveThreadRegistry: LiveThrea
   const heartbeat = startHeartbeat(wss);
   wss.on('connection', (socket) => {
     handleConnection(socket, liveThreadRegistry);
+  });
+  liveThreadRegistry.onThreadsChange(() => {
+    for (const client of wss.clients) {
+      sendEvent(client, { type: 'threads_changed' });
+    }
   });
   wss.on('close', () => {
     clearInterval(heartbeat);

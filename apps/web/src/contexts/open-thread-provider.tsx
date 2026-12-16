@@ -1,9 +1,17 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useReducer } from 'react';
 
+import type { ServerEvent } from '@agent-chat/protocol';
+
 import { OpenThreadContext } from '~/contexts/open-thread-context';
 import { useThreadList } from '~/contexts/thread-list-context';
 import { useServerSocket } from '~/hooks/use-server-socket';
 import { noOpenThread, openThreadReducer } from '~/lib/open-thread';
+
+/**
+ * The events after which the thread list is read again. `connected` gives the list its first load, and makes up for what was missed
+ * before a reconnect; a rejected command may be about a thread that is gone.
+ */
+const THREAD_LIST_EVENTS: readonly ServerEvent['type'][] = ['connected', 'threads_changed', 'command_rejected'];
 
 /** Holds the open thread, live over the WebSocket, and refreshes the thread list when something may have changed it. */
 export function OpenThreadProvider({ children }: { readonly children: ReactNode }) {
@@ -13,13 +21,12 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
 
   const { isConnected, sendCommand } = useServerSocket((event) => {
     dispatch({ type: 'received', event });
-    // `connected` also comes after every reconnect, and gives the list its first load; a first message gives its thread a title.
-    if (event.type === 'connected' || event.type === 'user_message' || event.type === 'turn_ended') {
+    if (THREAD_LIST_EVENTS.includes(event.type)) {
       void refresh();
     }
   });
 
-  // Also after a reconnect: the `history` it is answered with has what was missed.
+  // Also after a reconnect: the `subscribed` it is answered with has what was missed.
   useEffect(() => {
     if (isConnected && threadId !== null) {
       sendCommand({ type: 'subscribe', threadId });

@@ -1,12 +1,21 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { describe, expect, it } from 'vitest';
 
-import { toAgentEvents } from '../../../src/helpers/claude-message.helper.ts';
+import { createAgentEventReader } from '../../../src/helpers/claude-message.helper.ts';
 import type { AgentEvent } from '../../../src/models/agent.model.ts';
 
-/** Maps a message with only the fields the helper uses; the SDK's carry many more. */
-function map(message: Record<string, unknown>): AgentEvent[] {
-  return toAgentEvents(message as unknown as SDKMessage);
+/** Reads messages with only the fields the helper uses, in order, with one reader; the SDK's carry many more. */
+function read(...messages: Record<string, unknown>[]): AgentEvent[] {
+  const reader = createAgentEventReader();
+  return messages.flatMap((message) => reader(message as unknown as SDKMessage));
+}
+
+function result(fields: Record<string, unknown>): Record<string, unknown> {
+  return { type: 'result', subtype: 'success', is_error: false, duration_ms: 1200, modelUsage: {}, ...fields };
+}
+
+function usage(inputTokens: number, cacheReadInputTokens: number, cacheCreationInputTokens: number, outputTokens: number) {
+  return { inputTokens, cacheReadInputTokens, cacheCreationInputTokens, outputTokens };
 }
 
 describe('claude-message.helper', () => {
@@ -20,12 +29,43 @@ describe('claude-message.helper', () => {
     ];
 
     // Act
-    const events = map({ type: 'assistant', message: { content } });
+    const events = read({ type: 'assistant', message: { content } });
 
     // Assert
     expect(events).toEqual([
       { type: 'text', text: 'Looking.' },
-      { type: 'tool_use', toolName: 'Bash', toolInput: { command: 'ls' } }
+      { type: 'tool_started', toolUseId: 't1', toolName: 'Bash', toolInput: { command: 'ls' } }
+    ]);
+  });
+
+  it('reads the pieces of the reply being written, and not those of a subagent or of a tool call', () => {
+    const delta = (delta: Record<string, unknown>, parent: string | null = null) => ({
+      type: 'stream_event',
+      parent_tool_use_id: parent,
+      event: { type: 'content_block_delta', index: 0, delta }
+    });
+
+    const events = read(
+      delta({ type: 'text_delta', text: 'Look' }),
+      delta({ type: 'input_json_delta', partial_json: '{"com' }),
+      delta({ type: 'text_delta', text: 'ing' }, 't1'),
+      { type: 'stream_event', parent_tool_use_id: null, event: { type: 'message_stop' } }
+    );
+
+    expect(events).toEqual([{ type: 'text_delta', text: 'Look' }]);
+  });
+
+  it('reads which tool calls finished, and which failed', () => {
+    const content = [
+      { type: 'tool_result', tool_use_id: 't1', content: 'a.txt' },
+      { type: 'tool_result', tool_use_id: 't2', content: 'No such file', is_error: true }
+    ];
+
+    const events = read({ type: 'user', message: { role: 'user', content } }, { type: 'user', message: { role: 'user', content: 'hi' } });
+
+    expect(events).toEqual([
+      { type: 'tool_finished', toolUseId: 't1', isError: false },
+      { type: 'tool_finished', toolUseId: 't2', isError: true }
     ]);
   });
 
@@ -36,10 +76,39 @@ describe('claude-message.helper', () => {
     ['error_during_execution', 'aborted_streaming', 'stopped'],
     ['error_during_execution', 'aborted_tools', 'stopped']
   ])('reads a turn that ended with %s, because of %s, as %s', (subtype, reason, outcome) => {
-    expect(map({ type: 'result', subtype, terminal_reason: reason })).toEqual([{ type: 'turn_ended', outcome }]);
+    expect(read(result({ subtype, terminal_reason: reason }))).toMatchObject([{ type: 'turn_ended', turn: { outcome } }]);
   });
 
-  it.each(['user', 'system'])('shows nothing of a %s message', (type) => {
-    expect(map({ type, message: { content: [{ type: 'tool_result', tool_use_id: 't1', content: 'a.txt' }] } })).toEqual([]);
+  it('gives each turn its own tokens from the running totals of every model, and starts again when they do', () => {
+    const events = read(
+      result({ modelUsage: { opus: usage(2, 5000, 600, 100), haiku: usage(1000, 0, 0, 20) } }),
+      result({ modelUsage: { opus: usage(4, 10_000, 700, 150), haiku: usage(1000, 0, 0, 20) } }),
+      result({ modelUsage: { opus: usage(2, 0, 10, 5) } }),
+      result({ modelUsage: { opus: usage(2, 40, 10, 5) } }),
+      // Only the cached total is below the last one.
+      result({ modelUsage: { opus: usage(90, 0, 10, 9) } })
+    );
+
+    expect(events).toMatchObject([
+      { turn: { inputTokens: 6602, cachedInputTokens: 5000, outputTokens: 120 } },
+      { turn: { inputTokens: 5102, cachedInputTokens: 5000, outputTokens: 50 } },
+      { turn: { inputTokens: 12, cachedInputTokens: 0, outputTokens: 5 } },
+      { turn: { inputTokens: 40, cachedInputTokens: 40, outputTokens: 0 } },
+      { turn: { inputTokens: 100, cachedInputTokens: 0, outputTokens: 9 } }
+    ]);
+  });
+
+  it('reads a turn that ended on an error of the API as failed, though the SDK calls it a success', () => {
+    const events = read(result({ subtype: 'success', is_error: true, terminal_reason: 'api_error' }));
+
+    expect(events).toEqual([
+      { type: 'turn_ended', turn: { outcome: 'failed', durationMs: 1200, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 } }
+    ]);
+  });
+
+  it('reads the start of each turn, and nothing else of the system messages', () => {
+    const events = read({ type: 'system', subtype: 'init' }, { type: 'system', subtype: 'status' });
+
+    expect(events).toEqual([{ type: 'turn_started' }]);
   });
 });

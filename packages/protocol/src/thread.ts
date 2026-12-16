@@ -1,14 +1,26 @@
 import { z } from 'zod';
 
+import { tokenUsageSchema } from './turn.ts';
+
+/**
+ * `working` while its agent is on a turn, `finished` once the agent is done and nobody has had the thread open since, and `waiting` for
+ * a message otherwise.
+ */
+export const threadStatusSchema = z.enum(['working', 'finished', 'waiting']);
+export type ThreadStatus = z.infer<typeof threadStatusSchema>;
+
 export const threadSchema = z.object({
   id: z.uuid(),
   title: z.string(),
   createdAt: z.iso.datetime(),
-  updatedAt: z.iso.datetime()
+  updatedAt: z.iso.datetime(),
+  /** The tokens of every turn that has ended in it. */
+  usage: tokenUsageSchema,
+  status: threadStatusSchema
 });
 export type Thread = z.infer<typeof threadSchema>;
 
-/** What was said in a thread. Tool calls are only sent live, as `tool_use` events, and are not kept. */
+/** What was said in a thread. Tool calls are only sent live, as `tool_started` and `tool_finished` events, and are not kept. */
 export const threadMessageSchema = z.object({
   id: z.uuid(),
   threadId: z.uuid(),

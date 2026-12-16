@@ -2,6 +2,9 @@ import { once } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 
+import { threadSchema } from '@agent-chat/protocol';
+
+import { turnEnded } from '../utils/fake-agent.ts';
 import { TestClient } from '../utils/test-client.ts';
 import { type TestServer, startTestServer } from '../utils/test-server.ts';
 
@@ -18,7 +21,7 @@ describe('socket-server', () => {
     const [sender, watcher] = await Promise.all([TestClient.connect(server.wsUrl), TestClient.connect(server.wsUrl)]);
     watcher.send({ type: 'subscribe', threadId });
     await vi.waitFor(() => {
-      expect(watcher.ofType('history')).toHaveLength(1);
+      expect(watcher.ofType('subscribed')).toHaveLength(1);
     });
 
     // Act
@@ -27,22 +30,36 @@ describe('socket-server', () => {
       expect(server.agents).toHaveLength(1);
     });
     server.agents[0]?.emit(
-      { type: 'tool_use', toolName: 'Bash', toolInput: { command: 'ls' } },
+      { type: 'tool_started', toolUseId: 't1', toolName: 'Bash', toolInput: { command: 'ls' } },
       { type: 'text', text: 'None.' },
-      { type: 'turn_ended', outcome: 'completed' }
+      turnEnded()
     );
 
     // Assert
     for (const client of [sender, watcher]) {
       await vi.waitFor(() => {
-        expect(client.ofType('turn_ended')).toEqual([{ type: 'turn_ended', threadId, outcome: 'completed' }]);
+        expect(client.ofType('turn_ended')).toEqual([
+          {
+            type: 'turn_ended',
+            threadId,
+            outcome: 'completed',
+            durationMs: 1000,
+            inputTokens: 1200,
+            cachedInputTokens: 900,
+            outputTokens: 30
+          }
+        ]);
       });
-      expect(client.events.slice(-4).map(({ type }) => type)).toEqual(['user_message', 'tool_use', 'assistant_message', 'turn_ended']);
+      const types = client.events.map(({ type }) => type).filter((type) => type !== 'threads_changed');
+      expect(types.slice(-5)).toEqual(['message_added', 'turn_started', 'tool_started', 'message_added', 'turn_ended']);
     }
     const late = await TestClient.connect(server.wsUrl);
     late.send({ type: 'subscribe', threadId });
     await vi.waitFor(() => {
-      expect(late.ofType('history')[0]).toMatchObject({ messages: [{ role: 'user' }, { role: 'assistant' }] });
+      expect(late.ofType('subscribed')[0]).toMatchObject({
+        messages: [{ role: 'user' }, { role: 'assistant' }],
+        turns: [{ outcome: 'completed', outputTokens: 30 }]
+      });
     });
   });
 
@@ -54,7 +71,7 @@ describe('socket-server', () => {
     client.send({ type: 'send', threadId: first.id, content: 'hi' });
     client.send({ type: 'subscribe', threadId: second.id });
     await vi.waitFor(() => {
-      expect(client.ofType('history')).toHaveLength(2);
+      expect(client.ofType('subscribed')).toHaveLength(2);
     });
 
     // Act
@@ -64,11 +81,11 @@ describe('socket-server', () => {
     });
     client.send({ type: 'subscribe', threadId: second.id });
     await vi.waitFor(() => {
-      expect(client.ofType('history')).toHaveLength(3);
+      expect(client.ofType('subscribed')).toHaveLength(3);
     });
 
     // Assert
-    expect(client.ofType('assistant_message')).toEqual([]);
+    expect(client.ofType('message_added').map(({ message }) => message.role)).toEqual(['user']);
   });
 
   it('interrupts the agent when a client asks to stop', async () => {
@@ -83,7 +100,7 @@ describe('socket-server', () => {
     });
   });
 
-  it('stops the agent when its thread is deleted mid-turn', async () => {
+  it('stops the agent when its thread is deleted mid-turn, and tells the clients on it', async () => {
     // Arrange
     const { id: threadId } = server.store.createThread();
     const client = await TestClient.connect(server.wsUrl);
@@ -97,9 +114,39 @@ describe('socket-server', () => {
 
     // Assert
     expect(server.agents[0]?.isClosed).toBe(true);
+    await vi.waitFor(() => {
+      expect(client.ofType('thread_deleted')).toEqual([{ type: 'thread_deleted', threadId }]);
+    });
   });
 
-  it('answers what it cannot read or find with an error, and stays connected', async () => {
+  it('tells every client when a thread is created, works, waits again and is deleted', async () => {
+    // Arrange
+    const [client, other] = await Promise.all([TestClient.connect(server.wsUrl), TestClient.connect(server.wsUrl)]);
+    const changes = (count: number) =>
+      vi.waitFor(() => {
+        expect(other.events.map(({ type }) => type)).toEqual(['connected', ...Array<string>(count).fill('threads_changed')]);
+      });
+    const list = async () => threadSchema.array().parse(await (await fetch(`${server.baseUrl}/api/threads`)).json());
+
+    // Act
+    const created = threadSchema.parse(await (await fetch(`${server.baseUrl}/api/threads`, { method: 'POST' })).json());
+    await changes(1);
+    client.send({ type: 'send', threadId: created.id, content: 'hi' });
+    await changes(2);
+    const working = await list();
+    server.agents[0]?.emit(turnEnded());
+    await changes(3);
+    const waiting = await list();
+    await fetch(`${server.baseUrl}/api/threads/${created.id}`, { method: 'DELETE' });
+    await changes(4);
+
+    // Assert
+    expect(created.status).toBe('waiting');
+    expect(working).toMatchObject([{ id: created.id, title: 'hi', status: 'working' }]);
+    expect(waiting).toMatchObject([{ id: created.id, status: 'waiting', usage: { outputTokens: 30 } }]);
+  });
+
+  it('rejects a command it cannot read or whose thread it cannot find, and stays connected', async () => {
     // Arrange
     const client = await TestClient.connect(server.wsUrl);
     const threadId = '7d8f7a52-5f0e-4d5e-9a3b-0c5f2d1e8a11';
@@ -110,9 +157,9 @@ describe('socket-server', () => {
 
     // Assert
     await vi.waitFor(() => {
-      expect(client.ofType('error')).toEqual([
-        { type: 'error', threadId: null, message: 'Invalid message' },
-        { type: 'error', threadId, message: 'Thread not found' }
+      expect(client.ofType('command_rejected')).toEqual([
+        { type: 'command_rejected', threadId: null, reason: 'Invalid message' },
+        { type: 'command_rejected', threadId, reason: 'This thread is gone. Start a new one to go on.' }
       ]);
     });
   });

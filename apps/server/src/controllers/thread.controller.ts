@@ -8,7 +8,8 @@ const paramsSchema = z.strictObject({ id: z.uuid() });
 
 export async function listThreads(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    res.json(req.app.locals.context.store.listThreads());
+    const { store, liveThreadRegistry } = req.app.locals.context;
+    res.json(store.listThreads().map((thread) => liveThreadRegistry.describe(thread)));
   } catch (err) {
     next(err);
   }
@@ -21,7 +22,7 @@ export async function createThread(req: Request, res: Response, next: NextFuncti
     if (!body.success) {
       throw createError(400, 'Invalid thread', { expose: true, cause: z.flattenError(body.error) });
     }
-    res.status(201).json(req.app.locals.context.store.createThread(body.data.title));
+    res.status(201).json(req.app.locals.context.liveThreadRegistry.create(body.data.title));
   } catch (err) {
     next(err);
   }
@@ -33,11 +34,12 @@ export async function getThread(req: Request, res: Response, next: NextFunction)
     if (!params.success) {
       throw createError(400, 'Invalid thread id', { expose: true, cause: z.flattenError(params.error) });
     }
-    const thread = req.app.locals.context.store.getThread(params.data.id);
+    const { store, liveThreadRegistry } = req.app.locals.context;
+    const thread = store.getThread(params.data.id);
     if (!thread) {
       throw createError(404, 'Thread not found', { expose: true });
     }
-    res.json(thread);
+    res.json(liveThreadRegistry.describe(thread));
   } catch (err) {
     next(err);
   }

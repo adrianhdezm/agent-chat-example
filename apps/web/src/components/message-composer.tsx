@@ -12,42 +12,67 @@ function draftReducer(_draft: string, action: DraftAction): string {
   return action.type === 'edited' ? action.text : '';
 }
 
-/** Sends the draft, or stops the agent while it works. */
-function SendButton({ canSend }: { readonly canSend: boolean }) {
+const BUTTON_CLASS = 'rounded-full aria-disabled:pointer-events-none aria-disabled:opacity-50';
+
+interface ComposerButtonsProps {
+  readonly hasDraft: boolean;
+  readonly canSend: boolean;
+}
+
+/**
+ * Send, with Stop beside it while the agent works. Without a draft Stop takes the place of Send, which is otherwise always at the
+ * end: a turn that ends under the pointer then leaves nothing there, rather than a Send.
+ */
+function ComposerButtons({ hasDraft, canSend }: ComposerButtonsProps) {
   const { status, isConnected, stop } = useOpenThread();
   const isBusy = status === 'sending' || status === 'working' || status === 'stopping';
   const canStop = isConnected && status !== 'stopping';
+  const isStop = isBusy && !hasDraft;
 
   const handleClick = (event: MouseEvent): void => {
     // One button does both, and changes under the pointer: the second click of a double one was not meant for what it is by then.
     if (event.detail > 1) {
       event.preventDefault();
-    } else if (isBusy) {
+    } else if (isStop) {
       stop();
     }
   };
 
   return (
-    // Focusable, as the group dims as a whole when anything in it has the `disabled` attribute.
-    <InputGroupButton
-      type={isBusy ? 'button' : 'submit'}
-      size="icon-sm"
-      variant="default"
-      aria-label={isBusy ? 'Stop' : 'Send'}
-      disabled={isBusy ? !canStop : !canSend}
-      focusableWhenDisabled
-      onClick={handleClick}
-      className="ml-auto rounded-full aria-disabled:pointer-events-none aria-disabled:opacity-50"
-    >
-      {isBusy ? <SquareIcon className="size-3 fill-current" /> : <ArrowUpIcon />}
-    </InputGroupButton>
+    <div className="ml-auto flex items-center gap-2">
+      {isBusy && hasDraft && (
+        <InputGroupButton
+          size="icon-sm"
+          variant="outline"
+          aria-label="Stop"
+          disabled={!canStop}
+          focusableWhenDisabled
+          onClick={stop}
+          className={BUTTON_CLASS}
+        >
+          <SquareIcon className="size-3 fill-current" />
+        </InputGroupButton>
+      )}
+      {/* Focusable, as the group dims as a whole when anything in it has the `disabled` attribute. */}
+      <InputGroupButton
+        type={isStop ? 'button' : 'submit'}
+        size="icon-sm"
+        variant="default"
+        aria-label={isStop ? 'Stop' : 'Send'}
+        disabled={isStop ? !canStop : !canSend}
+        focusableWhenDisabled
+        onClick={handleClick}
+        className={BUTTON_CLASS}
+      >
+        {isStop ? <SquareIcon className="size-3 fill-current" /> : <ArrowUpIcon />}
+      </InputGroupButton>
+    </div>
   );
 }
 
 /**
- * The message box. Enter sends, Shift+Enter starts a new line, and Escape stops the agent. The next message can be written while
- * the agent works, and sent once it is done. The draft stays in
- * here, so that typing does not render the messages again.
+ * The message box. Enter sends, Shift+Enter starts a new line, and Escape stops the agent. A message sent while the agent works waits
+ * for its turn. The draft stays in here, so that typing does not render the messages again.
  */
 export function MessageComposer() {
   const { status, isConnected, send, stop } = useOpenThread();
@@ -57,7 +82,7 @@ export function MessageComposer() {
   const content = draft.trim();
   // Said here rather than cut off by `maxLength`, which would drop the end of a pasted text without a word.
   const isTooLong = content.length > MAX_MESSAGE_LENGTH;
-  const canSend = isConnected && status === 'idle' && content !== '' && !isTooLong;
+  const canSend = isConnected && status !== 'opening' && content !== '' && !isTooLong;
 
   // Ready to type in once the thread is open. On a touch screen this would bring up the keyboard, over the messages.
   useEffect(() => {
@@ -114,7 +139,7 @@ export function MessageComposer() {
               Too long to send. The limit is {MAX_MESSAGE_LENGTH.toLocaleString('en')} characters.
             </InputGroupText>
           )}
-          <SendButton canSend={canSend} />
+          <ComposerButtons hasDraft={content !== ''} canSend={canSend} />
         </InputGroupAddon>
       </InputGroup>
     </form>

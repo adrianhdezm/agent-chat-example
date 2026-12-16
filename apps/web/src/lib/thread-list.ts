@@ -22,7 +22,8 @@ export function threadListReducer(state: ThreadListState, action: ThreadListActi
     case 'loaded':
       return { status: 'ready', threads: action.threads, error: null };
     case 'created':
-      return { ...state, threads: [action.thread, ...state.threads], error: null };
+      // The list can have been loaded with it before the answer to its own request came.
+      return { ...state, threads: [action.thread, ...state.threads.filter(({ id }) => id !== action.thread.id)], error: null };
     case 'deleted':
       return { ...state, threads: state.threads.filter(({ id }) => id !== action.threadId), error: null };
     case 'failed':

@@ -324,15 +324,18 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **`app.ts` builds the HTTP side and `socket-server.ts` the WebSocket side**; `server.ts` starts both.
 - **`storage/` is what is saved, `real-time/` what is running**: a live thread has the agent and the clients that follow it, and saves
   what is said through the store. `storage/` knows nothing of live threads or agents.
-- **Delete a thread through `LiveThreadRegistry.delete`**, never in the store alone: its agent would go on running.
+- **Create and delete a thread through `LiveThreadRegistry`**, never in the store alone: the other clients would not hear of it, and the
+  agent of a deleted one would go on running.
 
 ### The agent
 
 - **Only `services/claude-agent.service.ts` and `helpers/claude-message.helper.ts` import the Agent SDK.** Everything else
   sees the `Agent` interface, so tests drive a `FakeAgent` and need no credentials.
-- **The store keeps only what was said.** Tool calls go out live, as `tool_use` events, and are gone when the thread is opened
-  again.
-- **A message sent while the agent works waits in its queue**; nothing refuses it. The client offers to stop the agent instead.
+- **The store keeps what was said and what each turn took**, with the thread's tokens as their sum. Tool calls go out live, as
+  `tool_started` and `tool_finished` events, and are gone when the thread is opened again.
+- **A message sent while the agent works waits in `LiveThread`**; nothing refuses it. The client shows it above the message box.
+  It is saved and given to the agent, as a `message_added`, only once its turn starts, so the store keeps each reply after the
+  message it answers; until then it is a `message_queued`. Given sooner, the SDK would answer it within the turn it is on.
 - **Stopping is not closing**: `interrupt` ends the turn and what it runs, and the agent goes on with the next message.
 - **A new tool goes in `TOOLS`**, with the input that sums it up in the client's `lib/tool-summary.ts` and its icon in
   `components/tool-uses.tsx`. `TOOLS` is both what the agent has and what runs without asking. Nobody can answer a

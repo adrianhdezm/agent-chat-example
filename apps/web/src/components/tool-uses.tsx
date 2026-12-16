@@ -43,12 +43,12 @@ interface ToolSectionProps {
   readonly name: string;
   readonly summary: string;
   readonly step?: string | undefined;
-  readonly isRunning?: boolean;
+  readonly status?: 'running' | 'error' | undefined;
   readonly children: ReactNode;
 }
 
 /** One line that opens to more. The line stays where it was clicked, and what it opens to is scrolled into view. */
-function ToolSection({ icon: Icon, name, summary, step, isRunning = false, children }: ToolSectionProps) {
+function ToolSection({ icon: Icon, name, summary, step, status, children }: ToolSectionProps) {
   const reveal = useReveal();
 
   const handleTransitionEnd = (event: TransitionEvent<HTMLElement>): void => {
@@ -62,12 +62,13 @@ function ToolSection({ icon: Icon, name, summary, step, isRunning = false, child
   return (
     <TraceCollapsible>
       <TraceCollapsibleTrigger>
-        <TraceLine status={isRunning ? 'running' : undefined}>
+        <TraceLine status={status}>
           <TraceIcon>
             <Icon />
           </TraceIcon>
           <TraceTitle>
             <span className="font-medium">{name}</span> {summary}
+            {status === 'error' && <span className="sr-only"> (failed)</span>}
           </TraceTitle>
           {step !== undefined && <TraceDescription>{step}</TraceDescription>}
         </TraceLine>
@@ -93,9 +94,36 @@ interface ToolUsesProps {
   readonly isRunning: boolean;
 }
 
+/** A tool call that failed is marked; one is running only while the agent still is, as a turn can end before a tool does. */
+function toolStatus({ status }: ToolUse, isRunning: boolean): ToolSectionProps['status'] {
+  if (status === 'failed') {
+    return 'error';
+  }
+  return isRunning && status === 'running' ? 'running' : undefined;
+}
+
+/** The line of several tool calls runs while the agent works; a single one's is the tool's own. */
+function lineStatus(toolUses: readonly ToolUse[], isRunning: boolean): ToolSectionProps['status'] {
+  const [only, ...others] = toolUses;
+  if (only && others.length === 0) {
+    return toolStatus(only, isRunning);
+  }
+  return isRunning ? 'running' : undefined;
+}
+
+/** What the line of several tool calls says beside them: the step the agent is on, or how many failed once it is done. */
+function groupStep(toolUses: readonly ToolUse[], isRunning: boolean): string | undefined {
+  if (isRunning) {
+    return `step ${String(toolUses.length)}`;
+  }
+  const failed = toolUses.filter(({ status }) => status === 'failed').length;
+  return failed > 0 ? `${String(failed)} failed` : undefined;
+}
+
 /**
- * Tools the agent used one after the other, in one line: the latest while it works, then how many there were. It opens to the list,
- * and each tool to its input; a single tool opens to its input at once.
+ * Tools the agent used one after the other, in one line: the latest while it works, then how many there were and how many failed.
+ * It opens to the list, where each tool shows whether it is running or failed and opens to its input; a single tool opens to its
+ * input at once.
  */
 export function ToolUses({ toolUses, isRunning }: ToolUsesProps) {
   const latest = toolUses.at(-1);
@@ -111,8 +139,8 @@ export function ToolUses({ toolUses, isRunning }: ToolUsesProps) {
         icon={showsLatest ? (TOOL_ICON[latest.toolName] ?? WrenchIcon) : WrenchIcon}
         name={showsLatest ? latest.toolName : `${String(toolUses.length)} tool calls`}
         summary={showsLatest ? toolSummary(latest.toolName, latest.toolInput) : toolCounts(toolUses.map(({ toolName }) => toolName))}
-        step={isRunning && !isSingle ? `step ${String(toolUses.length)}` : undefined}
-        isRunning={isRunning}
+        step={isSingle ? undefined : groupStep(toolUses, isRunning)}
+        status={lineStatus(toolUses, isRunning)}
       >
         {isSingle ? (
           <ToolInputBlock toolUse={latest} />
@@ -124,6 +152,7 @@ export function ToolUses({ toolUses, isRunning }: ToolUsesProps) {
                 icon={TOOL_ICON[toolUse.toolName] ?? WrenchIcon}
                 name={toolUse.toolName}
                 summary={toolSummary(toolUse.toolName, toolUse.toolInput)}
+                status={toolStatus(toolUse, isRunning)}
               >
                 <ToolInputBlock toolUse={toolUse} />
               </ToolSection>

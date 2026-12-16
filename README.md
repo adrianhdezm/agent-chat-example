@@ -43,27 +43,33 @@ The model, tools and system prompt are in [apps/server/src/services/claude-agent
 
 ## Protocol
 
-| REST                            |                                              |
-| ------------------------------- | -------------------------------------------- |
-| `GET /api/threads`              | list threads, the most recently active first |
-| `POST /api/threads`             | create a thread, with an optional `title`    |
-| `GET /api/threads/:id`          | read a thread                                |
-| `DELETE /api/threads/:id`       | delete a thread and stop its agent           |
-| `GET /api/threads/:id/messages` | read what was said in it                     |
-| `GET /health`                   | check the server is up                       |
+| REST                            |                                                                       |
+| ------------------------------- | --------------------------------------------------------------------- |
+| `GET /api/threads`              | list threads, the most recently active first, with the status of each |
+| `POST /api/threads`             | create a thread, with an optional `title`                             |
+| `GET /api/threads/:id`          | read a thread                                                         |
+| `DELETE /api/threads/:id`       | delete a thread and stop its agent                                    |
+| `GET /api/threads/:id/messages` | read what was said in it                                              |
+| `GET /health`                   | check the server is up                                                |
 
-| WebSocket, at `/ws`         |                                                                      |
-| --------------------------- | -------------------------------------------------------------------- |
-| client: `subscribe`         | follow a thread, leaving the one before; answered with `history`     |
-| client: `send`              | send a message to a thread's agent                                   |
-| client: `stop`              | end the turn the agent is on                                         |
-| server: `connected`         | the connection is ready                                              |
-| server: `history`           | what was said in the thread so far, and whether the agent is working |
-| server: `user_message`      | a message someone sent                                               |
-| server: `assistant_message` | a message from the agent                                             |
-| server: `tool_use`          | a tool the agent is using, with its input                            |
-| server: `turn_ended`        | the agent's turn ended: completed, stopped or failed                 |
-| server: `error`             | a command was refused, or the agent failed                           |
+| WebSocket, at `/ws`        |                                                                                                                      |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| client: `subscribe`        | follow a thread, leaving the one before; answered with `subscribed`                                                  |
+| client: `send`             | send a message to a thread's agent                                                                                   |
+| client: `stop`             | end the turn the agent is on                                                                                         |
+| server: `connected`        | the connection is ready                                                                                              |
+| server: `subscribed`       | what was said so far, what each turn took, whether the agent is working, its reply so far and the messages that wait |
+| server: `message_queued`   | a message was sent while the agent works, and waits for its turn                                                     |
+| server: `message_added`    | a message was said, by someone or by the agent, whole                                                                |
+| server: `message_delta`    | a piece of the reply the agent is writing                                                                            |
+| server: `tool_started`     | the agent started using a tool, with its input                                                                       |
+| server: `tool_finished`    | the tool finished, or failed                                                                                         |
+| server: `turn_started`     | the agent started a turn                                                                                             |
+| server: `turn_ended`       | the turn ended, completed, stopped or failed, with how long it took and the tokens it used                           |
+| server: `threads_changed`  | to every client: a thread was created or deleted, or its status changed                                              |
+| server: `thread_deleted`   | the thread was deleted, here or elsewhere                                                                            |
+| server: `command_rejected` | a command could not be read, or its thread was not found                                                             |
+| server: `agent_failed`     | the agent could not start or stop, or stopped unexpectedly                                                           |
 
 The schemas are in [packages/protocol/src](packages/protocol/src).
 
@@ -79,6 +85,7 @@ The schemas are in [packages/protocol/src](packages/protocol/src).
 ## Limits
 
 - Threads live in memory and are gone when the server stops. The SDK keeps its own transcripts under `~/.claude/projects/`.
-- Tool calls are shown as they happen and are not kept: opening the thread again shows only what was said.
+- Tool calls are shown as they happen and are not kept: opening the thread again shows what was said and what each turn took.
+- A message sent while the agent works waits for its turn, and cannot be taken back.
 - There are no accounts: whoever uses this machine's browser sees every thread.
 - Each thread keeps its agent process running until the thread is deleted or the server stops.

@@ -1,3 +1,5 @@
+import type { TurnOutcome } from '@agent-chat/protocol';
+
 import { AsyncQueue } from '../../src/helpers/async-queue.helper.ts';
 import type { Agent, AgentEvent, StartAgent } from '../../src/models/agent.model.ts';
 
@@ -45,4 +47,9 @@ export function fakeStarter(): { agents: FakeAgent[]; startAgent: StartAgent } {
       return agent;
     }
   };
+}
+
+/** The last event of a turn that took a second, read 1200 tokens, 900 of them cached, and wrote 30. */
+export function turnEnded(outcome: TurnOutcome = 'completed'): AgentEvent {
+  return { type: 'turn_ended', turn: { outcome, durationMs: 1000, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 } };
 }

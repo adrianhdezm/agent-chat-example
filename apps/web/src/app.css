@@ -38,6 +38,14 @@
   --color-sidebar-accent-foreground: var(--foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--ring);
+
+  --animate-blink: blink 1.2s ease-in-out infinite;
+
+  @keyframes blink {
+    50% {
+      opacity: 0.2;
+    }
+  }
 }
 
 /* What the agent writes, as rendered markdown: typeset.css has the styles, and these fit them to a thread. */

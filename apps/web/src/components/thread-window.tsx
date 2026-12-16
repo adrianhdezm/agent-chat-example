@@ -2,6 +2,7 @@ import { CircleAlertIcon, MessagesSquareIcon } from 'lucide-react';
 
 import { MessageComposer } from '~/components/message-composer';
 import { MessageList } from '~/components/message-list';
+import { QueuedMessages } from '~/components/queued-messages';
 import { ThreadHeader } from '~/components/thread-header';
 import { Alert, AlertDescription } from '~/components/ui/alert';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '~/components/ui/empty';
@@ -36,6 +37,7 @@ export function ThreadWindow() {
         <>
           <MessageList />
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pb-4">
+            <QueuedMessages />
             {error !== null && (
               <Alert variant="destructive">
                 <CircleAlertIcon />

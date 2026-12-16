@@ -39,6 +39,26 @@ describe('thread-store', () => {
     expect(store.getThread(id)?.title).toBe('New Thread');
   });
 
+  it('keeps each turn after the message it ended on, and their tokens as those of the thread', () => {
+    // Arrange
+    const store = new ThreadStore();
+    const { id } = store.createThread();
+    const turn = { outcome: 'completed', durationMs: 1000, inputTokens: 100, cachedInputTokens: 40, outputTokens: 5 } as const;
+
+    // Act
+    const first = store.addMessage(id, { role: 'user', content: 'one' });
+    store.addTurn(id, { ...turn, outcome: 'stopped' });
+    const second = store.addMessage(id, { role: 'user', content: 'two' });
+    store.addTurn(id, turn);
+
+    // Assert
+    expect(store.getTurns(id)).toEqual([
+      { ...turn, outcome: 'stopped', lastMessageId: first.id },
+      { ...turn, lastMessageId: second.id }
+    ]);
+    expect(store.getThread(id)?.usage).toEqual({ inputTokens: 200, cachedInputTokens: 80, outputTokens: 10 });
+  });
+
   it('lists the most recently active thread first', () => {
     // Arrange
     const store = new ThreadStore();
