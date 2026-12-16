@@ -299,7 +299,10 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **The messages only scroll through their `MessageScroller`**, or it puts the last question back at the top: use
   `hooks/use-reveal.ts`, not `scrollIntoView`. Its rows are only ever added to the end, so a passing state such as
   "Thinking..." goes inside the last row; a row that is replaced sends the reader to an older question.
-- **Component tests stub the contexts** with `tests/utils/stub-contexts.tsx`, so they need no server.
+- **Only `hooks/use-server-socket.ts` opens the WebSocket**: it connects, reconnects, and reads and sends what the protocol allows.
+  Which events matter, and what to ask for after a reconnect, is up to the provider that uses it.
+- **Component tests stub the contexts** with `tests/utils/stub-contexts.tsx`, so they need no server. A provider's own tests fake
+  what it talks to: `stub-api.ts` for the requests, `fake-socket.ts` for the WebSocket.
 - **`components/ui/` comes from the shadcn CLI**, in the `base-nova` style, and is the project's code once added. So do
   `hooks/use-mobile.ts`, `hooks/use-highlighted-code.ts` and `lib/highlighter.tsx`; `eslint.config.js` names them, and another
   one is added there.
