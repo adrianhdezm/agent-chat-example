@@ -4,9 +4,10 @@ import { type TurnOutcome, toolInputSchema } from '@agent-chat/protocol';
 
 import type { AgentEvent } from '../models/agent.model.ts';
 
-function readOutcome({ subtype, terminal_reason: reason }: SDKResultMessage): TurnOutcome {
+function readOutcome({ subtype, is_error: isError, terminal_reason: reason }: SDKResultMessage): TurnOutcome {
   if (subtype === 'success') {
-    return 'completed';
+    // A request the API refused, such as for bad credentials, ends a turn as a success that is an error.
+    return isError ? 'failed' : 'completed';
   }
   // The SDK counts an interrupted turn as an error, and only tells it apart here.
   return reason === 'aborted_streaming' || reason === 'aborted_tools' ? 'stopped' : 'failed';
@@ -44,8 +45,7 @@ export function createAgentEventReader(): (message: SDKMessage) => AgentEvent[] 
       type: 'turn_ended',
       outcome: readOutcome(result),
       durationMs: result.duration_ms,
-      costUsd,
-      isNextTurnQueued: (result.queued_turn_count ?? 0) > 0
+      costUsd
     };
   };
 
@@ -53,6 +53,9 @@ export function createAgentEventReader(): (message: SDKMessage) => AgentEvent[] 
     switch (message.type) {
       case 'result':
         return [readTurnEnd(message)];
+      case 'system':
+        // The SDK sends its `init` again at the start of every turn.
+        return message.subtype === 'init' ? [{ type: 'turn_started' }] : [];
       case 'stream_event':
         return readTextDelta(message);
       case 'user':

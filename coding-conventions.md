@@ -332,9 +332,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
   sees the `Agent` interface, so tests drive a `FakeAgent` and need no credentials.
 - **The store keeps only what was said.** Tool calls go out live, as `tool_started` and `tool_finished` events, and are gone
   when the thread is opened again.
-- **A message sent while the agent works waits in its queue**; nothing refuses it. The client offers to stop the agent instead.
-  `LiveThread` saves it, as a `message_added`, only once its turn starts, so the store keeps each reply after the message it
-  answers; until then it is a `message_queued`.
+- **A message sent while the agent works waits in `LiveThread`**; nothing refuses it. The client offers to stop the agent instead.
+  It is saved and given to the agent, as a `message_added`, only once its turn starts, so the store keeps each reply after the
+  message it answers; until then it is a `message_queued`. Given sooner, the SDK would answer it within the turn it is on.
 - **Stopping is not closing**: `interrupt` ends the turn and what it runs, and the agent goes on with the next message.
 - **A new tool goes in `TOOLS`**, with the input that sums it up in the client's `lib/tool-summary.ts` and its icon in
   `components/tool-uses.tsx`. `TOOLS` is both what the agent has and what runs without asking. Nobody can answer a

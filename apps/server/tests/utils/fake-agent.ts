@@ -49,7 +49,7 @@ export function fakeStarter(): { agents: FakeAgent[]; startAgent: StartAgent } {
   };
 }
 
-/** The last event of a turn that took a second and cost a cent, with no message waiting after it unless the test says so. */
-export function turnEnded(outcome: TurnOutcome = 'completed', isNextTurnQueued = false): AgentEvent {
-  return { type: 'turn_ended', outcome, durationMs: 1000, costUsd: 0.01, isNextTurnQueued };
+/** The last event of a turn that took a second and cost a cent. */
+export function turnEnded(outcome: TurnOutcome = 'completed'): AgentEvent {
+  return { type: 'turn_ended', outcome, durationMs: 1000, costUsd: 0.01 };
 }

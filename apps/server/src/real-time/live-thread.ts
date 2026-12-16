@@ -1,4 +1,4 @@
-import type { ServerEvent } from '@agent-chat/protocol';
+import type { ServerEvent, ThreadMessage } from '@agent-chat/protocol';
 
 import { logger } from '../logger.ts';
 import type { Agent, AgentEvent, StartAgent } from '../models/agent.model.ts';
@@ -19,9 +19,14 @@ export class LiveThread {
   #agent: Agent | undefined;
   #isClosed = false;
   #isWorking = false;
+  /** Whether the turn the agent is on was asked to stop. */
+  #isStopping = false;
   /** What the agent has written so far of the reply it is writing, empty between replies. */
   #partialReply = '';
-  /** Messages the agent has that wait for their turn, saved when it starts: saved at once, they would come before the reply they wait for. */
+  /**
+   * Messages that wait for the agent's turn to end, each then saved and given a turn of its own. The agent does not have them yet: it
+   * would answer one within the turn it is on. Saved at once, they would come before the reply they wait for.
+   */
   #queuedMessages: string[] = [];
 
   constructor(threadId: string, store: ThreadStore, startAgent: StartAgent) {
@@ -47,19 +52,13 @@ export class LiveThread {
     this.#subscribers.delete(subscriber);
   }
 
-  /** Passes a message to the agent, which takes it up after its current turn when it is still on one. */
+  /** Passes a message to the agent, or keeps it until the turn the agent is on has ended. */
   send(content: string): void {
-    this.#queuedMessages.push(content);
     if (this.#isWorking) {
+      this.#queuedMessages.push(content);
       this.#broadcast({ type: 'message_queued', threadId: this.#threadId, content });
     } else {
-      this.#startTurn();
-    }
-    try {
-      this.#ensureAgent().send(content);
-    } catch (err) {
-      logger.error({ err, threadId: this.#threadId }, 'agent did not start');
-      this.#fail('The agent could not be started');
+      this.#startTurnWith(content);
     }
   }
 
@@ -69,6 +68,7 @@ export class LiveThread {
     if (!agent || !this.#isWorking) {
       return;
     }
+    this.#isStopping = true;
     try {
       await agent.interrupt();
     } catch (err) {
@@ -117,6 +117,11 @@ export class LiveThread {
     }
     if (!this.#isClosed) {
       this.#agent = undefined;
+      // What waited was said all the same, though no agent will answer it.
+      const unanswered = this.#queuedMessages.splice(0);
+      for (const content of unanswered) {
+        this.#addMessage('user', content);
+      }
       // The SDK's own message is for the log: it carries the process's raw stderr.
       this.#fail('The agent stopped unexpectedly. Your next message starts a new one, which does not know this thread.');
     }
@@ -124,37 +129,41 @@ export class LiveThread {
 
   #handle(event: AgentEvent): void {
     const threadId = this.#threadId;
-    // Also a turn the server did not see coming: a message sent just as the one before ended can start one.
+    // Also a turn the agent started unasked; its `turn_started` normally comes first, but nothing promises it.
     if (event.type !== 'turn_ended') {
-      this.#startTurn();
+      this.#markWorking();
     }
     if (event.type !== 'text_delta') {
       this.#partialReply = '';
     }
     switch (event.type) {
+      case 'turn_started':
+        break;
       case 'text_delta':
         this.#addToReply(event.text);
         break;
-      case 'text': {
-        const message = this.#store.addMessage(threadId, { role: 'assistant', content: event.text });
-        this.#broadcast({ type: 'message_added', threadId, message });
+      case 'text':
+        this.#addMessage('assistant', event.text);
         break;
-      }
       case 'tool_started': {
         const { toolUseId, toolName, toolInput } = event;
         this.#broadcast({ type: 'tool_started', threadId, toolUseId, toolName, toolInput });
         break;
       }
       case 'tool_finished':
-        this.#broadcast({ type: 'tool_finished', threadId, toolUseId: event.toolUseId, isError: event.isError });
+        // The agent counts a tool that was stopped as failed, but it was cut short: it never finished.
+        if (!event.isError || !this.#isStopping) {
+          this.#broadcast({ type: 'tool_finished', threadId, toolUseId: event.toolUseId, isError: event.isError });
+        }
         break;
       case 'turn_ended': {
         const { outcome, durationMs, costUsd } = event;
         this.#isWorking = false;
+        this.#isStopping = false;
         this.#broadcast({ type: 'turn_ended', threadId, outcome, durationMs, costUsd });
-        // A message that waited for this turn starts the next at once.
-        if (event.isNextTurnQueued) {
-          this.#startTurn();
+        const next = this.#queuedMessages.shift();
+        if (next !== undefined) {
+          this.#startTurnWith(next);
         }
         break;
       }
@@ -170,28 +179,34 @@ export class LiveThread {
     }
   }
 
-  /** Says the messages that waited, which the turn takes up: the agent may take several in one. */
-  #startTurn(): void {
+  /** Says a message, and has the agent answer it. */
+  #startTurnWith(content: string): void {
+    this.#addMessage('user', content);
+    this.#markWorking();
+    try {
+      this.#ensureAgent().send(content);
+    } catch (err) {
+      logger.error({ err, threadId: this.#threadId }, 'agent did not start');
+      this.#fail('The agent could not be started');
+    }
+  }
+
+  #markWorking(): void {
     if (!this.#isWorking) {
       this.#isWorking = true;
-      this.#addQueuedMessages();
       this.#broadcast({ type: 'turn_started', threadId: this.#threadId });
     }
   }
 
-  #addQueuedMessages(): void {
-    const queued = this.#queuedMessages.splice(0);
-    for (const content of queued) {
-      const message = this.#store.addMessage(this.#threadId, { role: 'user', content });
-      this.#broadcast({ type: 'message_added', threadId: this.#threadId, message });
-    }
+  #addMessage(role: ThreadMessage['role'], content: string): void {
+    const message = this.#store.addMessage(this.#threadId, { role, content });
+    this.#broadcast({ type: 'message_added', threadId: this.#threadId, message });
   }
 
-  /** What waited was said all the same, though the agent that had it is gone. */
   #fail(message: string): void {
     this.#isWorking = false;
+    this.#isStopping = false;
     this.#partialReply = '';
-    this.#addQueuedMessages();
     this.#broadcast({ type: 'agent_failed', threadId: this.#threadId, message });
   }
 

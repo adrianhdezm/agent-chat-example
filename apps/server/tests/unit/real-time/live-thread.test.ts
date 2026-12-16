@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { ServerEvent } from '@agent-chat/protocol';
 
-import type { StartAgent } from '../../../src/models/agent.model.ts';
+import type { AgentEvent, StartAgent } from '../../../src/models/agent.model.ts';
 import { LiveThread } from '../../../src/real-time/live-thread.ts';
 import { ThreadStore } from '../../../src/storage/thread-store.ts';
 import { fakeStarter, turnEnded } from '../../utils/fake-agent.ts';
@@ -42,10 +42,12 @@ describe('live-thread', () => {
     expect(agents[0]?.sent).toEqual(['hi']);
   });
 
-  it('passes every message to the same agent, also while it is working', () => {
-    const { agents, liveThread } = setUp();
+  it('passes every message to the same agent', async () => {
+    const { agents, lastEventIs, liveThread } = setUp();
 
     liveThread.send('one');
+    agents[0]?.emit(turnEnded());
+    await lastEventIs('turn_ended');
     liveThread.send('two');
 
     expect(agents).toHaveLength(1);
@@ -118,10 +120,12 @@ describe('live-thread', () => {
     // Act
     liveThread.send('two');
     const waiting = opened(liveThread);
-    agents[0]?.emit({ type: 'text', text: 'Done.' }, turnEnded('completed', true));
+    const sentMidTurn = [...(agents[0]?.sent ?? [])];
+    agents[0]?.emit({ type: 'text', text: 'Done.' }, turnEnded());
     await lastEventIs('turn_started');
 
     // Assert
+    expect(sentMidTurn).toEqual(['one']);
     expect(agents[0]?.sent).toEqual(['one', 'two']);
     expect(waiting).toMatchObject({ isWorking: true, queuedMessages: ['two'] });
     expect(events.slice(1).map(({ type }) => type)).toEqual([
@@ -135,6 +139,29 @@ describe('live-thread', () => {
     ]);
     expect(store.getMessages(threadId).map(({ content }) => content)).toEqual(['one', 'Done.', 'two']);
     expect(opened(liveThread)).toMatchObject({ isWorking: true, queuedMessages: [] });
+  });
+
+  it('gives each message that waited a turn of its own', async () => {
+    // Arrange
+    const { agents, liveThread, store, threadId } = setUp();
+    liveThread.send('one');
+    liveThread.send('two');
+    liveThread.send('three');
+
+    // Act
+    agents[0]?.emit({ type: 'text', text: 'First.' }, turnEnded());
+    await vi.waitFor(() => {
+      expect(agents[0]?.sent).toEqual(['one', 'two']);
+    });
+    const afterFirst = opened(liveThread);
+    agents[0]?.emit({ type: 'turn_started' }, { type: 'text', text: 'Second.' }, turnEnded());
+    await vi.waitFor(() => {
+      expect(agents[0]?.sent).toEqual(['one', 'two', 'three']);
+    });
+
+    // Assert
+    expect(afterFirst).toMatchObject({ isWorking: true, queuedMessages: ['three'] });
+    expect(store.getMessages(threadId).map(({ content }) => content)).toEqual(['one', 'First.', 'two', 'Second.', 'three']);
   });
 
   it('says what waited when the agent dies, though it is gone', async () => {
@@ -151,7 +178,10 @@ describe('live-thread', () => {
     expect(store.getMessages(threadId).map(({ content }) => content)).toEqual(['one', 'two']);
   });
 
-  it('starts a turn it did not see coming when the agent goes on', async () => {
+  it.each<[AgentEvent, ServerEvent['type'][]]>([
+    [{ type: 'turn_started' }, ['turn_started']],
+    [{ type: 'text', text: 'Also...' }, ['turn_started', 'message_added']]
+  ])('starts a turn the agent began unasked, from %o', async (event, expected) => {
     // Arrange
     const { agents, events, lastEventIs, liveThread } = setUp();
     liveThread.send('one');
@@ -159,11 +189,13 @@ describe('live-thread', () => {
     await lastEventIs('turn_ended');
 
     // Act
-    agents[0]?.emit({ type: 'text', text: 'Also...' });
-    await lastEventIs('message_added');
+    const before = events.length;
+    agents[0]?.emit(event);
 
     // Assert
-    expect(events.slice(-3).map(({ type }) => type)).toEqual(['turn_ended', 'turn_started', 'message_added']);
+    await vi.waitFor(() => {
+      expect(events.slice(before).map(({ type }) => type)).toEqual(expected);
+    });
   });
 
   it('holds back a reply until it has more than blank space, and gives it to who opens the thread mid-reply', async () => {
@@ -205,6 +237,24 @@ describe('live-thread', () => {
     // Assert
     expect(agents[0]?.interrupts).toBe(1);
     expect(agents[0]?.isClosed).toBe(false);
+  });
+
+  it('does not call a tool that was stopped failed, and does again in the next turn', async () => {
+    // Arrange
+    const { agents, events, lastEventIs, liveThread, threadId } = setUp();
+    liveThread.send('one');
+    liveThread.send('two');
+
+    // Act
+    await liveThread.stop();
+    agents[0]?.emit({ type: 'tool_finished', toolUseId: 't1', isError: true }, turnEnded('stopped'));
+    agents[0]?.emit({ type: 'tool_finished', toolUseId: 't2', isError: true });
+    await lastEventIs('tool_finished');
+
+    // Assert
+    expect(events.filter(({ type }) => type === 'tool_finished')).toEqual([
+      { type: 'tool_finished', threadId, toolUseId: 't2', isError: true }
+    ]);
   });
 
   it('says so when the agent cannot be stopped', async () => {

@@ -14,9 +14,10 @@ export type TurnOutcome = z.infer<typeof turnOutcomeSchema>;
  * client shows; the events that follow add to it.
  *
  * A turn runs from `turn_started` to `turn_ended`. In between, the reply comes as `message_delta` pieces until the `message_added`
- * that holds it whole, and each tool the agent uses is a `tool_started`, then a `tool_finished` with the same `toolUseId`. A message
- * sent while the agent works is `message_queued`; when the turn before it ends, it is a `message_added` just before its own
- * `turn_started`.
+ * that holds it whole, and each tool the agent uses is a `tool_started`, then a `tool_finished` with the same `toolUseId`, unless the
+ * turn was stopped first. A message sent while the agent works is `message_queued`; when the turns before it have ended, it is a
+ * `message_added` just before its own `turn_started`. The agent can also start a turn with no message, as when a command it left
+ * running ends.
  *
  * A `command_rejected` has no `threadId` when the command it refuses could not be read.
  */

@@ -11,7 +11,7 @@ function read(...messages: Record<string, unknown>[]): AgentEvent[] {
 }
 
 function result(fields: Record<string, unknown>): Record<string, unknown> {
-  return { type: 'result', subtype: 'success', duration_ms: 1200, total_cost_usd: 0, ...fields };
+  return { type: 'result', subtype: 'success', is_error: false, duration_ms: 1200, total_cost_usd: 0, ...fields };
 }
 
 describe('claude-message.helper', () => {
@@ -81,17 +81,15 @@ describe('claude-message.helper', () => {
     expect(events.map((event) => (event.type === 'turn_ended' ? event.costUsd : undefined))).toEqual([0.25, 0.5, 0.125]);
   });
 
-  it.each([
-    [undefined, false],
-    [0, false],
-    [2, true]
-  ])('reads %s messages waiting after a turn as whether another starts at once: %s', (queued, isNextTurnQueued) => {
-    expect(read(result({ queued_turn_count: queued }))).toEqual([
-      { type: 'turn_ended', outcome: 'completed', durationMs: 1200, costUsd: 0, isNextTurnQueued }
-    ]);
+  it('reads a turn that ended on an error of the API as failed, though the SDK calls it a success', () => {
+    const events = read(result({ subtype: 'success', is_error: true, terminal_reason: 'api_error' }));
+
+    expect(events).toEqual([{ type: 'turn_ended', outcome: 'failed', durationMs: 1200, costUsd: 0 }]);
   });
 
-  it('shows nothing of a system message', () => {
-    expect(read({ type: 'system', subtype: 'init' })).toEqual([]);
+  it('reads the start of each turn, and nothing else of the system messages', () => {
+    const events = read({ type: 'system', subtype: 'init' }, { type: 'system', subtype: 'status' });
+
+    expect(events).toEqual([{ type: 'turn_started' }]);
   });
 });

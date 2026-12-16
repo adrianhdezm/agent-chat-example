@@ -1,10 +1,11 @@
 import type { ToolInput, TurnOutcome } from '@agent-chat/protocol';
 
 /**
- * What the agent did, reduced to what a thread shows. A reply comes as `text_delta` pieces, then whole as `text`; `turn_ended` is
- * the last event of a turn, and says whether a message that waited starts another at once.
+ * What the agent did, reduced to what a thread shows. A turn runs from `turn_started` to `turn_ended`; the agent can also start one
+ * unasked, as when a command it left running ends. A reply comes as `text_delta` pieces, then whole as `text`.
  */
 export type AgentEvent =
+  | { readonly type: 'turn_started' }
   | { readonly type: 'text_delta'; readonly text: string }
   | { readonly type: 'text'; readonly text: string }
   | { readonly type: 'tool_started'; readonly toolUseId: string; readonly toolName: string; readonly toolInput: ToolInput }
@@ -14,10 +15,12 @@ export type AgentEvent =
       readonly outcome: TurnOutcome;
       readonly durationMs: number;
       readonly costUsd: number;
-      readonly isNextTurnQueued: boolean;
     };
 
-/** A running agent: messages go in through `send`, and `events` yields what it does until it is closed. */
+/**
+ * A running agent: messages go in through `send`, and `events` yields what it does until it is closed. One sent during a turn may
+ * be answered within it, rather than in a turn of its own.
+ */
 export interface Agent {
   readonly events: AsyncIterable<AgentEvent>;
   send(content: string): void;
