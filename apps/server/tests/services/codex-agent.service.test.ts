@@ -87,7 +87,7 @@ describe('codex-agent.service', () => {
     expect(runs()[0]?.apiKey).toBe('sk-test');
   });
 
-  it('continues a saved thread, and says so when Codex no longer has it', async () => {
+  it('continues a saved thread, and answers in a new one, saying so, when Codex no longer has it', async () => {
     // Arrange
     const harness = createCodexHarness(folder, { codexPath: FAKE_CODEX });
     const kept = harness.start({ resumeFrom: { harness: 'codex', data: { threadId: 'thread-kept' } } });
@@ -104,7 +104,13 @@ describe('codex-agent.service', () => {
 
     // Assert
     expect(keptEvents.events.map(({ type }) => type)).not.toContain('session_reset');
-    expect(lostEvents.events.slice(0, 2)).toMatchObject([{ type: 'session_reset' }, { type: 'session_resumable' }]);
+    expect(lostEvents.events).toMatchObject([
+      { type: 'session_reset' },
+      { type: 'session_resumable' },
+      { type: 'turn_started' },
+      { type: 'text', text: 'You said: hi' },
+      { type: 'turn_ended', turn: { outcome: 'completed' } }
+    ]);
   });
 
   it('ends a stopped turn as stopped, and goes on with the next message', async () => {

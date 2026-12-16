@@ -1,4 +1,4 @@
-import { Codex, type Thread, type ThreadOptions } from '@openai/codex-sdk';
+import { Codex, type Thread, type ThreadEvent, type ThreadOptions } from '@openai/codex-sdk';
 import { z } from 'zod';
 
 import type { TokenUsage } from '@agent-chat/protocol';
@@ -13,6 +13,9 @@ const NO_TOKENS: TokenUsage = { inputTokens: 0, cachedInputTokens: 0, outputToke
 
 /** What a Codex session leaves to continue it: the id of its Codex thread. */
 const resumeDataSchema = z.object({ threadId: z.string().min(1) });
+
+/** What `codex exec` says of a thread to resume that it no longer has, before it does anything else. The SDK has no way to ask first. */
+const LOST_THREAD = 'no rollout found for thread id';
 
 function threadOptionsIn(cwd: string): ThreadOptions {
   return {
@@ -32,15 +35,13 @@ function threadOptionsIn(cwd: string): ThreadOptions {
  * failed to start, ends here.
  */
 async function* runTurn(
-  thread: Thread,
-  content: string,
+  events: AsyncIterable<ThreadEvent>,
   signal: AbortSignal,
   read: ReturnType<typeof createCodexEventReader>
 ): AsyncGenerator<AgentEvent, void> {
   const startedAt = Date.now();
   let hasEnded = false;
   try {
-    const { events } = await thread.runStreamed(content, { signal });
     for await (const event of events) {
       const agentEvents = read(event);
       for (const agentEvent of agentEvents) {
@@ -81,16 +82,32 @@ export function createCodexHarness(cwd: string, { apiKey, codexPath }: CodexHarn
     id: 'codex',
     start({ resumeFrom }) {
       const resumedThreadId = resumeDataSchema.safeParse(resumeFrom?.data).data?.threadId;
-      const thread =
+      let thread: Thread =
         resumedThreadId === undefined ? codex.startThread(threadOptionsIn(cwd)) : codex.resumeThread(resumedThreadId, threadOptionsIn(cwd));
       const read = createCodexEventReader(resumedThreadId);
       const prompts = new AsyncQueue<string>();
       let turn: AbortController | undefined;
 
+      /** Codex's events for a message. One for a thread it has lost goes to a new thread, whose other id tells the reader. */
+      async function* stream(content: string, signal: AbortSignal): AsyncGenerator<ThreadEvent, void> {
+        try {
+          const { events } = await thread.runStreamed(content, { signal });
+          yield* events;
+        } catch (err) {
+          if (!(err instanceof Error && err.message.includes(LOST_THREAD))) {
+            throw err;
+          }
+          thread = codex.startThread(threadOptionsIn(cwd));
+          const { events } = await thread.runStreamed(content, { signal });
+          yield* events;
+        }
+      }
+
       async function* run(): AsyncGenerator<AgentEvent, void> {
         for await (const content of prompts) {
           turn = new AbortController();
-          yield* runTurn(thread, content, turn.signal, read);
+          const events = stream(content, turn.signal);
+          yield* runTurn(events, turn.signal, read);
         }
       }
 

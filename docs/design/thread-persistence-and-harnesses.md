@@ -219,8 +219,9 @@ Through `@openai/codex-sdk` (0.178 when this was written):
   saved id.
 - `prompt` runs one turn, `thread.runStreamed(content, { signal })`; `interrupt` aborts the signal, and the turn ends as
   `stopped`. Each turn is its own `codex exec` process, so a session between turns costs nothing.
-- `thread.started` carries the thread id: `session_resumable`. `codex exec resume` with a thread Codex no longer has starts a
-  new one without a word, so a `thread.started` with another id than the one resumed says `session_reset`.
+- `thread.started` carries the thread id: `session_resumable`. `codex exec resume` with a thread Codex no longer has fails with
+  `no rollout found for thread id`, before it does anything. The adapter then sends the message to a new thread, and a
+  `thread.started` with another id than the one resumed says `session_reset`.
 - `item.started` and `item.completed` give the tool events, `agent_message` the reply, `turn.completed` the tokens:
   `input_tokens`, `cached_input_tokens` and `output_tokens` are ours.
 - No message during a turn, and no turn unasked.

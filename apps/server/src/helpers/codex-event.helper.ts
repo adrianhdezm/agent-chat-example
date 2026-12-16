@@ -37,7 +37,7 @@ function toolCallOf(item: ThreadItem): ToolCall | null {
 
 /**
  * Reads the events of one Codex session, across its turns, each reduced to what a thread shows of it. `resumedThreadId` is the
- * thread the session asked to continue: Codex starts a new one, unasked, when it no longer has it.
+ * thread the session asked to continue: one with another id has started in its place, as Codex no longer had it.
  */
 export function createCodexEventReader(resumedThreadId?: string): (event: ThreadEvent) => AgentEvent[] {
   let threadId = resumedThreadId;

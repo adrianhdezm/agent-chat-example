@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Stands in for `codex exec --experimental-json` in tests: reads the prompt from stdin and answers in Codex's JSON lines, from what
-// the prompt asks for. A thread to resume whose id starts with `gone-` is not found, so a new one starts, as Codex does.
+// the prompt asks for. A thread to resume whose id starts with `gone-` is not found, which Codex says on stderr, and does nothing.
 import { randomUUID } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
 const resumeAt = args.indexOf('resume');
 const resumedId = resumeAt === -1 ? undefined : args[resumeAt + 1];
-const threadId = resumedId && !resumedId.startsWith('gone-') ? resumedId : `thread-${randomUUID()}`;
+const threadId = resumedId ?? `thread-${randomUUID()}`;
 
 let prompt = '';
 for await (const chunk of process.stdin) {
@@ -15,6 +15,11 @@ for await (const chunk of process.stdin) {
 }
 if (process.env.FAKE_CODEX_LOG) {
   appendFileSync(process.env.FAKE_CODEX_LOG, `${JSON.stringify({ args, prompt, apiKey: process.env.CODEX_API_KEY })}\n`);
+}
+
+if (resumedId?.startsWith('gone-')) {
+  process.stderr.write(`Error: thread/resume: thread/resume failed: no rollout found for thread id ${resumedId} (code -32600)\n`);
+  process.exit(1);
 }
 
 const say = (event) => process.stdout.write(`${JSON.stringify(event)}\n`);
