@@ -9,7 +9,7 @@ on Claude or on Codex, and on more harnesses later.
 
 - A thread, its messages, its turns and its status survive a browser refresh and a server restart.
 - The agent remembers the thread after a restart.
-- A thread runs on Claude, through the Claude Agent SDK, or on Codex, through the Codex SDK, chosen when it is created.
+- A thread runs on Claude, through the Claude Agent SDK, or on Codex, through the Codex SDK, chosen before its first message.
 
 Not goals: running agents anywhere but this machine, keeping a turn running across a restart, moving a thread to another
 harness, accounts.
@@ -22,8 +22,9 @@ harness, accounts.
    not have.
 3. **Drizzle on SQLite, with migrations**, after the [Drizzle guide](#references) this project's conventions come from.
 4. **Codex runs through `@openai/codex-sdk`.**
-5. **A thread's harness, instructions and tool policy are set when it is created and never change.** Codex starts a new native
-   thread, without what was said, when its instructions or tools change. The model may change between turns.
+5. **A thread's harness can be chosen until its first message, and is fixed from then on**, as are its instructions and tool
+   policy. The agent starts with the first message, and Codex starts a new native thread, without what was said, when its
+   instructions or tools change. The model may change between turns.
 6. **The store is the record the client sees.** The harness's own transcript only gives the agent its memory: neither the Claude
    SDK nor the Codex SDK can read one back in a form the client could show.
 
@@ -214,7 +215,7 @@ Through `@openai/codex-sdk` (0.178 when this was written):
   `input_tokens`, `cached_input_tokens` and `output_tokens` are ours.
 - No message during a turn, and no turn unasked.
 - Its options: `workingDirectory` is `workspace/`, `skipGitRepoCheck` as it is no repository, `approvalPolicy: 'never'` as
-  nobody can answer.
+  nobody can answer, and `sandboxMode: 'workspace-write'`: Codex writes only in `workspace/`, and its commands are offline.
 - Credentials: `CODEX_API_KEY` or `OPENAI_API_KEY`, or the machine's `codex login`.
 
 To check when it is built:
@@ -225,8 +226,23 @@ To check when it is built:
 
 ### Choosing the harness
 
-- `POST /api/threads` takes `harness`, `claude` by default, and it is in the protocol's `Thread`.
-- The server starts when at least one harness has credentials, and tells the client which do.
+A thread starts on the default harness, which can be changed until its first message is sent.
+
+- **The default**: `DEFAULT_HARNESS` in `.env`, else the first harness with credentials. The server starts when at least one
+  has them.
+- **The client learns them** from `GET /api/harnesses`: each harness with its name and whether it has credentials, and which is
+  the default. One without credentials shows, disabled.
+- **A new thread is on the default**, and `harness` is in the protocol's `Thread`.
+- **While the thread has no message**, a selector beside the message box shows its harness and changes it. The choice stays in
+  the open thread's state; nothing is sent until the message is.
+- **The first message carries the choice**: `{ type: 'send', threadId, content, harness }`. The server saves the harness with the
+  message, before the agent starts. Once the thread has a message, a `send` whose `harness` is not the thread's is refused with
+  `command_rejected`: a second tab that still showed the selector cannot run a message on a harness nobody picked.
+- **From the first message on**, the selector shows the harness, disabled, and the sidebar shows each thread's.
+
+The choice goes with the first message, not in its own request, so that saving it and starting the agent are one step: a
+request of its own would race the first `send`, and need a rule for a thread that already has a message.
+
 - Only `services/<harness>-agent.service.ts` and `helpers/<harness>-*.helper.ts` import a harness's SDK.
 
 ## Order of work
@@ -243,13 +259,10 @@ Each step is a pull request that leaves the app working.
 
 ## Open questions
 
-- **The SQLite driver**: `better-sqlite3` on Drizzle 0.45, as above, or Drizzle 1.0's release candidate on `node:sqlite`, with no
-  native build.
-- **Listing threads**: the guide's paged `list` now, with the sidebar asking for pages, or every thread as today until there
-  are too many.
-- **Codex's sandbox**: `workspace-write`, which keeps it in `workspace/` and offline unless `networkAccessEnabled`, or
-  `danger-full-access`, as free as Claude is here.
-- **Choosing a harness in the client**: a picker on New, or a default in `.env`.
+- **Paging the thread list.** The guide's `Dao` contract has a `list` that answers one page at a time, at most 100 rows, with
+  filters and a sort. `GET /api/threads` returns every thread today, and the sidebar searches them itself. Either the endpoint
+  and the sidebar move to pages now, with the search done by the server, or the thread DAO lists every thread until there are
+  too many, and the paged `list` comes then.
 
 ## References
 
