@@ -250,17 +250,14 @@ describe('open-thread-provider', () => {
     await expect.poll(() => socket.commands).toEqual([{ type: 'subscribe', threadId }]);
   });
 
-  it.each<[string, ServerEvent]>([
-    ['the server does not have', { type: 'command_rejected', threadId, reason: 'Thread not found' }],
-    ['was deleted elsewhere', { type: 'thread_deleted', threadId }]
-  ])('takes a thread that %s out of the URL', async (_case, event) => {
+  it('takes a thread that was deleted elsewhere out of the URL', async () => {
     // Arrange
     const socket = await socketAt(0);
     socket.accept();
     await openThread(socket);
 
     // Act
-    socket.receive(event);
+    socket.receive({ type: 'thread_deleted', threadId });
 
     // Assert
     await expect.poll(() => window.location.hash).toBe('#/');

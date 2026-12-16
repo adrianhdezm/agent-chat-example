@@ -12,15 +12,21 @@ interface RoutedThread {
 
 /**
  * Opens the thread the URL names, and opens and closes threads through the URL, so that a refresh, a link, and Back and Forward open
- * them too. A thread that is gone leaves the URL in place of its entry: Back would only find it gone again.
+ * them too. One that is deleted while it is open leaves the URL in place of its entry: Back would only find it gone.
  */
 export function useRoutedThread(dispatch: Dispatch<OpenThreadAction>, goneThreadId: string | null): RoutedThread {
   const navigate = useNavigate();
-  const routedThreadId = readThreadId(useMatch(THREAD_PATH)?.params.threadId);
+  const match = useMatch(THREAD_PATH);
+  const isThreadPage = match !== null;
+  const routedThreadId = readThreadId(match?.params.threadId);
 
   useEffect(() => {
-    dispatch(routedThreadId === null ? { type: 'closed' } : { type: 'opened', threadId: routedThreadId });
-  }, [dispatch, routedThreadId]);
+    if (routedThreadId !== null) {
+      dispatch({ type: 'opened', threadId: routedThreadId });
+    } else {
+      dispatch({ type: isThreadPage ? 'not_found' : 'closed' });
+    }
+  }, [dispatch, isThreadPage, routedThreadId]);
 
   useEffect(() => {
     if (goneThreadId !== null && goneThreadId === routedThreadId) {

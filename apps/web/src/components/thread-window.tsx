@@ -1,10 +1,13 @@
-import { CircleAlertIcon, MessagesSquareIcon } from 'lucide-react';
+import { CircleAlertIcon, MessageCircleOffIcon, MessagesSquareIcon } from 'lucide-react';
+import { Link } from 'react-router';
 
 import { MessageComposer } from '~/components/message-composer';
 import { MessageList } from '~/components/message-list';
+import { NotFound } from '~/components/not-found';
 import { QueuedMessages } from '~/components/queued-messages';
 import { ThreadHeader } from '~/components/thread-header';
 import { Alert, AlertDescription } from '~/components/ui/alert';
+import { buttonVariants } from '~/components/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '~/components/ui/empty';
 import { SidebarInset } from '~/components/ui/sidebar';
 import { useOpenThread } from '~/contexts/open-thread-context';
@@ -26,8 +29,21 @@ function Welcome() {
 }
 
 export function ThreadWindow() {
-  const { threadId, error } = useOpenThread();
+  const { threadId, status, error } = useOpenThread();
 
+  if (status === 'not_found') {
+    return (
+      <NotFound
+        icon={MessageCircleOffIcon}
+        title="Thread not found"
+        description="It may have been deleted, or the link is wrong. Your other threads are in the sidebar."
+      >
+        <Link to="/" className={buttonVariants()}>
+          Go to the start
+        </Link>
+      </NotFound>
+    );
+  }
   return (
     <SidebarInset className="min-w-0">
       <ThreadHeader />
