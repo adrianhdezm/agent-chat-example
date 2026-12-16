@@ -6,6 +6,7 @@ import { threadSchema } from '@agent-chat/protocol';
 
 import { turnEnded } from '../utils/fake-agent.ts';
 import { TestClient } from '../utils/test-client.ts';
+import { seedThread } from '../utils/test-db.ts';
 import { type TestServer, startTestServer } from '../utils/test-server.ts';
 
 describe('socket-server', () => {
@@ -17,7 +18,7 @@ describe('socket-server', () => {
 
   it('sends a turn to every client on the thread, and what was said to one that joins later', async () => {
     // Arrange
-    const { id: threadId } = server.store.createThread();
+    const { id: threadId } = seedThread(server.daos);
     const [sender, watcher] = await Promise.all([TestClient.connect(server.wsUrl), TestClient.connect(server.wsUrl)]);
     watcher.send({ type: 'subscribe', threadId });
     await vi.waitFor(() => {
@@ -65,8 +66,8 @@ describe('socket-server', () => {
 
   it('stops sending a thread to a client that opened another', async () => {
     // Arrange
-    const first = server.store.createThread();
-    const second = server.store.createThread();
+    const first = seedThread(server.daos);
+    const second = seedThread(server.daos);
     const client = await TestClient.connect(server.wsUrl);
     client.send({ type: 'send', threadId: first.id, content: 'hi' });
     client.send({ type: 'subscribe', threadId: second.id });
@@ -77,7 +78,7 @@ describe('socket-server', () => {
     // Act
     server.agents[0]?.emit({ type: 'text', text: 'late answer' });
     await vi.waitFor(() => {
-      expect(server.store.getMessages(first.id)).toHaveLength(2);
+      expect(server.daos.threadMessageDao.listByThread({ threadId: first.id })).toHaveLength(2);
     });
     client.send({ type: 'subscribe', threadId: second.id });
     await vi.waitFor(() => {
@@ -89,7 +90,7 @@ describe('socket-server', () => {
   });
 
   it('interrupts the agent when a client asks to stop', async () => {
-    const { id: threadId } = server.store.createThread();
+    const { id: threadId } = seedThread(server.daos);
     const client = await TestClient.connect(server.wsUrl);
 
     client.send({ type: 'send', threadId, content: 'hi' });
@@ -102,7 +103,7 @@ describe('socket-server', () => {
 
   it('stops the agent when its thread is deleted mid-turn, and tells the clients on it', async () => {
     // Arrange
-    const { id: threadId } = server.store.createThread();
+    const { id: threadId } = seedThread(server.daos);
     const client = await TestClient.connect(server.wsUrl);
     client.send({ type: 'send', threadId, content: 'hi' });
     await vi.waitFor(() => {

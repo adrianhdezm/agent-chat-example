@@ -189,6 +189,18 @@ describe('message-list', () => {
     });
   });
 
+  it.each([
+    ['how it ended and what it took', 'stopped', 'Stopped', '1.2s · 1.2K tokens in (900 cached), 30 out'],
+    ['that the server stopped during it, as nothing else is known', 'interrupted', 'Interrupted', 'The server stopped during this turn']
+  ] as const)('shows at the end of a turn %s', async (_case, outcome, title, description) => {
+    const turnEnd = { role: 'turn_ended', outcome, durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 } as const;
+
+    await render(<Screen thread={{ ...noOpenThread, threadId: 'a', entries: [{ role: 'user', content: 'hi' }, turnEnd] }} />);
+
+    await expect.element(page.getByText(title, { exact: true })).toBeVisible();
+    await expect.element(page.getByText(description)).toBeVisible();
+  });
+
   it('shows HTML the agent wrote as text', async () => {
     const { container } = await render(<Screen thread={threadOf('<b id="raw">bold</b>')} />);
 

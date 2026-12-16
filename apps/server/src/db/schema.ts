@@ -1,0 +1,9 @@
+import { threadMessage } from './schemas/thread-message.schema.ts';
+import { threadTurn } from './schemas/thread-turn.schema.ts';
+import { thread } from './schemas/thread.schema.ts';
+
+/**
+ * Every Drizzle table, passed to `drizzle(…, { schema })`. Each is defined with its zod inputs in `schemas/<resource>.schema.ts`;
+ * register new tables here.
+ */
+export const schema = { thread, threadMessage, threadTurn };

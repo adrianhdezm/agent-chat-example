@@ -68,7 +68,7 @@ describe('thread API', () => {
   });
 
   it('answers 500 to an unexpected error without saying what it was', async () => {
-    server.store.listThreads = () => {
+    server.daos.threadDao.listAll = () => {
       throw new Error('a secret path');
     };
 
@@ -82,6 +82,6 @@ describe('thread API', () => {
     const response = await fetch(`${server.baseUrl}/api/threads`, { method: 'POST', headers: { Origin: 'https://evil.example' } });
 
     expect(response.status).toBe(403);
-    expect(server.store.listThreads()).toEqual([]);
+    expect(server.daos.threadDao.listAll()).toEqual([]);
   });
 });

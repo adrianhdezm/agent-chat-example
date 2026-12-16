@@ -1,27 +1,32 @@
 import type { ServerEvent, ThreadMessage, ThreadStatus } from '@agent-chat/protocol';
 
+import { hasUnseenEnd, toThreadMessage, toThreadTurn } from '../helpers/thread-row.helper.ts';
 import { logger } from '../logger.ts';
 import type { Agent, AgentEvent, StartAgent } from '../models/agent.model.ts';
-import type { ThreadStore } from '../storage/thread-store.ts';
+import type { ThreadDaos } from '../models/app-context.model.ts';
+
+const TITLE_LENGTH = 50;
+
+function titleFrom(content: string): string {
+  return content.length > TITLE_LENGTH ? `${content.slice(0, TITLE_LENGTH)}...` : content;
+}
 
 /** Receives every event of the thread it is subscribed to. */
 export type Subscriber = (event: ServerEvent) => void;
 
 /**
  * A thread while the server runs it: its agent, which starts with the first message and then stays up between turns, and the
- * clients that follow it. What was said, and what each turn took, is in the store.
+ * clients that follow it. What was said, what each turn took, and whether a turn is under way or unseen, is saved through the DAOs.
  */
 export class LiveThread {
   readonly #threadId: string;
-  readonly #store: ThreadStore;
+  readonly #daos: ThreadDaos;
   readonly #startAgent: StartAgent;
   readonly #onStatusChange: () => void;
   readonly #subscribers = new Set<Subscriber>();
   #agent: Agent | undefined;
   #isClosed = false;
   #isWorking = false;
-  /** Whether the agent has finished since anyone last had the thread open. */
-  #isUnseen = false;
   /** Whether the turn the agent is on was asked to stop. */
   #isStopping = false;
   /** What the agent has written so far of the reply it is writing, empty between replies. */
@@ -32,10 +37,10 @@ export class LiveThread {
    */
   #queuedMessages: string[] = [];
 
-  /** `onStatusChange` is called each time the status may have changed, once the store has what changed with it. */
-  constructor(threadId: string, store: ThreadStore, startAgent: StartAgent, onStatusChange: () => void) {
+  /** `onStatusChange` is called each time the status may have changed, once what changed with it is saved. */
+  constructor(threadId: string, daos: ThreadDaos, startAgent: StartAgent, onStatusChange: () => void) {
     this.#threadId = threadId;
-    this.#store = store;
+    this.#daos = daos;
     this.#startAgent = startAgent;
     this.#onStatusChange = onStatusChange;
   }
@@ -44,23 +49,24 @@ export class LiveThread {
     if (this.#isWorking) {
       return 'working';
     }
-    return this.#isUnseen ? 'finished' : 'waiting';
+    return this.#hasUnseenEnd() ? 'finished' : 'waiting';
   }
 
   /** Sends the messages and turns so far, whether the agent is working, its reply so far and the messages that wait, then every new event. */
   subscribe(subscriber: Subscriber): void {
+    const threadId = this.#threadId;
     this.#subscribers.add(subscriber);
     subscriber({
       type: 'subscribed',
-      threadId: this.#threadId,
-      messages: [...this.#store.getMessages(this.#threadId)],
-      turns: [...this.#store.getTurns(this.#threadId)],
+      threadId,
+      messages: this.#daos.threadMessageDao.listByThread({ threadId }).map(toThreadMessage),
+      turns: this.#daos.threadTurnDao.listByThread({ threadId }).map(toThreadTurn),
       isWorking: this.#isWorking,
       partialReply: this.#partialReply.trim() === '' ? null : this.#partialReply,
       queuedMessages: [...this.#queuedMessages]
     });
-    if (this.#isUnseen) {
-      this.#isUnseen = false;
+    if (this.#hasUnseenEnd()) {
+      this.#daos.threadDao.update({ id: threadId, lastSeenAt: new Date() });
       this.#onStatusChange();
     }
   }
@@ -121,7 +127,7 @@ export class LiveThread {
   async #consumeEvents(agent: Agent): Promise<void> {
     try {
       for await (const event of agent.events) {
-        // Its thread is gone from the store by now.
+        // Its thread is deleted by now.
         if (this.#isClosed) {
           return;
         }
@@ -175,7 +181,7 @@ export class LiveThread {
         break;
       case 'turn_ended': {
         this.#endWork();
-        this.#store.addTurn(threadId, event.turn);
+        this.#daos.threadTurnDao.create({ threadId, ...event.turn });
         this.#broadcast({ type: 'turn_ended', threadId, ...event.turn });
         this.#onStatusChange();
         const next = this.#queuedMessages.shift();
@@ -211,19 +217,35 @@ export class LiveThread {
   #markWorking(): void {
     if (!this.#isWorking) {
       this.#isWorking = true;
+      // So that a turn the server is stopped in is known for one when it starts again.
+      this.#daos.threadDao.update({ id: this.#threadId, activeTurnStartedAt: new Date() });
       this.#broadcast({ type: 'turn_started', threadId: this.#threadId });
       this.#onStatusChange();
     }
   }
 
+  /** Saves a message; an untitled thread takes its title from the first user message. */
   #addMessage(role: ThreadMessage['role'], content: string): void {
-    const message = this.#store.addMessage(this.#threadId, { role, content });
-    this.#broadcast({ type: 'message_added', threadId: this.#threadId, message });
+    const threadId = this.#threadId;
+    const message = this.#daos.threadMessageDao.create({ threadId, role, content });
+    if (role === 'user' && this.#daos.threadDao.get({ id: threadId })?.hasOwnTitle === false) {
+      this.#daos.threadDao.update({ id: threadId, title: titleFrom(content), hasOwnTitle: true });
+    }
+    this.#broadcast({ type: 'message_added', threadId, message: toThreadMessage(message) });
   }
 
+  #hasUnseenEnd(): boolean {
+    const thread = this.#daos.threadDao.get({ id: this.#threadId });
+    return thread !== null && hasUnseenEnd(thread);
+  }
+
+  /** Ends the turn, seen by whoever follows the thread now. An agent that dies between turns has finished nothing. */
   #endWork(): void {
-    // An agent that dies between turns has finished nothing.
-    this.#isUnseen ||= this.#isWorking && this.#subscribers.size === 0;
+    if (this.#isWorking) {
+      const now = new Date();
+      const seen = this.#subscribers.size > 0 ? { lastSeenAt: now } : {};
+      this.#daos.threadDao.update({ id: this.#threadId, lastFinishedAt: now, activeTurnStartedAt: null, ...seen });
+    }
     this.#isWorking = false;
     this.#isStopping = false;
   }

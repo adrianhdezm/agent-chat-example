@@ -4,6 +4,7 @@ packages:
   - tooling/*
 
 allowBuilds:
+  better-sqlite3: true
   esbuild: true
 
 catalog:

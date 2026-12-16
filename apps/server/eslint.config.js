@@ -8,6 +8,18 @@ const sdkImport = {
   message: 'Only claude-agent.service.ts and claude-message.helper.ts know the SDK; use the Agent interface in models/agent.model.ts.'
 };
 
+// The rest reads and writes through the DAOs, so how rows are kept can change in one place.
+const dbImport = {
+  group: ['better-sqlite3', 'drizzle-orm', 'drizzle-orm/*', 'drizzle-zod'],
+  message: 'Only db/ and daos/ know Drizzle and SQLite; use the DAOs on the AppContext.'
+};
+
+/**
+ * @param {...{ group: string[]; message: string }} patterns
+ * @returns {import('eslint').Linter.RulesRecord}
+ */
+const restrict = (...patterns) => ({ 'no-restricted-imports': ['error', { patterns }] });
+
 export default defineConfig([
   nodeConfig(import.meta.dirname),
   {
@@ -15,46 +27,34 @@ export default defineConfig([
     files: ['**/*.controller.ts'],
     rules: { '@typescript-eslint/require-await': 'off' }
   },
+  // Each of the next replaces the rule for its files, so they repeat the patterns that still hold there.
   {
     files: ['src/**/*.ts'],
-    ignores: ['src/services/claude-agent.service.ts', 'src/helpers/claude-message.helper.ts'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [sdkImport] }] }
+    rules: restrict(sdkImport, dbImport)
   },
-  // The next two replace the rule above for their files, so they repeat its pattern.
+  {
+    files: ['src/services/claude-agent.service.ts', 'src/helpers/claude-message.helper.ts'],
+    rules: restrict(dbImport)
+  },
+  {
+    // The health probe asks the database itself whether it answers.
+    files: ['src/controllers/health.controller.ts'],
+    rules: restrict(sdkImport)
+  },
   {
     // Live threads are given what starts an agent, so tests can give them a fake one.
     files: ['src/real-time/**/*.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            sdkImport,
-            {
-              group: ['**/services/**'],
-              message: 'real-time/ uses the Agent interface in models/agent.model.ts; server.ts passes the service in.'
-            }
-          ]
-        }
-      ]
-    }
+    rules: restrict(sdkImport, dbImport, {
+      group: ['**/services/**'],
+      message: 'real-time/ uses the Agent interface in models/agent.model.ts; server.ts passes the service in.'
+    })
   },
   {
     // How threads are saved can change without touching what runs them.
-    files: ['src/storage/**/*.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            sdkImport,
-            {
-              group: ['**/real-time/**', '**/services/**', '**/agent.model.ts'],
-              message: 'storage/ is only what is saved: it knows nothing of live threads or agents.'
-            }
-          ]
-        }
-      ]
-    }
+    files: ['src/db/**/*.ts', 'src/daos/**/*.ts'],
+    rules: restrict(sdkImport, {
+      group: ['**/real-time/**', '**/services/**', '**/agent.model.ts'],
+      message: 'db/ and daos/ are only what is saved: they know nothing of live threads or agents.'
+    })
   }
 ]);

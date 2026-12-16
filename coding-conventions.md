@@ -280,7 +280,8 @@ Rules beyond the house ones, for every package:
 Boundaries, enforced in the package's `eslint.config.js`:
 
 - **In `apps/server`, only `services/claude-agent.service.ts` and `helpers/claude-message.helper.ts` import the Agent SDK.**
-  `real-time/` imports nothing from `services/`, and `storage/` nothing of live threads, services or agents.
+  `real-time/` imports nothing from `services/`. Only `db/` and `daos/` import Drizzle and SQLite, besides the health probe's
+  `select 1`, and they import nothing of live threads, services or agents.
 - **In `apps/web`, nothing uses `dangerouslySetInnerHTML`** (`react/no-danger`): the agent's text is untrusted. It is shown only
   through `components/markdown.tsx`, which builds React elements: HTML in it stays text, so never add `rehype-raw`, and an image
   becomes a link, so that no address the agent wrote is fetched unasked.
@@ -323,21 +324,36 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `server.ts` imports one; the rest sees its interface in `models/`.
 - **A helper may be a small general class**, such as `AsyncQueue`: a model has no logic.
 - **What the server itself keeps goes in a folder named for what it does**, and the file says which entity it is for, without
-  a suffix: `storage/thread-store.ts`, `real-time/live-thread.ts`.
+  a suffix: `real-time/live-thread.ts`.
 - **`app.ts` builds the HTTP side and `socket-server.ts` the WebSocket side**; `server.ts` starts both.
-- **`storage/` is what is saved, `real-time/` what is running**: a live thread has the agent and the clients that follow it, and saves
-  what is said through the store. `storage/` knows nothing of live threads or agents.
-- **Create and delete a thread through `LiveThreadRegistry`**, never in the store alone: the other clients would not hear of it, and the
-  agent of a deleted one would go on running.
+- **`db/` and `daos/` are what is saved, `real-time/` what is running**: a live thread has the agent and the clients that follow
+  it, and saves what is said through the DAOs on the `AppContext`. The saved side knows nothing of live threads or agents.
+- **Create and delete a thread through `LiveThreadRegistry`**, never through its DAO alone: the other clients would not hear of it,
+  and the agent of a deleted one would go on running.
+
+### The database
+
+- **Drizzle on SQLite, through `better-sqlite3`.** `db/schemas/<resource>.schema.ts` has a table, its `drizzle-zod` inputs and the
+  types inferred from them; `db/schema.ts` registers it; `daos/<resource>.dao.ts` is one class for it, with queries only.
+- **DAOs are synchronous**, unlike the Drizzle doc's contract: better-sqlite3 is, and a live thread relies on each write being done
+  before it handles the agent's next event. A DAO that misses a row throws `NotFoundError`.
+- **Migrations only**: `pnpm --filter server db:generate --name <name>` writes one from the schema files, and it is committed.
+  The server applies what the database lacks when it starts; `db:migrate` does the same without starting it. There is no
+  `db:push`, and a merged migration is never edited.
+- **`DATABASE_URL` is the file's path from the repository root**, as `workspace/` is; `data/` is git-ignored.
+- **A message and a turn have a `position` in their thread**, which orders them: two can share a millisecond.
+- **A turn under way is marked on its thread**, `active_turn_started_at`, until it ends. At start, before it listens, the server
+  ends each marked turn as `interrupted`: no agent runs it any longer. A thread is `finished` while its `last_finished_at` is
+  after its `last_seen_at`.
 
 ### The agent
 
 - **Only `services/claude-agent.service.ts` and `helpers/claude-message.helper.ts` import the Agent SDK.** Everything else
   sees the `Agent` interface, so tests drive a `FakeAgent` and need no credentials.
-- **The store keeps what was said and what each turn took**, with the thread's tokens as their sum. Tool calls go out live, as
+- **The database keeps what was said and what each turn took**, with the thread's tokens as their sum. Tool calls go out live, as
   `tool_started` and `tool_finished` events, and are gone when the thread is opened again.
 - **A message sent while the agent works waits in `LiveThread`**; nothing refuses it. The client shows it above the message box.
-  It is saved and given to the agent, as a `message_added`, only once its turn starts, so the store keeps each reply after the
+  It is saved and given to the agent, as a `message_added`, only once its turn starts, so each reply is saved after the
   message it answers; until then it is a `message_queued`. Given sooner, the SDK would answer it within the turn it is on.
 - **Stopping is not closing**: `interrupt` ends the turn and what it runs, and the agent goes on with the next message.
 - **A new tool goes in `TOOLS`**, with the input that sums it up in the client's `lib/tool-summary.ts` and its icon in
@@ -351,10 +367,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **The server runs as TypeScript, not compiled**: it ships no image, and Node can then import `packages/protocol` as it is.
   Imports end in `.ts`.
 - **`GET /api/threads` and `GET /api/threads/:id/messages` answer plain arrays**, without the list params and envelope: the
-  store is in memory and the client shows everything.
+  client shows everything, and paging waits until there are too many threads to load at once.
 - **Handlers and middlewares have no unit tests with a mock request and response**: the API tests run them for real, as fast.
   So a new route gets its happy path and each error it can answer in its resource's API test. Unit tests are for what has logic
-  of its own, such as `LiveThread` and `ThreadStore`.
+  of its own, such as `LiveThread` and `LiveThreadRegistry`. Each DAO has a suite in `tests/daos/`, and the API and live-thread
+  tests use the same: SQLite in memory, migrated as the server's is, by `tests/utils/test-db.ts`.
 - **`import type { … }` when a module gives only types, `import { type …, value }` when it gives both**: one import per module,
   and Node strips either form.
 - **One `.prettierrc` at the root** formats the whole repo.

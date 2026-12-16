@@ -4,12 +4,14 @@ import { z } from 'zod';
 
 import { newThreadSchema } from '@agent-chat/protocol';
 
+import { toThreadMessage } from '../helpers/thread-row.helper.ts';
+
 const paramsSchema = z.strictObject({ id: z.uuid() });
 
 export async function listThreads(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { store, liveThreadRegistry } = req.app.locals.context;
-    res.json(store.listThreads().map((thread) => liveThreadRegistry.describe(thread)));
+    const { threadDao, liveThreadRegistry } = req.app.locals.context;
+    res.json(threadDao.listAll().map((thread) => liveThreadRegistry.describe(thread)));
   } catch (err) {
     next(err);
   }
@@ -34,8 +36,8 @@ export async function getThread(req: Request, res: Response, next: NextFunction)
     if (!params.success) {
       throw createError(400, 'Invalid thread id', { expose: true, cause: z.flattenError(params.error) });
     }
-    const { store, liveThreadRegistry } = req.app.locals.context;
-    const thread = store.getThread(params.data.id);
+    const { threadDao, liveThreadRegistry } = req.app.locals.context;
+    const thread = threadDao.get(params.data);
     if (!thread) {
       throw createError(404, 'Thread not found', { expose: true });
     }
@@ -51,11 +53,11 @@ export async function listThreadMessages(req: Request, res: Response, next: Next
     if (!params.success) {
       throw createError(400, 'Invalid thread id', { expose: true, cause: z.flattenError(params.error) });
     }
-    const { store } = req.app.locals.context;
-    if (!store.getThread(params.data.id)) {
+    const { threadDao, threadMessageDao } = req.app.locals.context;
+    if (!threadDao.get(params.data)) {
       throw createError(404, 'Thread not found', { expose: true });
     }
-    res.json(store.getMessages(params.data.id));
+    res.json(threadMessageDao.listByThread({ threadId: params.data.id }).map(toThreadMessage));
   } catch (err) {
     next(err);
   }

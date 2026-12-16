@@ -1,4 +1,4 @@
-import { CircleAlertIcon, CircleCheckIcon, CircleStopIcon, LoaderCircleIcon } from 'lucide-react';
+import { CircleAlertIcon, CircleCheckIcon, CircleSlashIcon, CircleStopIcon, LoaderCircleIcon } from 'lucide-react';
 import { useEffectEvent, useLayoutEffect, useRef } from 'react';
 
 import { MessageText } from '~/components/message-text';
@@ -35,7 +35,8 @@ function Thinking() {
 const TURN_END = {
   completed: { icon: CircleCheckIcon, title: 'Done' },
   stopped: { icon: CircleStopIcon, title: 'Stopped' },
-  failed: { icon: CircleAlertIcon, title: 'Failed' }
+  failed: { icon: CircleAlertIcon, title: 'Failed' },
+  interrupted: { icon: CircleSlashIcon, title: 'Interrupted' }
 } as const;
 
 /** Where a turn ended, how, and what it took. */
@@ -48,7 +49,10 @@ function TurnEndLine({ turnEnd }: { readonly turnEnd: TurnEnd }) {
           <Icon />
         </TraceIcon>
         <TraceTitle>{title}</TraceTitle>
-        <TraceDescription>{formatTurnStats(turnEnd)}</TraceDescription>
+        {/* Nobody knows how long it ran, nor what it used. */}
+        <TraceDescription>
+          {turnEnd.outcome === 'interrupted' ? 'The server stopped during this turn' : formatTurnStats(turnEnd)}
+        </TraceDescription>
       </TraceLine>
     </Trace>
   );

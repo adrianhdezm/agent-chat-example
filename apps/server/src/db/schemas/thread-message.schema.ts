@@ -1,0 +1,34 @@
+import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { createInsertSchema, createSelectSchema } from 'drizzle-zod';
+import type { z } from 'zod';
+
+import type { ThreadMessage } from '@agent-chat/protocol';
+
+import { thread } from './thread.schema.ts';
+
+export const threadMessage = sqliteTable(
+  'thread_messages',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    threadId: text('thread_id')
+      .notNull()
+      .references(() => thread.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    role: text('role', { enum: ['user', 'assistant'] as const satisfies readonly ThreadMessage['role'][] }).notNull(),
+    content: text('content').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .$defaultFn(() => new Date())
+  },
+  (table) => [uniqueIndex('thread_messages_thread_id_position_idx').on(table.threadId, table.position)]
+);
+
+export const selectThreadMessageSchema = createSelectSchema(threadMessage);
+export const createThreadMessageInputSchema = createInsertSchema(threadMessage)
+  .pick({ threadId: true, role: true, content: true })
+  .strict();
+
+export type ThreadMessageRow = z.infer<typeof selectThreadMessageSchema>;
+export type CreateThreadMessageInput = z.infer<typeof createThreadMessageInputSchema>;

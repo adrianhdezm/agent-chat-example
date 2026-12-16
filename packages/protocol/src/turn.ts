@@ -10,8 +10,8 @@ export const tokenUsageSchema = z.object({
 });
 export type TokenUsage = z.infer<typeof tokenUsageSchema>;
 
-/** How a turn of the agent ended: `stopped` when someone asked it to. */
-export const turnOutcomeSchema = z.enum(['completed', 'stopped', 'failed']);
+/** How a turn of the agent ended: `stopped` when someone asked it to, `interrupted` when the server stopped during it. */
+export const turnOutcomeSchema = z.enum(['completed', 'stopped', 'failed', 'interrupted']);
 export type TurnOutcome = z.infer<typeof turnOutcomeSchema>;
 
 /** A turn of the agent that has ended: how, how long it took and the tokens it used. */

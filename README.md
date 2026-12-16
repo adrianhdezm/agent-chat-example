@@ -37,6 +37,7 @@ apps/web          React, Vite and Tailwind client
 packages/protocol the protocol: zod schemas and types both apps use
 tooling/          the ESLint and TypeScript configs every package extends
 workspace/        where the agent works (git-ignored)
+data/             the SQLite file that keeps the threads (git-ignored)
 ```
 
 The model, tools and system prompt are in [apps/server/src/services/claude-agent.service.ts](apps/server/src/services/claude-agent.service.ts). [coding-conventions.md](coding-conventions.md) says how the code is written.
@@ -50,7 +51,7 @@ The model, tools and system prompt are in [apps/server/src/services/claude-agent
 | `GET /api/threads/:id`          | read a thread                                                         |
 | `DELETE /api/threads/:id`       | delete a thread and stop its agent                                    |
 | `GET /api/threads/:id/messages` | read what was said in it                                              |
-| `GET /health`                   | check the server is up                                                |
+| `GET /health`                   | check the server and its database are up                              |
 
 | WebSocket, at `/ws`        |                                                                                                                      |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -75,16 +76,17 @@ The schemas are in [packages/protocol/src](packages/protocol/src).
 
 ## Commands
 
-| Command                                    |                                                                                             |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| `pnpm dev`                                 | run the server and the client, reloading on change                                          |
-| `pnpm typecheck`, `pnpm lint`, `pnpm test` | check every package; needs no credentials                                                   |
-| `pnpm test:browser`                        | component tests in Chromium; first run `pnpm --filter web exec playwright install chromium` |
-| `pnpm format`, `pnpm format:check`         | format, or check the formatting                                                             |
+| Command                                     |                                                                                                                |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                                  | run the server and the client, reloading on change                                                             |
+| `pnpm typecheck`, `pnpm lint`, `pnpm test`  | check every package; needs no credentials                                                                      |
+| `pnpm test:browser`                         | component tests in Chromium; first run `pnpm --filter web exec playwright install chromium`                    |
+| `pnpm format`, `pnpm format:check`          | format, or check the formatting                                                                                |
+| `pnpm --filter server db:generate --name …` | write a migration after changing a table in `apps/server/src/db/schemas`; the server applies it when it starts |
 
 ## Limits
 
-- Threads live in memory and are gone when the server stops. The SDK keeps its own transcripts under `~/.claude/projects/`.
+- Threads are kept in SQLite, at `DATABASE_URL`. A turn under way when the server stops ends as interrupted, and after a restart a thread's agent starts again without remembering what was said. The SDK keeps its own transcripts under `~/.claude/projects/`.
 - Tool calls are shown as they happen and are not kept: opening the thread again shows what was said and what each turn took.
 - A message sent while the agent works waits for its turn, and cannot be taken back.
 - There are no accounts: whoever uses this machine's browser sees every thread.

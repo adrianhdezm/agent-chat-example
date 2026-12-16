@@ -80,11 +80,12 @@ enforces it as it does the SDK boundary.
 `threads`: `id`, `title`, `has_own_title`, `harness`, `created_at`, `updated_at`, `last_seen_at`, `last_finished_at`,
 `active_turn_started_at`, and the thread's tokens: `input_tokens`, `cached_input_tokens`, `output_tokens`.
 
-`thread_messages`: `id`, `thread_id`, `role`, `content`, `created_at`, indexed on `(thread_id, created_at)`.
+`thread_messages`: `id`, `thread_id`, `position`, `role`, `content`, `created_at`, unique on `(thread_id, position)`. The
+position orders a thread's messages, as two can share a millisecond.
 
-`thread_turns`: `id`, `thread_id`, `outcome`, `duration_ms`, the turn's tokens, `last_message_id`, `ended_at`.
+`thread_turns`: `id`, `thread_id`, `position`, `outcome`, `duration_ms`, the turn's tokens, `last_message_id`, `ended_at`.
 
-`thread_sessions`: `thread_id`, `harness`, `resume_state` (JSON), `updated_at`. Apart from `threads`, so the resume state is
+`thread_sessions`, with step 3: `thread_id`, `harness`, `resume_state` (JSON), `updated_at`. Apart from `threads`, so the resume state is
 never in a row that goes to a client: it is for the server alone.
 
 Messages, turns and sessions are deleted with their thread (`on delete cascade`). Times are `integer` milliseconds, as the
@@ -105,10 +106,11 @@ guide has them, and become ISO strings where a row turns into the protocol's typ
 
 - The `Dao` contract is the guide's. Its paged `list`, with filters and a sort, waits until the threads are too many to load
   at once: until then the thread DAO lists every thread, the most recently active first, and the sidebar searches them as now.
-- DAOs are async, as the contract is. `LiveThread` awaits a write before it tells the clients, and handles the agent's events
-  one at a time, as it already does.
+- DAOs are synchronous, unlike the guide's contract: better-sqlite3 and Drizzle's driver for it are, and `LiveThread` relies on
+  each write being done before it handles the agent's next event. Async DAOs would need a queue per thread to keep that order,
+  for nothing.
 - What is a rule rather than a query leaves storage: a thread's title from its first message moves to `LiveThread`. Adding a
-  turn inserts it and adds its tokens to the thread in one transaction, in `ThreadTurnDao`.
+  turn inserts it, adds its tokens to the thread and clears the thread's turn under way, in one transaction, in `ThreadTurnDao`.
 
 ### A restart
 

@@ -1,25 +1,35 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ServerEvent } from '@agent-chat/protocol';
 
 import type { AgentEvent, StartAgent } from '../../../src/models/agent.model.ts';
 import { LiveThread } from '../../../src/real-time/live-thread.ts';
-import { ThreadStore } from '../../../src/storage/thread-store.ts';
 import { fakeStarter, turnEnded } from '../../utils/fake-agent.ts';
+import { type TestDb, createTestDb, seedThread } from '../../utils/test-db.ts';
+
+/** The databases of the test that is running, closed after it. */
+const databases: TestDb[] = [];
+
+function testDb(): TestDb {
+  const daos = createTestDb();
+  databases.push(daos);
+  return daos;
+}
 
 function setUp(start?: StartAgent) {
-  const store = new ThreadStore();
-  const thread = store.createThread();
+  const daos = testDb();
+  const thread = seedThread(daos);
   const { agents, startAgent } = fakeStarter();
   const statuses: string[] = [];
-  const liveThread = new LiveThread(thread.id, store, start ?? startAgent, () => statuses.push(liveThread.status));
+  const liveThread = new LiveThread(thread.id, daos, start ?? startAgent, () => statuses.push(liveThread.status));
   const events: ServerEvent[] = [];
   liveThread.subscribe((event) => events.push(event));
   const lastEventIs = (type: ServerEvent['type']) =>
     vi.waitFor(() => {
       expect(events.at(-1)?.type).toBe(type);
     });
-  return { agents, threadId: thread.id, events, lastEventIs, liveThread, store, statuses };
+  const messagesOf = (threadId: string) => daos.threadMessageDao.listByThread({ threadId });
+  return { agents, daos, threadId: thread.id, events, lastEventIs, liveThread, messagesOf, statuses };
 }
 
 /** What a client that opens the thread now is told. */
@@ -34,6 +44,12 @@ function opened(liveThread: LiveThread): ServerEvent | undefined {
 }
 
 describe('live-thread', () => {
+  afterEach(() => {
+    for (const daos of databases.splice(0)) {
+      daos.close();
+    }
+  });
+
   it('starts no agent until the first message', () => {
     const { agents, liveThread } = setUp();
     expect(agents).toHaveLength(0);
@@ -57,7 +73,7 @@ describe('live-thread', () => {
 
   it('sends what the agent does, and keeps only what was said', async () => {
     // Arrange
-    const { agents, threadId, events, lastEventIs, liveThread, store } = setUp();
+    const { agents, threadId, events, lastEventIs, liveThread, messagesOf } = setUp();
     liveThread.send('list files');
 
     // Act
@@ -71,7 +87,7 @@ describe('live-thread', () => {
     );
     await lastEventIs('turn_ended');
 
-    // Assert, without the ids and times the store gives the messages
+    // Assert, without the ids and times the messages are saved with
     expect(events).toMatchObject([
       { type: 'subscribed', threadId, messages: [], isWorking: false, partialReply: null, queuedMessages: [] },
       { type: 'message_added', threadId, message: { role: 'user', content: 'list files' } },
@@ -83,7 +99,7 @@ describe('live-thread', () => {
       { type: 'message_added', threadId, message: { role: 'assistant', content: 'None.' } },
       { type: 'turn_ended', threadId, outcome: 'completed', durationMs: 1000, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 }
     ]);
-    expect(store.getMessages(threadId)).toMatchObject([
+    expect(messagesOf(threadId)).toMatchObject([
       { role: 'user', content: 'list files' },
       { role: 'assistant', content: 'None.' }
     ]);
@@ -91,7 +107,7 @@ describe('live-thread', () => {
 
   it('gives the turns so far to who opens the thread, also after the agent that took them died', async () => {
     // Arrange
-    const { agents, lastEventIs, liveThread, store, threadId } = setUp();
+    const { agents, daos, lastEventIs, liveThread, messagesOf, threadId } = setUp();
     liveThread.send('one');
     agents[0]?.emit({ type: 'text', text: 'Done.' }, turnEnded());
     await lastEventIs('turn_ended');
@@ -104,14 +120,14 @@ describe('live-thread', () => {
     await lastEventIs('turn_ended');
 
     // Assert
-    const [, reply, second] = store.getMessages(threadId);
+    const [, reply, second] = messagesOf(threadId);
     expect(opened(liveThread)).toMatchObject({
       turns: [
         { outcome: 'completed', lastMessageId: reply?.id },
         { outcome: 'stopped', lastMessageId: second?.id }
       ]
     });
-    expect(store.getThread(threadId)?.usage).toEqual({ inputTokens: 2400, cachedInputTokens: 1800, outputTokens: 60 });
+    expect(daos.threadDao.get({ id: threadId })).toMatchObject({ inputTokens: 2400, cachedInputTokens: 1800, outputTokens: 60 });
   });
 
   it('tells who opens the thread whether the agent is working', async () => {
@@ -140,7 +156,7 @@ describe('live-thread', () => {
 
   it('says a message sent while the agent works once its turn starts, after the reply to the one before', async () => {
     // Arrange
-    const { agents, events, lastEventIs, liveThread, store, threadId } = setUp();
+    const { agents, events, lastEventIs, liveThread, messagesOf, threadId } = setUp();
     liveThread.send('one');
 
     // Act
@@ -163,7 +179,7 @@ describe('live-thread', () => {
       'message_added',
       'turn_started'
     ]);
-    expect(store.getMessages(threadId).map(({ content }) => content)).toEqual(['one', 'Done.', 'two']);
+    expect(messagesOf(threadId).map(({ content }) => content)).toEqual(['one', 'Done.', 'two']);
     expect(opened(liveThread)).toMatchObject({ isWorking: true, queuedMessages: [] });
   });
 
@@ -180,12 +196,49 @@ describe('live-thread', () => {
     expect(statuses).toEqual(['working', 'waiting', 'working', 'waiting']);
   });
 
+  it('titles an untitled thread from its first message, shortened, and only once', async () => {
+    // Arrange
+    const { agents, daos, lastEventIs, liveThread, threadId } = setUp();
+
+    // Act
+    liveThread.send('x'.repeat(60));
+    agents[0]?.emit(turnEnded());
+    await lastEventIs('turn_ended');
+    liveThread.send('second');
+
+    // Assert
+    expect(daos.threadDao.get({ id: threadId })?.title).toBe(`${'x'.repeat(50)}...`);
+  });
+
+  it.each(['Plans', 'New Thread'])('keeps the title "%s" when it was given', (title) => {
+    const daos = testDb();
+    const { startAgent } = fakeStarter();
+    const thread = seedThread(daos, title);
+    const liveThread = new LiveThread(thread.id, daos, startAgent, () => undefined);
+
+    liveThread.send('hello');
+
+    expect(daos.threadDao.get(thread)?.title).toBe(title);
+  });
+
+  it('marks a turn under way until it ends, so that a restart can tell', async () => {
+    const { agents, daos, lastEventIs, liveThread, threadId } = setUp();
+    const startedAt = () => daos.threadDao.get({ id: threadId })?.activeTurnStartedAt;
+
+    liveThread.send('hi');
+    expect(startedAt()).toBeInstanceOf(Date);
+    agents[0]?.emit(turnEnded());
+    await lastEventIs('turn_ended');
+
+    expect(startedAt()).toBeNull();
+  });
+
   describe('with nobody there', () => {
     function setUpAlone() {
-      const store = new ThreadStore();
+      const daos = testDb();
       const { agents, startAgent } = fakeStarter();
       const statuses: string[] = [];
-      const liveThread = new LiveThread(store.createThread().id, store, startAgent, () => statuses.push(liveThread.status));
+      const liveThread = new LiveThread(seedThread(daos).id, daos, startAgent, () => statuses.push(liveThread.status));
       const statusIs = (status: string) =>
         vi.waitFor(() => {
           expect(liveThread.status).toBe(status);
@@ -240,7 +293,7 @@ describe('live-thread', () => {
 
   it('gives each message that waited a turn of its own', async () => {
     // Arrange
-    const { agents, liveThread, store, threadId } = setUp();
+    const { agents, liveThread, messagesOf, threadId } = setUp();
     liveThread.send('one');
     liveThread.send('two');
     liveThread.send('three');
@@ -258,12 +311,12 @@ describe('live-thread', () => {
 
     // Assert
     expect(afterFirst).toMatchObject({ isWorking: true, queuedMessages: ['three'] });
-    expect(store.getMessages(threadId).map(({ content }) => content)).toEqual(['one', 'First.', 'two', 'Second.', 'three']);
+    expect(messagesOf(threadId).map(({ content }) => content)).toEqual(['one', 'First.', 'two', 'Second.', 'three']);
   });
 
   it('says what waited when the agent dies, though it is gone', async () => {
     // Arrange
-    const { agents, lastEventIs, liveThread, store, threadId } = setUp();
+    const { agents, lastEventIs, liveThread, messagesOf, threadId } = setUp();
     liveThread.send('one');
     liveThread.send('two');
 
@@ -272,7 +325,7 @@ describe('live-thread', () => {
     await lastEventIs('agent_failed');
 
     // Assert
-    expect(store.getMessages(threadId).map(({ content }) => content)).toEqual(['one', 'two']);
+    expect(messagesOf(threadId).map(({ content }) => content)).toEqual(['one', 'two']);
   });
 
   it.each<[AgentEvent, ServerEvent['type'][]]>([
