@@ -354,8 +354,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `helpers/<harness>-*.helper.ts` reads what its SDK says into `AgentEvent`s. Only they import its SDK. Everything else sees
   `AgentHarness` and `AgentSession`, so tests drive a `fakeHarness` and need no credentials. The Codex service is tested through its
   SDK against `tests/fixtures/fake-codex`, which answers as `codex exec` does: check the real one before changing it.
-- **The machine's own agent settings stay out of the threads**: Claude loads no setting sources and no connectors, and Codex has
-  `data/codex/` as its `CODEX_HOME`, with connectors, plugins and skills off.
+- **The machine's own agent settings stay out of the threads**: each harness has a home of the app's own, `data/claude/` and
+  `data/codex/` unless `.env` names another. Claude loads no setting sources and no connectors, and Codex has connectors, plugins
+  and skills off.
 - **The server runs the harnesses it has credentials for**, as `server.ts` finds them, and a thread runs on one, its own: the
   default until its first message, which can name another, and fixed from then on. The instructions every harness gives its agent
   are in `models/instructions.model.ts`.

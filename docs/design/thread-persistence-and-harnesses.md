@@ -215,6 +215,8 @@ As now, plus resuming:
 - The SDK's `init` message carries the `session_id`; the adapter sends it as `session_resumable`.
 - `resumeFrom` becomes the SDK's `resume` option, once `getSessionInfo` has found its transcript. Resuming a session the SDK does
   not have fails the turn, and the message with it, so the adapter asks first and starts a new session when it is gone.
+- Its transcripts are in `data/claude/`, unless `.env` names another folder as `CLAUDE_CONFIG_DIR`. The SDK has no option for it
+  and `getSessionInfo` reads the server's own environment, so the adapter sets it there.
 
 ### Codex
 
@@ -237,7 +239,7 @@ Through `@openai/codex-sdk` (0.178 when this was written):
 - Its options: `workingDirectory` is `workspace/`, `skipGitRepoCheck` as it is no repository, `approvalPolicy: 'never'` as
   nobody can answer, `sandboxMode: 'workspace-write'`: Codex writes only in `workspace/` and the temporary folders, and its commands are offline, and
   `webSearchMode: 'live'`.
-- Its `CODEX_HOME` is `data/codex/`, so that the machine's own settings, MCP servers, hooks and `AGENTS.md` stay out of the
+- Its `CODEX_HOME` is `data/codex/`, unless `.env` names another, so that the machine's own settings, MCP servers, hooks and `AGENTS.md` stay out of the
   threads, as `settingSources: []` does for Claude. Its `config` turns off what that does not cover: the connectors and
   plugins of a ChatGPT account, and the skills in `~/.agents`.
 - Credentials: `CODEX_API_KEY` or `OPENAI_API_KEY`, or a `codex login` with that `CODEX_HOME`. `codex exec` reads no `OPENAI_API_KEY`, so

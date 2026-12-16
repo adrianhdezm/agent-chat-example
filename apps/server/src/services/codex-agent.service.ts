@@ -98,7 +98,7 @@ function environmentWith(home: string): Record<string, string> {
 
 /**
  * Runs Codex agents that work in `cwd`, in Codex's own sandbox. A session is a Codex thread, and continues one by its id: Codex keeps
- * what was said in `home`, under `sessions/`. That is a folder of the app's own, which must exist, rather than `~/.codex`: it keeps
+ * what was said in `home`, under `sessions/`. It must exist, and is a folder of the app's own rather than `~/.codex`: that keeps
  * the machine's own Codex settings, MCP servers, hooks and AGENTS.md out of the threads.
  */
 export function createCodexHarness(cwd: string, home: string, { apiKey, codexPath }: CodexHarnessOptions = {}): AgentHarness {

@@ -50,9 +50,12 @@ async function findSession(resumeFrom: ResumeState | undefined, cwd: string): Pr
 
 /**
  * Runs Claude agents that work in `cwd`. It is where they start, not a sandbox: Bash reaches the whole machine. A session that
- * continues another reads what was said from the SDK's transcript, under `~/.claude/projects/`.
+ * continues another reads what was said from the SDK's transcript, in `home` under `projects/`. That is a folder of the app's own,
+ * rather than `~/.claude`.
  */
-export function createClaudeHarness(cwd: string): AgentHarness {
+export function createClaudeHarness(cwd: string, home: string): AgentHarness {
+  // Not an option of the SDK: it looks for a session from this process, and runs it in one that gets the same environment.
+  process.env.CLAUDE_CONFIG_DIR = home;
   return {
     id: 'claude',
     start({ resumeFrom }) {

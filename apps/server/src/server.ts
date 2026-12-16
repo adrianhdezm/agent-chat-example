@@ -11,6 +11,7 @@ import { ThreadToolCallDao } from './daos/thread-tool-call.dao.ts';
 import { ThreadTurnDao } from './daos/thread-turn.dao.ts';
 import { ThreadDao } from './daos/thread.dao.ts';
 import { applyMigrations, createDbClient } from './db/client.ts';
+import { resolveFolder } from './helpers/folder.helper.ts';
 import { logger } from './logger.ts';
 import type { AgentHarness, HarnessChoice } from './models/agent.model.ts';
 import { LiveThreadRegistry } from './real-time/live-thread-registry.ts';
@@ -20,14 +21,21 @@ import { createSocketServer } from './socket-server.ts';
 
 const HOST = '127.0.0.1';
 const ROOT = path.resolve(import.meta.dirname, '../../..');
-/** Codex's own folder for this app, in place of `~/.codex`: its login and its transcripts. */
-const CODEX_HOME = path.join(ROOT, 'data/codex');
 
 /** A setting from `.env`; an empty value, as `.env.example` leaves the keys, is none. */
 function setEnv(name: string): string | undefined {
   const value = process.env[name];
   return value === '' ? undefined : value;
 }
+
+/**
+ * Where each harness keeps its settings, its transcripts and, for Codex, its login. Folders of the app's own unless `.env` names
+ * others, so that the Claude Code and the Codex set up on the machine stay out of the threads.
+ */
+const HARNESS_HOME: Record<HarnessId, string> = {
+  claude: resolveFolder(ROOT, setEnv('CLAUDE_CONFIG_DIR') ?? 'data/claude'),
+  codex: resolveFolder(ROOT, setEnv('CODEX_HOME') ?? 'data/codex')
+};
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -44,7 +52,7 @@ function requireEnv(name: string): string {
 const HAS_CREDENTIALS: Record<HarnessId, () => boolean> = {
   claude: () => (setEnv('ANTHROPIC_API_KEY') ?? setEnv('ANTHROPIC_AUTH_TOKEN')) !== undefined,
   // Or what `codex login` keeps there, for a ChatGPT plan.
-  codex: () => (setEnv('CODEX_API_KEY') ?? setEnv('OPENAI_API_KEY')) !== undefined || existsSync(path.join(CODEX_HOME, 'auth.json'))
+  codex: () => (setEnv('CODEX_API_KEY') ?? setEnv('OPENAI_API_KEY')) !== undefined || existsSync(path.join(HARNESS_HOME.codex, 'auth.json'))
 };
 
 /** The harnesses with their credentials, and `DEFAULT_HARNESS`, which must be one of them, or else the first. */
@@ -52,8 +60,8 @@ function chooseHarnesses(cwd: string): HarnessChoice {
   // `codex exec` reads no OPENAI_API_KEY, so it is passed on as its own.
   const codexKey = setEnv('CODEX_API_KEY') ?? setEnv('OPENAI_API_KEY');
   const start: Record<HarnessId, () => AgentHarness> = {
-    claude: () => createClaudeHarness(cwd),
-    codex: () => createCodexHarness(cwd, CODEX_HOME, codexKey === undefined ? {} : { apiKey: codexKey })
+    claude: () => createClaudeHarness(cwd, HARNESS_HOME.claude),
+    codex: () => createCodexHarness(cwd, HARNESS_HOME.codex, codexKey === undefined ? {} : { apiKey: codexKey })
   };
   const available = harnessIdSchema.options.filter((id) => HAS_CREDENTIALS[id]());
   const [first] = available;
@@ -87,7 +95,8 @@ const databaseFile = path.resolve(ROOT, requireEnv('DATABASE_URL'));
 
 const workspace = path.join(ROOT, 'workspace');
 mkdirSync(workspace, { recursive: true });
-mkdirSync(CODEX_HOME, { recursive: true });
+mkdirSync(HARNESS_HOME.claude, { recursive: true });
+mkdirSync(HARNESS_HOME.codex, { recursive: true });
 
 mkdirSync(path.dirname(databaseFile), { recursive: true });
 const { sqlite, db } = createDbClient(databaseFile);
@@ -102,6 +111,7 @@ const daos = {
 };
 const harnessChoice = chooseHarnesses(workspace);
 logger.info(`Agents: ${[...harnessChoice.harnesses.keys()].join(', ')}; new threads run on ${harnessChoice.defaultHarness}`);
+logger.info(`Claude keeps its files in ${HARNESS_HOME.claude}, Codex in ${HARNESS_HOME.codex}`);
 const liveThreadRegistry = new LiveThreadRegistry(daos, harnessChoice);
 liveThreadRegistry.endInterruptedTurns();
 const server = createServer(createApp({ db, ...daos, liveThreadRegistry }, webRoot));
