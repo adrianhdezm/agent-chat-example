@@ -212,7 +212,9 @@ Where it differs from the AI SDK's contract, and why:
 
 As now, plus resuming:
 
-- The SDK's `init` message carries the `session_id`; the adapter sends it as `session_resumable`.
+- The SDK's `init` message carries the `session_id`; the adapter sends it as `session_resumable`, with the tokens so far. The SDK
+  gives a running total with each turn, and a resumed session goes on with the total of the one before, so it is sent again as each
+  turn ends.
 - `resumeFrom` becomes the SDK's `resume` option, once `getSessionInfo` has found its transcript. Resuming a session the SDK does
   not have fails the turn, and the message with it, so the adapter asks first and starts a new session when it is gone.
 - Its transcripts are in `data/claude/`, unless `.env` names another folder as `CLAUDE_CONFIG_DIR`. The SDK has no option for it

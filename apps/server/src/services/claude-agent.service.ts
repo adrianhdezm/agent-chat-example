@@ -1,17 +1,13 @@
 import { type Options, type Query, type SDKUserMessage, getSessionInfo, query } from '@anthropic-ai/claude-agent-sdk';
-import { z } from 'zod';
 
 import { AsyncQueue } from '../helpers/async-queue.helper.ts';
-import { createAgentEventReader } from '../helpers/claude-message.helper.ts';
+import { type ClaudeResumeData, claudeResumeDataSchema, createAgentEventReader } from '../helpers/claude-message.helper.ts';
 import type { AgentEvent, AgentHarness, ResumeState } from '../models/agent.model.ts';
 import { AGENT_INSTRUCTIONS } from '../models/instructions.model.ts';
 
 const MODEL = 'claude-opus-5-5';
 
 const TOOLS = ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'WebSearch', 'WebFetch'];
-
-/** What a Claude session leaves to continue it: the SDK's own id for it. */
-const resumeDataSchema = z.object({ sessionId: z.uuid() });
 
 /** Where a session runs and what it can do: the same for every thread, and for a session that continues another. */
 function optionsIn(cwd: string): Options {
@@ -35,17 +31,13 @@ function optionsIn(cwd: string): Options {
 }
 
 /**
- * The SDK's id of the session to continue, when it still has its transcript. Asked first, as resuming one it does not have fails
- * the turn, and the message with it.
+ * The session to continue, when the SDK still has its transcript. Asked first, as resuming one it does not have fails the turn, and
+ * the message with it.
  */
-async function findSession(resumeFrom: ResumeState | undefined, cwd: string): Promise<string | undefined> {
-  const parsed = resumeDataSchema.safeParse(resumeFrom?.data);
-  if (!parsed.success) {
-    return undefined;
-  }
-  const { sessionId } = parsed.data;
-  const info = await getSessionInfo(sessionId, { dir: cwd });
-  return info ? sessionId : undefined;
+async function findSession(resumeFrom: ResumeState | undefined, cwd: string): Promise<ClaudeResumeData | undefined> {
+  const { data: resumed } = claudeResumeDataSchema.safeParse(resumeFrom?.data);
+  const info = resumed && (await getSessionInfo(resumed.sessionId, { dir: cwd }));
+  return info ? resumed : undefined;
 }
 
 /**
@@ -65,16 +57,16 @@ export function createClaudeHarness(cwd: string, home: string): AgentHarness {
       let isClosed = false;
 
       async function* run(): AsyncGenerator<AgentEvent, void> {
-        const resume = resumeFrom && (await findSession(resumeFrom, cwd));
-        if (resumeFrom && !resume) {
+        const resumed = resumeFrom && (await findSession(resumeFrom, cwd));
+        if (resumeFrom && !resumed) {
           yield { type: 'session_reset' };
         }
         if (isClosed) {
           return;
         }
-        const running = query({ prompt: input, options: { ...optionsIn(cwd), resume } });
+        const running = query({ prompt: input, options: { ...optionsIn(cwd), resume: resumed?.sessionId } });
         messages = running;
-        const read = createAgentEventReader();
+        const read = createAgentEventReader(resumed);
         for await (const message of running) {
           yield* read(message);
         }

@@ -1,14 +1,21 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { describe, expect, it } from 'vitest';
 
-import { createAgentEventReader } from '../../../src/helpers/claude-message.helper.ts';
+import { type ClaudeResumeData, createAgentEventReader } from '../../../src/helpers/claude-message.helper.ts';
 import type { AgentEvent } from '../../../src/models/agent.model.ts';
 
 /** Reads messages with only the fields the helper uses, in order, with one reader; the SDK's carry many more. */
 function read(...messages: Record<string, unknown>[]): AgentEvent[] {
-  const reader = createAgentEventReader();
+  return readFrom(undefined, ...messages);
+}
+
+/** Reads the messages of a session that continues another. */
+function readFrom(resumed: ClaudeResumeData | undefined, ...messages: Record<string, unknown>[]): AgentEvent[] {
+  const reader = createAgentEventReader(resumed);
   return messages.flatMap((message) => reader(message as unknown as SDKMessage));
 }
+
+const noTokens = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
 
 function result(fields: Record<string, unknown>): Record<string, unknown> {
   return { type: 'result', subtype: 'success', is_error: false, duration_ms: 1200, modelUsage: {}, ...fields };
@@ -112,6 +119,32 @@ describe('claude-message.helper', () => {
     ]);
   });
 
+  it('gives a turn of a continued session its own tokens, and the new total to continue from', () => {
+    const sessionId = crypto.randomUUID();
+    const tokensSoFar = { inputTokens: 6602, cachedInputTokens: 5000, outputTokens: 120 };
+
+    const events = readFrom(
+      { sessionId, tokensSoFar },
+      { type: 'system', subtype: 'init', session_id: sessionId },
+      result({ modelUsage: { opus: usage(4, 10_000, 700, 150) } })
+    );
+
+    expect(events).toEqual([
+      { type: 'turn_started' },
+      {
+        type: 'session_resumable',
+        state: {
+          harness: 'claude',
+          data: { sessionId, tokensSoFar: { inputTokens: 10_704, cachedInputTokens: 10_000, outputTokens: 150 } }
+        }
+      },
+      {
+        type: 'turn_ended',
+        turn: { outcome: 'completed', durationMs: 1200, inputTokens: 4102, cachedInputTokens: 5000, outputTokens: 30 }
+      }
+    ]);
+  });
+
   it('reads a turn that ended on an error of the API as failed, though the SDK calls it a success', () => {
     const events = read(result({ subtype: 'success', is_error: true, terminal_reason: 'api_error' }));
 
@@ -133,10 +166,10 @@ describe('claude-message.helper', () => {
     const events = read(init('s1'), init('s1'), init('s2'));
 
     expect(events).toEqual([
-      { type: 'session_resumable', state: { harness: 'claude', data: { sessionId: 's1' } } },
+      { type: 'session_resumable', state: { harness: 'claude', data: { sessionId: 's1', tokensSoFar: noTokens } } },
       { type: 'turn_started' },
       { type: 'turn_started' },
-      { type: 'session_resumable', state: { harness: 'claude', data: { sessionId: 's2' } } },
+      { type: 'session_resumable', state: { harness: 'claude', data: { sessionId: 's2', tokensSoFar: noTokens } } },
       { type: 'turn_started' }
     ]);
   });
