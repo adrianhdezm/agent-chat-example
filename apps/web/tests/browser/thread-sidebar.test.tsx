@@ -15,7 +15,7 @@ const thread = (id: string, title: string): Thread => ({
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
   usage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },
-  isWorking: false
+  status: 'waiting'
 });
 const modifier = navigator.userAgent.includes('Mac') ? 'Meta' : 'Control';
 const threads = [thread('a', 'Plans'), thread('b', 'Notes')];
@@ -119,10 +119,15 @@ describe('thread-sidebar', () => {
     await expect.element(plans).toBeVisible();
   });
 
-  it('tells the threads whose agent works from those that wait for the user, while it is connected', async () => {
+  it('tells the threads that work, have finished unseen and wait for the user apart, while it is connected', async () => {
     // Arrange
     const show = (isConnected: boolean) => (
-      <StubContexts threads={{ threads: [{ ...thread('a', 'Plans'), isWorking: true }, thread('b', 'Notes')] }} open={{ isConnected }}>
+      <StubContexts
+        threads={{
+          threads: [{ ...thread('a', 'Plans'), status: 'working' }, { ...thread('c', 'Trip'), status: 'finished' }, thread('b', 'Notes')]
+        }}
+        open={{ isConnected }}
+      >
         <SidebarProvider>
           <ThreadSidebar />
         </SidebarProvider>
@@ -136,7 +141,10 @@ describe('thread-sidebar', () => {
     // Assert
     await expect.element(page.getByRole('button', { name: 'Plans', exact: true })).toHaveAccessibleDescription('The agent is working');
     await expect.element(page.getByRole('button', { name: 'Notes', exact: true })).toHaveAccessibleDescription('Waiting for you');
-    expect(statuses()).toEqual(['working', 'waiting']);
+    await expect
+      .element(page.getByRole('button', { name: 'Trip', exact: true }))
+      .toHaveAccessibleDescription('Finished since you last looked');
+    expect(statuses()).toEqual(['working', 'finished', 'waiting']);
 
     // Act
     await screen.rerender(show(false));

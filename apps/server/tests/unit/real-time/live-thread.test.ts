@@ -11,15 +11,15 @@ function setUp(start?: StartAgent) {
   const store = new ThreadStore();
   const thread = store.createThread();
   const { agents, startAgent } = fakeStarter();
-  const turnChanges: boolean[] = [];
-  const liveThread = new LiveThread(thread.id, store, start ?? startAgent, () => turnChanges.push(liveThread.isWorking));
+  const statuses: string[] = [];
+  const liveThread = new LiveThread(thread.id, store, start ?? startAgent, () => statuses.push(liveThread.status));
   const events: ServerEvent[] = [];
   liveThread.subscribe((event) => events.push(event));
   const lastEventIs = (type: ServerEvent['type']) =>
     vi.waitFor(() => {
       expect(events.at(-1)?.type).toBe(type);
     });
-  return { agents, threadId: thread.id, events, lastEventIs, liveThread, store, turnChanges };
+  return { agents, threadId: thread.id, events, lastEventIs, liveThread, store, statuses };
 }
 
 /** What a client that opens the thread now is told. */
@@ -167,8 +167,8 @@ describe('live-thread', () => {
     expect(opened(liveThread)).toMatchObject({ isWorking: true, queuedMessages: [] });
   });
 
-  it('reports each time its agent starts working and stops, also by dying', async () => {
-    const { agents, lastEventIs, liveThread, turnChanges } = setUp();
+  it('reports each time its agent starts working and is done, also by dying', async () => {
+    const { agents, lastEventIs, liveThread, statuses } = setUp();
 
     liveThread.send('one');
     agents[0]?.emit({ type: 'text', text: 'Done.' }, turnEnded());
@@ -177,7 +177,65 @@ describe('live-thread', () => {
     agents[0]?.close();
     await lastEventIs('agent_failed');
 
-    expect(turnChanges).toEqual([true, false, true, false]);
+    expect(statuses).toEqual(['working', 'waiting', 'working', 'waiting']);
+  });
+
+  describe('with nobody there', () => {
+    function setUpAlone() {
+      const store = new ThreadStore();
+      const { agents, startAgent } = fakeStarter();
+      const statuses: string[] = [];
+      const liveThread = new LiveThread(store.createThread().id, store, startAgent, () => statuses.push(liveThread.status));
+      const statusIs = (status: string) =>
+        vi.waitFor(() => {
+          expect(liveThread.status).toBe(status);
+        });
+      return { agents, liveThread, statuses, statusIs };
+    }
+
+    it('has finished once its agent is done with all it was sent, until someone opens it', async () => {
+      // Arrange
+      const { agents, liveThread, statuses, statusIs } = setUpAlone();
+      liveThread.send('one');
+      liveThread.send('two');
+
+      // Act
+      agents[0]?.emit(turnEnded());
+      await vi.waitFor(() => {
+        expect(agents[0]?.sent).toEqual(['one', 'two']);
+      });
+      const betweenTurns = liveThread.status;
+      agents[0]?.emit(turnEnded());
+      await statusIs('finished');
+      opened(liveThread);
+      opened(liveThread);
+
+      // Assert
+      expect(betweenTurns).toBe('working');
+      expect(statuses.slice(-2)).toEqual(['finished', 'waiting']);
+    });
+
+    it('has finished when its agent dies in a turn, but not between turns', async () => {
+      // Arrange
+      const { agents, liveThread, statuses, statusIs } = setUpAlone();
+
+      // Act
+      liveThread.send('one');
+      agents[0]?.close();
+      await statusIs('finished');
+      liveThread.send('two');
+      agents[1]?.emit(turnEnded());
+      await statusIs('finished');
+      opened(liveThread);
+      const changes = statuses.length;
+      agents[1]?.close();
+      await vi.waitFor(() => {
+        expect(statuses).toHaveLength(changes + 1);
+      });
+
+      // Assert
+      expect(liveThread.status).toBe('waiting');
+    });
   });
 
   it('gives each message that waited a turn of its own', async () => {

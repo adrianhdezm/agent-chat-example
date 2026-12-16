@@ -1,15 +1,14 @@
+import type { ThreadStatus } from '@agent-chat/protocol';
+
 import { cn } from '~/lib/utils';
 
-/** Whether a thread's agent works, as a full dot that blinks, or waits for the user, as an empty one. The words are for who shows it. */
-export function ThreadStatusDot({ isWorking }: { readonly isWorking: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      data-status={isWorking ? 'working' : 'waiting'}
-      className={cn(
-        'size-2 shrink-0 rounded-full',
-        isWorking ? 'animate-blink bg-success motion-reduce:animate-none' : 'border border-muted-foreground'
-      )}
-    />
-  );
+const DOT: Record<ThreadStatus, string> = {
+  working: 'animate-blink bg-success motion-reduce:animate-none',
+  finished: 'bg-primary',
+  waiting: 'border border-muted-foreground'
+};
+
+/** What a thread is at: a dot that blinks while its agent works, a still one once it has finished unseen, and an empty one otherwise. */
+export function ThreadStatusDot({ status }: { readonly status: ThreadStatus }) {
+  return <span aria-hidden="true" data-status={status} className={cn('size-2 shrink-0 rounded-full', DOT[status])} />;
 }

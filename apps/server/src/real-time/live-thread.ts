@@ -1,4 +1,4 @@
-import type { ServerEvent, ThreadMessage } from '@agent-chat/protocol';
+import type { ServerEvent, ThreadMessage, ThreadStatus } from '@agent-chat/protocol';
 
 import { logger } from '../logger.ts';
 import type { Agent, AgentEvent, StartAgent } from '../models/agent.model.ts';
@@ -15,11 +15,13 @@ export class LiveThread {
   readonly #threadId: string;
   readonly #store: ThreadStore;
   readonly #startAgent: StartAgent;
-  readonly #onTurnChange: () => void;
+  readonly #onStatusChange: () => void;
   readonly #subscribers = new Set<Subscriber>();
   #agent: Agent | undefined;
   #isClosed = false;
   #isWorking = false;
+  /** Whether the agent has finished since anyone last had the thread open. */
+  #isUnseen = false;
   /** Whether the turn the agent is on was asked to stop. */
   #isStopping = false;
   /** What the agent has written so far of the reply it is writing, empty between replies. */
@@ -30,16 +32,19 @@ export class LiveThread {
    */
   #queuedMessages: string[] = [];
 
-  /** `onTurnChange` is called each time the agent starts working or stops, once the store has what changed with it. */
-  constructor(threadId: string, store: ThreadStore, startAgent: StartAgent, onTurnChange: () => void) {
+  /** `onStatusChange` is called each time the status may have changed, once the store has what changed with it. */
+  constructor(threadId: string, store: ThreadStore, startAgent: StartAgent, onStatusChange: () => void) {
     this.#threadId = threadId;
     this.#store = store;
     this.#startAgent = startAgent;
-    this.#onTurnChange = onTurnChange;
+    this.#onStatusChange = onStatusChange;
   }
 
-  get isWorking(): boolean {
-    return this.#isWorking;
+  get status(): ThreadStatus {
+    if (this.#isWorking) {
+      return 'working';
+    }
+    return this.#isUnseen ? 'finished' : 'waiting';
   }
 
   /** Sends the messages and turns so far, whether the agent is working, its reply so far and the messages that wait, then every new event. */
@@ -54,6 +59,10 @@ export class LiveThread {
       partialReply: this.#partialReply.trim() === '' ? null : this.#partialReply,
       queuedMessages: [...this.#queuedMessages]
     });
+    if (this.#isUnseen) {
+      this.#isUnseen = false;
+      this.#onStatusChange();
+    }
   }
 
   unsubscribe(subscriber: Subscriber): void {
@@ -165,11 +174,10 @@ export class LiveThread {
         }
         break;
       case 'turn_ended': {
-        this.#isWorking = false;
-        this.#isStopping = false;
+        this.#endWork();
         this.#store.addTurn(threadId, event.turn);
         this.#broadcast({ type: 'turn_ended', threadId, ...event.turn });
-        this.#onTurnChange();
+        this.#onStatusChange();
         const next = this.#queuedMessages.shift();
         if (next !== undefined) {
           this.#startTurnWith(next);
@@ -204,7 +212,7 @@ export class LiveThread {
     if (!this.#isWorking) {
       this.#isWorking = true;
       this.#broadcast({ type: 'turn_started', threadId: this.#threadId });
-      this.#onTurnChange();
+      this.#onStatusChange();
     }
   }
 
@@ -213,12 +221,18 @@ export class LiveThread {
     this.#broadcast({ type: 'message_added', threadId: this.#threadId, message });
   }
 
-  #fail(message: string): void {
+  #endWork(): void {
+    // An agent that dies between turns has finished nothing.
+    this.#isUnseen ||= this.#isWorking && this.#subscribers.size === 0;
     this.#isWorking = false;
     this.#isStopping = false;
+  }
+
+  #fail(message: string): void {
+    this.#endWork();
     this.#partialReply = '';
     this.#broadcast({ type: 'agent_failed', threadId: this.#threadId, message });
-    this.#onTurnChange();
+    this.#onStatusChange();
   }
 
   #broadcast(event: ServerEvent): void {

@@ -16,8 +16,8 @@ export type ToolInput = z.infer<typeof toolInputSchema>;
  * `message_added` just before its own `turn_started`. The agent can also start a turn with no message, as when a command it left
  * running ends.
  *
- * Those are of the thread the client follows. `threads_changed` goes to every client, when a thread is created or deleted or starts or
- * ends a turn: the list of threads is to be read again.
+ * Those are of the thread the client follows. `threads_changed` goes to every client, when a thread is created or deleted or its status
+ * changes: the list of threads is to be read again.
  *
  * A `command_rejected` has no `threadId` when the command it refuses could not be read.
  */

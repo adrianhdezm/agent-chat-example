@@ -1,7 +1,7 @@
 import { MessagesSquareIcon, Trash2Icon } from 'lucide-react';
 import { useReducer } from 'react';
 
-import type { Thread } from '@agent-chat/protocol';
+import type { Thread, ThreadStatus } from '@agent-chat/protocol';
 
 import { NEW_THREAD, SEARCH_THREADS, ThreadActions } from '~/components/thread-actions';
 import { ThreadStatusDot } from '~/components/thread-status-dot';
@@ -25,6 +25,7 @@ import { useThreadList } from '~/contexts/thread-list-context';
 import { useShortcut } from '~/hooks/use-shortcut';
 import { useSidebarSearch } from '~/hooks/use-sidebar-search';
 import { searchThreads } from '~/lib/thread-list';
+import { cn } from '~/lib/utils';
 
 type QueryAction = { readonly type: 'edited'; readonly query: string } | { readonly type: 'cleared' };
 
@@ -32,12 +33,18 @@ function queryReducer(_query: string, action: QueryAction): string {
   return action.type === 'edited' ? action.query : '';
 }
 
+const STATUS_TEXT: Record<ThreadStatus, string> = {
+  working: 'The agent is working',
+  finished: 'Finished since you last looked',
+  waiting: 'Waiting for you'
+};
+
 function ThreadListItem({ thread }: { readonly thread: Thread }) {
   const { remove } = useThreadList();
   const { threadId, isConnected, open, close } = useOpenThread();
   const { setOpenMobile } = useSidebar();
   const isOpen = thread.id === threadId;
-  const threadStatus = thread.isWorking ? 'The agent is working' : 'Waiting for you';
+  const isUnseen = isConnected && thread.status === 'finished';
 
   const handleDelete = async (): Promise<void> => {
     const isDeleted = await remove(thread.id);
@@ -53,14 +60,14 @@ function ThreadListItem({ thread }: { readonly thread: Thread }) {
         isActive={isOpen}
         aria-current={isOpen ? 'true' : undefined}
         // Also what a screen reader says after the title. Out of touch with the server, the page cannot know.
-        title={isConnected ? threadStatus : undefined}
+        title={isConnected ? STATUS_TEXT[thread.status] : undefined}
         onClick={() => {
           open(thread.id);
           setOpenMobile(false);
         }}
       >
-        {isConnected && <ThreadStatusDot isWorking={thread.isWorking} />}
-        <span>{thread.title}</span>
+        {isConnected && <ThreadStatusDot status={thread.status} />}
+        <span className={cn(isUnseen && 'font-semibold')}>{thread.title}</span>
       </SidebarMenuButton>
       <SidebarMenuAction type="button" showOnHover aria-label={`Delete ${thread.title}`} onClick={() => void handleDelete()}>
         <Trash2Icon />

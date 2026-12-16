@@ -141,9 +141,9 @@ describe('socket-server', () => {
     await changes(4);
 
     // Assert
-    expect(created.isWorking).toBe(false);
-    expect(working).toMatchObject([{ id: created.id, title: 'hi', isWorking: true }]);
-    expect(waiting).toMatchObject([{ id: created.id, isWorking: false, usage: { outputTokens: 30 } }]);
+    expect(created.status).toBe('waiting');
+    expect(working).toMatchObject([{ id: created.id, title: 'hi', status: 'working' }]);
+    expect(waiting).toMatchObject([{ id: created.id, status: 'waiting', usage: { outputTokens: 30 } }]);
   });
 
   it('rejects a command it cannot read or whose thread it cannot find, and stays connected', async () => {

@@ -5,8 +5,8 @@ import type { Thread, ThreadMessage, ThreadTurn, TokenUsage, Turn } from '@agent
 const DEFAULT_TITLE = 'New Thread';
 const TITLE_LENGTH = 50;
 
-/** A thread as it is saved: whether its agent works is not the store's to know. */
-export type StoredThread = Omit<Thread, 'isWorking'>;
+/** A thread as it is saved: its status is that of its agent, which the store does not know. */
+export type StoredThread = Omit<Thread, 'status'>;
 
 /** A message before the store gives it an id, its thread and a time. */
 export type NewThreadMessage = Pick<ThreadMessage, 'role' | 'content'>;

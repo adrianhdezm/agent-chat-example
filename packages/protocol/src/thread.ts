@@ -2,6 +2,13 @@ import { z } from 'zod';
 
 import { tokenUsageSchema } from './turn.ts';
 
+/**
+ * `working` while its agent is on a turn, `finished` once the agent is done and nobody has had the thread open since, and `waiting` for
+ * a message otherwise.
+ */
+export const threadStatusSchema = z.enum(['working', 'finished', 'waiting']);
+export type ThreadStatus = z.infer<typeof threadStatusSchema>;
+
 export const threadSchema = z.object({
   id: z.uuid(),
   title: z.string(),
@@ -9,8 +16,7 @@ export const threadSchema = z.object({
   updatedAt: z.iso.datetime(),
   /** The tokens of every turn that has ended in it. */
   usage: tokenUsageSchema,
-  /** Whether its agent is on a turn; otherwise it waits for a message. */
-  isWorking: z.boolean()
+  status: threadStatusSchema
 });
 export type Thread = z.infer<typeof threadSchema>;
 

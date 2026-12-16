@@ -16,14 +16,14 @@ export class LiveThreadRegistry {
     this.#startAgent = startAgent;
   }
 
-  /** Calls the listener when a thread is created or deleted, or starts or ends a turn. */
+  /** Calls the listener when a thread is created or deleted, or its status changes. */
   onThreadsChange(listener: () => void): void {
     this.#listeners.add(listener);
   }
 
-  /** A thread as the clients see it, with whether its agent is working. */
+  /** A thread as the clients see it, with its status. */
   describe(thread: StoredThread): Thread {
-    return { ...thread, isWorking: this.#threads.get(thread.id)?.isWorking ?? false };
+    return { ...thread, status: this.#threads.get(thread.id)?.status ?? 'waiting' };
   }
 
   create(title?: string): Thread {
