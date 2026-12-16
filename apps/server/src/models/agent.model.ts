@@ -1,10 +1,24 @@
-import type { ToolInput, Turn } from '@agent-chat/protocol';
+import type { HarnessId, ToolInput, Turn } from '@agent-chat/protocol';
+
+/** A value that comes back the same from JSON. */
+export type JsonValue = string | number | boolean | null | readonly JsonValue[] | { readonly [key: string]: JsonValue };
+
+/** What a harness needs to continue a session. Opaque to everything else, and kept on the server: it never goes to a client. */
+export interface ResumeState {
+  readonly harness: HarnessId;
+  readonly data: JsonValue;
+}
 
 /**
  * What the agent did, reduced to what a thread shows. A turn runs from `turn_started` to `turn_ended`; the agent can also start one
  * unasked, as when a command it left running ends. A reply comes as `text_delta` pieces, then whole as `text`.
+ *
+ * `session_resumable` gives the state to keep as soon as the harness knows it, and again when it changes: a crash would skip any
+ * hook at the end. `session_reset` says the saved session could not be continued, so this one starts without what was said.
  */
 export type AgentEvent =
+  | { readonly type: 'session_resumable'; readonly state: ResumeState }
+  | { readonly type: 'session_reset' }
   | { readonly type: 'turn_started' }
   | { readonly type: 'text_delta'; readonly text: string }
   | { readonly type: 'text'; readonly text: string }
@@ -13,15 +27,21 @@ export type AgentEvent =
   | { readonly type: 'turn_ended'; readonly turn: Turn };
 
 /**
- * A running agent: messages go in through `send`, and `events` yields what it does until it is closed. One sent during a turn may
- * be answered within it, rather than in a turn of its own.
+ * A running agent: messages go in through `prompt`, and `events` yields what it does, across turns, until it is closed. One sent
+ * during a turn may be answered within it, rather than in a turn of its own.
  */
-export interface Agent {
+export interface AgentSession {
   readonly events: AsyncIterable<AgentEvent>;
-  send(content: string): void;
-  /** Ends the current turn, with what it runs, as `stopped`. The agent stays up and knows what was said. */
+  prompt(content: string): void;
+  /** Ends the current turn, with what it runs, as `stopped`. The session stays up and knows what was said. */
   interrupt(): Promise<void>;
+  /** Ends the session; what was said stays with the harness, for a later session to continue. */
   close(): void;
 }
 
-export type StartAgent = () => Agent;
+/** An agent runtime, such as Claude through its Agent SDK, that runs the sessions of threads. */
+export interface AgentHarness {
+  readonly id: HarnessId;
+  /** Starts a session, which continues `resumeFrom` when the harness still has it. */
+  start(options: { readonly resumeFrom?: ResumeState }): AgentSession;
+}

@@ -251,6 +251,12 @@ describe('open-thread', () => {
     ]);
   });
 
+  it('says the agent goes on without what was said, and keeps showing it at work', () => {
+    const state = receive({ ...open, status: 'working' }, { type: 'agent_reset', threadId: 'a', message: 'Starts again' });
+
+    expect(state).toMatchObject({ status: 'working', error: 'Starts again' });
+  });
+
   it('closes a thread that turns out to be gone when it is opened, and keeps what was written in one being read', () => {
     const rejected: ServerEvent = { type: 'command_rejected', threadId: 'a', reason: 'Thread not found' };
 

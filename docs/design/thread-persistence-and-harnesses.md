@@ -133,19 +133,21 @@ guide has them, and become ISO strings where a row turns into the protocol's typ
 
 ### The seam
 
-The shape borrows from the AI SDK's harness contract: the server names the session, the harness hands back an opaque resume
-state, and what only some harnesses can do is an optional method.
+The shape borrows from the AI SDK's harness contract: the harness hands back an opaque resume state, and what only some
+harnesses can do is an optional method. Unlike it, the harness names its sessions: a Claude session takes the SDK's own id, as
+one named after its thread could clash with a transcript a failed resume left under that name.
 
 ```ts
-/** Whatever the harness needs to continue a session: opaque to everyone else, and kept on the server. */
+/** Whatever the harness needs to continue a session: opaque to everyone else, kept on the server, and plain JSON. */
 export interface ResumeState {
   readonly harness: HarnessId;
-  readonly data: unknown;
+  readonly data: JsonValue;
 }
 
+/** Where its agents work is the harness's own setting, the same for every session. */
 export interface AgentHarness {
   readonly id: HarnessId;
-  start(options: { readonly sessionId: string; readonly cwd: string; readonly resumeFrom?: ResumeState }): AgentSession;
+  start(options: { readonly resumeFrom?: ResumeState }): AgentSession;
 }
 
 export interface AgentSession {
@@ -155,8 +157,6 @@ export interface AgentSession {
   prompt(content: string): void;
   /** Ends the turn as `stopped`; the session stays and knows what was said. */
   interrupt(): Promise<void>;
-  /** Only where the runtime takes a message during a turn. */
-  submitUserMessage?(content: string): void;
   close(): void;
 }
 ```
@@ -191,19 +191,22 @@ Where it differs from the AI SDK's contract, and why:
 
 ### A session in `LiveThread`
 
-- The first message starts it: `start({ sessionId: threadId, cwd, resumeFrom })`, with the thread's saved state if it has one.
+- The first message starts it: `start({ resumeFrom })`, with the thread's saved state if it is of this harness.
 - `session_resumable` is saved to `thread_sessions` when it comes.
-- A session idle for some minutes is closed; the next message resumes it.
-- A resume that fails starts a new session, and the thread says the agent does not know what was said.
+- A session idle for 30 minutes is closed; the next message resumes it. Closing it ends what it left running in the background.
+- A harness that cannot continue the saved session starts a new one and says `session_reset`. The saved state is deleted, the
+  clients get an `agent_reset` with what happened, and the turn goes on.
 - Deleting the thread closes its session and deletes its state with it.
-- Messages sent during a turn wait in `LiveThread`, as now, for every harness. `submitUserMessage` is there for later.
+- Messages sent during a turn wait in `LiveThread`, as now, for every harness. A `submitUserMessage` for runtimes that take one
+  mid-turn comes when something uses it.
 
 ### Claude
 
 As now, plus resuming:
 
 - The SDK's `init` message carries the `session_id`; the adapter sends it as `session_resumable`.
-- `resumeFrom` becomes the SDK's `resume` option.
+- `resumeFrom` becomes the SDK's `resume` option, once `getSessionInfo` has found its transcript. Resuming a session the SDK does
+  not have fails the turn, and the message with it, so the adapter asks first and starts a new session when it is gone.
 
 ### Codex
 

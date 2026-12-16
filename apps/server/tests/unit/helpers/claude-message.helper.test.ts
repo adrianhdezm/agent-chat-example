@@ -107,8 +107,23 @@ describe('claude-message.helper', () => {
   });
 
   it('reads the start of each turn, and nothing else of the system messages', () => {
-    const events = read({ type: 'system', subtype: 'init' }, { type: 'system', subtype: 'status' });
+    const events = read({ type: 'system', subtype: 'init', session_id: 's1' }, { type: 'system', subtype: 'status' });
 
-    expect(events).toEqual([{ type: 'turn_started' }]);
+    expect(events.at(-1)).toEqual({ type: 'turn_started' });
+    expect(events.filter(({ type }) => type !== 'session_resumable')).toEqual([{ type: 'turn_started' }]);
+  });
+
+  it('gives what continues the session with its first turn, and again only when the session changes', () => {
+    const init = (sessionId: string) => ({ type: 'system', subtype: 'init', session_id: sessionId });
+
+    const events = read(init('s1'), init('s1'), init('s2'));
+
+    expect(events).toEqual([
+      { type: 'session_resumable', state: { harness: 'claude', data: { sessionId: 's1' } } },
+      { type: 'turn_started' },
+      { type: 'turn_started' },
+      { type: 'session_resumable', state: { harness: 'claude', data: { sessionId: 's2' } } },
+      { type: 'turn_started' }
+    ]);
   });
 });

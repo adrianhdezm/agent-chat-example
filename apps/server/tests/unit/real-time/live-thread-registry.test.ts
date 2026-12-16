@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServerEvent } from '@agent-chat/protocol';
 
 import { LiveThreadRegistry } from '../../../src/real-time/live-thread-registry.ts';
-import { fakeStarter, turnEnded } from '../../utils/fake-agent.ts';
+import { fakeHarness, sessionResumable, turnEnded } from '../../utils/fake-agent.ts';
 import { type TestDb, createTestDb, seedThread } from '../../utils/test-db.ts';
 
 describe('live-thread-registry', () => {
@@ -17,8 +17,8 @@ describe('live-thread-registry', () => {
 
   /** A server that starts on the database the last one left. */
   function startServer() {
-    const { agents, startAgent } = fakeStarter();
-    const registry = new LiveThreadRegistry(daos, startAgent);
+    const { agents, harness } = fakeHarness();
+    const registry = new LiveThreadRegistry(daos, harness);
     registry.endInterruptedTurns();
     const statusOf = (id: string) => {
       const thread = daos.threadDao.get({ id });
@@ -74,6 +74,35 @@ describe('live-thread-registry', () => {
       messages: [{ role: 'user', content: 'hi' }],
       turns: [{ outcome: 'interrupted', lastMessageId: message?.id }]
     });
+  });
+
+  it('has a thread’s agent continue its session after a restart', async () => {
+    // Arrange
+    const before = startServer();
+    const { id } = before.registry.create();
+    before.registry.open(id)?.send('Remember pelican');
+    before.agents[0]?.emit(sessionResumable('s1'), turnEnded());
+    await vi.waitFor(() => {
+      expect(before.statusOf(id)).toBe('finished');
+    });
+    before.registry.closeAll();
+
+    // Act
+    const after = startServer();
+    after.registry.open(id)?.send('Which word?');
+
+    // Assert
+    expect(after.agents[0]?.resumedFrom).toEqual({ harness: 'claude', data: { sessionId: 's1' } });
+  });
+
+  it('forgets a thread’s session with the thread', () => {
+    const { registry } = startServer();
+    const { id } = registry.create();
+    daos.threadSessionDao.save({ threadId: id, harness: 'claude', resumeState: { sessionId: 's1' } });
+
+    registry.delete(id);
+
+    expect(daos.threadSessionDao.get({ threadId: id })).toBeNull();
   });
 
   it('leaves alone the threads that were not working when the server stopped', () => {

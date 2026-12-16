@@ -1,4 +1,10 @@
-import type { SDKMessage, SDKPartialAssistantMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import type {
+  SDKMessage,
+  SDKPartialAssistantMessage,
+  SDKResultMessage,
+  SDKSystemMessage,
+  SDKUserMessage
+} from '@anthropic-ai/claude-agent-sdk';
 
 import { type TokenUsage, type TurnOutcome, toolInputSchema } from '@agent-chat/protocol';
 
@@ -45,11 +51,21 @@ function readTokensSoFar({ modelUsage }: SDKResultMessage): TokenUsage {
 }
 
 /**
- * Reads the messages of one agent, in order, each reduced to what a thread shows of it, which for most kinds is nothing. It keeps
+ * Reads the messages of one session, in order, each reduced to what a thread shows of it, which for most kinds is nothing. It keeps
  * the tokens so far, as the SDK gives a running total and a thread shows each turn's own.
  */
 export function createAgentEventReader(): (message: SDKMessage) => AgentEvent[] {
   let before: TokenUsage = NO_TOKENS;
+  let sessionId: string | undefined;
+
+  /** A turn starts; the first, and any that names another session, gives what continues the session. */
+  const readInit = ({ session_id: id }: SDKSystemMessage): AgentEvent[] => {
+    if (id === sessionId) {
+      return [{ type: 'turn_started' }];
+    }
+    sessionId = id;
+    return [{ type: 'session_resumable', state: { harness: 'claude', data: { sessionId: id } } }, { type: 'turn_started' }];
+  };
 
   const readTurnEnd = (result: SDKResultMessage): AgentEvent => {
     const total = readTokensSoFar(result);
@@ -76,7 +92,7 @@ export function createAgentEventReader(): (message: SDKMessage) => AgentEvent[] 
         return [readTurnEnd(message)];
       case 'system':
         // The SDK sends its `init` again at the start of every turn.
-        return message.subtype === 'init' ? [{ type: 'turn_started' }] : [];
+        return message.subtype === 'init' ? readInit(message) : [];
       case 'stream_event':
         return readTextDelta(message);
       case 'user':

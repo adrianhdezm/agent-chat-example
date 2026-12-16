@@ -2,29 +2,42 @@ import type { ServerEvent, ThreadMessage, ThreadStatus } from '@agent-chat/proto
 
 import { hasUnseenEnd, toThreadMessage, toThreadTurn } from '../helpers/thread-row.helper.ts';
 import { logger } from '../logger.ts';
-import type { Agent, AgentEvent, StartAgent } from '../models/agent.model.ts';
+import type { AgentEvent, AgentHarness, AgentSession, ResumeState } from '../models/agent.model.ts';
 import type { ThreadDaos } from '../models/app-context.model.ts';
 
 const TITLE_LENGTH = 50;
+
+/**
+ * How long a session may sit between turns before it is closed; the next message continues it. Closing it ends what it left running,
+ * such as a command in the background.
+ */
+export const IDLE_SESSION_MS = 30 * 60_000;
+
+const RESET_MESSAGE = 'The agent could not pick up this thread where it left off. It goes on without what was said before.';
 
 function titleFrom(content: string): string {
   return content.length > TITLE_LENGTH ? `${content.slice(0, TITLE_LENGTH)}...` : content;
 }
 
+type SessionEvent = Extract<AgentEvent, { type: 'session_resumable' | 'session_reset' }>;
+type TurnEvent = Exclude<AgentEvent, SessionEvent>;
+
 /** Receives every event of the thread it is subscribed to. */
 export type Subscriber = (event: ServerEvent) => void;
 
 /**
- * A thread while the server runs it: its agent, which starts with the first message and then stays up between turns, and the
- * clients that follow it. What was said, what each turn took, and whether a turn is under way or unseen, is saved through the DAOs.
+ * A thread while the server runs it: its agent's session, which starts with the first message and stays up between turns until it
+ * sits idle, and the clients that follow it. What was said, what each turn took, whether a turn is under way or unseen, and what
+ * continues the session, is saved through the DAOs.
  */
 export class LiveThread {
   readonly #threadId: string;
   readonly #daos: ThreadDaos;
-  readonly #startAgent: StartAgent;
+  readonly #harness: AgentHarness;
   readonly #onStatusChange: () => void;
   readonly #subscribers = new Set<Subscriber>();
-  #agent: Agent | undefined;
+  #session: AgentSession | undefined;
+  #idleTimer: NodeJS.Timeout | undefined;
   #isClosed = false;
   #isWorking = false;
   /** Whether the turn the agent is on was asked to stop. */
@@ -38,10 +51,10 @@ export class LiveThread {
   #queuedMessages: string[] = [];
 
   /** `onStatusChange` is called each time the status may have changed, once what changed with it is saved. */
-  constructor(threadId: string, daos: ThreadDaos, startAgent: StartAgent, onStatusChange: () => void) {
+  constructor(threadId: string, daos: ThreadDaos, harness: AgentHarness, onStatusChange: () => void) {
     this.#threadId = threadId;
     this.#daos = daos;
-    this.#startAgent = startAgent;
+    this.#harness = harness;
     this.#onStatusChange = onStatusChange;
   }
 
@@ -87,16 +100,16 @@ export class LiveThread {
 
   /** Stops the turn the agent is on, if it still is; its `turn_ended` says so to everyone. */
   async stop(): Promise<void> {
-    const agent = this.#agent;
-    if (!agent || !this.#isWorking) {
+    const session = this.#session;
+    if (!session || !this.#isWorking) {
       return;
     }
     this.#isStopping = true;
     try {
-      await agent.interrupt();
+      await session.interrupt();
     } catch (err) {
-      // When the agent has gone, whoever follows its events says so.
-      if (this.#agent === agent && !this.#isClosed) {
+      // When the session has gone, whoever follows its events says so.
+      if (this.#session === session && !this.#isClosed) {
         logger.error({ err, threadId: this.#threadId }, 'agent did not stop');
         this.#fail('The agent could not be stopped');
       }
@@ -109,48 +122,78 @@ export class LiveThread {
     this.close();
   }
 
-  /** Ends the agent, mid-turn if need be. */
+  /** Ends the agent's session, mid-turn if need be. */
   close(): void {
     this.#isClosed = true;
-    this.#agent?.close();
+    clearTimeout(this.#idleTimer);
+    this.#session?.close();
     this.#subscribers.clear();
   }
 
-  #ensureAgent(): Agent {
-    if (!this.#agent) {
-      this.#agent = this.#startAgent();
-      void this.#consumeEvents(this.#agent);
+  /** The session, started to continue the saved one when there is one of this harness. */
+  #ensureSession(): AgentSession {
+    if (!this.#session) {
+      const saved = this.#daos.threadSessionDao.get({ threadId: this.#threadId });
+      const resumeFrom: ResumeState | undefined =
+        saved?.harness === this.#harness.id ? { harness: saved.harness, data: saved.resumeState } : undefined;
+      this.#session = this.#harness.start({ resumeFrom });
+      void this.#consumeEvents(this.#session);
     }
-    return this.#agent;
+    return this.#session;
   }
 
-  async #consumeEvents(agent: Agent): Promise<void> {
+  /** Closes the session on purpose, when it has sat idle: what continues it is saved, for the next message. */
+  #closeSession(): void {
+    const session = this.#session;
+    this.#session = undefined;
+    session?.close();
+  }
+
+  async #consumeEvents(session: AgentSession): Promise<void> {
     try {
-      for await (const event of agent.events) {
+      for await (const event of session.events) {
         // Its thread is deleted by now.
         if (this.#isClosed) {
           return;
         }
-        this.#handle(event);
+        if (event.type === 'session_resumable' || event.type === 'session_reset') {
+          this.#handleSession(event);
+        } else {
+          this.#handle(event);
+        }
       }
     } catch (err) {
-      if (!this.#isClosed) {
+      if (!this.#isClosed && this.#session === session) {
         logger.error({ err, threadId: this.#threadId }, 'agent failed');
       }
     }
-    if (!this.#isClosed) {
-      this.#agent = undefined;
-      // What waited was said all the same, though no agent will answer it.
-      const unanswered = this.#queuedMessages.splice(0);
-      for (const content of unanswered) {
-        this.#addMessage('user', content);
-      }
-      // The SDK's own message is for the log: it carries the process's raw stderr.
-      this.#fail('The agent stopped unexpectedly. Your next message starts a new one, which does not know this thread.');
+    // Closed on purpose, with the thread or while idle.
+    if (this.#isClosed || this.#session !== session) {
+      return;
+    }
+    this.#session = undefined;
+    // What waited was said all the same, though no agent will answer it.
+    const unanswered = this.#queuedMessages.splice(0);
+    for (const content of unanswered) {
+      this.#addMessage('user', content);
+    }
+    // The SDK's own message is for the log: it carries the process's raw stderr.
+    this.#fail('The agent stopped unexpectedly. Your next message starts it again.');
+  }
+
+  /** What continues the session, which no turn is about. */
+  #handleSession(event: SessionEvent): void {
+    const threadId = this.#threadId;
+    if (event.type === 'session_resumable') {
+      const { harness, data } = event.state;
+      this.#daos.threadSessionDao.save({ threadId, harness, resumeState: data });
+    } else {
+      this.#daos.threadSessionDao.delete({ threadId });
+      this.#broadcast({ type: 'agent_reset', threadId, message: RESET_MESSAGE });
     }
   }
 
-  #handle(event: AgentEvent): void {
+  #handle(event: TurnEvent): void {
     const threadId = this.#threadId;
     // Also a turn the agent started unasked; its `turn_started` normally comes first, but nothing promises it.
     if (event.type !== 'turn_ended') {
@@ -207,7 +250,7 @@ export class LiveThread {
     this.#addMessage('user', content);
     this.#markWorking();
     try {
-      this.#ensureAgent().send(content);
+      this.#ensureSession().prompt(content);
     } catch (err) {
       logger.error({ err, threadId: this.#threadId }, 'agent did not start');
       this.#fail('The agent could not be started');
@@ -215,6 +258,7 @@ export class LiveThread {
   }
 
   #markWorking(): void {
+    clearTimeout(this.#idleTimer);
     if (!this.#isWorking) {
       this.#isWorking = true;
       // So that a turn the server is stopped in is known for one when it starts again.
@@ -248,6 +292,12 @@ export class LiveThread {
     }
     this.#isWorking = false;
     this.#isStopping = false;
+    if (this.#session) {
+      clearTimeout(this.#idleTimer);
+      this.#idleTimer = setTimeout(() => {
+        this.#closeSession();
+      }, IDLE_SESSION_MS);
+    }
   }
 
   #fail(message: string): void {

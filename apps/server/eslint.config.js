@@ -2,10 +2,10 @@ import { defineConfig } from 'eslint/config';
 
 import { nodeConfig } from '@agent-chat/eslint-config/node';
 
-// Everything else works with the Agent interface, so it can be tested without the SDK or credentials.
+// Everything else works with AgentHarness and AgentSession, so it can be tested without the SDK or credentials.
 const sdkImport = {
   group: ['@anthropic-ai/claude-agent-sdk'],
-  message: 'Only claude-agent.service.ts and claude-message.helper.ts know the SDK; use the Agent interface in models/agent.model.ts.'
+  message: 'Only claude-agent.service.ts and claude-message.helper.ts know the SDK; use AgentHarness in models/agent.model.ts.'
 };
 
 // The rest reads and writes through the DAOs, so how rows are kept can change in one place.
@@ -42,11 +42,11 @@ export default defineConfig([
     rules: restrict(sdkImport)
   },
   {
-    // Live threads are given what starts an agent, so tests can give them a fake one.
+    // Live threads are given a harness, so tests can give them a fake one.
     files: ['src/real-time/**/*.ts'],
     rules: restrict(sdkImport, dbImport, {
       group: ['**/services/**'],
-      message: 'real-time/ uses the Agent interface in models/agent.model.ts; server.ts passes the service in.'
+      message: 'real-time/ uses AgentHarness in models/agent.model.ts; server.ts passes the service in.'
     })
   },
   {

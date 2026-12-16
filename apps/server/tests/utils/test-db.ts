@@ -1,4 +1,5 @@
 import { ThreadMessageDao } from '../../src/daos/thread-message.dao.ts';
+import { ThreadSessionDao } from '../../src/daos/thread-session.dao.ts';
 import { ThreadTurnDao } from '../../src/daos/thread-turn.dao.ts';
 import { ThreadDao } from '../../src/daos/thread.dao.ts';
 import { type DbClient, applyMigrations, createDbClient } from '../../src/db/client.ts';
@@ -19,6 +20,7 @@ export function createTestDb(): TestDb {
     threadDao: new ThreadDao(db),
     threadMessageDao: new ThreadMessageDao(db),
     threadTurnDao: new ThreadTurnDao(db),
+    threadSessionDao: new ThreadSessionDao(db),
     close: () => {
       sqlite.close();
     }

@@ -349,7 +349,12 @@ Boundaries, enforced in the package's `eslint.config.js`:
 ### The agent
 
 - **Only `services/claude-agent.service.ts` and `helpers/claude-message.helper.ts` import the Agent SDK.** Everything else
-  sees the `Agent` interface, so tests drive a `FakeAgent` and need no credentials.
+  sees `AgentHarness` and `AgentSession`, so tests drive a `fakeHarness` and need no credentials.
+- **A thread's session is continued, not replayed**: the harness gives a `ResumeState` as soon as it knows one, `LiveThread`
+  saves it in `thread_sessions` at once, and the next session starts from it. The state is opaque outside its harness and never
+  goes to a client. A harness that cannot continue it says `session_reset`, and the thread goes on without what was said.
+- **A session idle for `IDLE_SESSION_MS` is closed**, and the next message continues it. Closing on purpose is not a failure:
+  `LiveThread` drops the session before closing it, so its end says nothing to the clients.
 - **The database keeps what was said and what each turn took**, with the thread's tokens as their sum. Tool calls go out live, as
   `tool_started` and `tool_finished` events, and are gone when the thread is opened again.
 - **A message sent while the agent works waits in `LiveThread`**; nothing refuses it. The client shows it above the message box.

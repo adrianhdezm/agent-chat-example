@@ -55,6 +55,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('threads_changed') }),
   z.object({ type: z.literal('thread_deleted'), threadId: z.uuid() }),
   z.object({ type: z.literal('command_rejected'), threadId: z.uuid().nullable(), reason: z.string() }),
-  z.object({ type: z.literal('agent_failed'), threadId: z.uuid(), message: z.string() })
+  z.object({ type: z.literal('agent_failed'), threadId: z.uuid(), message: z.string() }),
+  /** The agent could not pick up the thread where it left off, and goes on without what was said before. */
+  z.object({ type: z.literal('agent_reset'), threadId: z.uuid(), message: z.string() })
 ]);
 export type ServerEvent = z.infer<typeof serverEventSchema>;
