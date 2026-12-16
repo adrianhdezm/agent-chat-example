@@ -1,17 +1,50 @@
-import type { ToolInput } from '@agent-chat/protocol';
+import {
+  type CommonToolName,
+  type FileChangeInput,
+  type ToolInput,
+  commonToolNameSchema,
+  fileChangeInputSchema
+} from '@agent-chat/protocol';
 
 const INPUT_LENGTH = 50;
 
-/** The input that says what a call of each tool is about. */
+/** What the screen calls a tool that has a common name; any other goes by the harness's own. */
+const TOOL_LABEL: Record<CommonToolName, string> = {
+  bash: 'Bash',
+  read: 'Read',
+  write: 'Write',
+  edit: 'Edit',
+  glob: 'Glob',
+  grep: 'Grep',
+  webSearch: 'WebSearch',
+  fileChange: 'Files'
+};
+
+/**
+ * The input that says what a call of each tool is about. Its input is in the shape of the harness that made the call: Claude's file
+ * tools name a `file_path`, and every harness's shell a `command`.
+ */
 const SUMMARY_FIELD: Partial<Record<string, string>> = {
-  Bash: 'command',
-  Read: 'file_path',
-  Write: 'file_path',
-  Edit: 'file_path',
-  Glob: 'pattern',
-  WebSearch: 'query',
+  bash: 'command',
+  read: 'file_path',
+  write: 'file_path',
+  edit: 'file_path',
+  glob: 'pattern',
+  webSearch: 'query',
   WebFetch: 'url'
 };
+
+const CHANGE_TEXT: Record<FileChangeInput['changes'][number]['kind'], string> = {
+  added: 'added',
+  updated: 'edited',
+  deleted: 'deleted'
+};
+
+/** What the screen calls the tool: `toolName` is its common name, or the harness's own when it has none. */
+export function toolLabel(toolName: string): string {
+  const common = commonToolNameSchema.safeParse(toolName);
+  return common.success ? TOOL_LABEL[common.data] : toolName;
+}
 
 /** The end of a path, which tells files apart; the agent writes absolute ones that all start the same. */
 function shortPath(path: string): string {
@@ -25,7 +58,11 @@ function shortPath(path: string): string {
  */
 export function toolSummary(toolName: string, toolInput: ToolInput): string {
   const { pattern, path } = toolInput;
-  if (toolName === 'Grep' && typeof pattern === 'string') {
+  const changes = toolName === 'fileChange' ? fileChangeInputSchema.safeParse(toolInput).data?.changes : undefined;
+  if (changes) {
+    return changes.map(({ kind, path: changed }) => `${CHANGE_TEXT[kind]} ${shortPath(changed)}`).join(', ');
+  }
+  if (toolName === 'grep' && typeof pattern === 'string') {
     return `"${pattern}" in ${typeof path === 'string' ? shortPath(path) : '.'}`;
   }
   const field = SUMMARY_FIELD[toolName];
@@ -33,7 +70,7 @@ export function toolSummary(toolName: string, toolInput: ToolInput): string {
   if (typeof value !== 'string') {
     return JSON.stringify(toolInput).slice(0, INPUT_LENGTH);
   }
-  if (toolName === 'Bash') {
+  if (toolName === 'bash') {
     return shortCommand(value);
   }
   return field === 'file_path' ? shortPath(value) : value;
@@ -49,7 +86,7 @@ export function toolCounts(toolNames: readonly string[]): string {
   return [...new Set(toolNames)]
     .map((name) => {
       const count = toolNames.filter((other) => other === name).length;
-      return count === 1 ? name : `${name} ×${String(count)}`;
+      return count === 1 ? toolLabel(name) : `${toolLabel(name)} ×${String(count)}`;
     })
     .join(', ');
 }

@@ -364,6 +364,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A new tool goes in `TOOLS`**, with the input that sums it up in the client's `lib/tool-summary.ts` and its icon in
   `components/tool-uses.tsx`. `TOOLS` is both what the agent has and what runs without asking. Nobody can answer a
   permission prompt, so anything else is refused (`dontAsk`).
+- **Tools go by their common name** (`CommonToolName` in the protocol) wherever one fits, and by the harness's own otherwise; each
+  harness's reader names both, and the client keys its summaries, icons and labels by the name it gets. A tool's input keeps its
+  harness's own shape. A new common name goes in the protocol, then in each harness's reader and in the client.
 - **Requests are checked with `isLocalRequest`**, HTTP and WebSocket alike. The agent has Bash, so a website that could
   open the socket could run commands. Never add `cors()` or listen on another address without adding authentication.
 

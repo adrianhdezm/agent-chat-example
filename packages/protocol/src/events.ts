@@ -12,7 +12,8 @@ export type ToolInput = z.infer<typeof toolInputSchema>;
  *
  * A turn runs from `turn_started` to `turn_ended`. In between, the reply comes as `message_delta` pieces until the `message_added`
  * that holds it whole, and each tool the agent uses is a `tool_started`, then a `tool_finished` with the same `toolUseId`, unless the
- * turn was stopped first. A message sent while the agent works is `message_queued`; when the turns before it have ended, it is a
+ * turn was stopped first. A tool is named as every harness names it, where they share one: see `CommonToolName`. Files a harness
+ * changed with no tool of its own come the same way, as a `fileChange`. A message sent while the agent works is `message_queued`; when the turns before it have ended, it is a
  * `message_added` just before its own `turn_started`. The agent can also start a turn with no message, as when a command it left
  * running ends.
  *
@@ -42,7 +43,11 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     type: z.literal('tool_started'),
     threadId: z.uuid(),
     toolUseId: z.string(),
+    /** The tool's common name, one of `CommonToolName`, or the harness's own for a tool that has none. */
     toolName: z.string(),
+    /** The harness's own name for the tool. */
+    nativeToolName: z.string(),
+    /** As the harness gives it, in its own shape. */
     toolInput: toolInputSchema
   }),
   z.object({ type: z.literal('tool_finished'), threadId: z.uuid(), toolUseId: z.string(), isError: z.boolean() }),

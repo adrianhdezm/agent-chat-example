@@ -169,7 +169,7 @@ describe('message-list', () => {
       const toolUse: ToolUse = {
         role: 'tool_use',
         toolUseId: 't1',
-        toolName: 'Write',
+        toolName: 'write',
         toolInput: { content: 'text\n'.repeat(40) },
         status: 'done'
       };
@@ -199,6 +199,20 @@ describe('message-list', () => {
 
     await expect.element(page.getByText(title, { exact: true })).toBeVisible();
     await expect.element(page.getByText(description)).toBeVisible();
+  });
+
+  it('shows files a harness changed without a tool as one more tool call', async () => {
+    const fileChange: ToolUse = {
+      role: 'tool_use',
+      toolUseId: 'c1',
+      toolName: 'fileChange',
+      toolInput: { changes: [{ path: 'src/a.ts', kind: 'updated' }] },
+      status: 'done'
+    };
+
+    await render(<Screen thread={{ ...noOpenThread, threadId: 'a', entries: [fileChange] }} />);
+
+    await expect.element(page.getByRole('button', { name: 'Files edited src/a.ts' })).toBeVisible();
   });
 
   it('shows HTML the agent wrote as text', async () => {
