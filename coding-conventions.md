@@ -304,6 +304,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Pages are React Router routes**, in `src/routes.tsx`, beside the sidebar that `App` puts around them. They are in the URL's
   hash, so the server has one page to serve. A path is a constant in `lib/`, which the route and the links to it share. A page
   about something that is gone leads away with `replace`.
+- **Deleting for good goes through `ConfirmDelete`**, which asks first, wherever the button is.
 - **A form keeps what was changed, not a copy of what it changes**, as `lib/agent-form.ts` does: the rest follows what the server
   says, and `UnsavedChangesGuard` knows when leaving would lose something.
 - **The URL says which thread is open**, as `#/threads/<id>`, and only `hooks/use-routed-thread.ts` reads or changes it. Opening a
@@ -390,7 +391,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   permission prompt, so anything else is refused (`dontAsk`).
 - **Tools go by their common name** (`CommonToolName` in the protocol) wherever one fits, and by the harness's own otherwise; each
   harness's reader names both, and the client keys its summaries, icons and labels by the name it gets. A tool's input keeps its
-  harness's own shape. A new common name goes in the protocol, then in each harness's reader and in the client.
+  harness's own shape; only the shell that Codex wraps its commands in is taken off. A new common name goes in the protocol, then in each harness's reader and in the client.
 - **Requests are checked with `isLocalRequest`**, HTTP and WebSocket alike. The agent has Bash, so a website that could
   open the socket could run commands. Never add `cors()` or listen on another address without adding authentication.
 

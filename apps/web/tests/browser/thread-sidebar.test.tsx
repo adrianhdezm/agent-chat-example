@@ -172,8 +172,13 @@ describe('thread-sidebar', () => {
 
     // Act
     await page.getByRole('button', { name: 'Delete Plans' }).click();
+    const dialog = page.getByRole('alertdialog', { name: 'Delete this thread?' });
+    await expect.element(dialog).toHaveAccessibleDescription(/Plans/);
+    expect(remove).not.toHaveBeenCalled();
+    await dialog.getByRole('button', { name: 'Delete' }).click();
 
     // Assert
+    await expect.element(dialog).not.toBeInTheDocument();
     await expect.poll(() => remove.mock.calls.length).toBe(1);
     await Promise.resolve();
     expect(close.mock.calls).toEqual(closed);

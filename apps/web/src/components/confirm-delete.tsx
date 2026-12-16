@@ -1,0 +1,45 @@
+import type { ReactElement, ReactNode } from 'react';
+
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger
+} from '~/components/ui/alert-dialog';
+
+interface ConfirmDeleteProps {
+  /** The button that asks for it. */
+  readonly trigger: ReactElement;
+  readonly title: string;
+  /** What is lost, and what is not. */
+  readonly description: ReactNode;
+  readonly onConfirm: () => void;
+  /** What the button shows. */
+  readonly children: ReactNode;
+}
+
+/** A button that deletes something for good, once that is confirmed. */
+export function ConfirmDelete({ trigger, title, description, onConfirm, children }: ConfirmDeleteProps) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger render={trigger}>{children}</AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          {/* Closes too, unlike `AlertDialogAction`: why a delete failed is said behind the dialog. */}
+          <AlertDialogCancel variant="destructive" onClick={onConfirm}>
+            Delete
+          </AlertDialogCancel>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}

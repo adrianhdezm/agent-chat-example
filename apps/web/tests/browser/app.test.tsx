@@ -6,6 +6,8 @@ import { routes } from '~/routes';
 import { renderRoutes } from '../utils/render-routes';
 import { stubApi, threadOf } from '../utils/stub-api';
 
+const confirmDelete = () => page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+
 describe('app', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -44,6 +46,7 @@ describe('app', () => {
     window.history.forward();
     await heading('Ideas');
     await page.getByRole('button', { name: 'Delete Ideas' }).click();
+    await confirmDelete();
     requests[3]?.answer();
     await heading('Welcome to Simple Threads');
     window.history.back();
@@ -78,6 +81,7 @@ describe('app', () => {
 
     // Act
     await page.getByRole('button', { name: 'Delete Notes' }).click();
+    await confirmDelete();
     await page.getByRole('button', { name: 'Plans', exact: true }).click();
     requests[2]?.answer();
     await expect.element(page.getByRole('button', { name: 'Notes', exact: true })).not.toBeInTheDocument();
