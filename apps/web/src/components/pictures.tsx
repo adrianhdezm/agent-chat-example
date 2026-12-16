@@ -46,7 +46,7 @@ function Dots({ dots }: { readonly dots: readonly Dot[] }) {
   ));
 }
 
-/** The right half of a brain, seen from the front; the left one mirrors it. */
+/** The right half of a brain, seen from the front; the left one mirrors it. The app's icon, `public/icon.svg`, has the same. */
 const BRAIN_HALF = 'M0-40C6-51 25-51 29-38C43-38 51-26 46-15C57-8 57 10 47 16C49 30 37 40 25 37C19 47 4 47 0 38';
 const BRAIN_EDGE_FOLDS = 'M29-38C31-30 27-25 20-26M46-15C39-19 32-15 32-8M47 16C41 15 37 19 37 25';
 
@@ -69,6 +69,32 @@ function Brain({ transform, folds, splitTo }: BrainProps) {
       ))}
       <path d={`M0-38V${String(splitTo)}`} className={cn('fill-none', SOLID)} />
     </g>
+  );
+}
+
+/** For the welcome: a brain at ease, with every connection in place. */
+export function WelcomePicture() {
+  return (
+    <Picture title="A smiling brain, connected on both sides">
+      <path
+        d="M108 72L62 48L24 66M100 104L58 112L22 138M62 48L58 112M212 72L258 48L296 66M220 104L262 112L298 138M258 48L262 112"
+        className={cn(SIGNAL, 'stroke-5')}
+      />
+      <Brain transform="translate(160 98) scale(1.42)" folds="M10-27C14-24 14-20 11-17" splitTo={-14} />
+      <path d="M134 94V100M186 94V100M144 120C150 132 170 132 176 120" className="fill-none stroke-ink stroke-6" />
+      <Dots
+        dots={[
+          [62, 48, 9, 'signal'],
+          [24, 66, 7, 'spark'],
+          [58, 112, 8, 'brain'],
+          [22, 138, 7, 'signal'],
+          [258, 48, 9, 'spark'],
+          [296, 66, 7, 'signal'],
+          [262, 112, 8, 'signal'],
+          [298, 138, 7, 'brain']
+        ]}
+      />
+    </Picture>
   );
 }
 

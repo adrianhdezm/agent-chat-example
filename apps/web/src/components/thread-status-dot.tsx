@@ -1,4 +1,4 @@
-import type { ThreadStatus } from '@agent-chat/protocol';
+import type { ThreadStatus } from '@cortex/protocol';
 
 import { cn } from '~/lib/utils';
 

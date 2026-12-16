@@ -1,4 +1,4 @@
-import type { HarnessId } from '@agent-chat/protocol';
+import type { HarnessId } from '@cortex/protocol';
 
 import { cn } from '~/lib/utils';
 

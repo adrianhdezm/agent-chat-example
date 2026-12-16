@@ -1,4 +1,4 @@
-import { type HarnessId, type Thread, harnessIdSchema } from '@agent-chat/protocol';
+import { type HarnessId, type Thread, harnessIdSchema } from '@cortex/protocol';
 
 import { type AgentRow, BUILT_IN_AGENT_ID } from '../db/schemas/agent.schema.ts';
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';

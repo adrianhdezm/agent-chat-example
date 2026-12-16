@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Thread } from '@agent-chat/protocol';
+import type { Thread } from '@cortex/protocol';
 
 import { type ThreadListAction, type ThreadListState, emptyThreadList, searchThreads, threadListReducer } from '~/lib/thread-list';
 

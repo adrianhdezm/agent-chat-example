@@ -1,6 +1,6 @@
 import { defineConfig } from 'eslint/config';
 
-import { reactConfig } from '@agent-chat/eslint-config/react';
+import { reactConfig } from '@cortex/eslint-config/react';
 
 const noUseState = {
   name: 'react',

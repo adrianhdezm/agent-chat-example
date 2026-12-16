@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import { WebSocket } from 'ws';
 
-import { type ClientCommand, type ServerEvent, serverEventSchema } from '@agent-chat/protocol';
+import { type ClientCommand, type ServerEvent, serverEventSchema } from '@cortex/protocol';
 
 /** A WebSocket client that keeps every event it received, checked against the protocol. */
 export class TestClient {

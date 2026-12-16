@@ -1,5 +1,5 @@
 {
-  "extends": "@agent-chat/tsconfig/node.json",
+  "extends": "@cortex/tsconfig/node.json",
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo"
   },

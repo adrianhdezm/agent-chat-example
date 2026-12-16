@@ -1,32 +1,19 @@
-import { CircleAlertIcon, MessagesSquareIcon } from 'lucide-react';
+import { CircleAlertIcon } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { MessageComposer } from '~/components/message-composer';
 import { MessageList } from '~/components/message-list';
-import { NoticePage } from '~/components/notice';
-import { ThreadNotFoundPicture } from '~/components/pictures';
+import { Notice, NoticePage } from '~/components/notice';
+import { ThreadNotFoundPicture, WelcomePicture } from '~/components/pictures';
 import { QueuedMessages } from '~/components/queued-messages';
 import { ThreadHeader } from '~/components/thread-header';
 import { Alert, AlertDescription } from '~/components/ui/alert';
 import { buttonVariants } from '~/components/ui/button';
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '~/components/ui/empty';
 import { SidebarInset } from '~/components/ui/sidebar';
 import { useOpenThread } from '~/contexts/open-thread-context';
 
 function Welcome() {
-  return (
-    <Empty>
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <MessagesSquareIcon />
-        </EmptyMedia>
-        <EmptyTitle>
-          <h1>Welcome to Simple Threads</h1>
-        </EmptyTitle>
-        <EmptyDescription>Select a thread or create a new one to get started</EmptyDescription>
-      </EmptyHeader>
-    </Empty>
-  );
+  return <Notice picture={<WelcomePicture />} title="Welcome to Cortex" description="Select a thread or create a new one to get started" />;
 }
 
 export function ThreadWindow() {

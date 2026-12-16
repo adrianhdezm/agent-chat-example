@@ -1,4 +1,4 @@
-import type { Thread, ThreadAgent, ThreadMessage, ThreadStatus, ThreadToolCall, ThreadTurn } from '@agent-chat/protocol';
+import type { Thread, ThreadAgent, ThreadMessage, ThreadStatus, ThreadToolCall, ThreadTurn } from '@cortex/protocol';
 
 import type { ThreadMessageRow } from '../db/schemas/thread-message.schema.ts';
 import type { ThreadToolCallRow } from '../db/schemas/thread-tool-call.schema.ts';

@@ -1,4 +1,4 @@
-import { type Agent, type Harnesses, type NewAgent, type Thread, agentSchema, harnessesSchema, threadSchema } from '@agent-chat/protocol';
+import { type Agent, type Harnesses, type NewAgent, type Thread, agentSchema, harnessesSchema, threadSchema } from '@cortex/protocol';
 
 import { ApiError } from '~/lib/api-error';
 

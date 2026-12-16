@@ -10,10 +10,10 @@ interface NoticeProps {
   readonly title: string;
   readonly description: ReactNode;
   /** What leads on from here. */
-  readonly children: ReactNode;
+  readonly children?: ReactNode;
 }
 
-/** Says, in place of a page, why it cannot be shown. */
+/** A picture and a few words where a page has nothing of its own to show: the welcome, or why it cannot be shown. */
 export function Notice({ picture, title, description, children }: NoticeProps) {
   return (
     <Empty className="gap-6">
@@ -24,7 +24,7 @@ export function Notice({ picture, title, description, children }: NoticeProps) {
         </EmptyTitle>
         <EmptyDescription className="wrap-anywhere">{description}</EmptyDescription>
       </EmptyHeader>
-      <EmptyContent className="flex-row flex-wrap justify-center">{children}</EmptyContent>
+      {children !== undefined && <EmptyContent className="flex-row flex-wrap justify-center">{children}</EmptyContent>}
     </Empty>
   );
 }

@@ -1,4 +1,4 @@
-import type { HarnessId, ServerEvent, ThreadAgent, ThreadMessage, ThreadStatus } from '@agent-chat/protocol';
+import type { HarnessId, ServerEvent, ThreadAgent, ThreadMessage, ThreadStatus } from '@cortex/protocol';
 
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
 import { toThreadAgentColumns } from '../helpers/agent-row.helper.ts';

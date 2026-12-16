@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
 
-import type { ServerEvent } from '@agent-chat/protocol';
+import type { ServerEvent } from '@cortex/protocol';
 
 import { AgentListProvider } from '~/contexts/agent-list-provider';
 import { useOpenThread } from '~/contexts/open-thread-context';

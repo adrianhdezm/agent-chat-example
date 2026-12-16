@@ -2,7 +2,7 @@ import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { type Json, createInsertSchema, createSelectSchema } from 'drizzle-zod';
 import type { z } from 'zod';
 
-import type { HarnessId } from '@agent-chat/protocol';
+import type { HarnessId } from '@cortex/protocol';
 
 import { thread } from './thread.schema.ts';
 

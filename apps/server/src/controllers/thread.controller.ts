@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import createError from 'http-errors';
 import { z } from 'zod';
 
-import { newThreadSchema } from '@agent-chat/protocol';
+import { newThreadSchema } from '@cortex/protocol';
 
 import { toThreadMessage } from '../helpers/thread-row.helper.ts';
 

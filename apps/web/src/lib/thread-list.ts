@@ -1,4 +1,4 @@
-import type { Thread } from '@agent-chat/protocol';
+import type { Thread } from '@cortex/protocol';
 
 /** The threads as the sidebar shows them, and why the last request about them failed. */
 export interface ThreadListState {

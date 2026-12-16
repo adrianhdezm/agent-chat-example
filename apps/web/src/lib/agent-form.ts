@@ -1,4 +1,4 @@
-import { type Agent, type HarnessId, MAX_INSTRUCTIONS_LENGTH, type NewAgent, newAgentSchema } from '@agent-chat/protocol';
+import { type Agent, type HarnessId, MAX_INSTRUCTIONS_LENGTH, type NewAgent, newAgentSchema } from '@cortex/protocol';
 
 /** An agent as the form shows it. */
 export interface AgentFieldValues {

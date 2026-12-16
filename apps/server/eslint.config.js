@@ -1,6 +1,6 @@
 import { defineConfig } from 'eslint/config';
 
-import { nodeConfig } from '@agent-chat/eslint-config/node';
+import { nodeConfig } from '@cortex/eslint-config/node';
 
 // Everything else works with AgentHarness and AgentSession, so it can be tested without an SDK or credentials.
 const claudeSdkImport = {

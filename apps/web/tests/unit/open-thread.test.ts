@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ServerEvent, ThreadMessage } from '@agent-chat/protocol';
+import type { ServerEvent, ThreadMessage } from '@cortex/protocol';
 
 import { type OpenThreadState, type SpokenMessage, type ToolUse, groupToolUses, noOpenThread, openThreadReducer } from '~/lib/open-thread';
 

@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useMemo, useReducer, useRef } from 'react';
 
-import type { NewAgent } from '@agent-chat/protocol';
+import type { NewAgent } from '@cortex/protocol';
 
 import { AgentListContext } from '~/contexts/agent-list-context';
 import { agentListReducer, emptyAgentList } from '~/lib/agent-list';

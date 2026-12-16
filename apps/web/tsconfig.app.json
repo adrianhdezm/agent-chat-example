@@ -1,5 +1,5 @@
 {
-  "extends": "@agent-chat/tsconfig/react.json",
+  "extends": "@cortex/tsconfig/react.json",
   "compilerOptions": {
     "paths": { "~/*": ["./src/*"] },
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo"

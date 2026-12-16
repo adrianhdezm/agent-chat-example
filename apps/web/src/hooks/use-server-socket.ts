@@ -3,7 +3,7 @@ import { ReadyState } from 'react-use-websocket';
 // The package's default export is CommonJS, which Vite hands to ESM as the whole module object; this named one is the hook.
 import { useWebSocket } from 'react-use-websocket/dist/lib/use-websocket';
 
-import { type ClientCommand, type ServerEvent, serverEventSchema } from '@agent-chat/protocol';
+import { type ClientCommand, type ServerEvent, serverEventSchema } from '@cortex/protocol';
 
 const RECONNECT_MS = 3000;
 

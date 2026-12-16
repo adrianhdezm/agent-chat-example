@@ -1,7 +1,7 @@
 import type { ThreadEvent, ThreadItem, Usage } from '@openai/codex-sdk';
 import { z } from 'zod';
 
-import { type CommonToolName, type TokenUsage, type ToolInput, tokenUsageSchema } from '@agent-chat/protocol';
+import { type CommonToolName, type TokenUsage, type ToolInput, tokenUsageSchema } from '@cortex/protocol';
 
 import type { AgentEvent } from '../models/agent.model.ts';
 import { withoutShell } from './shell-command.helper.ts';

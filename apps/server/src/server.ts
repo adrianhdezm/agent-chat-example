@@ -2,7 +2,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 
-import { type HarnessId, harnessIdSchema } from '@agent-chat/protocol';
+import { type HarnessId, harnessIdSchema } from '@cortex/protocol';
 
 import { createApp } from './app.ts';
 import { AgentDao } from './daos/agent.dao.ts';

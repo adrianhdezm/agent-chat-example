@@ -2,7 +2,7 @@ import { Trash2Icon } from 'lucide-react';
 import { type SubmitEvent, useId, useReducer } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 
-import type { Agent } from '@agent-chat/protocol';
+import type { Agent } from '@cortex/protocol';
 
 import { AgentFields } from '~/components/agent-fields';
 import { ConfirmDelete } from '~/components/confirm-delete';

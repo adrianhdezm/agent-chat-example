@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-import type { NewAgent } from '@agent-chat/protocol';
+import type { NewAgent } from '@cortex/protocol';
 
 import type { AgentListState } from '~/lib/agent-list';
 

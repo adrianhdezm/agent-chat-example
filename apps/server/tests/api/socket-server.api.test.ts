@@ -2,7 +2,7 @@ import { once } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 
-import { threadSchema } from '@agent-chat/protocol';
+import { threadSchema } from '@cortex/protocol';
 
 import { BUILT_IN_AGENT_ID } from '../../src/db/schemas/agent.schema.ts';
 import { turnEnded } from '../utils/fake-agent.ts';

@@ -2,7 +2,7 @@ import { useEffect, useReducer } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
-import type { Agent } from '@agent-chat/protocol';
+import type { Agent } from '@cortex/protocol';
 
 import { AgentPage } from '~/components/agent-page';
 import { SidebarProvider } from '~/components/ui/sidebar';

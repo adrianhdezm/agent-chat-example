@@ -22,13 +22,13 @@ describe('app', () => {
   it('opens on the welcome screen, with no server to answer', async () => {
     await renderRoutes(routes);
 
-    await expect.element(page.getByRole('heading', { name: 'Welcome to Simple Threads' })).toBeVisible();
+    await expect.element(page.getByRole('heading', { name: 'Welcome to Cortex' })).toBeVisible();
     await expect.element(page.getByRole('button', { name: 'New Thread' })).toBeVisible();
   });
 
   it.each([
-    ['a page it does not have', '#/settings/theme', 'Page not found', { link: 'Go to the start', to: 'Welcome to Simple Threads' }],
-    ['a thread no id can be of', '#/threads/plans', 'Thread not found', { link: 'Go to the start', to: 'Welcome to Simple Threads' }],
+    ['a page it does not have', '#/settings/theme', 'Page not found', { link: 'Go to the start', to: 'Welcome to Cortex' }],
+    ['a thread no id can be of', '#/threads/plans', 'Thread not found', { link: 'Go to the start', to: 'Welcome to Cortex' }],
     ['an agent there is not', '#/agents/nobody', 'Agent not found', { link: 'See all agents', to: 'Agents' }]
   ])('says that it cannot find %s, and leads on', async (_case, hash, title, { link, to }) => {
     // Arrange
@@ -66,7 +66,7 @@ describe('app', () => {
     await expect.element(page.getByText('No cookies here')).toBeVisible();
     cookie.mockRestore();
     await page.getByRole('link', { name: 'Go to the start' }).click();
-    await expect.element(page.getByRole('heading', { name: 'Welcome to Simple Threads' })).toBeVisible();
+    await expect.element(page.getByRole('heading', { name: 'Welcome to Cortex' })).toBeVisible();
   });
 
   it('keeps the sidebar beside a page that fails', async () => {
@@ -121,7 +121,7 @@ describe('app', () => {
     await page.getByRole('button', { name: 'Delete Ideas' }).click();
     await confirmDelete();
     requests[3]?.answer();
-    await heading('Welcome to Simple Threads');
+    await heading('Welcome to Cortex');
     window.history.back();
     await heading('Notes');
   });

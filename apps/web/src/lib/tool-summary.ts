@@ -1,10 +1,4 @@
-import {
-  type CommonToolName,
-  type FileChangeInput,
-  type ToolInput,
-  commonToolNameSchema,
-  fileChangeInputSchema
-} from '@agent-chat/protocol';
+import { type CommonToolName, type FileChangeInput, type ToolInput, commonToolNameSchema, fileChangeInputSchema } from '@cortex/protocol';
 
 const INPUT_LENGTH = 50;
 

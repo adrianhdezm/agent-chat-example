@@ -196,12 +196,12 @@ importers:
 
   apps/server:
     dependencies:
-      '@agent-chat/protocol':
-        specifier: workspace:*
-        version: link:../../packages/protocol
       '@anthropic-ai/claude-agent-sdk':
         specifier: ^0.3.337
         version: 0.3.337(@anthropic-ai/sdk@1.17.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7)
+      '@cortex/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
       '@openai/codex-sdk':
         specifier: 0.178.0
         version: 0.178.0
@@ -233,10 +233,10 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@agent-chat/eslint-config':
+      '@cortex/eslint-config':
         specifier: workspace:*
         version: link:../../tooling/eslint-config
-      '@agent-chat/tsconfig':
+      '@cortex/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/tsconfig
       '@types/better-sqlite3':
@@ -272,12 +272,12 @@ importers:
 
   apps/web:
     dependencies:
-      '@agent-chat/protocol':
-        specifier: workspace:*
-        version: link:../../packages/protocol
       '@base-ui/react':
         specifier: ^1.9.0
         version: 1.9.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@cortex/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
       '@shadcn/react':
         specifier: ^0.3.1
         version: 0.3.1(@types/react@19.3.3)(react@19.3.1)
@@ -318,10 +318,10 @@ importers:
         specifier: ^1.4.0
         version: 1.4.0
     devDependencies:
-      '@agent-chat/eslint-config':
+      '@cortex/eslint-config':
         specifier: workspace:*
         version: link:../../tooling/eslint-config
-      '@agent-chat/tsconfig':
+      '@cortex/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/tsconfig
       '@tailwindcss/vite':
@@ -373,10 +373,10 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@agent-chat/eslint-config':
+      '@cortex/eslint-config':
         specifier: workspace:*
         version: link:../../tooling/eslint-config
-      '@agent-chat/tsconfig':
+      '@cortex/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/tsconfig
       '@types/node':
@@ -419,7 +419,7 @@ importers:
         specifier: ^8.74.0
         version: 8.74.0(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
     devDependencies:
-      '@agent-chat/tsconfig':
+      '@cortex/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
       '@types/eslint-plugin-jsx-a11y':

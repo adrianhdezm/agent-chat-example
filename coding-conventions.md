@@ -1,6 +1,6 @@
 # Coding Conventions
 
-How this project is built and how to change it: an agent chat app (React, Express, WebSocket, Claude Agent SDK) monorepo project, following the
+How Cortex is built and how to change it: an agent chat app (React, Express, WebSocket, Claude Agent SDK) monorepo project, following the
 `consult-stack-knowledge` docs it was built from. It is the working guide for everyone who changes the code, people and agents
 alike. The code follows every rule here; a change that breaks one changes this file in the same commit.
 
@@ -264,7 +264,7 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 - **A rule for every package goes in `tooling/eslint-config`, a compiler option in `tooling/tsconfig`**; one that only a
   single package needs stays in that package's own `eslint.config.js` or tsconfig.
 - **Pick the variant by where the code runs**: `base` (no runtime), `node` or `react`, as
-  `@agent-chat/eslint-config/<variant>` and `@agent-chat/tsconfig/<variant>.json`.
+  `@cortex/eslint-config/<variant>` and `@cortex/tsconfig/<variant>.json`.
 - **ESLint plugins are dependencies of `tooling/eslint-config` only.** A package lists the two tooling packages, `eslint` and
   `typescript`.
 - **Paths stay in the package**: `include` and `tsBuildInfoFile` in a shared tsconfig would point into `tooling/tsconfig`.
@@ -305,7 +305,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Pages are React Router routes**, in `src/routes.tsx`, beside the sidebar that `App` puts around them. They are in the URL's
   hash, so the server has one page to serve. A path is a constant in `lib/`, which the route and the links to it share. A page
   about something that is deleted while it is open leads away with `replace`; a URL that never had anything shows a
-  `NoticePage` and stays as it is. Its picture is one of `components/pictures.tsx`, in the theme's `brain`, `signal` and `spark`.
+  `NoticePage` and stays as it is. Its picture is one of `components/pictures.tsx`, in the theme's `brain`, `signal` and `spark`. The app's icon, `public/icon.svg`,
+  has the same brain; the tab and the sidebar both use that file.
 - **Deleting for good goes through `ConfirmDelete`**, which asks first, wherever the button is.
 - **A form keeps what was changed, not a copy of what it changes**, as `lib/agent-form.ts` does: the rest follows what the server
   says, and `UnsavedChangesGuard` knows when leaving would lose something.

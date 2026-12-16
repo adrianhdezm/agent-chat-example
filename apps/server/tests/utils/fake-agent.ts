@@ -1,4 +1,4 @@
-import type { HarnessId, TurnOutcome } from '@agent-chat/protocol';
+import type { HarnessId, TurnOutcome } from '@cortex/protocol';
 
 import { AsyncQueue } from '../../src/helpers/async-queue.helper.ts';
 import type { AgentEvent, AgentHarness, AgentProfile, AgentSession, HarnessChoice, ResumeState } from '../../src/models/agent.model.ts';

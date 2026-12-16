@@ -1,6 +1,6 @@
-# agent-chat-example
+# Cortex
 
-An agent chat app over the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) and the [Codex SDK](https://www.npmjs.com/package/@openai/codex-sdk): a React client, and an Express and WebSocket server that runs one agent per thread, on Claude or on Codex. It does what Anthropic's [simple-chatapp](https://github.com/anthropics/claude-agent-sdk-demos/tree/main/simple-chatapp) demo does, rebuilt as a pnpm monorepo.
+Cortex is an agent chat app over the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) and the [Codex SDK](https://www.npmjs.com/package/@openai/codex-sdk): a React client, and an Express and WebSocket server that runs one agent per thread, on Claude or on Codex. It does what Anthropic's [simple-chatapp](https://github.com/anthropics/claude-agent-sdk-demos/tree/main/simple-chatapp) demo does, rebuilt as a pnpm monorepo.
 
 > **The agent can run commands on your machine.** It has Bash and file tools that run without asking. It starts in `data/workspace/`, but for Claude that folder is not a sandbox; Codex runs in its own sandbox, which keeps its writes in `data/workspace/` and the temporary folders, and its commands offline. The server only listens on localhost and refuses requests from other websites. Do not expose it to a network.
 

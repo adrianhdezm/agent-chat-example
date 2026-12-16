@@ -1,4 +1,4 @@
-import type { ServerEvent, ThreadMessage, ToolCallStatus, ToolInput, Turn } from '@agent-chat/protocol';
+import type { ServerEvent, ThreadMessage, ToolCallStatus, ToolInput, Turn } from '@cortex/protocol';
 
 export interface SpokenMessage extends Pick<ThreadMessage, 'role' | 'content'> {
   /** Set on a reply the agent is still writing. */

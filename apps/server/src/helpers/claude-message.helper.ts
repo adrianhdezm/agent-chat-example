@@ -7,7 +7,7 @@ import type {
 } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 
-import { type CommonToolName, type TokenUsage, type TurnOutcome, tokenUsageSchema, toolInputSchema } from '@agent-chat/protocol';
+import { type CommonToolName, type TokenUsage, type TurnOutcome, tokenUsageSchema, toolInputSchema } from '@cortex/protocol';
 
 import type { AgentEvent } from '../models/agent.model.ts';
 import { NO_TOKENS, tokensSince } from './token-usage.helper.ts';

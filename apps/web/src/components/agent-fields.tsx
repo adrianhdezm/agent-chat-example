@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-import { harnessIdSchema } from '@agent-chat/protocol';
+import { harnessIdSchema } from '@cortex/protocol';
 
 import { HarnessIcon } from '~/components/harness-icon';
 import { Input } from '~/components/ui/input';

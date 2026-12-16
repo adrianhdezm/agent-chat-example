@@ -1,6 +1,6 @@
 import { expect, vi } from 'vitest';
 
-import type { ServerEvent } from '@agent-chat/protocol';
+import type { ServerEvent } from '@cortex/protocol';
 
 import type { AgentHarness } from '../../src/models/agent.model.ts';
 import { LiveThread } from '../../src/real-time/live-thread.ts';
