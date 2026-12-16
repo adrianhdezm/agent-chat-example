@@ -1,4 +1,5 @@
 import {
+  FilePenIcon,
   FilePlusIcon,
   FileTextIcon,
   FolderSearchIcon,
@@ -25,16 +26,18 @@ import {
 } from '~/components/ui/trace';
 import { useReveal } from '~/hooks/use-reveal';
 import type { ToolUse } from '~/lib/open-thread';
-import { toolCounts, toolInputText, toolSummary } from '~/lib/tool-summary';
+import { toolCounts, toolInputText, toolLabel, toolSummary } from '~/lib/tool-summary';
 
+/** By a tool's common name, or by Claude's own for `WebFetch`, which has none. */
 const TOOL_ICON: Partial<Record<string, LucideIcon>> = {
-  Bash: TerminalIcon,
-  Read: FileTextIcon,
-  Write: FilePlusIcon,
-  Edit: PencilIcon,
-  Glob: FolderSearchIcon,
-  Grep: SearchIcon,
-  WebSearch: GlobeIcon,
+  bash: TerminalIcon,
+  read: FileTextIcon,
+  write: FilePlusIcon,
+  edit: PencilIcon,
+  glob: FolderSearchIcon,
+  grep: SearchIcon,
+  webSearch: GlobeIcon,
+  fileChange: FilePenIcon,
   WebFetch: LinkIcon
 };
 
@@ -137,7 +140,7 @@ export function ToolUses({ toolUses, isRunning }: ToolUsesProps) {
     <Trace>
       <ToolSection
         icon={showsLatest ? (TOOL_ICON[latest.toolName] ?? WrenchIcon) : WrenchIcon}
-        name={showsLatest ? latest.toolName : `${String(toolUses.length)} tool calls`}
+        name={showsLatest ? toolLabel(latest.toolName) : `${String(toolUses.length)} tool calls`}
         summary={showsLatest ? toolSummary(latest.toolName, latest.toolInput) : toolCounts(toolUses.map(({ toolName }) => toolName))}
         step={isSingle ? undefined : groupStep(toolUses, isRunning)}
         status={lineStatus(toolUses, isRunning)}
@@ -150,7 +153,7 @@ export function ToolUses({ toolUses, isRunning }: ToolUsesProps) {
               <ToolSection
                 key={index}
                 icon={TOOL_ICON[toolUse.toolName] ?? WrenchIcon}
-                name={toolUse.toolName}
+                name={toolLabel(toolUse.toolName)}
                 summary={toolSummary(toolUse.toolName, toolUse.toolInput)}
                 status={toolStatus(toolUse, isRunning)}
               >

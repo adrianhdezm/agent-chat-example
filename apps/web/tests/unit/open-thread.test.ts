@@ -193,8 +193,8 @@ describe('open-thread', () => {
     const state = receive(
       open,
       added('user', 'list files'),
-      { type: 'tool_started', threadId: 'a', toolUseId: 't1', toolName: 'Bash', toolInput: { command: 'ls' } },
-      { type: 'tool_started', threadId: 'a', toolUseId: 't2', toolName: 'Read', toolInput: {} },
+      { type: 'tool_started', threadId: 'a', toolUseId: 't1', toolName: 'bash', nativeToolName: 'Bash', toolInput: { command: 'ls' } },
+      { type: 'tool_started', threadId: 'a', toolUseId: 't2', toolName: 'read', nativeToolName: 'Read', toolInput: {} },
       { type: 'tool_finished', threadId: 'a', toolUseId: 't2', isError: true },
       { type: 'tool_finished', threadId: 'a', toolUseId: 't1', isError: false },
       added('assistant', 'None.')
@@ -203,8 +203,8 @@ describe('open-thread', () => {
     // Assert
     expect(state.entries).toEqual([
       { role: 'user', content: 'list files' },
-      { role: 'tool_use', toolUseId: 't1', toolName: 'Bash', toolInput: { command: 'ls' }, status: 'done' },
-      { role: 'tool_use', toolUseId: 't2', toolName: 'Read', toolInput: {}, status: 'failed' },
+      { role: 'tool_use', toolUseId: 't1', toolName: 'bash', toolInput: { command: 'ls' }, status: 'done' },
+      { role: 'tool_use', toolUseId: 't2', toolName: 'read', toolInput: {}, status: 'failed' },
       { role: 'assistant', content: 'None.' }
     ]);
   });
@@ -281,12 +281,12 @@ describe('open-thread', () => {
   });
 
   it('groups the tool calls between two messages, in order', () => {
-    const blocks = groupToolUses([toolUse('Glob'), toolUse('Read'), message, toolUse('Edit')]);
+    const blocks = groupToolUses([toolUse('glob'), toolUse('read'), message, toolUse('edit')]);
 
     expect(blocks).toEqual([
-      { role: 'tool_uses', toolUses: [toolUse('Glob'), toolUse('Read')] },
+      { role: 'tool_uses', toolUses: [toolUse('glob'), toolUse('read')] },
       message,
-      { role: 'tool_uses', toolUses: [toolUse('Edit')] }
+      { role: 'tool_uses', toolUses: [toolUse('edit')] }
     ]);
   });
 });

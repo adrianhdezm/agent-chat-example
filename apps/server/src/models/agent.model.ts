@@ -22,7 +22,14 @@ export type AgentEvent =
   | { readonly type: 'turn_started' }
   | { readonly type: 'text_delta'; readonly text: string }
   | { readonly type: 'text'; readonly text: string }
-  | { readonly type: 'tool_started'; readonly toolUseId: string; readonly toolName: string; readonly toolInput: ToolInput }
+  | {
+      readonly type: 'tool_started';
+      readonly toolUseId: string;
+      /** Its common name where it has one, else the harness's own: as the protocol's `tool_started` has it. */
+      readonly toolName: string;
+      readonly nativeToolName: string;
+      readonly toolInput: ToolInput;
+    }
   | { readonly type: 'tool_finished'; readonly toolUseId: string; readonly isError: boolean }
   | { readonly type: 'turn_ended'; readonly turn: Turn };
 

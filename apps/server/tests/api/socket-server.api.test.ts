@@ -31,7 +31,7 @@ describe('socket-server', () => {
       expect(server.agents).toHaveLength(1);
     });
     server.agents[0]?.emit(
-      { type: 'tool_started', toolUseId: 't1', toolName: 'Bash', toolInput: { command: 'ls' } },
+      { type: 'tool_started', toolUseId: 't1', toolName: 'bash', nativeToolName: 'Bash', toolInput: { command: 'ls' } },
       { type: 'text', text: 'None.' },
       turnEnded()
     );

@@ -174,20 +174,23 @@ Where it differs from the AI SDK's contract, and why:
 
 - `session_resumable { state }`: the state to save, when the harness first knows it.
 - `tool_started` names the tool by its common name where there is one, with the harness's own beside it:
-  `{ toolUseId, toolName, nativeToolName, toolInput }`. The client's `lib/tool-summary.ts` reads the common name and falls back
-  to the native one.
-- `file_changed { paths }`: Codex edits files without a tool call.
+  `{ toolUseId, toolName, nativeToolName, toolInput }`. The input keeps the harness's own shape. The client's `lib/tool-summary.ts`
+  reads the common name and falls back to the native one.
+- Files a harness changes with no tool of its own, as Codex does, come as a tool too: `fileChange`, started and finished like any
+  other, with an input every harness shares, `{ changes: [{ path, kind }] }`. The AI SDK shows them the same way, as a tool part
+  with no tool behind it; a `file_changed` event of their own would have needed its own place in the client, for nothing.
 
-| Common name | Claude      | Codex                            |
-| ----------- | ----------- | -------------------------------- |
-| `bash`      | `Bash`      | `command_execution`              |
-| `read`      | `Read`      | (through `bash`)                 |
-| `write`     | `Write`     | `file_change`, as `file_changed` |
-| `edit`      | `Edit`      | `file_change`, as `file_changed` |
-| `glob`      | `Glob`      |                                  |
-| `grep`      | `Grep`      |                                  |
-| `webSearch` | `WebSearch` | `web_search`                     |
-| (native)    | `WebFetch`  | `mcp_tool_call`, `todo_list`     |
+| Common name  | Claude      | Codex                        |
+| ------------ | ----------- | ---------------------------- |
+| `bash`       | `Bash`      | `command_execution`          |
+| `read`       | `Read`      | (through `bash`)             |
+| `write`      | `Write`     | (through `fileChange`)       |
+| `edit`       | `Edit`      | (through `fileChange`)       |
+| `glob`       | `Glob`      |                              |
+| `grep`       | `Grep`      |                              |
+| `webSearch`  | `WebSearch` | `web_search`                 |
+| `fileChange` |             | `file_change`                |
+| (native)     | `WebFetch`  | `mcp_tool_call`, `todo_list` |
 
 ### A session in `LiveThread`
 
@@ -258,7 +261,7 @@ Each step is a pull request that leaves the app working.
 1. The open thread in the URL.
 2. Drizzle and SQLite: the tables, the DAOs, migrations at start, `last_seen_at`, `active_turn_started_at` and `interrupted`.
 3. `AgentHarness` and `AgentSession` in place of `Agent`, resume state, idle sessions closed; Claude only.
-4. Common tool names and `file_changed` in the protocol and the client.
+4. Common tool names, and `fileChange`, in the protocol and the client.
 5. Codex, and choosing the harness.
 
 `coding-conventions.md` changes with each, as its rules do.

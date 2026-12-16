@@ -212,8 +212,8 @@ export class LiveThread {
         this.#addMessage('assistant', event.text);
         break;
       case 'tool_started': {
-        const { toolUseId, toolName, toolInput } = event;
-        this.#broadcast({ type: 'tool_started', threadId, toolUseId, toolName, toolInput });
+        const { toolUseId, toolName, nativeToolName, toolInput } = event;
+        this.#broadcast({ type: 'tool_started', threadId, toolUseId, toolName, nativeToolName, toolInput });
         break;
       }
       case 'tool_finished':

@@ -6,9 +6,20 @@ import type {
   SDKUserMessage
 } from '@anthropic-ai/claude-agent-sdk';
 
-import { type TokenUsage, type TurnOutcome, toolInputSchema } from '@agent-chat/protocol';
+import { type CommonToolName, type TokenUsage, type TurnOutcome, toolInputSchema } from '@agent-chat/protocol';
 
 import type { AgentEvent } from '../models/agent.model.ts';
+
+/** Claude's tools that have a common name; the rest keep their own, such as `WebFetch`. */
+const COMMON_TOOL_NAMES: Partial<Record<string, CommonToolName>> = {
+  Bash: 'bash',
+  Read: 'read',
+  Write: 'write',
+  Edit: 'edit',
+  Glob: 'glob',
+  Grep: 'grep',
+  WebSearch: 'webSearch'
+};
 
 function readOutcome({ subtype, is_error: isError, terminal_reason: reason }: SDKResultMessage): TurnOutcome {
   if (subtype === 'success') {
@@ -104,7 +115,8 @@ export function createAgentEventReader(): (message: SDKMessage) => AgentEvent[] 
           }
           if (block.type === 'tool_use') {
             const toolInput = toolInputSchema.safeParse(block.input).data ?? {};
-            return [{ type: 'tool_started', toolUseId: block.id, toolName: block.name, toolInput }];
+            const toolName = COMMON_TOOL_NAMES[block.name] ?? block.name;
+            return [{ type: 'tool_started', toolUseId: block.id, toolName, nativeToolName: block.name, toolInput }];
           }
           return [];
         });

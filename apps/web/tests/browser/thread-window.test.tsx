@@ -18,11 +18,11 @@ const thread: OpenThreadState = {
   threadId: 'a',
   entries: [
     { role: 'user', content: 'list files' },
-    { role: 'tool_use', toolUseId: 't1', toolName: 'Bash', toolInput: { command: 'ls', description: 'List the files' }, status: 'done' }
+    { role: 'tool_use', toolUseId: 't1', toolName: 'bash', toolInput: { command: 'ls', description: 'List the files' }, status: 'done' }
   ]
 };
 
-const read = { role: 'tool_use', toolUseId: 't2', toolName: 'Read', toolInput: { file_path: 'a.ts' }, status: 'done' } as const;
+const read = { role: 'tool_use', toolUseId: 't2', toolName: 'read', toolInput: { file_path: 'a.ts' }, status: 'done' } as const;
 
 function Screen(open: Partial<OpenThreadContextValue>) {
   return (

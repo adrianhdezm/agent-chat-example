@@ -78,7 +78,7 @@ describe('live-thread', () => {
 
     // Act
     agents[0]?.emit(
-      { type: 'tool_started', toolUseId: 't1', toolName: 'Bash', toolInput: { command: 'ls' } },
+      { type: 'tool_started', toolUseId: 't1', toolName: 'bash', nativeToolName: 'Bash', toolInput: { command: 'ls' } },
       { type: 'tool_finished', toolUseId: 't1', isError: false },
       { type: 'text_delta', text: 'No' },
       { type: 'text_delta', text: 'ne.' },
@@ -92,7 +92,7 @@ describe('live-thread', () => {
       { type: 'subscribed', threadId, messages: [], isWorking: false, partialReply: null, queuedMessages: [] },
       { type: 'message_added', threadId, message: { role: 'user', content: 'list files' } },
       { type: 'turn_started', threadId },
-      { type: 'tool_started', threadId, toolUseId: 't1', toolName: 'Bash', toolInput: { command: 'ls' } },
+      { type: 'tool_started', threadId, toolUseId: 't1', toolName: 'bash', nativeToolName: 'Bash', toolInput: { command: 'ls' } },
       { type: 'tool_finished', threadId, toolUseId: 't1', isError: false },
       { type: 'message_delta', threadId, text: 'No' },
       { type: 'message_delta', threadId, text: 'ne.' },

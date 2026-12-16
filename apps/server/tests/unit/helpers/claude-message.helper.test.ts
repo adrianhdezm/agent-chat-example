@@ -34,7 +34,21 @@ describe('claude-message.helper', () => {
     // Assert
     expect(events).toEqual([
       { type: 'text', text: 'Looking.' },
-      { type: 'tool_started', toolUseId: 't1', toolName: 'Bash', toolInput: { command: 'ls' } }
+      { type: 'tool_started', toolUseId: 't1', toolName: 'bash', nativeToolName: 'Bash', toolInput: { command: 'ls' } }
+    ]);
+  });
+
+  it('names a tool by its common name, and one without by Claude’s own', () => {
+    const content = [
+      { type: 'tool_use', id: 't1', name: 'Read', input: { file_path: 'a.ts' } },
+      { type: 'tool_use', id: 't2', name: 'WebFetch', input: { url: 'https://example.com' } }
+    ];
+
+    const events = read({ type: 'assistant', message: { content } });
+
+    expect(events).toMatchObject([
+      { toolName: 'read', nativeToolName: 'Read' },
+      { toolName: 'WebFetch', nativeToolName: 'WebFetch' }
     ]);
   });
 
