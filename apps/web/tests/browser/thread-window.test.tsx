@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { page, userEvent } from 'vitest/browser';
 
+import { MAX_MESSAGE_LENGTH } from '@agent-chat/shared';
+
 import { ThreadWindow } from '~/components/thread-window';
 import { SidebarProvider } from '~/components/ui/sidebar';
 import type { OpenThreadContextValue } from '~/contexts/open-thread-context';
@@ -120,6 +122,39 @@ describe('thread-window', () => {
     await page.getByRole('textbox', { name: 'Message' }).fill('   ');
 
     await expect.element(page.getByRole('button', { name: 'Send' })).toBeDisabled();
+  });
+
+  it('keeps a draft that is too long to send, and says so', async () => {
+    // Arrange
+    const send = vi.fn();
+    await render(<Screen send={send} />);
+    const input = page.getByRole('textbox', { name: 'Message' });
+    const draft = 'x'.repeat(MAX_MESSAGE_LENGTH + 1);
+
+    // Act
+    await input.fill(draft);
+    await userEvent.keyboard('{Enter}');
+
+    // Assert
+    expect(send).not.toHaveBeenCalled();
+    await expect.element(input).toHaveValue(draft);
+    await expect.element(input).toBeInvalid();
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Too long to send. The limit is 100,000 characters.');
+    await expect.element(page.getByRole('button', { name: 'Send' })).toBeDisabled();
+  });
+
+  it('sends a draft that is just as long as a message may be, without the space around it', async () => {
+    // Arrange
+    const send = vi.fn();
+    await render(<Screen send={send} />);
+    const content = 'x'.repeat(MAX_MESSAGE_LENGTH);
+
+    // Act
+    await page.getByRole('textbox', { name: 'Message' }).fill(` ${content}\n`);
+    await userEvent.keyboard('{Enter}');
+
+    // Assert
+    expect(send).toHaveBeenCalledExactlyOnceWith(content);
   });
 
   it('keeps the next message in the box while the agent is thinking', async () => {

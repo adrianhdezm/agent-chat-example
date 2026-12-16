@@ -1,7 +1,9 @@
 import { ArrowUpIcon, SquareIcon } from 'lucide-react';
-import { type KeyboardEvent, type MouseEvent, type SubmitEvent, useEffect, useReducer, useRef } from 'react';
+import { type KeyboardEvent, type MouseEvent, type SubmitEvent, useEffect, useId, useReducer, useRef } from 'react';
 
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from '~/components/ui/input-group';
+import { MAX_MESSAGE_LENGTH } from '@agent-chat/shared';
+
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupText, InputGroupTextarea } from '~/components/ui/input-group';
 import { useOpenThread } from '~/contexts/open-thread-context';
 
 type DraftAction = { readonly type: 'edited'; readonly text: string } | { readonly type: 'sent' };
@@ -51,8 +53,11 @@ export function MessageComposer() {
   const { status, isConnected, send, stop } = useOpenThread();
   const [draft, dispatch] = useReducer(draftReducer, '');
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const tooLongId = useId();
   const content = draft.trim();
-  const canSend = isConnected && status === 'idle' && content !== '';
+  // Said here rather than cut off by `maxLength`, which would drop the end of a pasted text without a word.
+  const isTooLong = content.length > MAX_MESSAGE_LENGTH;
+  const canSend = isConnected && status === 'idle' && content !== '' && !isTooLong;
 
   // Ready to type in once the thread is open. On a touch screen this would bring up the keyboard, over the messages.
   useEffect(() => {
@@ -91,6 +96,8 @@ export function MessageComposer() {
           ref={inputRef}
           name="message"
           aria-label="Message"
+          aria-invalid={isTooLong}
+          aria-describedby={isTooLong ? tooLongId : undefined}
           autoComplete="off"
           value={draft}
           onChange={(event) => {
@@ -102,6 +109,11 @@ export function MessageComposer() {
           className="max-h-[min(15rem,35dvh)] min-h-12 px-3.5 pt-3"
         />
         <InputGroupAddon align="block-end">
+          {isTooLong && (
+            <InputGroupText id={tooLongId} role="alert" className="text-destructive">
+              Too long to send. The limit is {MAX_MESSAGE_LENGTH.toLocaleString('en')} characters.
+            </InputGroupText>
+          )}
           <SendButton canSend={canSend} />
         </InputGroupAddon>
       </InputGroup>
