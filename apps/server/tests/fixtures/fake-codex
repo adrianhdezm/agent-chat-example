@@ -14,7 +14,10 @@ for await (const chunk of process.stdin) {
   prompt += chunk;
 }
 const log = process.env.FAKE_CODEX_LOG;
-appendFileSync(log, `${JSON.stringify({ threadId, args, prompt, apiKey: process.env.CODEX_API_KEY, home: process.env.CODEX_HOME })}\n`);
+appendFileSync(
+  log,
+  `${JSON.stringify({ threadId, args, prompt, apiKey: process.env.CODEX_API_KEY, home: process.env.CODEX_HOME, anthropicKey: process.env.ANTHROPIC_API_KEY })}\n`
+);
 
 if (resumedId?.startsWith('gone-')) {
   process.stderr.write(`Error: thread/resume: thread/resume failed: no rollout found for thread id ${resumedId} (code -32600)\n`);

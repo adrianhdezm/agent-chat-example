@@ -369,6 +369,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **The machine's own agent settings stay out of the threads**: each harness has a home of the app's own, `data/claude/` and
   `data/codex/` unless `.env` names another. Claude loads no setting sources and no connectors, and Codex has connectors, plugins
   and skills off.
+- **Commands run in a sandbox, without the keys.** Codex's is its own. Claude's is set in `helpers/claude-options.helper.ts`, with a
+  rule for its file tools, which the sandbox does not cover. A login the server gets in a new variable goes in
+  `CREDENTIAL_VARIABLES`, and a file an agent must not read in `privatePaths` in `server.ts`.
 - **An agent is a harness with a model and instructions of its own**, a row in `agents`. Each harness has a built-in one, which the
   migration added with the ids in `BUILT_IN_AGENT_ID`. In the code of the harnesses, `Agent…` still means the runtime.
 - **A thread copies its agent into its own row** with its first message, which can name one, and runs on the copy: an agent that is

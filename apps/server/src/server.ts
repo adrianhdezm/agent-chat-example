@@ -42,6 +42,14 @@ const HARNESS_HOME: Record<HarnessId, string> = {
 /** Where the agents start, and the only folder Codex's sandbox lets it write in besides the temporary ones. */
 const WORKSPACE = resolveFolder(ROOT, setEnv('WORKSPACE_DIR') ?? 'data/workspace');
 
+/**
+ * What Claude is kept from reading: the keys in `.env`, the threads, and Codex's login. Codex has no such setting, and its commands
+ * are offline.
+ */
+function privatePaths(database: string): string[] {
+  return [path.join(ROOT, '.env'), database, `${database}-wal`, `${database}-shm`, HARNESS_HOME.codex];
+}
+
 function requireEnv(name: string): string {
   const value = process.env[name];
   if (!value) {
@@ -61,11 +69,11 @@ const HAS_CREDENTIALS: Record<HarnessId, () => boolean> = {
 };
 
 /** The harnesses with their credentials, and `DEFAULT_HARNESS`, which must be one of them, or else the first. */
-function chooseHarnesses(cwd: string): HarnessChoice {
+function chooseHarnesses(cwd: string, database: string): HarnessChoice {
   // `codex exec` reads no OPENAI_API_KEY, so it is passed on as its own.
   const codexKey = setEnv('CODEX_API_KEY') ?? setEnv('OPENAI_API_KEY');
   const start: Record<HarnessId, () => AgentHarness> = {
-    claude: () => createClaudeHarness(cwd, HARNESS_HOME.claude),
+    claude: () => createClaudeHarness(cwd, HARNESS_HOME.claude, privatePaths(database)),
     codex: () => createCodexHarness(cwd, HARNESS_HOME.codex, codexKey === undefined ? {} : { apiKey: codexKey })
   };
   const available = harnessIdSchema.options.filter((id) => HAS_CREDENTIALS[id]());
@@ -114,7 +122,7 @@ const daos = {
   threadToolCallDao: new ThreadToolCallDao(db),
   threadSessionDao: new ThreadSessionDao(db)
 };
-const harnessChoice = chooseHarnesses(WORKSPACE);
+const harnessChoice = chooseHarnesses(WORKSPACE, databaseFile);
 logger.info(`Harnesses: ${[...harnessChoice.harnesses.keys()].join(', ')}; new threads run on ${harnessChoice.defaultHarness}`);
 logger.info(`Agents work in ${WORKSPACE}`);
 logger.info(`Claude keeps its files in ${HARNESS_HOME.claude}, Codex in ${HARNESS_HOME.codex}`);

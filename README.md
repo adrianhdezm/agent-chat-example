@@ -2,7 +2,7 @@
 
 Cortex is an agent chat app over the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) and the [Codex SDK](https://www.npmjs.com/package/@openai/codex-sdk): a React client, and an Express and WebSocket server that runs one agent per thread, on Claude or on Codex. It does what Anthropic's [simple-chatapp](https://github.com/anthropics/claude-agent-sdk-demos/tree/main/simple-chatapp) demo does, rebuilt as a pnpm monorepo.
 
-> **The agent can run commands on your machine.** It has Bash and file tools that run without asking. It starts in `data/workspace/`, but for Claude that folder is not a sandbox; Codex runs in its own sandbox, which keeps its writes in `data/workspace/` and the temporary folders, and its commands offline. The server only listens on localhost and refuses requests from other websites. Do not expose it to a network.
+> **The agent can run commands on your machine.** It has Bash and file tools that run without asking. Claude and Codex each run commands in a sandbox: they change files only in `data/workspace/` and the temporary folders, and do not get your API keys. They can still read most files on the machine: Claude is kept from `.env`, the threads and Codex's login, and Codex, which has no such setting, is not. Claude's commands reach the whole internet; Codex's are offline. The server only listens on localhost and refuses requests from other websites. Do not expose it to a network.
 
 ## Getting started
 
@@ -115,6 +115,7 @@ The schemas are in [packages/protocol/src](packages/protocol/src).
 ## Limits
 
 - Threads are kept in SQLite, at `DATABASE_URL`, and a thread's agent picks up where it left off after a restart, from the SDK's own transcripts: Claude's under `data/claude/projects/`, Codex's under `data/codex/sessions/`. A turn under way when the server stops ends as interrupted, and what the agent had written by then is kept. Deleting a thread leaves its transcript there.
+- Claude's commands can commit in a repository, and cannot clone or create one, change its git settings, or use SSH: its sandbox prevents it. Put a repository in `data/workspace/` yourself. Claude cannot run on a machine without a sandbox; on Linux it needs `bubblewrap` and `socat`.
 - A thread's agent is chosen before its first message, and stays: what was said belongs to one agent.
 - Codex's replies come whole once written, as `codex exec` does not stream them, and it takes no message during a turn.
 - Tool calls are kept with what the agent gave the tool and whether it failed, not with what the tool answered, which the page never shows.

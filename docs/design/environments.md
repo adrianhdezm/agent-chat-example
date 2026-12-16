@@ -47,7 +47,7 @@ sandbox of its own binary, without a model.
 | Question                                                        | Claude                  | Codex                                    |
 | --------------------------------------------------------------- | ----------------------- | ---------------------------------------- |
 | Writes only in its folder                                       | yes                     | yes                                      |
-| Commits in a repository one level below the folder it starts in | not tried               | yes                                      |
+| Commits in a repository one level below the folder it starts in | yes                     | yes                                      |
 | Commits when it starts in the repository itself                 | not tried               | no: `.git` is protected                  |
 | Commits in a worktree                                           | not tried               | no, unless the shared `.git` is writable |
 | Commits in a local clone                                        | not tried               | yes                                      |
@@ -55,7 +55,7 @@ sandbox of its own binary, without a model.
 | `gh`, and `git` over HTTPS, with only GitHub allowed            | yes, with one exception | yes                                      |
 | `git` over SSH, with only GitHub allowed                        | no                      | no                                       |
 | Reads a pull request and the code, and cannot change the code   | yes                     | yes, started beside the code             |
-| API keys hidden from its commands                               | yes                     | not tried                                |
+| API keys hidden from its commands                               | yes                     | yes                                      |
 
 - **Claude's exception:** `gh` checks certificates through a macOS service, which the sandbox has to let it reach
   (`allowMachLookup: ['com.apple.trustd.agent']`). The SDK warns that this weakens the isolation a little.
@@ -380,9 +380,10 @@ Each step is a pull request that leaves the app working.
 
 ## To find out on the way
 
-- **Step 1:** whether Codex can keep the keys from its commands as Claude can, and how to hold Claude's `Write` and `Edit` to the
-  folder: its sandbox is for commands. Today agents can also install packages or push from the workspace there is, which a network
-  that is off would end. Until environments can allow websites, step 1 leaves Claude's network as it is.
+- **Step 1, found out:** Codex keeps the keys from its commands with `shell_environment_policy`, and a permission rule holds Claude's
+  `Write` and `Edit` to the folder. Claude's sandbox always keeps a repository's git settings and hooks from its commands. They can
+  commit and change branches, and cannot clone a repository, create one, or set the branch a push follows, so the server does the
+  first. Until environments can allow websites, Claude's commands keep the whole network, but not SSH.
 - **Step 4:** whether a real Codex agent, and not only its sandbox, reaches GitHub with the list of websites.
 - **Step 4:** whether the setup script can run in a sandbox too.
 - **Step 5:** whether `gh pr review` works for a read-only agent. Reading a pull request does; posting was not tried.

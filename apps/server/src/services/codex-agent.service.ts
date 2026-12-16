@@ -5,6 +5,7 @@ import { codexResumeDataSchema, createCodexEventReader } from '../helpers/codex-
 import { NO_TOKENS } from '../helpers/token-usage.helper.ts';
 import { logger } from '../logger.ts';
 import type { AgentEvent, AgentHarness, AgentProfile } from '../models/agent.model.ts';
+import { CREDENTIAL_VARIABLES } from '../models/credentials.model.ts';
 
 /** What `codex exec` says of a thread to resume that it no longer has, before it does anything else. The SDK has no way to ask first. */
 const LOST_THREAD = 'no rollout found for thread id';
@@ -90,9 +91,12 @@ export interface CodexHarnessOptions {
   readonly codexPath?: string;
 }
 
-/** The environment of the server, with `home` as the folder Codex keeps everything in. */
+/** The environment of the server without its keys, and with `home` as the folder Codex keeps everything in. The SDK adds Codex's key. */
 function environmentWith(home: string): Record<string, string> {
-  const entries = Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined);
+  const keys: readonly string[] = CREDENTIAL_VARIABLES;
+  const entries = Object.entries(process.env).filter(
+    (entry): entry is [string, string] => entry[1] !== undefined && !keys.includes(entry[0])
+  );
   return { ...Object.fromEntries(entries), CODEX_HOME: home };
 }
 
@@ -107,6 +111,8 @@ export function createCodexHarness(cwd: string, home: string, { apiKey, codexPat
       env: environmentWith(home),
       config: {
         developer_instructions: instructions,
+        // Codex has its own key in its environment, which its commands would get too.
+        shell_environment_policy: { exclude: [...CREDENTIAL_VARIABLES] },
         // What `home` does not cover: the connectors and plugins of a ChatGPT account, and the skills in `~/.agents`.
         features: { apps: false, plugins: false },
         skills: { include_instructions: false }

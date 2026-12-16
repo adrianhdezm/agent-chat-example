@@ -5,7 +5,7 @@ import { nodeConfig } from '@cortex/eslint-config/node';
 // Everything else works with AgentHarness and AgentSession, so it can be tested without an SDK or credentials.
 const claudeSdkImport = {
   group: ['@anthropic-ai/claude-agent-sdk'],
-  message: 'Only claude-agent.service.ts and claude-message.helper.ts know the SDK; use AgentHarness in models/agent.model.ts.'
+  message: 'Only claude-agent.service.ts and the claude-*.helper.ts files know the SDK; use AgentHarness in models/agent.model.ts.'
 };
 const codexSdkImport = {
   group: ['@openai/codex-sdk'],
@@ -38,7 +38,7 @@ export default defineConfig([
     rules: restrict(...sdkImport, dbImport)
   },
   {
-    files: ['src/services/claude-agent.service.ts', 'src/helpers/claude-message.helper.ts'],
+    files: ['src/services/claude-agent.service.ts', 'src/helpers/claude-*.helper.ts'],
     rules: restrict(codexSdkImport, dbImport)
   },
   {
