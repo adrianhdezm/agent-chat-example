@@ -301,7 +301,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **The messages only scroll through their `MessageScroller`**, or it puts the last question back at the top: use
   `hooks/use-reveal.ts`, not `scrollIntoView`. Its rows are only ever added to the end, so a passing state such as
   "Thinking..." goes inside the last row; a row that is replaced sends the reader to an older question.
-- **The URL says which thread is open**, as `#/threads/<id>`, and only `hooks/use-thread-route.ts` reads or changes it. Opening a
+- **Pages are React Router routes**, in `src/routes.tsx`, beside the sidebar that `App` puts around them. They are in the URL's
+  hash, so the server has one page to serve. A path is a constant in `lib/`, which the route and the links to it share.
+- **The URL says which thread is open**, as `#/threads/<id>`, and only `hooks/use-routed-thread.ts` reads or changes it. Opening a
   thread adds to the history; closing one replaces its entry, as does letting go of one the server no longer has, so Back
   never returns to a thread that is gone.
 - **Only `hooks/use-server-socket.ts` opens the WebSocket**: it connects, reconnects, and reads and sends what the protocol allows.

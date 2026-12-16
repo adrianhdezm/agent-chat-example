@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
 
-import { App } from '~/app';
+import { routes } from '~/routes';
 
+import { renderRoutes } from '../utils/render-routes';
 import { stubApi, threadOf } from '../utils/stub-api';
 
 describe('app', () => {
@@ -12,16 +12,48 @@ describe('app', () => {
   });
 
   it('opens on the welcome screen, with no server to answer', async () => {
-    await render(<App />);
+    await renderRoutes(routes);
 
     await expect.element(page.getByRole('heading', { name: 'Welcome to Simple Threads' })).toBeVisible();
     await expect.element(page.getByRole('button', { name: 'New Thread' })).toBeVisible();
   });
 
+  it('goes to the welcome screen from a page it does not have', async () => {
+    window.history.replaceState(null, '', '#/settings');
+
+    await renderRoutes(routes);
+
+    await expect.element(page.getByRole('heading', { name: 'Welcome to Simple Threads' })).toBeVisible();
+    expect(window.location.hash).toBe('#/');
+  });
+
+  it('opens the threads again with Back and Forward, but not one that was deleted', async () => {
+    // Arrange
+    const requests = stubApi();
+    await renderRoutes(routes);
+    const heading = (name: string) => expect.element(page.getByRole('heading', { name })).toBeVisible();
+    for (const [index, title] of ['Plans', 'Notes', 'Ideas'].entries()) {
+      await page.getByRole('button', { name: 'New Thread', exact: true }).click();
+      requests[index]?.answer(threadOf(index, title));
+      await heading(title);
+    }
+
+    // Act and assert
+    window.history.back();
+    await heading('Notes');
+    window.history.forward();
+    await heading('Ideas');
+    await page.getByRole('button', { name: 'Delete Ideas' }).click();
+    requests[3]?.answer();
+    await heading('Welcome to Simple Threads');
+    window.history.back();
+    await heading('Notes');
+  });
+
   it('leaves the thread opened while another was being deleted', async () => {
     // Arrange
     const requests = stubApi();
-    await render(<App />);
+    await renderRoutes(routes);
     for (const [index, title] of ['Plans', 'Notes'].entries()) {
       await page.getByRole('button', { name: 'New Thread', exact: true }).click();
       requests[index]?.answer(threadOf(index, title));

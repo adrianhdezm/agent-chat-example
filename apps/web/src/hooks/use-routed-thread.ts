@@ -1,7 +1,8 @@
 import { type Dispatch, useCallback, useEffect } from 'react';
+import { useMatch, useNavigate } from 'react-router';
 
-import { useThreadRoute } from '~/hooks/use-thread-route';
 import type { OpenThreadAction } from '~/lib/open-thread';
+import { THREAD_PATH, pathOfThread, readThreadId } from '~/lib/thread-route';
 
 interface RoutedThread {
   readonly open: (threadId: string) => void;
@@ -14,7 +15,8 @@ interface RoutedThread {
  * them too. A thread that is gone leaves the URL in place of its entry: Back would only find it gone again.
  */
 export function useRoutedThread(dispatch: Dispatch<OpenThreadAction>, goneThreadId: string | null): RoutedThread {
-  const { routedThreadId, navigate } = useThreadRoute();
+  const navigate = useNavigate();
+  const routedThreadId = readThreadId(useMatch(THREAD_PATH)?.params.threadId);
 
   useEffect(() => {
     dispatch(routedThreadId === null ? { type: 'closed' } : { type: 'opened', threadId: routedThreadId });
@@ -22,15 +24,18 @@ export function useRoutedThread(dispatch: Dispatch<OpenThreadAction>, goneThread
 
   useEffect(() => {
     if (goneThreadId !== null && goneThreadId === routedThreadId) {
-      navigate(null, { replace: true });
+      void navigate('/', { replace: true });
     }
   }, [goneThreadId, routedThreadId, navigate]);
 
   const open = useCallback(
-    (next: string) => {
-      navigate(next);
+    (threadId: string) => {
+      // Once more would put it in the history twice.
+      if (threadId !== routedThreadId) {
+        void navigate(pathOfThread(threadId));
+      }
     },
-    [navigate]
+    [navigate, routedThreadId]
   );
 
   const close = useCallback(
