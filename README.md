@@ -31,7 +31,9 @@ The server runs each agent it has credentials for, and needs at least one. Set t
 
 With both a key and a token set for Claude, the token is used. A gateway has to offer the model named in [claude-agent.service.ts](apps/server/src/services/claude-agent.service.ts).
 
-Codex keeps its login, its settings and its transcripts in `data/codex/`, not in `~/.codex`, so that the settings, MCP servers and skills of your own Codex stay out of the threads, and its login too. To use a ChatGPT plan, log in from the repository root:
+Claude and Codex each keep their settings and transcripts in a folder of the app's own, `data/claude/` and `data/codex/`, so that the Claude Code and the Codex you have set up, with their settings, MCP servers and skills, stay out of the threads. `CLAUDE_CONFIG_DIR` and `CODEX_HOME` in `.env` name other folders, from the repository root. A thread can only be continued from the folder it was made in.
+
+Codex keeps its login there too. To use a ChatGPT plan, log in from the repository root:
 
 ```sh
 mkdir -p data/codex
@@ -50,7 +52,7 @@ apps/web          React, Vite and Tailwind client
 packages/protocol the protocol: zod schemas and types both apps use
 tooling/          the ESLint and TypeScript configs every package extends
 workspace/        where the agent works (git-ignored)
-data/             the SQLite file that keeps the threads, and Codex's own folder (git-ignored)
+data/             the SQLite file that keeps the threads, and Claude's and Codex's own folders (git-ignored)
 ```
 
 The instructions every agent has are in [instructions.model.ts](apps/server/src/models/instructions.model.ts); Claude's model and tools in [claude-agent.service.ts](apps/server/src/services/claude-agent.service.ts), and Codex's sandbox in [codex-agent.service.ts](apps/server/src/services/codex-agent.service.ts). [coding-conventions.md](coding-conventions.md) says how the code is written.
@@ -101,7 +103,7 @@ The schemas are in [packages/protocol/src](packages/protocol/src).
 
 ## Limits
 
-- Threads are kept in SQLite, at `DATABASE_URL`, and a thread's agent picks up where it left off after a restart, from the SDK's own transcripts: Claude's under `~/.claude/projects/`, Codex's under `data/codex/sessions/`. A turn under way when the server stops ends as interrupted. Deleting a thread leaves its transcript there.
+- Threads are kept in SQLite, at `DATABASE_URL`, and a thread's agent picks up where it left off after a restart, from the SDK's own transcripts: Claude's under `data/claude/projects/`, Codex's under `data/codex/sessions/`. A turn under way when the server stops ends as interrupted. Deleting a thread leaves its transcript there.
 - A thread's agent is chosen before its first message, and stays: what was said belongs to one agent.
 - Codex's replies come whole once written, as `codex exec` does not stream them, and it takes no message during a turn.
 - Tool calls are kept with what the agent gave the tool and whether it failed, not with what the tool answered, which the page never shows.
