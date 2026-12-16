@@ -85,6 +85,6 @@ The schemas are in [packages/protocol/src](packages/protocol/src).
 
 - Threads live in memory and are gone when the server stops. The SDK keeps its own transcripts under `~/.claude/projects/`.
 - Tool calls and what each turn took are shown as they happen and are not kept: opening the thread again shows only what was said.
-- The page sends nothing while the agent works: a message sent then, from another tab, waits for its turn.
+- A message sent while the agent works waits for its turn, and cannot be taken back.
 - There are no accounts: whoever uses this machine's browser sees every thread.
 - Each thread keeps its agent process running until the thread is deleted or the server stops.

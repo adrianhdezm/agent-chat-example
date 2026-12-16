@@ -105,6 +105,14 @@ describe('open-thread', () => {
     expect(receive({ ...open, status: before }, added('user', 'hi')).status).toBe(after);
   });
 
+  it.each<[OpenThreadState['status'], OpenThreadState['status']]>([
+    ['idle', 'sending'],
+    ['working', 'working'],
+    ['stopping', 'stopping']
+  ])('is, when a message is sent while it is %s, %s', (before, after) => {
+    expect(openThreadReducer({ ...open, status: before }, { type: 'sent' }).status).toBe(after);
+  });
+
   it('keeps a message sent while the agent works apart, until its turn starts', () => {
     // Act
     const queued = receive({ ...open, status: 'sending' }, { type: 'message_queued', threadId: 'a', content: 'And?' });

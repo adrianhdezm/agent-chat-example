@@ -179,7 +179,8 @@ export function openThreadReducer(state: OpenThreadState, action: OpenThreadActi
     case 'closed':
       return action.threadId === state.threadId ? noOpenThread : state;
     case 'sent':
-      return { ...state, status: 'sending' };
+      // One sent while the agent works waits: the agent is still on its turn.
+      return state.status === 'idle' ? { ...state, status: 'sending' } : state;
     case 'stop_requested':
       return { ...state, status: 'stopping' };
     case 'received':

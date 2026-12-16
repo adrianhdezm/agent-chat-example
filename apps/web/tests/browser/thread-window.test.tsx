@@ -64,18 +64,43 @@ describe('thread-window', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it.each(['opening', 'sending', 'working', 'stopping'] as const)('takes no message while it is %s', async (status) => {
+  it('takes no message while it is opening', async () => {
     // Arrange
     const send = vi.fn();
-    await render(<Screen send={send} status={status} />);
+    await render(<Screen send={send} status="opening" />);
+    const input = page.getByRole('textbox', { name: 'Message' });
 
     // Act
-    await page.getByRole('textbox', { name: 'Message' }).fill('next');
+    await input.fill('next');
     await userEvent.keyboard('{Enter}');
 
     // Assert
     expect(send).not.toHaveBeenCalled();
-    await expect.element(page.getByRole('textbox', { name: 'Message' })).toHaveValue('next');
+    await expect.element(input).toHaveValue('next');
+  });
+
+  it.each(['sending', 'working', 'stopping'] as const)('takes another message while it is %s, with Enter or the button', async (status) => {
+    // Arrange
+    const send = vi.fn();
+    await render(<Screen send={send} status={status} />);
+    const input = page.getByRole('textbox', { name: 'Message' });
+
+    // Act
+    await input.fill('next');
+    await userEvent.keyboard('{Enter}');
+    await input.fill('and then');
+    await page.getByRole('button', { name: 'Send' }).click();
+
+    // Assert
+    expect(send.mock.calls).toEqual([['next'], ['and then']]);
+    await expect.element(input).toHaveValue('');
+  });
+
+  it('offers only to stop while the agent works and there is no draft', async () => {
+    await render(<Screen status="working" />);
+
+    await expect.element(page.getByRole('button', { name: 'Stop' })).toBeVisible();
+    expect(page.getByRole('button', { name: 'Send' }).query()).toBeNull();
   });
 
   it('stops the agent with the button or Escape, and keeps the draft', async () => {
@@ -118,6 +143,21 @@ describe('thread-window', () => {
     expect(stop).not.toHaveBeenCalled();
   });
 
+  it('does not stop the agent with the second click of a double one on Send while it works', async () => {
+    // Arrange
+    const stop = vi.fn();
+    const send = vi.fn();
+    await render(<Screen status="working" send={send} stop={stop} />);
+    await page.getByRole('textbox', { name: 'Message' }).fill('next');
+
+    // Act
+    await page.getByRole('button', { name: 'Send' }).dblClick();
+
+    // Assert
+    expect(send).toHaveBeenCalledOnce();
+    expect(stop).not.toHaveBeenCalled();
+  });
+
   it('does not offer to send a blank draft', async () => {
     await render(<Screen />);
 
@@ -157,22 +197,6 @@ describe('thread-window', () => {
 
     // Assert
     expect(send).toHaveBeenCalledExactlyOnceWith(content);
-  });
-
-  it('keeps the next message in the box while the agent is thinking', async () => {
-    // Arrange
-    const send = vi.fn();
-    await render(<Screen send={send} entries={thread.entries.slice(0, 1)} status="working" />);
-    const input = page.getByRole('textbox', { name: 'Message' });
-
-    // Act
-    await input.fill('next');
-    await userEvent.keyboard('{Enter}');
-
-    // Assert
-    await expect.element(page.getByText('Thinking...')).toBeVisible();
-    await expect.element(input).toHaveValue('next');
-    expect(send).not.toHaveBeenCalled();
   });
 
   it('takes no message while disconnected', async () => {
