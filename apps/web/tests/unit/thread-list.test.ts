@@ -13,7 +13,12 @@ const thread = (id: string): Thread => ({
   harness: 'claude',
   status: 'waiting'
 });
-const failed: ThreadListState = { status: 'ready', threads: [thread('a'), thread('b')], error: 'Could not load the threads' };
+const failed: ThreadListState = {
+  status: 'ready',
+  threads: [thread('a'), thread('b')],
+  harnesses: null,
+  error: 'Could not load the threads'
+};
 
 describe('thread-list', () => {
   it.each<[string, ThreadListAction, string[]]>([

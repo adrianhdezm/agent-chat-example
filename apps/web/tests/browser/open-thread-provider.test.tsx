@@ -36,9 +36,16 @@ function Providers({ children }: { readonly children: ReactNode }) {
 }
 
 function Screen() {
-  const { entries, isConnected, open, send, stop } = useOpenThread();
+  const { entries, isConnected, open, send, stop, chooseHarness } = useOpenThread();
   return (
     <>
+      <button
+        onClick={() => {
+          chooseHarness('codex');
+        }}
+      >
+        Codex
+      </button>
       <button
         onClick={() => {
           open(threadId);
@@ -112,6 +119,27 @@ describe('open-thread-provider', () => {
     ]);
   });
 
+  it('sends the harness chosen with the first message only', async () => {
+    // Arrange
+    const socket = await socketAt(0);
+    socket.accept();
+    await click('Open');
+    socket.receive({ type: 'subscribed', threadId, messages: [], turns: [], isWorking: false, partialReply: null, queuedMessages: [] });
+
+    // Act
+    await click('Codex');
+    await click('Send');
+    socket.receive({ ...reply, message: { ...reply.message, role: 'user', content: 'hi' } });
+    await expect.element(page.getByRole('status')).toHaveTextContent('hi');
+    await click('Send');
+
+    // Assert
+    expect(socket.commands.filter(({ type }) => type === 'send')).toEqual([
+      { type: 'send', threadId, content: 'hi', harness: 'codex' },
+      { type: 'send', threadId, content: 'hi' }
+    ]);
+  });
+
   it('follows the open thread again after a reconnect', async () => {
     // Arrange
     const first = await socketAt(0);
@@ -166,16 +194,19 @@ describe('open-thread-provider', () => {
     ['but not after a reply, which changes nothing in it', reply, 0]
   ])('loads the thread list when it connects, %s', async (_case, event, count) => {
     // Arrange
+    const of = (path: string) => requests.filter(({ request }) => request === `GET ${path}`);
     const socket = await socketAt(0);
     expect(requests).toHaveLength(0);
     socket.accept();
-    expect(requests.map(({ request }) => request)).toEqual(['GET /api/threads']);
+    expect(of('/api/threads')).toHaveLength(1);
 
     // Act
     socket.receive(event);
 
     // Assert
-    expect(requests).toHaveLength(1 + count);
+    expect(of('/api/threads')).toHaveLength(1 + count);
+    // What the server can run changes only when it starts again.
+    expect(of('/api/harnesses')).toHaveLength(1);
   });
   it('puts the thread it opens in the URL', async () => {
     (await socketAt(0)).accept();
