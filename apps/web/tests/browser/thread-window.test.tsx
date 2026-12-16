@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { page, userEvent } from 'vitest/browser';
 
-import { MAX_MESSAGE_LENGTH } from '@agent-chat/protocol';
+import { type Harnesses, MAX_MESSAGE_LENGTH } from '@agent-chat/protocol';
 
 import { ThreadWindow } from '~/components/thread-window';
 import { SidebarProvider } from '~/components/ui/sidebar';
@@ -48,6 +48,26 @@ describe('thread-window', () => {
     // Assert
     expect(send).toHaveBeenCalledExactlyOnceWith('hello');
     await expect.element(input).toHaveValue('');
+  });
+
+  it('does not dim the message box for a harness that can no longer change', async () => {
+    // Arrange
+    const opened = threadOf(1, 'Plans');
+    const harnesses: Harnesses = { harnesses: [{ id: 'claude', isAvailable: true }], defaultHarness: 'claude' };
+
+    // Act
+    await render(
+      <StubContexts threads={{ threads: [opened], harnesses }} open={{ ...thread, threadId: opened.id }}>
+        <SidebarProvider>
+          <ThreadWindow />
+        </SidebarProvider>
+      </StubContexts>
+    );
+
+    // Assert
+    await expect.element(page.getByText('Agent: Claude')).toBeVisible();
+    const box = page.getByRole('textbox', { name: 'Message' }).element().closest('[data-slot=input-group]');
+    expect(box && getComputedStyle(box).opacity).toBe('1');
   });
 
   it('starts a new line with Shift+Enter', async () => {

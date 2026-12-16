@@ -253,8 +253,8 @@ A thread starts on the default harness, which can be changed until its first mes
 - **The first message carries the choice**: `{ type: 'send', threadId, content, harness }`. The server saves the harness with the
   message, before the agent starts. Once the thread has a message, a `send` whose `harness` is not the thread's is refused with
   `command_rejected`: a second tab that still showed the selector cannot run a message on a harness nobody picked.
-- **From the first message on**, the selector shows the harness, disabled. The sidebar shows no harness, so that its rows keep
-  their room for titles.
+- **From the first message on**, a label shows the harness in place of the selector. The sidebar shows no harness, so that its
+  rows keep their room for titles.
 
 The choice goes with the first message, not in its own request, so that saving it and starting the agent are one step: a
 request of its own would race the first `send`, and need a rule for a thread that already has a message.

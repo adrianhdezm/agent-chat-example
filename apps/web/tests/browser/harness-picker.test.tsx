@@ -51,10 +51,11 @@ describe('harness-picker', () => {
     expect(chooseHarness).toHaveBeenCalledWith('codex');
   });
 
-  it('cannot change once something has been said', async () => {
+  it('only says the harness once something has been said', async () => {
     await render(<Screen entries={[{ role: 'user', content: 'hi' }]} />);
 
-    await expect.element(picker()).toBeDisabled();
+    await expect.element(page.getByText('Agent: Claude')).toBeVisible();
+    expect(picker().elements()).toHaveLength(0);
   });
 
   it('shows a harness the server has no credentials for, which cannot be picked', async () => {
