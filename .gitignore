@@ -156,8 +156,7 @@ vite.config.ts.timestamp-*
 .nx/workspace-data
 .nx/migrate-runs
 
-# The folder the agents work in
-/workspace/
+# What the app keeps: threads, the agents' own folders, and the one they work in
 /data/
 
 # Vitest browser mode
