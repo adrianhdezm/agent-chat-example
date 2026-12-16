@@ -1,8 +1,18 @@
+import type { ThreadMessageDao } from '../daos/thread-message.dao.ts';
+import type { ThreadTurnDao } from '../daos/thread-turn.dao.ts';
+import type { ThreadDao } from '../daos/thread.dao.ts';
+import type { DbClient } from '../db/client.ts';
 import type { LiveThreadRegistry } from '../real-time/live-thread-registry.ts';
-import type { ThreadStore } from '../storage/thread-store.ts';
+
+/** The DAOs of the threads, which live threads write through and the HTTP handlers read. */
+export interface ThreadDaos {
+  readonly threadDao: ThreadDao;
+  readonly threadMessageDao: ThreadMessageDao;
+  readonly threadTurnDao: ThreadTurnDao;
+}
 
 /** What the HTTP handlers and the WebSocket server use, built once by `server.ts`. */
-export interface AppContext {
-  readonly store: ThreadStore;
+export interface AppContext extends ThreadDaos {
+  readonly db: DbClient;
   readonly liveThreadRegistry: LiveThreadRegistry;
 }

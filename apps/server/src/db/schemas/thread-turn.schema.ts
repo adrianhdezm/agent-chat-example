@@ -1,0 +1,40 @@
+import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { createInsertSchema, createSelectSchema } from 'drizzle-zod';
+import type { z } from 'zod';
+
+import type { TurnOutcome } from '@agent-chat/protocol';
+
+import { thread } from './thread.schema.ts';
+
+export const threadTurn = sqliteTable(
+  'thread_turns',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    threadId: text('thread_id')
+      .notNull()
+      .references(() => thread.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    outcome: text('outcome', {
+      enum: ['completed', 'stopped', 'failed', 'interrupted'] as const satisfies readonly TurnOutcome[]
+    }).notNull(),
+    durationMs: integer('duration_ms').notNull(),
+    inputTokens: integer('input_tokens').notNull(),
+    cachedInputTokens: integer('cached_input_tokens').notNull(),
+    outputTokens: integer('output_tokens').notNull(),
+    lastMessageId: text('last_message_id'),
+    endedAt: integer('ended_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .$defaultFn(() => new Date())
+  },
+  (table) => [uniqueIndex('thread_turns_thread_id_position_idx').on(table.threadId, table.position)]
+);
+
+export const selectThreadTurnSchema = createSelectSchema(threadTurn);
+export const createThreadTurnInputSchema = createInsertSchema(threadTurn)
+  .pick({ threadId: true, outcome: true, durationMs: true, inputTokens: true, cachedInputTokens: true, outputTokens: true })
+  .strict();
+
+export type ThreadTurnRow = z.infer<typeof selectThreadTurnSchema>;
+export type CreateThreadTurnInput = z.infer<typeof createThreadTurnInputSchema>;

@@ -4,23 +4,23 @@ import type { AddressInfo } from 'node:net';
 import { createApp } from '../../src/app.ts';
 import { LiveThreadRegistry } from '../../src/real-time/live-thread-registry.ts';
 import { createSocketServer } from '../../src/socket-server.ts';
-import { ThreadStore } from '../../src/storage/thread-store.ts';
 import { type FakeAgent, fakeStarter } from './fake-agent.ts';
+import { type TestDb, createTestDb } from './test-db.ts';
 
 export interface TestServer {
   readonly baseUrl: string;
   readonly wsUrl: string;
-  readonly store: ThreadStore;
+  readonly daos: TestDb;
   readonly agents: FakeAgent[];
   readonly close: () => Promise<void>;
 }
 
-/** The real app and WebSocket server on an ephemeral port, with fake agents. */
+/** The real app and WebSocket server on an ephemeral port, with a database in memory and fake agents. */
 export async function startTestServer(): Promise<TestServer> {
   const { agents, startAgent } = fakeStarter();
-  const store = new ThreadStore();
-  const liveThreadRegistry = new LiveThreadRegistry(store, startAgent);
-  const server = createServer(createApp({ store, liveThreadRegistry }));
+  const daos = createTestDb();
+  const liveThreadRegistry = new LiveThreadRegistry(daos, startAgent);
+  const server = createServer(createApp({ ...daos, liveThreadRegistry }));
   const wss = createSocketServer(server, liveThreadRegistry);
   await new Promise<void>((resolve) => {
     server.listen(0, '127.0.0.1', resolve);
@@ -29,7 +29,7 @@ export async function startTestServer(): Promise<TestServer> {
   return {
     baseUrl: `http://${host}`,
     wsUrl: `ws://${host}/ws`,
-    store,
+    daos,
     agents,
     close: async () => {
       liveThreadRegistry.closeAll();
@@ -38,6 +38,7 @@ export async function startTestServer(): Promise<TestServer> {
       }
       wss.close();
       await new Promise((resolve) => server.close(resolve));
+      daos.close();
     }
   };
 }

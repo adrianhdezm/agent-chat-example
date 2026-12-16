@@ -9,10 +9,19 @@ describe('health API', () => {
   });
   afterEach(() => server.close());
 
-  it('says the server is up', async () => {
+  it('says the server is up, and its database with it', async () => {
     const response = await fetch(`${server.baseUrl}/health`);
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ status: 'ok' });
+    expect(await response.json()).toMatchObject({ status: 'ok', db: 'up' });
+  });
+
+  it('answers 503 when the database does not answer', async () => {
+    server.daos.close();
+
+    const response = await fetch(`${server.baseUrl}/health`);
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ status: 'error', message: 'Database connection failed' });
   });
 });

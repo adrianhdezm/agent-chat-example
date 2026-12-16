@@ -1,3 +1,5 @@
 pnpm-lock.yaml
 # Assembled from the house docs; reformatting it would hide real changes when it is assembled again.
 coding-conventions.md
+# Written by drizzle-kit, which reads its own snapshots back; formatting them would make every generate a diff.
+apps/server/db/migrations
