@@ -17,7 +17,6 @@ import { Trace, TraceDescription, TraceIcon, TraceLine, TraceTitle } from '~/com
 import { useOpenThread } from '~/contexts/open-thread-context';
 import { useThreadList } from '~/contexts/thread-list-context';
 import { useReveal } from '~/hooks/use-reveal';
-import { HARNESS_NAME } from '~/lib/harness-name';
 import { type TurnEnd, groupToolUses } from '~/lib/open-thread';
 import { formatTurnStats } from '~/lib/turn-stats';
 
@@ -75,7 +74,7 @@ function Messages() {
   const { threads } = useThreadList();
   const thread = threads.find(({ id }) => id === threadId);
   // Until the list is in, nobody knows which one it is.
-  const agentName = thread ? HARNESS_NAME[thread.harness] : 'Agent';
+  const agentName = thread?.agent.name ?? 'Agent';
   const isWorking = status === 'working' || status === 'stopping';
   const reveal = useReveal();
   // As of this render, so before the rows it adds: whether something was already out of sight below.

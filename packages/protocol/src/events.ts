@@ -16,7 +16,8 @@ import { threadTurnSchema, turnSchema } from './turn.ts';
  * running ends.
  *
  * Those are of the thread the client follows. `threads_changed` goes to every client, when a thread is created or deleted or its status
- * changes: the list of threads is to be read again.
+ * changes: the list of threads is to be read again. `agents_changed` does the same for the agents, when one is created, changed or
+ * deleted.
  *
  * A `command_rejected` has no `threadId` when the command it refuses could not be read.
  */
@@ -58,6 +59,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     ...turnSchema.shape
   }),
   z.object({ type: z.literal('threads_changed') }),
+  z.object({ type: z.literal('agents_changed') }),
   z.object({ type: z.literal('thread_deleted'), threadId: z.uuid() }),
   z.object({ type: z.literal('command_rejected'), threadId: z.uuid().nullable(), reason: z.string() }),
   z.object({ type: z.literal('agent_failed'), threadId: z.uuid(), message: z.string() }),

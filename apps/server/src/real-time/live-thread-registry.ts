@@ -1,6 +1,8 @@
 import type { Thread } from '@agent-chat/protocol';
 
+import { BUILT_IN_AGENT_ID } from '../db/schemas/agent.schema.ts';
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
+import { toThreadAgentColumns } from '../helpers/agent-row.helper.ts';
 import { hasUnseenEnd, toThread } from '../helpers/thread-row.helper.ts';
 import type { HarnessChoice } from '../models/agent.model.ts';
 import type { ThreadDaos } from '../models/app-context.model.ts';
@@ -21,12 +23,12 @@ export class LiveThreadRegistry {
     this.#choice = choice;
   }
 
-  /** The harnesses this server can run, and the one a new thread runs on. */
+  /** The harnesses this server can run, and the one whose built-in agent a new thread is with. */
   get choice(): HarnessChoice {
     return this.#choice;
   }
 
-  /** Calls the listener when a thread is created or deleted, or its status or harness changes. */
+  /** Calls the listener when a thread is created or deleted, or its status or agent changes. */
   onThreadsChange(listener: () => void): void {
     this.#listeners.add(listener);
   }
@@ -38,8 +40,13 @@ export class LiveThreadRegistry {
   }
 
   create(title?: string): Thread {
-    const { defaultHarness: harness } = this.#choice;
-    const thread = this.describe(this.#daos.threadDao.create({ title: title ?? DEFAULT_TITLE, hasOwnTitle: title !== undefined, harness }));
+    const id = BUILT_IN_AGENT_ID[this.#choice.defaultHarness];
+    const agent = this.#daos.agentDao.get({ id });
+    if (!agent) {
+      throw new NotFoundError('Agent', id);
+    }
+    const input = { title: title ?? DEFAULT_TITLE, hasOwnTitle: title !== undefined, ...toThreadAgentColumns(agent) };
+    const thread = this.describe(this.#daos.threadDao.create(input));
     this.#notify();
     return thread;
   }

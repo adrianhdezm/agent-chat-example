@@ -1,11 +1,12 @@
 import type { HarnessId, TurnOutcome } from '@agent-chat/protocol';
 
 import { AsyncQueue } from '../../src/helpers/async-queue.helper.ts';
-import type { AgentEvent, AgentHarness, AgentSession, HarnessChoice, ResumeState } from '../../src/models/agent.model.ts';
+import type { AgentEvent, AgentHarness, AgentProfile, AgentSession, HarnessChoice, ResumeState } from '../../src/models/agent.model.ts';
 
 /** A session the test drives: it records what it continued and was sent, and yields what the test emits. */
 export class FakeAgentSession implements AgentSession {
   readonly harness: HarnessId;
+  readonly profile: AgentProfile;
   readonly resumedFrom: ResumeState | undefined;
   readonly sent: string[] = [];
   readonly #events = new AsyncQueue<AgentEvent>();
@@ -16,8 +17,9 @@ export class FakeAgentSession implements AgentSession {
     return this.#events;
   }
 
-  constructor(harness: HarnessId, resumedFrom?: ResumeState) {
+  constructor(harness: HarnessId, profile: AgentProfile, resumedFrom?: ResumeState) {
     this.harness = harness;
+    this.profile = profile;
     this.resumedFrom = resumedFrom;
   }
 
@@ -52,8 +54,8 @@ export function fakeHarness(
     agents,
     harness: {
       id,
-      start: ({ resumeFrom }) => {
-        const agent = new FakeAgentSession(id, resumeFrom);
+      start: ({ profile, resumeFrom }) => {
+        const agent = new FakeAgentSession(id, profile, resumeFrom);
         agents.push(agent);
         return agent;
       }

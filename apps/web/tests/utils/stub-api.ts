@@ -1,12 +1,37 @@
 import { vi } from 'vitest';
 
-import type { Thread } from '@agent-chat/protocol';
+import type { Agent, HarnessId, Harnesses, Thread } from '@agent-chat/protocol';
 
 /** A request the test answers when it wants to, so that it decides what is late. */
 export interface PendingRequest {
   readonly request: string;
-  readonly answer: (body?: unknown) => void;
+  readonly answer: (body?: unknown, status?: number) => void;
 }
+
+/** An agent someone made, unless it is named as its harness is. */
+export function agentOf(digit: number, name: string, harness: HarnessId = 'claude'): Agent {
+  return {
+    id: `00000000-0000-4000-8000-0000000000a${String(digit)}`,
+    name,
+    harness,
+    model: null,
+    instructions: '',
+    isBuiltIn: name.toLowerCase() === harness,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z'
+  };
+}
+
+export const claude = agentOf(1, 'Claude');
+export const codex = agentOf(2, 'Codex', 'codex');
+
+export const bothHarnesses: Harnesses = {
+  harnesses: [
+    { id: 'claude', isAvailable: true },
+    { id: 'codex', isAvailable: true }
+  ],
+  defaultHarness: 'claude'
+};
 
 export function threadOf(digit: number, title: string): Thread {
   const id = `00000000-0000-4000-8000-00000000000${String(digit)}`;
@@ -16,7 +41,7 @@ export function threadOf(digit: number, title: string): Thread {
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
     usage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },
-    harness: 'claude',
+    agent: { id: claude.id, name: 'Claude', harness: 'claude' },
     status: 'waiting'
   };
 }
@@ -28,8 +53,8 @@ export function stubApi(): PendingRequest[] {
     const { promise, resolve } = Promise.withResolvers<Response>();
     requests.push({
       request: `${init?.method ?? 'GET'} ${input instanceof Request ? input.url : input.toString()}`,
-      answer: (body) => {
-        resolve(body === undefined ? new Response(null, { status: 204 }) : Response.json(body));
+      answer: (body, status = 200) => {
+        resolve(body === undefined ? new Response(null, { status: 204 }) : Response.json(body, { status }));
       }
     });
     return promise;

@@ -1,9 +1,11 @@
 import type { HarnessId, ServerEvent, ThreadMessage, ThreadStatus } from '@agent-chat/protocol';
 
+import { toThreadAgentColumns } from '../helpers/agent-row.helper.ts';
 import { hasUnseenEnd, toThreadMessage, toThreadToolCall, toThreadTurn } from '../helpers/thread-row.helper.ts';
 import { logger } from '../logger.ts';
-import type { AgentEvent, AgentHarness, AgentSession, ResumeState } from '../models/agent.model.ts';
+import type { AgentEvent, AgentHarness, AgentProfile, AgentSession, ResumeState } from '../models/agent.model.ts';
 import type { ThreadDaos } from '../models/app-context.model.ts';
+import { AGENT_INSTRUCTIONS } from '../models/instructions.model.ts';
 
 const TITLE_LENGTH = 50;
 
@@ -54,7 +56,7 @@ export class LiveThread {
   #queuedMessages: string[] = [];
 
   /** `onStatusChange` is called each time the status may have changed, once what changed with it is saved. */
-  /** `harnesses` are those this server can run; the thread runs on the one it names. */
+  /** `harnesses` are those this server can run; the thread runs on the one of its agent. */
   constructor(threadId: string, daos: ThreadDaos, harnesses: ReadonlyMap<HarnessId, AgentHarness>, onStatusChange: () => void) {
     this.#threadId = threadId;
     this.#daos = daos;
@@ -94,11 +96,11 @@ export class LiveThread {
   }
 
   /**
-   * Passes a message to the agent, or keeps it until the turn the agent is on has ended. `harness` is the one the thread is to run
-   * on: taken with its first message, and the message refused after if it names another. Says why when it refuses the message.
+   * Passes a message to the agent, or keeps it until the turn the agent is on has ended. `agentId` is the agent the thread is to be
+   * with: taken with its first message, and the message refused after if it names another. Says why when it refuses the message.
    */
-  send(content: string, harness?: HarnessId): string | undefined {
-    const refusal = harness === undefined ? undefined : this.#chooseHarness(harness);
+  send(content: string, agentId?: string): string | undefined {
+    const refusal = agentId === undefined ? undefined : this.#chooseAgent(agentId);
     if (refusal !== undefined) {
       return refusal;
     }
@@ -111,19 +113,23 @@ export class LiveThread {
     return undefined;
   }
 
-  /** Puts the thread on `harness`, while nothing has been said in it; says why when it cannot. */
-  #chooseHarness(harness: HarnessId): string | undefined {
+  /** Puts the thread with an agent, as it is now, while nothing has been said in it; says why when it cannot. */
+  #chooseAgent(agentId: string): string | undefined {
     const thread = this.#daos.threadDao.get({ id: this.#threadId });
-    if (!thread || thread.harness === harness) {
+    if (!thread || thread.agentId === agentId) {
       return undefined;
     }
     if (this.#daos.threadMessageDao.hasAny({ threadId: this.#threadId })) {
-      return `This thread runs on ${HARNESS_NAME[thread.harness]}, which cannot change once something has been said in it.`;
+      return `This thread is with ${thread.agentName}, which cannot change once something has been said in it.`;
     }
-    if (!this.#harnesses.has(harness)) {
-      return `${HARNESS_NAME[harness]} is not set up on this server.`;
+    const agent = this.#daos.agentDao.get({ id: agentId });
+    if (!agent) {
+      return 'That agent is gone. Pick another one.';
     }
-    this.#daos.threadDao.update({ id: this.#threadId, harness });
+    if (!this.#harnesses.has(agent.harness)) {
+      return `${HARNESS_NAME[agent.harness]} is not set up on this server.`;
+    }
+    this.#daos.threadDao.update({ id: this.#threadId, ...toThreadAgentColumns(agent) });
     this.#onStatusChange();
     return undefined;
   }
@@ -161,12 +167,12 @@ export class LiveThread {
   }
 
   /** The session, on the thread's harness, started to continue the saved one when there is one of that harness. */
-  #ensureSession(harness: AgentHarness): AgentSession {
+  #ensureSession(harness: AgentHarness, profile: AgentProfile): AgentSession {
     if (!this.#session) {
       const saved = this.#daos.threadSessionDao.get({ threadId: this.#threadId });
       const resumeFrom: ResumeState | undefined =
         saved?.harness === harness.id ? { harness: saved.harness, data: saved.resumeState } : undefined;
-      this.#session = harness.start({ resumeFrom });
+      this.#session = harness.start({ profile, resumeFrom });
       void this.#consumeEvents(this.#session);
     }
     return this.#session;
@@ -286,14 +292,15 @@ export class LiveThread {
   #startTurnWith(content: string): void {
     this.#addMessage('user', content);
     this.#markWorking();
-    const harnessId = this.#daos.threadDao.get({ id: this.#threadId })?.harness ?? 'claude';
-    const harness = this.#harnesses.get(harnessId);
+    const thread = this.#daos.threadDao.get({ id: this.#threadId });
+    const harness = thread && this.#harnesses.get(thread.harness);
     if (!harness) {
-      this.#fail(`This thread runs on ${HARNESS_NAME[harnessId]}, which is not set up on this server.`);
+      this.#fail(`This thread runs on ${thread ? HARNESS_NAME[thread.harness] : 'a harness'}, which is not set up on this server.`);
       return;
     }
     try {
-      this.#ensureSession(harness).prompt(content);
+      const profile = { model: thread.model, instructions: thread.instructions || AGENT_INSTRUCTIONS };
+      this.#ensureSession(harness, profile).prompt(content);
     } catch (err) {
       logger.error({ err, threadId: this.#threadId }, 'agent did not start');
       this.#fail('The agent could not be started');

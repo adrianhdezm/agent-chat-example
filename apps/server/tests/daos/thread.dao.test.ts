@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { BUILT_IN_AGENT_ID } from '../../src/db/schemas/agent.schema.ts';
 import { NotFoundError } from '../../src/models/error.model.ts';
 import { type TestDb, createTestDb, seedThread } from '../utils/test-db.ts';
 
@@ -21,7 +22,11 @@ describe('thread.dao', () => {
       id: thread.id,
       title: 'Plans',
       hasOwnTitle: true,
+      agentId: BUILT_IN_AGENT_ID.claude,
+      agentName: 'Claude',
       harness: 'claude',
+      model: null,
+      instructions: '',
       createdAt: new Date('2026-01-01T00:00:00Z'),
       updatedAt: new Date('2026-01-01T00:00:00Z'),
       lastSeenAt: null,

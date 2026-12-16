@@ -40,6 +40,7 @@ export default defineConfig([
       'react-hooks/set-state-in-effect': 'off',
       // A primitive forwards its semantics: the component that uses it supplies the control and its label.
       'jsx-a11y/click-events-have-key-events': 'off',
+      'jsx-a11y/label-has-associated-control': 'off',
       'jsx-a11y/no-noninteractive-element-interactions': 'off',
       // A code block takes the focus so that the keyboard can scroll it.
       'jsx-a11y/no-noninteractive-tabindex': 'off'

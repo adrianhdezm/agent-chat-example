@@ -1,0 +1,98 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { agentSchema } from '@agent-chat/protocol';
+
+import { BUILT_IN_AGENT_ID } from '../../src/db/schemas/agent.schema.ts';
+import { TestClient } from '../utils/test-client.ts';
+import { type TestServer, startTestServer } from '../utils/test-server.ts';
+
+const UNKNOWN_ID = '7d8f7a52-5f0e-4d5e-9a3b-0c5f2d1e8a11';
+
+const writer = { name: 'Writer', harness: 'codex', model: 'gpt-x', instructions: 'Write release notes.' } as const;
+
+describe('agent API', () => {
+  let server: TestServer;
+  beforeEach(async () => {
+    server = await startTestServer();
+  });
+  afterEach(() => server.close());
+
+  const send = (method: string, path: string, body?: unknown) =>
+    fetch(`${server.baseUrl}/api/agents${path}`, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) })
+    });
+  const names = async () => {
+    const response = await send('GET', '');
+    return agentSchema
+      .array()
+      .parse(await response.json())
+      .map(({ name }) => name);
+  };
+
+  it('creates, changes and deletes an agent, and tells every client each time', async () => {
+    // Arrange
+    const client = await TestClient.connect(server.wsUrl);
+    const toldTimes = (count: number) =>
+      vi.waitFor(() => {
+        expect(client.ofType('agents_changed')).toHaveLength(count);
+      });
+
+    // Act and assert
+    const created = await send('POST', '', { ...writer, name: '  Writer ' });
+    expect(created.status).toBe(201);
+    const agent = agentSchema.parse(await created.json());
+    expect(agent).toMatchObject({ ...writer, isBuiltIn: false });
+    expect(await names()).toEqual(['Claude', 'Codex', 'Writer']);
+    await toldTimes(1);
+
+    const changed = await send('PATCH', `/${agent.id}`, { name: 'writer', model: null });
+    expect(changed.status).toBe(200);
+    expect(await changed.json()).toMatchObject({ name: 'writer', model: null, instructions: writer.instructions });
+    await toldTimes(2);
+
+    expect((await send('DELETE', `/${agent.id}`)).status).toBe(204);
+    expect(await names()).toEqual(['Claude', 'Codex']);
+    await toldTimes(3);
+  });
+
+  it.each([
+    {
+      what: 'a name that is taken, in any case',
+      method: 'POST',
+      body: { ...writer, name: 'claude' },
+      status: 409,
+      message: /named Claude$/
+    },
+    {
+      what: 'a change to a built-in one',
+      method: 'PATCH',
+      id: BUILT_IN_AGENT_ID.claude,
+      body: { name: 'Me' },
+      status: 409,
+      message: /built in/
+    },
+    { what: 'deleting a built-in one', method: 'DELETE', id: BUILT_IN_AGENT_ID.codex, status: 409, message: /built in/ },
+    {
+      what: 'a change to one there is not',
+      method: 'PATCH',
+      id: UNKNOWN_ID,
+      body: { name: 'Me' },
+      status: 404,
+      message: 'Agent not found'
+    },
+    { what: 'deleting one there is not', method: 'DELETE', id: UNKNOWN_ID, status: 404, message: 'Agent not found' },
+    { what: 'an id that is none', method: 'DELETE', id: '1', status: 400, message: 'Invalid agent id' },
+    { what: 'an agent without a name', method: 'POST', body: { ...writer, name: ' ' }, status: 400, message: 'Invalid agent' },
+    { what: 'a model like an option', method: 'POST', body: { ...writer, model: '--yolo' }, status: 400, message: 'Invalid agent' },
+    { what: 'an unknown field', method: 'PATCH', id: UNKNOWN_ID, body: { isBuiltIn: true }, status: 400, message: 'Invalid agent' }
+  ])('refuses $what', async ({ method, id, body, status, message }) => {
+    const path = id === undefined ? '' : `/${id}`;
+    const response = await send(method, path, body);
+
+    expect(response.status).toBe(status);
+    expect(await response.json()).toEqual({ status: 'error', message: expect.stringMatching(message) as string });
+    expect(await names()).toEqual(['Claude', 'Codex']);
+  });
+});

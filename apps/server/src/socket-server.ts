@@ -5,6 +5,7 @@ import { type ClientCommand, type ServerEvent, clientCommandSchema } from '@agen
 
 import { isLocalRequest } from './helpers/local-request.helper.ts';
 import { logger } from './logger.ts';
+import type { AgentRegistry } from './real-time/agent-registry.ts';
 import type { LiveThreadRegistry } from './real-time/live-thread-registry.ts';
 import type { LiveThread } from './real-time/live-thread.ts';
 
@@ -56,7 +57,7 @@ function handleConnection(socket: WebSocket, liveThreadRegistry: LiveThreadRegis
       follow(liveThread);
     }
     if (command.type === 'send') {
-      const refusal = liveThread.send(command.content, command.harness);
+      const refusal = liveThread.send(command.content, command.agentId);
       if (refusal !== undefined) {
         send({ type: 'command_rejected', threadId: command.threadId, reason: refusal });
       }
@@ -91,7 +92,7 @@ function startHeartbeat(wss: WebSocketServer): NodeJS.Timeout {
 }
 
 /** Serves the thread protocol at `/ws` on the HTTP server. */
-export function createSocketServer(server: Server, liveThreadRegistry: LiveThreadRegistry): WebSocketServer {
+export function createSocketServer(server: Server, liveThreadRegistry: LiveThreadRegistry, agentRegistry: AgentRegistry): WebSocketServer {
   const wss = new WebSocketServer({
     server,
     path: '/ws',
@@ -102,10 +103,16 @@ export function createSocketServer(server: Server, liveThreadRegistry: LiveThrea
   wss.on('connection', (socket) => {
     handleConnection(socket, liveThreadRegistry);
   });
-  liveThreadRegistry.onThreadsChange(() => {
+  const sendToAll = (event: ServerEvent): void => {
     for (const client of wss.clients) {
-      sendEvent(client, { type: 'threads_changed' });
+      sendEvent(client, event);
     }
+  };
+  liveThreadRegistry.onThreadsChange(() => {
+    sendToAll({ type: 'threads_changed' });
+  });
+  agentRegistry.onAgentsChange(() => {
+    sendToAll({ type: 'agents_changed' });
   });
   wss.on('close', () => {
     clearInterval(heartbeat);

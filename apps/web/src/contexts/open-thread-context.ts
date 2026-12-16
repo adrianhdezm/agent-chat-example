@@ -1,7 +1,5 @@
 import { createContext, useContext } from 'react';
 
-import type { HarnessId } from '@agent-chat/protocol';
-
 import type { OpenThreadState } from '~/lib/open-thread';
 
 export interface OpenThreadContextValue extends OpenThreadState {
@@ -12,8 +10,8 @@ export interface OpenThreadContextValue extends OpenThreadState {
   readonly send: (content: string) => void;
   /** Asks the agent to end its turn where it is. */
   readonly stop: () => void;
-  /** Picks the harness the thread is to run on, which its first message sends. */
-  readonly chooseHarness: (harness: HarnessId) => void;
+  /** Picks the agent the thread is to be with, which its first message sends. */
+  readonly chooseAgent: (agentId: string) => void;
 }
 
 export const OpenThreadContext = createContext<OpenThreadContextValue | null>(null);

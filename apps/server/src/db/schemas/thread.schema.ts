@@ -4,15 +4,22 @@ import { z } from 'zod';
 
 import type { HarnessId } from '@agent-chat/protocol';
 
+import { BUILT_IN_AGENT_ID } from './agent.schema.ts';
+
 export const thread = sqliteTable('threads', {
   id: text('id')
     .primaryKey()
     .$defaultFn(() => crypto.randomUUID()),
   title: text('title').notNull(),
   hasOwnTitle: integer('has_own_title', { mode: 'boolean' }).notNull(),
+  // Its agent, copied as the thread begins. No foreign key: the agent can change or go, and the thread goes on with this one.
+  agentId: text('agent_id').notNull().default(BUILT_IN_AGENT_ID.claude),
+  agentName: text('agent_name').notNull().default('Claude'),
   harness: text('harness', { enum: ['claude', 'codex'] as const satisfies readonly HarnessId[] })
     .notNull()
     .default('claude'),
+  model: text('model'),
+  instructions: text('instructions').notNull().default(''),
   createdAt: integer('created_at', { mode: 'timestamp_ms' })
     .notNull()
     .$defaultFn(() => new Date()),
@@ -30,13 +37,17 @@ export const thread = sqliteTable('threads', {
 export const selectThreadSchema = createSelectSchema(thread);
 export const threadIdInputSchema = z.strictObject({ id: z.uuid() });
 export const createThreadInputSchema = createInsertSchema(thread, { title: z.string().min(1).max(200) })
-  .pick({ title: true, hasOwnTitle: true, harness: true })
+  .pick({ title: true, hasOwnTitle: true, agentId: true, agentName: true, harness: true, model: true, instructions: true })
   .strict();
 export const updateThreadInputSchema = createUpdateSchema(thread, { title: z.string().min(1).max(200).optional() })
   .pick({
     title: true,
     hasOwnTitle: true,
+    agentId: true,
+    agentName: true,
     harness: true,
+    model: true,
+    instructions: true,
     updatedAt: true,
     lastSeenAt: true,
     lastFinishedAt: true,

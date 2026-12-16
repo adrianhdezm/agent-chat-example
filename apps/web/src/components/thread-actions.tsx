@@ -1,4 +1,4 @@
-import { PlusIcon, SearchIcon } from 'lucide-react';
+import { BotIcon, PlusIcon, SearchIcon } from 'lucide-react';
 import type { Ref } from 'react';
 
 import { SidebarInput, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '~/components/ui/sidebar';
@@ -28,10 +28,11 @@ interface ThreadActionsProps {
   readonly searchRef: Ref<HTMLInputElement>;
   readonly onSearch: (query: string) => void;
   readonly onCreate: () => void;
+  readonly onManageAgents: () => void;
 }
 
-/** What can be done with the threads: start one, or search them by title. */
-export function ThreadActions({ query, searchRef, onSearch, onCreate }: ThreadActionsProps) {
+/** What can be done from the sidebar: start a thread, search them by title, or manage the agents they can be with. */
+export function ThreadActions({ query, searchRef, onSearch, onCreate, onManageAgents }: ThreadActionsProps) {
   return (
     <SidebarMenu className="gap-0.5">
       <SidebarMenuItem>
@@ -59,6 +60,12 @@ export function ThreadActions({ query, searchRef, onSearch, onCreate }: ThreadAc
         />
         {/* With a text, the button that clears it is here. */}
         {query === '' && <ShortcutHint shortcut={SEARCH_THREADS} className="absolute top-2 right-2 peer-focus:hidden" />}
+      </SidebarMenuItem>
+      <SidebarMenuItem>
+        <SidebarMenuButton type="button" aria-haspopup="dialog" onClick={onManageAgents}>
+          <BotIcon />
+          <span>Agents</span>
+        </SidebarMenuButton>
       </SidebarMenuItem>
     </SidebarMenu>
   );

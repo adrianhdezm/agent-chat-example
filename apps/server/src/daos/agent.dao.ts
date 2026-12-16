@@ -1,0 +1,63 @@
+import { asc, desc, eq, sql } from 'drizzle-orm';
+
+import type { DbClient } from '../db/client.ts';
+import { type AgentRow, type CreateAgentInput, type UpdateAgentInput, agent } from '../db/schemas/agent.schema.ts';
+import type { Dao, IdInput } from '../models/dao.model.ts';
+import { NotFoundError } from '../models/error.model.ts';
+
+export class AgentDao implements Dao<AgentRow, CreateAgentInput, UpdateAgentInput> {
+  readonly #db: DbClient;
+
+  constructor(db: DbClient) {
+    this.#db = db;
+  }
+
+  get({ id }: IdInput): AgentRow | null {
+    return this.#db.select().from(agent).where(eq(agent.id, id)).get() ?? null;
+  }
+
+  /** The agent with that name, in any case: no two share one. */
+  getByName({ name }: { readonly name: string }): AgentRow | null {
+    return (
+      this.#db
+        .select()
+        .from(agent)
+        .where(sql`lower(${agent.name}) = lower(${name})`)
+        .get() ?? null
+    );
+  }
+
+  /** Every agent, the built-in ones first, then by name. */
+  listAll(): AgentRow[] {
+    return this.#db
+      .select()
+      .from(agent)
+      .orderBy(desc(agent.isBuiltIn), asc(sql`lower(${agent.name})`))
+      .all();
+  }
+
+  create(input: CreateAgentInput): AgentRow {
+    return this.#db.insert(agent).values(input).returning().get();
+  }
+
+  update({ id, ...changes }: UpdateAgentInput): AgentRow {
+    const [row] = this.#db
+      .update(agent)
+      .set({ ...changes, updatedAt: new Date() })
+      .where(eq(agent.id, id))
+      .returning()
+      .all();
+    if (!row) {
+      throw new NotFoundError('Agent', id);
+    }
+    return row;
+  }
+
+  /** Deletes the agent. The threads with it have a copy of their own. */
+  delete({ id }: IdInput): void {
+    const { changes } = this.#db.delete(agent).where(eq(agent.id, id)).run();
+    if (changes === 0) {
+      throw new NotFoundError('Agent', id);
+    }
+  }
+}

@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { createApp } from '../../src/app.ts';
+import { AgentRegistry } from '../../src/real-time/agent-registry.ts';
 import { LiveThreadRegistry } from '../../src/real-time/live-thread-registry.ts';
 import { createSocketServer } from '../../src/socket-server.ts';
 import { type FakeAgentSession, fakeChoice } from './fake-agent.ts';
@@ -20,8 +21,9 @@ export async function startTestServer(): Promise<TestServer> {
   const { agents, choice } = fakeChoice();
   const daos = createTestDb();
   const liveThreadRegistry = new LiveThreadRegistry(daos, choice);
-  const server = createServer(createApp({ ...daos, liveThreadRegistry }));
-  const wss = createSocketServer(server, liveThreadRegistry);
+  const agentRegistry = new AgentRegistry(daos.agentDao);
+  const server = createServer(createApp({ ...daos, agentRegistry, liveThreadRegistry }));
+  const wss = createSocketServer(server, liveThreadRegistry, agentRegistry);
   await new Promise<void>((resolve) => {
     server.listen(0, '127.0.0.1', resolve);
   });

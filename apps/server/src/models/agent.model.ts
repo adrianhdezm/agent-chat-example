@@ -46,15 +46,22 @@ export interface AgentSession {
   close(): void;
 }
 
-/** The harnesses this server can run, as it has their credentials, and the one a new thread runs on. */
+/** The harnesses this server can run, as it has their credentials, and the one whose built-in agent a new thread is with. */
 export interface HarnessChoice {
   readonly harnesses: ReadonlyMap<HarnessId, AgentHarness>;
   readonly defaultHarness: HarnessId;
 }
 
+/** What makes one agent of a harness differ from another. */
+export interface AgentProfile {
+  /** As the harness names it; null for the harness's default. */
+  readonly model: string | null;
+  readonly instructions: string;
+}
+
 /** An agent runtime, such as Claude through its Agent SDK, that runs the sessions of threads. */
 export interface AgentHarness {
   readonly id: HarnessId;
-  /** Starts a session, which continues `resumeFrom` when the harness still has it. */
-  start(options: { readonly resumeFrom?: ResumeState }): AgentSession;
+  /** Starts a session of the agent that `profile` makes, which continues `resumeFrom` when the harness still has it. */
+  start(options: { readonly profile: AgentProfile; readonly resumeFrom?: ResumeState }): AgentSession;
 }

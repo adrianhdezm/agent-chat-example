@@ -39,15 +39,6 @@ export function ThreadListProvider({ children }: { readonly children: ReactNode 
     }
   }, [fail]);
 
-  const loadHarnesses = useCallback(async () => {
-    try {
-      const harnesses = await api.fetchHarnesses();
-      dispatch({ type: 'harnesses_loaded', harnesses });
-    } catch (err) {
-      fail('Could not load the agents', err);
-    }
-  }, [fail]);
-
   const create = useCallback(async () => {
     try {
       const thread = await api.createThread();
@@ -75,7 +66,7 @@ export function ThreadListProvider({ children }: { readonly children: ReactNode 
     [fail]
   );
 
-  const value = useMemo(() => ({ ...state, refresh, loadHarnesses, create, remove }), [state, refresh, loadHarnesses, create, remove]);
+  const value = useMemo(() => ({ ...state, refresh, create, remove }), [state, refresh, create, remove]);
 
   return <ThreadListContext value={value}>{children}</ThreadListContext>;
 }

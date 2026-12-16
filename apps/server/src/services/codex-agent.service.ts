@@ -4,14 +4,14 @@ import { AsyncQueue } from '../helpers/async-queue.helper.ts';
 import { codexResumeDataSchema, createCodexEventReader } from '../helpers/codex-event.helper.ts';
 import { NO_TOKENS } from '../helpers/token-usage.helper.ts';
 import { logger } from '../logger.ts';
-import type { AgentEvent, AgentHarness } from '../models/agent.model.ts';
-import { AGENT_INSTRUCTIONS } from '../models/instructions.model.ts';
+import type { AgentEvent, AgentHarness, AgentProfile } from '../models/agent.model.ts';
 
 /** What `codex exec` says of a thread to resume that it no longer has, before it does anything else. The SDK has no way to ask first. */
 const LOST_THREAD = 'no rollout found for thread id';
 
-function threadOptionsIn(cwd: string): ThreadOptions {
+function threadOptionsIn(cwd: string, { model }: AgentProfile): ThreadOptions {
   return {
+    ...(model === null ? {} : { model }),
     workingDirectory: cwd,
     // The workspace need not be a repository, and Codex refuses to work outside one unless told.
     skipGitRepoCheck: true,
@@ -102,23 +102,25 @@ function environmentWith(home: string): Record<string, string> {
  * the machine's own Codex settings, MCP servers, hooks and AGENTS.md out of the threads.
  */
 export function createCodexHarness(cwd: string, home: string, { apiKey, codexPath }: CodexHarnessOptions = {}): AgentHarness {
-  const codex = new Codex({
-    env: environmentWith(home),
-    config: {
-      developer_instructions: AGENT_INSTRUCTIONS,
-      // What `home` does not cover: the connectors and plugins of a ChatGPT account, and the skills in `~/.agents`.
-      features: { apps: false, plugins: false },
-      skills: { include_instructions: false }
-    },
-    ...(apiKey === undefined ? {} : { apiKey }),
-    ...(codexPath === undefined ? {} : { codexPathOverride: codexPath })
-  });
+  const createCodex = ({ instructions }: AgentProfile): Codex =>
+    new Codex({
+      env: environmentWith(home),
+      config: {
+        developer_instructions: instructions,
+        // What `home` does not cover: the connectors and plugins of a ChatGPT account, and the skills in `~/.agents`.
+        features: { apps: false, plugins: false },
+        skills: { include_instructions: false }
+      },
+      ...(apiKey === undefined ? {} : { apiKey }),
+      ...(codexPath === undefined ? {} : { codexPathOverride: codexPath })
+    });
   return {
     id: 'codex',
-    start({ resumeFrom }) {
+    start({ profile, resumeFrom }) {
+      const codex = createCodex(profile);
+      const threadOptions = threadOptionsIn(cwd, profile);
       const resumed = codexResumeDataSchema.safeParse(resumeFrom?.data).data;
-      let thread: Thread =
-        resumed === undefined ? codex.startThread(threadOptionsIn(cwd)) : codex.resumeThread(resumed.threadId, threadOptionsIn(cwd));
+      let thread: Thread = resumed === undefined ? codex.startThread(threadOptions) : codex.resumeThread(resumed.threadId, threadOptions);
       const read = createCodexEventReader(resumed);
       const prompts = new AsyncQueue<{ readonly content: string; readonly signal: AbortSignal }>();
       /** Of the last message: its turn begins only once the process of the one before has ended, but can be stopped from the start. */
@@ -132,7 +134,7 @@ export function createCodexHarness(cwd: string, home: string, { apiKey, codexPat
           if (!(err instanceof Error && err.message.includes(LOST_THREAD))) {
             throw err;
           }
-          thread = codex.startThread(threadOptionsIn(cwd));
+          thread = codex.startThread(threadOptions);
           yield* streamTurn(thread, content, signal);
         }
       }

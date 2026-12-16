@@ -2,22 +2,22 @@ import { type Options, type Query, type SDKUserMessage, getSessionInfo, query } 
 
 import { AsyncQueue } from '../helpers/async-queue.helper.ts';
 import { type ClaudeResumeData, claudeResumeDataSchema, createAgentEventReader } from '../helpers/claude-message.helper.ts';
-import type { AgentEvent, AgentHarness, ResumeState } from '../models/agent.model.ts';
-import { AGENT_INSTRUCTIONS } from '../models/instructions.model.ts';
+import type { AgentEvent, AgentHarness, AgentProfile, ResumeState } from '../models/agent.model.ts';
 
+/** For an agent that names none. */
 const MODEL = 'claude-opus-5-5';
 
 const TOOLS = ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'WebSearch', 'WebFetch'];
 
-/** Where a session runs and what it can do: the same for every thread, and for a session that continues another. */
-function optionsIn(cwd: string): Options {
+/** Where a session runs and what it can do: the same for a session that continues another. */
+function optionsIn(cwd: string, { model, instructions }: AgentProfile): Options {
   return {
     cwd,
-    model: MODEL,
+    model: model ?? MODEL,
     maxTurns: 100,
     // Replies are shown as they are written.
     includePartialMessages: true,
-    systemPrompt: AGENT_INSTRUCTIONS,
+    systemPrompt: instructions,
     // `tools` is what the agent has, `allowedTools` what runs unasked; `dontAsk` refuses the rest, as nobody can answer.
     tools: TOOLS,
     allowedTools: TOOLS,
@@ -50,7 +50,7 @@ export function createClaudeHarness(cwd: string, home: string): AgentHarness {
   process.env.CLAUDE_CONFIG_DIR = home;
   return {
     id: 'claude',
-    start({ resumeFrom }) {
+    start({ profile, resumeFrom }) {
       // Messages wait here while the session is looked up, then go to the SDK.
       const input = new AsyncQueue<SDKUserMessage>();
       let messages: Query | undefined;
@@ -64,7 +64,7 @@ export function createClaudeHarness(cwd: string, home: string): AgentHarness {
         if (isClosed) {
           return;
         }
-        const running = query({ prompt: input, options: { ...optionsIn(cwd), resume: resumed?.sessionId } });
+        const running = query({ prompt: input, options: { ...optionsIn(cwd, profile), resume: resumed?.sessionId } });
         messages = running;
         const read = createAgentEventReader(resumed);
         for await (const message of running) {
