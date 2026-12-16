@@ -4,6 +4,7 @@ import { WebSocket } from 'ws';
 
 import { threadSchema } from '@agent-chat/protocol';
 
+import { BUILT_IN_AGENT_ID } from '../../src/db/schemas/agent.schema.ts';
 import { turnEnded } from '../utils/fake-agent.ts';
 import { TestClient } from '../utils/test-client.ts';
 import { seedThread } from '../utils/test-db.ts';
@@ -16,13 +17,13 @@ describe('socket-server', () => {
   });
   afterEach(() => server.close());
 
-  it('runs a thread on the harness its first message chooses, and refuses another one after', async () => {
+  it('puts a thread with the agent its first message chooses, and refuses another one after', async () => {
     // Arrange
     const { id: threadId } = seedThread(server.daos);
     const client = await TestClient.connect(server.wsUrl);
 
     // Act
-    client.send({ type: 'send', threadId, content: 'one', harness: 'codex' });
+    client.send({ type: 'send', threadId, content: 'one', agentId: BUILT_IN_AGENT_ID.codex });
     await vi.waitFor(() => {
       expect(server.agents).toHaveLength(1);
     });
@@ -30,8 +31,8 @@ describe('socket-server', () => {
     await vi.waitFor(() => {
       expect(client.ofType('turn_ended')).toHaveLength(1);
     });
-    client.send({ type: 'send', threadId, content: 'two', harness: 'claude' });
-    client.send({ type: 'send', threadId, content: 'three', harness: 'codex' });
+    client.send({ type: 'send', threadId, content: 'two', agentId: BUILT_IN_AGENT_ID.claude });
+    client.send({ type: 'send', threadId, content: 'three', agentId: BUILT_IN_AGENT_ID.codex });
     await vi.waitFor(() => {
       expect(server.agents[0]?.sent).toEqual(['one', 'three']);
     });
@@ -43,7 +44,7 @@ describe('socket-server', () => {
       {
         type: 'command_rejected',
         threadId,
-        reason: 'This thread runs on Codex, which cannot change once something has been said in it.'
+        reason: 'This thread is with Codex, which cannot change once something has been said in it.'
       }
     ]);
     expect(client.ofType('threads_changed').length).toBeGreaterThan(0);

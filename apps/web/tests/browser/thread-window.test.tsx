@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { page, userEvent } from 'vitest/browser';
 
-import { type Harnesses, MAX_MESSAGE_LENGTH } from '@agent-chat/protocol';
+import { MAX_MESSAGE_LENGTH } from '@agent-chat/protocol';
 
 import { ThreadWindow } from '~/components/thread-window';
 import { SidebarProvider } from '~/components/ui/sidebar';
@@ -50,14 +50,13 @@ describe('thread-window', () => {
     await expect.element(input).toHaveValue('');
   });
 
-  it('does not dim the message box for a harness that can no longer change', async () => {
+  it('does not dim the message box for an agent that can no longer change', async () => {
     // Arrange
     const opened = threadOf(1, 'Plans');
-    const harnesses: Harnesses = { harnesses: [{ id: 'claude', isAvailable: true }], defaultHarness: 'claude' };
 
     // Act
     await render(
-      <StubContexts threads={{ threads: [opened], harnesses }} open={{ ...thread, threadId: opened.id }}>
+      <StubContexts threads={{ threads: [opened] }} open={{ ...thread, threadId: opened.id }}>
         <SidebarProvider>
           <ThreadWindow />
         </SidebarProvider>

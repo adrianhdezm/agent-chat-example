@@ -1,7 +1,8 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useReducer } from 'react';
 
-import type { HarnessId, ServerEvent } from '@agent-chat/protocol';
+import type { ServerEvent } from '@agent-chat/protocol';
 
+import { useAgentList } from '~/contexts/agent-list-context';
 import { OpenThreadContext } from '~/contexts/open-thread-context';
 import { useThreadList } from '~/contexts/thread-list-context';
 import { useRoutedThread } from '~/hooks/use-routed-thread';
@@ -14,25 +15,30 @@ import { hasMessages, noOpenThread, openThreadReducer } from '~/lib/open-thread'
  */
 const THREAD_LIST_EVENTS: readonly ServerEvent['type'][] = ['connected', 'threads_changed', 'command_rejected'];
 
+/** The same for the agents: a server that started again may have other credentials too. */
+const AGENT_LIST_EVENTS: readonly ServerEvent['type'][] = ['connected', 'agents_changed'];
+
 /**
- * Holds the open thread, live over the WebSocket, and refreshes the thread list when something may have changed it. Which thread is
+ * Holds the open thread, live over the WebSocket, and refreshes the lists of threads and agents when something may have changed them. Which thread is
  * open is the URL's to say, so that a refresh, a link, and Back and Forward open it too.
  */
 export function OpenThreadProvider({ children }: { readonly children: ReactNode }) {
-  const { refresh, loadHarnesses } = useThreadList();
+  const { refresh } = useThreadList();
+  const { agents, refresh: refreshAgents } = useAgentList();
   const [state, dispatch] = useReducer(openThreadReducer, noOpenThread);
-  const { threadId, goneThreadId, chosenHarness } = state;
+  const { threadId, goneThreadId } = state;
+  // One that was deleted since is no choice any longer.
+  const chosenAgentId = agents.find(({ id }) => id === state.chosenAgentId)?.id ?? null;
   // Sent until something has been said; the server refuses another one after.
-  const harness = chosenHarness !== null && !hasMessages(state) ? chosenHarness : undefined;
+  const agentId = chosenAgentId !== null && !hasMessages(state) ? chosenAgentId : undefined;
 
   const { isConnected, sendCommand } = useServerSocket((event) => {
     dispatch({ type: 'received', event });
     if (THREAD_LIST_EVENTS.includes(event.type)) {
       void refresh();
     }
-    // A server that started again may have other credentials.
-    if (event.type === 'connected') {
-      void loadHarnesses();
+    if (AGENT_LIST_EVENTS.includes(event.type)) {
+      void refreshAgents();
     }
   });
 
@@ -48,11 +54,11 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
   const send = useCallback(
     (content: string) => {
       if (threadId !== null && isConnected) {
-        sendCommand(harness === undefined ? { type: 'send', threadId, content } : { type: 'send', threadId, content, harness });
+        sendCommand(agentId === undefined ? { type: 'send', threadId, content } : { type: 'send', threadId, content, agentId });
         dispatch({ type: 'sent' });
       }
     },
-    [threadId, isConnected, sendCommand, harness]
+    [threadId, isConnected, sendCommand, agentId]
   );
 
   const stop = useCallback(() => {
@@ -62,13 +68,13 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
     }
   }, [threadId, isConnected, sendCommand]);
 
-  const chooseHarness = useCallback((next: HarnessId) => {
-    dispatch({ type: 'harness_chosen', harness: next });
+  const chooseAgent = useCallback((next: string) => {
+    dispatch({ type: 'agent_chosen', agentId: next });
   }, []);
 
   const value = useMemo(
-    () => ({ ...state, isConnected, open, close, send, stop, chooseHarness }),
-    [state, isConnected, open, close, send, stop, chooseHarness]
+    () => ({ ...state, chosenAgentId, isConnected, open, close, send, stop, chooseAgent }),
+    [state, chosenAgentId, isConnected, open, close, send, stop, chooseAgent]
   );
 
   return <OpenThreadContext value={value}>{children}</OpenThreadContext>;

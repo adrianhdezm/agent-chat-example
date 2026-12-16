@@ -44,7 +44,11 @@ It runs on Codex's default model; a `data/codex/config.toml` can name another, a
 
 The agents work in `data/workspace/`. `WORKSPACE_DIR` in `.env` names another folder, such as a project of yours: both agents can then change its files without asking, so use one that is in git. Claude keeps its memory of a thread by the folder it worked in, so a Claude thread from before starts over, and says so.
 
-A new thread runs on `DEFAULT_HARNESS`, `claude` or `codex`, or else on the first of them with credentials. Until its first message, the picker beside the message box can put it on the other.
+A new thread is with Claude or Codex, whichever `DEFAULT_HARNESS` names, or else the first of them with credentials. Until its first message, the picker beside the message box can put it with another agent.
+
+### Agents
+
+An agent is Claude or Codex with a name, a model and instructions of its own. Make, change and delete them under **Agents** in the sidebar; they are kept in the database. Claude and Codex as they are come built in, and cannot be changed. A thread keeps its agent as it was at the first message: changing or deleting the agent later is for new threads only.
 
 ## Layout
 
@@ -61,20 +65,24 @@ The instructions every agent has are in [instructions.model.ts](apps/server/src/
 
 ## Protocol
 
-| REST                            |                                                                            |
-| ------------------------------- | -------------------------------------------------------------------------- |
-| `GET /api/harnesses`            | the agents a thread can run on, which this server can run, and the default |
-| `GET /api/threads`              | list threads, the most recently active first, with the status of each      |
-| `POST /api/threads`             | create a thread, with an optional `title`                                  |
-| `GET /api/threads/:id`          | read a thread                                                              |
-| `DELETE /api/threads/:id`       | delete a thread and stop its agent                                         |
-| `GET /api/threads/:id/messages` | read what was said in it                                                   |
-| `GET /health`                   | check the server and its database are up                                   |
+| REST                            |                                                                               |
+| ------------------------------- | ----------------------------------------------------------------------------- |
+| `GET /api/harnesses`            | the harnesses an agent can run on, which this server can run, and the default |
+| `GET /api/agents`               | list the agents a thread can be with, the built-in ones first                 |
+| `POST /api/agents`              | create an agent, with a `name`, `harness`, `model` and `instructions`         |
+| `PATCH /api/agents/:id`         | change some of these, for new threads                                         |
+| `DELETE /api/agents/:id`        | delete an agent; threads that began with it keep it                           |
+| `GET /api/threads`              | list threads, the most recently active first, with the status of each         |
+| `POST /api/threads`             | create a thread, with an optional `title`                                     |
+| `GET /api/threads/:id`          | read a thread                                                                 |
+| `DELETE /api/threads/:id`       | delete a thread and stop its agent                                            |
+| `GET /api/threads/:id/messages` | read what was said in it                                                      |
+| `GET /health`                   | check the server and its database are up                                      |
 
 | WebSocket, at `/ws`        |                                                                                                                                      |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | client: `subscribe`        | follow a thread, leaving the one before; answered with `subscribed`                                                                  |
-| client: `send`             | send a message to a thread's agent; the first can name the agent the thread runs on                                                  |
+| client: `send`             | send a message to a thread's agent; the first can name the agent the thread is with                                                  |
 | client: `stop`             | end the turn the agent is on                                                                                                         |
 | server: `connected`        | the connection is ready                                                                                                              |
 | server: `subscribed`       | what was said so far, the tool calls, what each turn took, whether the agent is working, its reply so far and the messages that wait |
@@ -86,6 +94,7 @@ The instructions every agent has are in [instructions.model.ts](apps/server/src/
 | server: `turn_started`     | the agent started a turn                                                                                                             |
 | server: `turn_ended`       | the turn ended, completed, stopped or failed, with how long it took and the tokens it used                                           |
 | server: `threads_changed`  | to every client: a thread was created or deleted, or its status changed                                                              |
+| server: `agents_changed`   | to every client: an agent was created, changed or deleted                                                                            |
 | server: `thread_deleted`   | the thread was deleted, here or elsewhere                                                                                            |
 | server: `command_rejected` | a command could not be read, its thread was not found, or it named another agent than the thread's                                   |
 | server: `agent_failed`     | the agent could not start or stop, or stopped unexpectedly                                                                           |

@@ -275,6 +275,18 @@ What it would take, as 0.178 behaved, if replies have to be shown as they are wr
 
 Look first at whether a newer SDK gives partial replies, as that would be a small change to the reader.
 
+### Agents over the harnesses
+
+Added after this design: what a thread is with is an agent, a row in `agents` with a name, a harness, a model and instructions.
+Where the next section says harness, what is chosen is now an agent, by its id, and the harness comes with it.
+
+- Two agents are built in, plain Claude and plain Codex, added by the migration under fixed ids.
+- A thread copies its agent into its own row with its first message: `agent_id`, `agent_name`, `harness`, `model` and
+  `instructions`. Neither a change to the agent nor deleting it reaches a thread that has begun, so `agent_id` is no foreign key.
+- `AgentRegistry` is to agents what `LiveThreadRegistry` is to threads: every change goes through it, and it has the WebSocket
+  server send `agents_changed` to every client, which reads the list again.
+- MCP servers and skills for an agent come later, in tables of their own.
+
 ### Choosing the harness
 
 A thread starts on the default harness, which can be changed until its first message is sent.

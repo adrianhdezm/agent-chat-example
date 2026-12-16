@@ -1,7 +1,5 @@
 import { z } from 'zod';
 
-import { harnessIdSchema } from './harness.ts';
-
 /** The most characters a message may have, once trimmed. The client checks it too: the server refuses a longer one unread. */
 export const MAX_MESSAGE_LENGTH = 100_000;
 
@@ -12,8 +10,8 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     type: z.literal('send'),
     threadId: z.uuid(),
     content: z.string().trim().min(1).max(MAX_MESSAGE_LENGTH),
-    /** The harness the thread is to run on; it can change only with the first message, and is refused if it differs later. */
-    harness: harnessIdSchema.optional()
+    /** The agent the thread is to be with; it can change only with the first message, and is refused if it differs later. */
+    agentId: z.uuid().optional()
   }),
   z.strictObject({ type: z.literal('stop'), threadId: z.uuid() })
 ]);

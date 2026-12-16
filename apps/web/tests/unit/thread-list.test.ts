@@ -10,13 +10,12 @@ const thread = (id: string): Thread => ({
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
   usage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },
-  harness: 'claude',
+  agent: { id: 'c', name: 'Claude', harness: 'claude' },
   status: 'waiting'
 });
 const failed: ThreadListState = {
   status: 'ready',
   threads: [thread('a'), thread('b')],
-  harnesses: null,
   error: 'Could not load the threads'
 };
 

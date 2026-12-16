@@ -11,14 +11,14 @@ export function hasUnseenEnd({ lastFinishedAt, lastSeenAt }: Pick<ThreadRow, 'la
 }
 
 export function toThread(row: ThreadRow, status: ThreadStatus): Thread {
-  const { id, title, harness, createdAt, updatedAt, inputTokens, cachedInputTokens, outputTokens } = row;
+  const { id, title, agentId, agentName, harness, createdAt, updatedAt, inputTokens, cachedInputTokens, outputTokens } = row;
   return {
     id,
     title,
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString(),
     usage: { inputTokens, cachedInputTokens, outputTokens },
-    harness,
+    agent: { id: agentId, name: agentName, harness },
     status
   };
 }

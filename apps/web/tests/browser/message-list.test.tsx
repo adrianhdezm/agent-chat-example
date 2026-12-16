@@ -24,7 +24,7 @@ function Screen({ thread }: { readonly thread: OpenThreadState }) {
 
 describe('message-list', () => {
   it('says which agent a reply is from', async () => {
-    const codexThread = { ...listedThread(1, 'Plans'), harness: 'codex' } as const;
+    const codexThread = { ...listedThread(1, 'Plans'), agent: { id: 'x', name: 'Reviewer', harness: 'codex' } } as const;
 
     await render(
       <StubContexts threads={{ threads: [codexThread] }} open={{ ...threadOf('Hello'), threadId: codexThread.id }}>
@@ -32,7 +32,7 @@ describe('message-list', () => {
       </StubContexts>
     );
 
-    await expect.element(page.getByText('Codex:')).toBeInTheDocument();
+    await expect.element(page.getByText('Reviewer:')).toBeInTheDocument();
   });
 
   it('scrolls to a new message', async () => {

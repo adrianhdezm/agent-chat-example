@@ -1,6 +1,8 @@
+import { AgentsDialog } from '~/components/agents-dialog';
 import { ThreadSidebar } from '~/components/thread-sidebar';
 import { ThreadWindow } from '~/components/thread-window';
 import { SidebarProvider } from '~/components/ui/sidebar';
+import { AgentListProvider } from '~/contexts/agent-list-provider';
 import { OpenThreadProvider } from '~/contexts/open-thread-provider';
 import { ThreadListProvider } from '~/contexts/thread-list-provider';
 
@@ -10,12 +12,15 @@ export function App() {
 
   return (
     <ThreadListProvider>
-      <OpenThreadProvider>
-        <SidebarProvider defaultOpen={!isSidebarClosed} className="h-dvh">
-          <ThreadSidebar />
-          <ThreadWindow />
-        </SidebarProvider>
-      </OpenThreadProvider>
+      <AgentListProvider>
+        <OpenThreadProvider>
+          <SidebarProvider defaultOpen={!isSidebarClosed} className="h-dvh">
+            <ThreadSidebar />
+            <ThreadWindow />
+            <AgentsDialog />
+          </SidebarProvider>
+        </OpenThreadProvider>
+      </AgentListProvider>
     </ThreadListProvider>
   );
 }

@@ -5,13 +5,14 @@ import { page } from 'vitest/browser';
 
 import type { ServerEvent } from '@agent-chat/protocol';
 
+import { AgentListProvider } from '~/contexts/agent-list-provider';
 import { useOpenThread } from '~/contexts/open-thread-context';
 import { OpenThreadProvider } from '~/contexts/open-thread-provider';
 import { ThreadListProvider } from '~/contexts/thread-list-provider';
 import { hashOfThread } from '~/lib/thread-route';
 
 import { type FakeSocket, stubSocket } from '../utils/fake-socket';
-import { type PendingRequest, stubApi, threadOf } from '../utils/stub-api';
+import { type PendingRequest, bothHarnesses, claude, codex, stubApi, threadOf } from '../utils/stub-api';
 
 const { id: threadId } = threadOf(1, 'Plans');
 
@@ -30,18 +31,20 @@ const reply: ServerEvent = {
 function Providers({ children }: { readonly children: ReactNode }) {
   return (
     <ThreadListProvider>
-      <OpenThreadProvider>{children}</OpenThreadProvider>
+      <AgentListProvider>
+        <OpenThreadProvider>{children}</OpenThreadProvider>
+      </AgentListProvider>
     </ThreadListProvider>
   );
 }
 
 function Screen() {
-  const { entries, isConnected, open, send, stop, chooseHarness } = useOpenThread();
+  const { entries, isConnected, open, send, stop, chooseAgent } = useOpenThread();
   return (
     <>
       <button
         onClick={() => {
-          chooseHarness('codex');
+          chooseAgent(codex.id);
         }}
       >
         Codex
@@ -119,10 +122,18 @@ describe('open-thread-provider', () => {
     ]);
   });
 
-  it('sends the harness chosen with the first message only', async () => {
+  it.each([
+    ['sends the agent chosen with the first message only', [claude, codex], { agentId: codex.id }],
+    ['does not send an agent that was deleted since it was chosen', [claude], {}]
+  ])('%s', async (_case, agents, chosen) => {
     // Arrange
     const socket = await socketAt(0);
     socket.accept();
+    const answer = (path: string, body: unknown) => {
+      requests.find(({ request }) => request === `GET ${path}`)?.answer(body);
+    };
+    answer('/api/agents', agents);
+    answer('/api/harnesses', bothHarnesses);
     await click('Open');
     socket.receive({
       type: 'subscribed',
@@ -144,7 +155,7 @@ describe('open-thread-provider', () => {
 
     // Assert
     expect(socket.commands.filter(({ type }) => type === 'send')).toEqual([
-      { type: 'send', threadId, content: 'hi', harness: 'codex' },
+      { type: 'send', threadId, content: 'hi', ...chosen },
       { type: 'send', threadId, content: 'hi' }
     ]);
   });
@@ -214,8 +225,8 @@ describe('open-thread-provider', () => {
 
     // Assert
     expect(of('/api/threads')).toHaveLength(1 + count);
-    // What the server can run changes only when it starts again.
-    expect(of('/api/harnesses')).toHaveLength(1);
+    // Those change on their own.
+    expect(of('/api/agents')).toHaveLength(1);
   });
   it('puts the thread it opens in the URL', async () => {
     (await socketAt(0)).accept();

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { type HarnessId, harnessIdSchema } from '@agent-chat/protocol';
 
 import { createApp } from './app.ts';
+import { AgentDao } from './daos/agent.dao.ts';
 import { ThreadMessageDao } from './daos/thread-message.dao.ts';
 import { ThreadSessionDao } from './daos/thread-session.dao.ts';
 import { ThreadToolCallDao } from './daos/thread-tool-call.dao.ts';
@@ -14,6 +15,7 @@ import { applyMigrations, createDbClient } from './db/client.ts';
 import { resolveFolder } from './helpers/folder.helper.ts';
 import { logger } from './logger.ts';
 import type { AgentHarness, HarnessChoice } from './models/agent.model.ts';
+import { AgentRegistry } from './real-time/agent-registry.ts';
 import { LiveThreadRegistry } from './real-time/live-thread-registry.ts';
 import { createClaudeHarness } from './services/claude-agent.service.ts';
 import { createCodexHarness } from './services/codex-agent.service.ts';
@@ -105,6 +107,7 @@ const { sqlite, db } = createDbClient(databaseFile);
 applyMigrations(db);
 
 const daos = {
+  agentDao: new AgentDao(db),
   threadDao: new ThreadDao(db),
   threadMessageDao: new ThreadMessageDao(db),
   threadTurnDao: new ThreadTurnDao(db),
@@ -112,13 +115,14 @@ const daos = {
   threadSessionDao: new ThreadSessionDao(db)
 };
 const harnessChoice = chooseHarnesses(WORKSPACE);
-logger.info(`Agents: ${[...harnessChoice.harnesses.keys()].join(', ')}; new threads run on ${harnessChoice.defaultHarness}`);
+logger.info(`Harnesses: ${[...harnessChoice.harnesses.keys()].join(', ')}; new threads run on ${harnessChoice.defaultHarness}`);
 logger.info(`Agents work in ${WORKSPACE}`);
 logger.info(`Claude keeps its files in ${HARNESS_HOME.claude}, Codex in ${HARNESS_HOME.codex}`);
 const liveThreadRegistry = new LiveThreadRegistry(daos, harnessChoice);
 liveThreadRegistry.endInterruptedTurns();
-const server = createServer(createApp({ db, ...daos, liveThreadRegistry }, webRoot));
-const socketServer = createSocketServer(server, liveThreadRegistry);
+const agentRegistry = new AgentRegistry(daos.agentDao);
+const server = createServer(createApp({ db, ...daos, agentRegistry, liveThreadRegistry }, webRoot));
+const socketServer = createSocketServer(server, liveThreadRegistry, agentRegistry);
 
 server.listen(port, HOST, () => {
   logger.info(`Server running at http://localhost:${String(port)}`);

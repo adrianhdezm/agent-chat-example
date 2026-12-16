@@ -3,8 +3,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AgentEvent, AgentSession } from '../../src/models/agent.model.ts';
+import type { AgentEvent, AgentProfile, AgentSession } from '../../src/models/agent.model.ts';
 import { createCodexHarness } from '../../src/services/codex-agent.service.ts';
+
+const profile: AgentProfile = { model: null, instructions: 'Be brief.' };
 
 const FAKE_CODEX = path.resolve(import.meta.dirname, '../fixtures/fake-codex');
 
@@ -49,7 +51,7 @@ describe('codex-agent.service', () => {
 
   it('runs each message as a turn of one Codex thread, in the workspace, sandboxed, with the app’s instructions', async () => {
     // Arrange
-    const session = createCodexHarness(folder, home, { codexPath: FAKE_CODEX }).start({});
+    const session = createCodexHarness(folder, home, { codexPath: FAKE_CODEX }).start({ profile });
     const { events, turnsEnded } = follow(session);
 
     // Act
@@ -63,7 +65,8 @@ describe('codex-agent.service', () => {
     const [first, second] = runs();
     const threadId = second?.args.at(-1);
     expect(first?.args).toEqual(expect.arrayContaining(['--cd', folder, '--sandbox', 'workspace-write', '--skip-git-repo-check']));
-    expect(first?.args.join(' ')).toContain('developer_instructions=');
+    expect(first?.args).toContain('developer_instructions="Be brief."');
+    expect(first?.args).not.toContain('--model');
     expect(second?.args.slice(-2)).toEqual(['resume', threadId]);
     expect(events).toMatchObject([
       { type: 'session_resumable', state: { harness: 'codex', data: { threadId } } },
@@ -83,7 +86,7 @@ describe('codex-agent.service', () => {
   it('keeps the machine’s own Codex settings, connectors, plugins and skills out of the thread', async () => {
     // Arrange
     vi.stubEnv('CODEX_HOME', '/the/users/own');
-    const session = createCodexHarness(folder, home, { codexPath: FAKE_CODEX }).start({});
+    const session = createCodexHarness(folder, home, { codexPath: FAKE_CODEX }).start({ profile });
     const { turnsEnded } = follow(session);
 
     // Act
@@ -98,8 +101,20 @@ describe('codex-agent.service', () => {
     );
   });
 
+  it('runs each agent on the model it names', async () => {
+    const harness = createCodexHarness(folder, home, { codexPath: FAKE_CODEX });
+    const session = harness.start({ profile: { model: 'gpt-x', instructions: 'Review code.' } });
+    const { turnsEnded } = follow(session);
+
+    session.prompt('hi');
+    await turnsEnded(1);
+    session.close();
+
+    expect(runs()[0]?.args).toEqual(expect.arrayContaining(['--model', 'gpt-x', 'developer_instructions="Review code."']));
+  });
+
   it('gives Codex the key it is given as the one it reads', async () => {
-    const session = createCodexHarness(folder, home, { codexPath: FAKE_CODEX, apiKey: 'sk-test' }).start({});
+    const session = createCodexHarness(folder, home, { codexPath: FAKE_CODEX, apiKey: 'sk-test' }).start({ profile });
     const { turnsEnded } = follow(session);
 
     session.prompt('hi');
@@ -113,8 +128,8 @@ describe('codex-agent.service', () => {
     // Arrange
     const harness = createCodexHarness(folder, home, { codexPath: FAKE_CODEX });
     const tokensSoFar = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
-    const kept = harness.start({ resumeFrom: { harness: 'codex', data: { threadId: 'thread-kept', tokensSoFar } } });
-    const lost = harness.start({ resumeFrom: { harness: 'codex', data: { threadId: 'gone-1', tokensSoFar } } });
+    const kept = harness.start({ profile, resumeFrom: { harness: 'codex', data: { threadId: 'thread-kept', tokensSoFar } } });
+    const lost = harness.start({ profile, resumeFrom: { harness: 'codex', data: { threadId: 'gone-1', tokensSoFar } } });
     const keptEvents = follow(kept);
     const lostEvents = follow(lost);
 
@@ -139,7 +154,7 @@ describe('codex-agent.service', () => {
 
   it('ends a stopped turn as stopped, and goes on with the next message', async () => {
     // Arrange
-    const session = createCodexHarness(folder, home, { codexPath: FAKE_CODEX }).start({});
+    const session = createCodexHarness(folder, home, { codexPath: FAKE_CODEX }).start({ profile });
     const { events, turnsEnded } = follow(session);
     session.prompt('hang');
     await vi.waitFor(() => {
@@ -162,7 +177,7 @@ describe('codex-agent.service', () => {
 
   it('stops a turn that was asked to stop before it began', async () => {
     // Arrange
-    const session = createCodexHarness(folder, home, { codexPath: FAKE_CODEX }).start({});
+    const session = createCodexHarness(folder, home, { codexPath: FAKE_CODEX }).start({ profile });
     const { events, turnsEnded } = follow(session);
 
     // Act
@@ -183,7 +198,7 @@ describe('codex-agent.service', () => {
   // The SDK does not handle the error of writing to a process that has ended, which would end the server.
   it('survives a stop while Codex is still given a long message', async () => {
     // Arrange
-    const session = createCodexHarness(folder, home, { codexPath: FAKE_CODEX }).start({});
+    const session = createCodexHarness(folder, home, { codexPath: FAKE_CODEX }).start({ profile });
     const { events, turnsEnded } = follow(session);
 
     // Act
@@ -198,7 +213,7 @@ describe('codex-agent.service', () => {
   });
 
   it('ends a failed turn once, and the session lives on', async () => {
-    const session = createCodexHarness(folder, home, { codexPath: FAKE_CODEX }).start({});
+    const session = createCodexHarness(folder, home, { codexPath: FAKE_CODEX }).start({ profile });
     const { events, turnsEnded } = follow(session);
 
     session.prompt('fail');

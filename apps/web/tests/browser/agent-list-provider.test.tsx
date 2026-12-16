@@ -1,0 +1,68 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { render } from 'vitest-browser-react';
+import { page } from 'vitest/browser';
+
+import { useAgentList } from '~/contexts/agent-list-context';
+import { AgentListProvider } from '~/contexts/agent-list-provider';
+
+import { agentOf, bothHarnesses, claude, stubApi } from '../utils/stub-api';
+
+const writer = agentOf(3, 'Writer');
+const input = { name: 'Writer', harness: 'claude', model: null, instructions: '' } as const;
+const onSaved = vi.fn();
+
+function Screen() {
+  const { agents, refresh, save } = useAgentList();
+  return (
+    <>
+      <button onClick={() => void refresh()}>Refresh</button>
+      <button onClick={() => void save(input).then(onSaved)}>Save</button>
+      <output>{agents.map(({ name }) => name).join(', ')}</output>
+    </>
+  );
+}
+
+const names = () => page.getByRole('status').element().textContent;
+const click = (name: string) => page.getByRole('button', { name }).click();
+
+describe('agent-list-provider', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    onSaved.mockClear();
+  });
+
+  it('keeps the latest list when an earlier request is answered last', async () => {
+    // Arrange
+    const requests = stubApi();
+    await render(<Screen />, { wrapper: AgentListProvider });
+    await click('Refresh');
+    await click('Refresh');
+
+    // Act
+    requests[2]?.answer([claude, writer]);
+    requests[3]?.answer(bothHarnesses);
+    await expect.poll(names).toBe('Claude, Writer');
+    requests[0]?.answer([claude]);
+    requests[1]?.answer(bothHarnesses);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    // Assert
+    expect(names()).toBe('Claude, Writer');
+  });
+
+  it.each([
+    ['what the server says of a refusal', 409, 'There is already an agent named Writer', 'There is already an agent named Writer'],
+    ['its own words for a failure', 500, 'Internal Server Error', 'Could not save the agent']
+  ])('answers a save with %s', async (_case, status, message, expected) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const requests = stubApi();
+    await render(<Screen />, { wrapper: AgentListProvider });
+
+    await click('Save');
+    requests[0]?.answer({ status: 'error', message }, status);
+
+    await vi.waitFor(() => {
+      expect(onSaved).toHaveBeenCalledExactlyOnceWith(expected);
+    });
+  });
+});

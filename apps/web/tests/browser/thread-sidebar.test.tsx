@@ -7,6 +7,7 @@ import type { Thread } from '@agent-chat/protocol';
 import { ThreadSidebar } from '~/components/thread-sidebar';
 import { SidebarProvider, SidebarTrigger } from '~/components/ui/sidebar';
 
+import { claude } from '../utils/stub-api';
 import { StubContexts } from '../utils/stub-contexts';
 
 const thread = (id: string, title: string): Thread => ({
@@ -15,7 +16,7 @@ const thread = (id: string, title: string): Thread => ({
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
   usage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },
-  harness: 'claude',
+  agent: { id: claude.id, name: 'Claude', harness: 'claude' },
   status: 'waiting'
 });
 const modifier = navigator.userAgent.includes('Mac') ? 'Meta' : 'Control';

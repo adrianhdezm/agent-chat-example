@@ -330,6 +330,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **`app.ts` builds the HTTP side and `socket-server.ts` the WebSocket side**; `server.ts` starts both.
 - **`db/` and `daos/` are what is saved, `real-time/` what is running**: a live thread has the agent and the clients that follow
   it, and saves what is said through the DAOs on the `AppContext`. The saved side knows nothing of live threads or agents.
+- **Create, change and delete an agent through `AgentRegistry`**, for the same reason as a thread through its own, below. It also
+  keeps the rules: the built-in ones stay as they are, and no two share a name.
 - **Create and delete a thread through `LiveThreadRegistry`**, never through its DAO alone: the other clients would not hear of it,
   and the agent of a deleted one would go on running.
 
@@ -358,8 +360,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **The machine's own agent settings stay out of the threads**: each harness has a home of the app's own, `data/claude/` and
   `data/codex/` unless `.env` names another. Claude loads no setting sources and no connectors, and Codex has connectors, plugins
   and skills off.
-- **The server runs the harnesses it has credentials for**, as `server.ts` finds them, and a thread runs on one, its own: the
-  default until its first message, which can name another, and fixed from then on. The instructions every harness gives its agent
+- **An agent is a harness with a model and instructions of its own**, a row in `agents`. Each harness has a built-in one, which the
+  migration added with the ids in `BUILT_IN_AGENT_ID`. In the code of the harnesses, `Agent…` still means the runtime.
+- **A thread copies its agent into its own row** with its first message, which can name one, and runs on the copy: an agent that is
+  changed or deleted changes no thread. A harness gets the copy as an `AgentProfile`.
+- **The server runs the harnesses it has credentials for**, as `server.ts` finds them. The instructions of an agent that has none
   are in `models/instructions.model.ts`.
 - **A thread's session is continued, not replayed**: the harness gives a `ResumeState` as soon as it knows one, `LiveThread`
   saves it in `thread_sessions` at once, and the next session starts from it. The state is opaque outside its harness and never

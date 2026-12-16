@@ -1,4 +1,4 @@
-import type { HarnessId, ServerEvent, ThreadMessage, ToolCallStatus, ToolInput, Turn } from '@agent-chat/protocol';
+import type { ServerEvent, ThreadMessage, ToolCallStatus, ToolInput, Turn } from '@agent-chat/protocol';
 
 export interface SpokenMessage extends Pick<ThreadMessage, 'role' | 'content'> {
   /** Set on a reply the agent is still writing. */
@@ -42,8 +42,8 @@ export interface OpenThreadState {
   readonly error: string | null;
   /** The thread that was open until the server said it does not have it, so that the URL lets it go too. */
   readonly goneThreadId: string | null;
-  /** The harness picked for the thread before its first message, which sends it; null for the one the thread has. */
-  readonly chosenHarness: HarnessId | null;
+  /** The agent picked for the thread before its first message, which sends it; null for the one the thread has. */
+  readonly chosenAgentId: string | null;
 }
 
 export type OpenThreadAction =
@@ -51,7 +51,7 @@ export type OpenThreadAction =
   | { readonly type: 'closed' }
   | { readonly type: 'sent' }
   | { readonly type: 'stop_requested' }
-  | { readonly type: 'harness_chosen'; readonly harness: HarnessId }
+  | { readonly type: 'agent_chosen'; readonly agentId: string }
   | { readonly type: 'received'; readonly event: ServerEvent };
 
 export const noOpenThread: OpenThreadState = {
@@ -61,10 +61,10 @@ export const noOpenThread: OpenThreadState = {
   queuedMessages: [],
   error: null,
   goneThreadId: null,
-  chosenHarness: null
+  chosenAgentId: null
 };
 
-/** Whether anything has been said in the thread, which fixes its harness. */
+/** Whether anything has been said in the thread, which fixes its agent. */
 export function hasMessages({ entries }: Pick<OpenThreadState, 'entries'>): boolean {
   return entries.some(({ role }) => role === 'user' || role === 'assistant');
 }
@@ -179,7 +179,7 @@ function loseThread(state: OpenThreadState, reason: string): OpenThreadState {
 
 function receive(state: OpenThreadState, event: ServerEvent): OpenThreadState {
   // An event of the thread that was open a moment ago can still arrive; a rejection without a thread is about this one.
-  if (event.type === 'connected' || event.type === 'threads_changed' || (event.threadId !== null && event.threadId !== state.threadId)) {
+  if (!('threadId' in event) || (event.threadId !== null && event.threadId !== state.threadId)) {
     return state;
   }
   switch (event.type) {
@@ -223,8 +223,8 @@ export function openThreadReducer(state: OpenThreadState, action: OpenThreadActi
       return state.status === 'idle' ? { ...state, status: 'sending' } : state;
     case 'stop_requested':
       return { ...state, status: 'stopping' };
-    case 'harness_chosen':
-      return { ...state, chosenHarness: action.harness };
+    case 'agent_chosen':
+      return { ...state, chosenAgentId: action.agentId };
     case 'received':
       return receive(state, action.event);
   }

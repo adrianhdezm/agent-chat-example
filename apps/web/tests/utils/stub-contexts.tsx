@@ -1,17 +1,32 @@
 import type { ReactNode } from 'react';
 
+import { AgentListContext, type AgentListContextValue } from '~/contexts/agent-list-context';
 import { OpenThreadContext, type OpenThreadContextValue } from '~/contexts/open-thread-context';
 import { ThreadListContext, type ThreadListContextValue } from '~/contexts/thread-list-context';
+import { emptyAgentList } from '~/lib/agent-list';
 import { noOpenThread } from '~/lib/open-thread';
 import { emptyThreadList } from '~/lib/thread-list';
+
+import { bothHarnesses, claude, codex } from './stub-api';
 
 const stubThreadList: ThreadListContextValue = {
   ...emptyThreadList,
   status: 'ready',
   refresh: () => Promise.resolve(),
-  loadHarnesses: () => Promise.resolve(),
   create: () => Promise.resolve(undefined),
   remove: () => Promise.resolve(false)
+};
+
+const stubAgentList: AgentListContextValue = {
+  ...emptyAgentList,
+  status: 'ready',
+  agents: [claude, codex],
+  harnesses: bothHarnesses,
+  refresh: () => Promise.resolve(),
+  save: () => Promise.resolve(undefined),
+  remove: () => Promise.resolve(),
+  openManager: () => undefined,
+  closeManager: () => undefined
 };
 
 const stubOpenThread: OpenThreadContextValue = {
@@ -21,20 +36,23 @@ const stubOpenThread: OpenThreadContextValue = {
   close: () => undefined,
   send: () => undefined,
   stop: () => undefined,
-  chooseHarness: () => undefined
+  chooseAgent: () => undefined
 };
 
 interface StubContextsProps {
   readonly threads?: Partial<ThreadListContextValue>;
   readonly open?: Partial<OpenThreadContextValue>;
+  readonly agents?: Partial<AgentListContextValue>;
   readonly children: ReactNode;
 }
 
-/** The contexts the components read, without a server: connected and empty, except for what the test passes. */
-export function StubContexts({ threads, open, children }: StubContextsProps) {
+/** The contexts the components read, without a server: connected, with the built-in agents, and empty but for what the test passes. */
+export function StubContexts({ threads, open, agents, children }: StubContextsProps) {
   return (
     <ThreadListContext value={{ ...stubThreadList, ...threads }}>
-      <OpenThreadContext value={{ ...stubOpenThread, ...open }}>{children}</OpenThreadContext>
+      <AgentListContext value={{ ...stubAgentList, ...agents }}>
+        <OpenThreadContext value={{ ...stubOpenThread, ...open }}>{children}</OpenThreadContext>
+      </AgentListContext>
     </ThreadListContext>
   );
 }

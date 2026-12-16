@@ -5,8 +5,8 @@ export const harnessIdSchema = z.enum(['claude', 'codex']);
 export type HarnessId = z.infer<typeof harnessIdSchema>;
 
 /**
- * The answer of `GET /api/harnesses`: each harness, and whether this server can run it, which needs its credentials; and the one a
- * new thread runs on until its first message says otherwise.
+ * The answer of `GET /api/harnesses`: each harness, and whether this server can run it, which needs its credentials; and the one whose
+ * built-in agent a new thread is with until its first message says otherwise.
  */
 export const harnessesSchema = z.object({
   harnesses: z.array(z.object({ id: harnessIdSchema, isAvailable: z.boolean() })),
