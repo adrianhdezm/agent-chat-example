@@ -68,6 +68,7 @@ describe('open-thread', () => {
       threadId: 'a',
       messages: [],
       turns: [],
+      toolCalls: [],
       isWorking: true,
       partialReply: 'Hel',
       queuedMessages: ['And?']
@@ -148,6 +149,7 @@ describe('open-thread', () => {
         threadId: 'a',
         messages: [stored('assistant', 'hi')],
         turns: [],
+        toolCalls: [],
         isWorking: false,
         partialReply: null,
         queuedMessages: []
@@ -172,6 +174,7 @@ describe('open-thread', () => {
         { ...turn, lastMessageId: 'assistant-Done.' },
         { ...turn, outcome: 'stopped', lastMessageId: 'assistant-Done.' }
       ],
+      toolCalls: [],
       isWorking: true,
       partialReply: 'On',
       queuedMessages: []
@@ -186,6 +189,64 @@ describe('open-thread', () => {
       next,
       { role: 'assistant', content: 'On', isPartial: true }
     ]);
+  });
+
+  it('puts each saved tool call back after the message it followed, in the turn that made it', () => {
+    // Arrange
+    const turn = { outcome: 'completed', durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 } as const;
+    const call = { toolInput: {}, nativeToolName: 'x', status: 'done' } as const;
+
+    // Act
+    const state = receive(open, {
+      type: 'subscribed',
+      threadId: 'a',
+      messages: [stored('user', 'one'), stored('assistant', 'Done.')],
+      turns: [
+        { ...turn, lastMessageId: 'assistant-Done.' },
+        { ...turn, lastMessageId: 'assistant-Done.' }
+      ],
+      toolCalls: [
+        { ...call, toolUseId: 't1', toolName: 'bash', lastMessageId: 'user-one', turnsBefore: 0 },
+        { ...call, toolUseId: 't2', toolName: 'read', lastMessageId: 'assistant-Done.', turnsBefore: 0 },
+        { ...call, toolUseId: 't3', toolName: 'edit', lastMessageId: 'assistant-Done.', turnsBefore: 1 },
+        { ...call, toolUseId: 't4', toolName: 'glob', lastMessageId: 'assistant-Done.', turnsBefore: 2, status: 'running' }
+      ],
+      isWorking: true,
+      partialReply: null,
+      queuedMessages: []
+    });
+
+    // Assert
+    expect(state.entries.map((entry) => (entry.role === 'tool_use' ? `${entry.toolName} ${entry.status}` : entry.role))).toEqual([
+      'user',
+      'bash done',
+      'assistant',
+      'read done',
+      'turn_ended',
+      'edit done',
+      'turn_ended',
+      'glob running'
+    ]);
+  });
+
+  it('marks the last of the tool calls with an id, which Codex uses again in each turn', () => {
+    const started = {
+      type: 'tool_started',
+      threadId: 'a',
+      toolUseId: 'item_1',
+      toolName: 'bash',
+      nativeToolName: 'x',
+      toolInput: {}
+    } as const;
+
+    const state = receive(open, started, { type: 'tool_finished', threadId: 'a', toolUseId: 'item_1', isError: true }, started, {
+      type: 'tool_finished',
+      threadId: 'a',
+      toolUseId: 'item_1',
+      isError: false
+    });
+
+    expect(state.entries).toMatchObject([{ status: 'failed' }, { status: 'done' }]);
   });
 
   it('adds what happens in order, and marks each tool call when it finishes', () => {

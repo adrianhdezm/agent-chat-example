@@ -124,7 +124,16 @@ describe('open-thread-provider', () => {
     const socket = await socketAt(0);
     socket.accept();
     await click('Open');
-    socket.receive({ type: 'subscribed', threadId, messages: [], turns: [], isWorking: false, partialReply: null, queuedMessages: [] });
+    socket.receive({
+      type: 'subscribed',
+      threadId,
+      messages: [],
+      turns: [],
+      toolCalls: [],
+      isWorking: false,
+      partialReply: null,
+      queuedMessages: []
+    });
 
     // Act
     await click('Codex');

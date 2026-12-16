@@ -363,8 +363,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
   goes to a client. A harness that cannot continue it says `session_reset`, and the thread goes on without what was said.
 - **A session idle for `IDLE_SESSION_MS` is closed**, and the next message continues it. Closing on purpose is not a failure:
   `LiveThread` drops the session before closing it, so its end says nothing to the clients.
-- **The database keeps what was said and what each turn took**, with the thread's tokens as their sum. Tool calls go out live, as
-  `tool_started` and `tool_finished` events, and are gone when the thread is opened again.
+- **The database keeps what was said, the tools the agent used and what each turn took**, with the thread's tokens as their sum. A tool
+  call is saved as it starts and again as it finishes, with its input but not its output. One that was cut short stays `running`.
+- **A harness can use a tool call's id again in a later turn**, as Codex does: an id means the last call that has it.
 - **A message sent while the agent works waits in `LiveThread`**; nothing refuses it. The client shows it above the message box.
   It is saved and given to the agent, as a `message_added`, only once its turn starts, so each reply is saved after the
   message it answers; until then it is a `message_queued`. Given sooner, the SDK would answer it within the turn it is on.

@@ -92,7 +92,8 @@ describe('socket-server', () => {
     await vi.waitFor(() => {
       expect(late.ofType('subscribed')[0]).toMatchObject({
         messages: [{ role: 'user' }, { role: 'assistant' }],
-        turns: [{ outcome: 'completed', outputTokens: 30 }]
+        turns: [{ outcome: 'completed', outputTokens: 30 }],
+        toolCalls: [{ toolName: 'bash', toolInput: { command: 'ls' }, status: 'running', turnsBefore: 0 }]
       });
     });
   });

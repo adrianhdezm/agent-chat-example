@@ -1,0 +1,41 @@
+import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { createInsertSchema, createSelectSchema } from 'drizzle-zod';
+import type { z } from 'zod';
+
+import { type ToolCallStatus, type ToolInput, toolInputSchema } from '@agent-chat/protocol';
+
+import { thread } from './thread.schema.ts';
+
+export const threadToolCall = sqliteTable(
+  'thread_tool_calls',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    threadId: text('thread_id')
+      .notNull()
+      .references(() => thread.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    toolUseId: text('tool_use_id').notNull(),
+    toolName: text('tool_name').notNull(),
+    nativeToolName: text('native_tool_name').notNull(),
+    toolInput: text('tool_input', { mode: 'json' }).$type<ToolInput>().notNull(),
+    status: text('status', { enum: ['running', 'done', 'failed'] as const satisfies readonly ToolCallStatus[] })
+      .notNull()
+      .default('running'),
+    lastMessageId: text('last_message_id'),
+    turnsBefore: integer('turns_before').notNull(),
+    startedAt: integer('started_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .$defaultFn(() => new Date())
+  },
+  (table) => [uniqueIndex('thread_tool_calls_thread_id_position_idx').on(table.threadId, table.position)]
+);
+
+export const selectThreadToolCallSchema = createSelectSchema(threadToolCall, { toolInput: toolInputSchema });
+export const createThreadToolCallInputSchema = createInsertSchema(threadToolCall, { toolInput: toolInputSchema })
+  .pick({ threadId: true, toolUseId: true, toolName: true, nativeToolName: true, toolInput: true })
+  .strict();
+
+export type ThreadToolCallRow = z.infer<typeof selectThreadToolCallSchema>;
+export type CreateThreadToolCallInput = z.infer<typeof createThreadToolCallInputSchema>;

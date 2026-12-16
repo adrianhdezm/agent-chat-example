@@ -1,6 +1,7 @@
-import type { Thread, ThreadMessage, ThreadStatus, ThreadTurn } from '@agent-chat/protocol';
+import type { Thread, ThreadMessage, ThreadStatus, ThreadToolCall, ThreadTurn } from '@agent-chat/protocol';
 
 import type { ThreadMessageRow } from '../db/schemas/thread-message.schema.ts';
+import type { ThreadToolCallRow } from '../db/schemas/thread-tool-call.schema.ts';
 import type { ThreadTurnRow } from '../db/schemas/thread-turn.schema.ts';
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
 
@@ -29,4 +30,9 @@ export function toThreadMessage({ id, threadId, role, content, createdAt }: Thre
 export function toThreadTurn(row: ThreadTurnRow): ThreadTurn {
   const { outcome, durationMs, inputTokens, cachedInputTokens, outputTokens, lastMessageId } = row;
   return { outcome, durationMs, inputTokens, cachedInputTokens, outputTokens, lastMessageId };
+}
+
+export function toThreadToolCall(row: ThreadToolCallRow): ThreadToolCall {
+  const { toolUseId, toolName, nativeToolName, toolInput, status, lastMessageId, turnsBefore } = row;
+  return { toolUseId, toolName, nativeToolName, toolInput, status, lastMessageId, turnsBefore };
 }

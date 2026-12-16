@@ -1,4 +1,4 @@
-import type { HarnessId, ServerEvent, ThreadMessage, ToolInput, Turn } from '@agent-chat/protocol';
+import type { HarnessId, ServerEvent, ThreadMessage, ToolCallStatus, ToolInput, Turn } from '@agent-chat/protocol';
 
 export interface SpokenMessage extends Pick<ThreadMessage, 'role' | 'content'> {
   /** Set on a reply the agent is still writing. */
@@ -13,7 +13,7 @@ export interface ToolUse {
   readonly toolName: string;
   readonly toolInput: ToolInput;
   /** `running` until it finishes; one still running when its turn ends was cut short. */
-  readonly status: 'running' | 'done' | 'failed';
+  readonly status: ToolCallStatus;
 }
 
 /** Where a turn of the agent ended, how, and what it took. */
@@ -106,9 +106,11 @@ function addUserMessage(state: OpenThreadState, { role, content }: ThreadMessage
   return { entries: [...state.entries, { role, content, hasWaited: true }], queuedMessages: rest };
 }
 
+/** Marks the last call with that id: Codex uses its ids again in each turn. */
 function finishTool(entries: readonly ThreadEntry[], toolUseId: string, isError: boolean): readonly ThreadEntry[] {
-  return entries.map((entry) =>
-    entry.role === 'tool_use' && entry.toolUseId === toolUseId ? { ...entry, status: isError ? 'failed' : 'done' } : entry
+  const last = entries.findLastIndex((entry) => entry.role === 'tool_use' && entry.toolUseId === toolUseId);
+  return entries.map((entry, index) =>
+    index === last && entry.role === 'tool_use' ? { ...entry, status: isError ? 'failed' : 'done' } : entry
   );
 }
 
@@ -116,11 +118,25 @@ function turnEndOf({ outcome, durationMs, inputTokens, cachedInputTokens, output
   return { role: 'turn_ended', outcome, durationMs, inputTokens, cachedInputTokens, outputTokens };
 }
 
-/** What was said so far, with each turn's end after the message it ended on, and the reply still being written. */
-function entriesOf({ messages, turns, partialReply }: Extract<ServerEvent, { type: 'subscribed' }>): readonly ThreadEntry[] {
-  const turnEndsAfter = (messageId: string | null): TurnEnd[] =>
-    turns.filter(({ lastMessageId }) => lastMessageId === messageId).map(turnEndOf);
-  const entries = [...turnEndsAfter(null), ...messages.flatMap((message) => [message, ...turnEndsAfter(message.id)])];
+/**
+ * What was said so far, with the tool calls and the ends of turns that came after each message, and the reply still being written. A
+ * call comes before the end of the first turn that had not ended when it started.
+ */
+function entriesOf({ messages, turns, toolCalls, partialReply }: Extract<ServerEvent, { type: 'subscribed' }>): readonly ThreadEntry[] {
+  const entriesAfter = (messageId: string | null): ThreadEntry[] => {
+    const toolUses = toolCalls
+      .filter(({ lastMessageId }) => lastMessageId === messageId)
+      .map(({ toolUseId, toolName, toolInput, status, turnsBefore }) => ({
+        turn: turnsBefore,
+        entry: { role: 'tool_use' as const, toolUseId, toolName, toolInput, status }
+      }));
+    const turnEnds = turns
+      .map((turn, index) => ({ turn: index, lastMessageId: turn.lastMessageId, entry: turnEndOf(turn) }))
+      .filter(({ lastMessageId }) => lastMessageId === messageId);
+    // The sort keeps the order of equals, so the calls of a turn stay before its end.
+    return [...toolUses, ...turnEnds].sort((one, other) => one.turn - other.turn).map(({ entry }) => entry);
+  };
+  const entries = [...entriesAfter(null), ...messages.flatMap((message) => [message, ...entriesAfter(message.id)])];
   return partialReply === null ? entries : [...entries, { role: 'assistant', content: partialReply, isPartial: true }];
 }
 
