@@ -1,4 +1,4 @@
-import type { Agent } from '@agent-chat/protocol';
+import type { Agent } from '@cortex/protocol';
 
 import type { AgentRow } from '../db/schemas/agent.schema.ts';
 

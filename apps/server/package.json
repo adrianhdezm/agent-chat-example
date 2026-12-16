@@ -14,8 +14,8 @@
     "db:migrate": "node --env-file=../../.env node_modules/drizzle-kit/bin.cjs migrate"
   },
   "devDependencies": {
-    "@agent-chat/eslint-config": "workspace:*",
-    "@agent-chat/tsconfig": "workspace:*",
+    "@cortex/eslint-config": "workspace:*",
+    "@cortex/tsconfig": "workspace:*",
     "@types/better-sqlite3": "^9.6.0",
     "@types/express": "^5.0.6",
     "@types/http-errors": "^2.0.5",
@@ -28,7 +28,7 @@
     "vitest": "catalog:"
   },
   "dependencies": {
-    "@agent-chat/protocol": "workspace:*",
+    "@cortex/protocol": "workspace:*",
     "@anthropic-ai/claude-agent-sdk": "^0.3.337",
     "@openai/codex-sdk": "0.178.0",
     "better-sqlite3": "^13.2.0",

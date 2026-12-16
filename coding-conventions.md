@@ -1,6 +1,6 @@
 # Coding Conventions
 
-How this project is built and how to change it: an agent chat app (React, Express, WebSocket, Claude Agent SDK) monorepo project, following the
+How Cortex is built and how to change it: an agent chat app (React, Express, WebSocket, Claude Agent SDK) monorepo project, following the
 `consult-stack-knowledge` docs it was built from. It is the working guide for everyone who changes the code, people and agents
 alike. The code follows every rule here; a change that breaks one changes this file in the same commit.
 
@@ -244,13 +244,13 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 
 ### Layout
 
-| Package                 | Is                                                              | May import            |
-| ----------------------- | --------------------------------------------------------------- | --------------------- |
-| `apps/server`           | the REST API, the WebSocket server and the agents               | `protocol`, `tooling/*` |
-| `apps/web`              | the React client                                                | `protocol`, `tooling/*` |
-| `packages/protocol`     | the thread protocol: zod schemas and the types inferred from them | `tooling/*`           |
-| `tooling/eslint-config` | the ESLint configs the others extend                            | `tooling/tsconfig`    |
-| `tooling/tsconfig`      | the compiler options the others extend                          | nothing here          |
+| Package                 | Is                                                                | May import              |
+| ----------------------- | ----------------------------------------------------------------- | ----------------------- |
+| `apps/server`           | the REST API, the WebSocket server and the agents                 | `protocol`, `tooling/*` |
+| `apps/web`              | the React client                                                  | `protocol`, `tooling/*` |
+| `packages/protocol`     | the thread protocol: zod schemas and the types inferred from them | `tooling/*`             |
+| `tooling/eslint-config` | the ESLint configs the others extend                              | `tooling/tsconfig`      |
+| `tooling/tsconfig`      | the compiler options the others extend                            | nothing here            |
 
 - **A change to what travels between client and server starts in `packages/protocol`**; neither app declares its own copy.
 - **Both sides parse what they receive** with its schemas, over HTTP and over the WebSocket.
@@ -264,7 +264,7 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 - **A rule for every package goes in `tooling/eslint-config`, a compiler option in `tooling/tsconfig`**; one that only a
   single package needs stays in that package's own `eslint.config.js` or tsconfig.
 - **Pick the variant by where the code runs**: `base` (no runtime), `node` or `react`, as
-  `@agent-chat/eslint-config/<variant>` and `@agent-chat/tsconfig/<variant>.json`.
+  `@cortex/eslint-config/<variant>` and `@cortex/tsconfig/<variant>.json`.
 - **ESLint plugins are dependencies of `tooling/eslint-config` only.** A package lists the two tooling packages, `eslint` and
   `typescript`.
 - **Paths stay in the package**: `include` and `tsBuildInfoFile` in a shared tsconfig would point into `tooling/tsconfig`.
@@ -299,17 +299,19 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **State one component uses stays in it**, in a `useReducer` of its own. The message draft does: in a context, each
   keystroke would render the messages again.
 - **The messages only scroll through their `MessageScroller`**, or it puts the last question back at the top: use
-  `hooks/use-reveal.ts`, not `scrollIntoView`. Its rows are only ever added to the end, so a passing state such as
+  `hooks/use-reveal.ts`, not `scrollIntoView`. Its `autoScroll` follows a reply to the end until the reader scrolls up; what
+  opens within the messages calls `hold` first, or the line that was clicked moves away. Its rows are only ever added to the end, so a passing state such as
   "Thinking..." goes inside the last row; a row that is replaced sends the reader to an older question.
 - **Pages are React Router routes**, in `src/routes.tsx`, beside the sidebar that `App` puts around them. They are in the URL's
   hash, so the server has one page to serve. A path is a constant in `lib/`, which the route and the links to it share. A page
-  about something that is gone leads away with `replace`.
+  about something that is deleted while it is open leads away with `replace`; a URL that never had anything shows a
+  `NoticePage` and stays as it is. Its picture is one of `components/pictures.tsx`, in the theme's `brain`, `signal` and `spark`: shades of one blue, with grey for what is missing. The app's icon, `public/icon.svg`,
+  has the same brain; the tab and the sidebar both use that file.
 - **Deleting for good goes through `ConfirmDelete`**, which asks first, wherever the button is.
 - **A form keeps what was changed, not a copy of what it changes**, as `lib/agent-form.ts` does: the rest follows what the server
   says, and `UnsavedChangesGuard` knows when leaving would lose something.
 - **The URL says which thread is open**, as `#/threads/<id>`, and only `hooks/use-routed-thread.ts` reads or changes it. Opening a
-  thread adds to the history; closing one replaces its entry, as does letting go of one the server no longer has, so Back
-  never returns to a thread that is gone.
+  thread adds to the history; closing one that was deleted replaces its entry, so Back does not return to it.
 - **Only `hooks/use-server-socket.ts` opens the WebSocket**: it connects, reconnects, and reads and sends what the protocol allows.
   Which events matter, and what to ask for after a reconnect, is up to the provider that uses it.
 - **Component tests stub the contexts** with `tests/utils/stub-contexts.tsx`, so they need no server. One about the URL renders with

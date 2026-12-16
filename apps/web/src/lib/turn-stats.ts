@@ -1,4 +1,4 @@
-import type { TokenUsage, Turn } from '@agent-chat/protocol';
+import type { TokenUsage, Turn } from '@cortex/protocol';
 
 const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 

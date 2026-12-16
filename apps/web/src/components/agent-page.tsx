@@ -1,15 +1,17 @@
 import { Trash2Icon } from 'lucide-react';
-import { type SubmitEvent, useId } from 'react';
+import { type SubmitEvent, useId, useReducer } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 
-import type { Agent } from '@agent-chat/protocol';
+import type { Agent } from '@cortex/protocol';
 
 import { AgentFields } from '~/components/agent-fields';
 import { ConfirmDelete } from '~/components/confirm-delete';
 import { HarnessIcon } from '~/components/harness-icon';
+import { NoticePage } from '~/components/notice';
 import { PageHeader } from '~/components/page-header';
+import { AgentNotFoundPicture } from '~/components/pictures';
 import { Alert, AlertDescription } from '~/components/ui/alert';
-import { Button } from '~/components/ui/button';
+import { Button, buttonVariants } from '~/components/ui/button';
 import { SidebarInset } from '~/components/ui/sidebar';
 import { Skeleton } from '~/components/ui/skeleton';
 import { UnsavedChangesGuard } from '~/components/unsaved-changes-guard';
@@ -111,13 +113,26 @@ function AgentDetails({ agent }: { readonly agent: Agent }) {
   );
 }
 
-/** An agent's own page, where it is changed and deleted. One that is gone, also while it is open, leads back to the others. */
+/** An agent's own page, where it is changed and deleted. One that is deleted while it is open leads back to the others. */
 export function AgentPage() {
   const { agentId } = useParams();
   const { status, agents, error } = useAgentList();
   const agent = agents.find(({ id }) => id === agentId);
+  // Tells an agent that was here until now from one that never was.
+  const [shownId, setShownId] = useReducer((_shownId: string | null, next: string) => next, null);
+  if (agent && agent.id !== shownId) {
+    setShownId(agent.id);
+  }
   if (!agent && status === 'ready') {
-    return <Navigate to={AGENTS_PATH} replace />;
+    return agentId === shownId ? (
+      <Navigate to={AGENTS_PATH} replace />
+    ) : (
+      <NoticePage picture={<AgentNotFoundPicture />} title="Agent not found" description="It may have been deleted, or the link is wrong.">
+        <Link to={AGENTS_PATH} className={buttonVariants()}>
+          See all agents
+        </Link>
+      </NoticePage>
+    );
   }
   return (
     <SidebarInset className="min-w-0">

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" stroke-linecap="round" stroke-linejoin="round">
+  <title>Cortex</title>
+  <rect width="128" height="128" rx="30" fill="#2f5fe8" />
+  <g transform="translate(64 66) scale(1.06)">
+    <!-- The brain of components/pictures.tsx. -->
+    <path
+      fill="#cfdfff"
+      d="M0-40C6-51 25-51 29-38C43-38 51-26 46-15C57-8 57 10 47 16C49 30 37 40 25 37C19 47 4 47 0 38C-4 47-19 47-25 37C-37 40-49 30-47 16C-57 10-57-8-46-15C-51-26-43-38-29-38C-25-51-6-51 0-40Z"
+    />
+    <path fill="none" stroke="#2f5fe8" stroke-width="7" d="M0-32V30M0-6L24-18M0 8L-24-4M0 22L24 14" />
+    <circle cx="25" cy="-18" r="8" fill="#12307f" />
+    <circle cx="-25" cy="-4" r="8" fill="#2f5fe8" />
+    <circle cx="25" cy="14" r="8" fill="#2f5fe8" />
+  </g>
+</svg>

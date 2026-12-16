@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ServerEvent } from '@agent-chat/protocol';
+import type { ServerEvent } from '@cortex/protocol';
 
 import { BUILT_IN_AGENT_ID } from '../../../src/db/schemas/agent.schema.ts';
 import { AgentRegistry } from '../../../src/real-time/agent-registry.ts';

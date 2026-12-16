@@ -1,4 +1,4 @@
-import type { HarnessId, ToolInput, Turn } from '@agent-chat/protocol';
+import type { HarnessId, ToolInput, Turn } from '@cortex/protocol';
 
 /** A value that comes back the same from JSON. */
 export type JsonValue = string | number | boolean | null | readonly JsonValue[] | { readonly [key: string]: JsonValue };

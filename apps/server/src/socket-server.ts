@@ -1,7 +1,7 @@
 import type { IncomingMessage, Server } from 'node:http';
 import { type RawData, WebSocket, WebSocketServer } from 'ws';
 
-import { type ClientCommand, type ServerEvent, clientCommandSchema } from '@agent-chat/protocol';
+import { type ClientCommand, type ServerEvent, clientCommandSchema } from '@cortex/protocol';
 
 import { isLocalRequest } from './helpers/local-request.helper.ts';
 import { logger } from './logger.ts';

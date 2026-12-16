@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ServerEvent, ThreadMessage } from '@agent-chat/protocol';
+import type { ServerEvent, ThreadMessage } from '@cortex/protocol';
 
 import { type OpenThreadState, type SpokenMessage, type ToolUse, groupToolUses, noOpenThread, openThreadReducer } from '~/lib/open-thread';
 
@@ -331,10 +331,13 @@ describe('open-thread', () => {
     expect(ended).toMatchObject({ status: 'idle', error: 'Starts again' });
   });
 
-  it('closes a thread that turns out to be gone when it is opened, and keeps what was written in one being read', () => {
+  it('finds no thread the server does not have when it is opened, and keeps what was written in one being read', () => {
     const rejected: ServerEvent = { type: 'command_rejected', threadId: 'a', reason: 'Thread not found' };
 
-    expect(receive({ ...open, status: 'opening' }, rejected)).toEqual({ ...noOpenThread, goneThreadId: 'a' });
+    const notFound = { ...noOpenThread, threadId: 'a', status: 'not_found' } as const;
+    expect(receive({ ...open, status: 'opening' }, rejected)).toEqual(notFound);
+    // Asked again after a reconnect.
+    expect(receive(notFound, rejected)).toEqual(notFound);
     expect(receive({ ...open, entries: [{ ...message, isPartial: true }], status: 'working', queuedMessages: ['And?'] }, rejected)).toEqual(
       {
         ...open,

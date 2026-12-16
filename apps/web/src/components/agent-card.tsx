@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 
-import type { Agent } from '@agent-chat/protocol';
+import type { Agent } from '@cortex/protocol';
 
 import { HarnessIcon } from '~/components/harness-icon';
 import { Badge } from '~/components/ui/badge';

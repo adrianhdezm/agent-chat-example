@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useReducer } from 'react';
 
-import type { ServerEvent } from '@agent-chat/protocol';
+import type { ServerEvent } from '@cortex/protocol';
 
 import { useAgentList } from '~/contexts/agent-list-context';
 import { OpenThreadContext } from '~/contexts/open-thread-context';

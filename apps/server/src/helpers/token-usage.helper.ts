@@ -1,4 +1,4 @@
-import type { TokenUsage } from '@agent-chat/protocol';
+import type { TokenUsage } from '@cortex/protocol';
 
 export const NO_TOKENS: TokenUsage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
 

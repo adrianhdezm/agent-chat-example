@@ -96,39 +96,53 @@ describe('message-list', () => {
       expect(topOf('Third question')).toBe(sentAt);
     });
 
-    it('shows a reply taller than the screen from its start', async () => {
-      // Arrange
-      const screen = await render(show([question('Why?')], 'working'));
+    const writing = (lines: number) => {
+      const content = Array.from({ length: lines }, (_, index) => `Written ${String(index)}`).join('\n\n');
+      return show([...history, question('Third question'), { role: 'assistant', content, isPartial: true }], 'working');
+    };
+    const written = (line: number) => page.getByText(`Written ${String(line)}`, { exact: true });
 
-      // Act
-      await screen.rerender(show([question('Why?'), answer(60)]));
+    it('follows a reply to its end as it is written', async () => {
+      const screen = await render(show([...history, question('Third question')], 'working'));
       await settle();
 
-      // Assert
-      await expect.element(page.getByText('Line 0', { exact: true })).toBeInViewport();
-      await expect.element(page.getByText('Line 59', { exact: true })).not.toBeInViewport();
-      expect(viewport().scrollTop).toBeGreaterThan(0);
+      for (const lines of [5, 15, 30, 60]) {
+        await screen.rerender(writing(lines));
+        await expect.element(written(lines - 1)).toBeInViewport({ ratio: 1 });
+      }
     });
 
-    it('follows a reply as it is written, until its start reaches the top', async () => {
+    it('lets a reader scroll up from a reply as it is written, and follows it again from its end', async () => {
       // Arrange
       const screen = await render(show([...history, question('Third question')], 'working'));
       await settle();
-      const reply = (lines: number) => Array.from({ length: lines }, (_, index) => `Written ${String(index)}`).join('\n\n');
-      const writing = (lines: number) =>
-        show([...history, question('Third question'), { role: 'assistant', content: reply(lines), isPartial: true }], 'working');
+      await screen.rerender(writing(40));
+      await expect.element(written(39)).toBeInViewport({ ratio: 1 });
 
-      // Act
-      for (const lines of [5, 15, 30, 60]) {
-        await screen.rerender(writing(lines));
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      }
+      // Act and assert
+      viewport().dispatchEvent(new WheelEvent('wheel', { bubbles: true }));
+      viewport().scrollTop -= 200;
       await settle();
+      const readAt = viewport().scrollTop;
+      await screen.rerender(writing(50));
+      await settle();
+      expect(viewport().scrollTop).toBe(readAt);
+      await page.getByRole('button', { name: 'Scroll to end' }).click();
+      await expect.element(written(49)).toBeInViewport({ ratio: 1 });
+      await settle();
+      await screen.rerender(writing(60));
+      await expect.element(written(59)).toBeInViewport({ ratio: 1 });
+    });
 
-      // Assert
-      await expect.element(page.getByText('Written 0', { exact: true })).toBeInViewport();
-      await expect.element(page.getByText('Written 59', { exact: true })).not.toBeInViewport();
-      expect(topOf('Third question')).toBeLessThan(0);
+    it('opens a thread at the end while the agent works in it, and on its last question when not', async () => {
+      const screen = await render(writing(60));
+      await expect.element(written(59)).toBeInViewport({ ratio: 1 });
+      await screen.unmount();
+
+      await render(show([...history, question('Third question'), answer(60)]));
+      await settle();
+      expect(topOf('Third question')).toBeGreaterThan(0);
+      expect(topOf('Third question')).toBeLessThan(60);
     });
 
     it('leaves a reader who has scrolled away where they are', async () => {
@@ -177,6 +191,26 @@ describe('message-list', () => {
       await expect.element(page.getByText('Thinking...')).toBeInViewport({ ratio: 1 });
     });
 
+    it('keeps a tool call where it is when it is opened from the end, also while the agent works', async () => {
+      // Arrange
+      const tool = { role: 'tool_use', toolUseId: 't1', toolName: 'write', toolInput: { content: 'text' } } as const;
+      const entries = [...history, { ...tool, status: 'done' } as const, answer(3)];
+      const screen = await render(show(entries, 'working'));
+      await settle();
+      const line = page.getByRole('button', { name: /^Write/ });
+      const topOfLine = () => Math.round(line.element().getBoundingClientRect().top);
+      const before = topOfLine();
+
+      // Act and assert
+      await line.click();
+      await expect.element(page.getByText('content:', { exact: false })).toBeVisible();
+      await settle();
+      expect(topOfLine()).toBe(before);
+      await screen.rerender(show([...entries, answer(5)], 'working'));
+      await settle();
+      expect(topOfLine()).toBe(before);
+    });
+
     it('scrolls to what a tool opens to, without losing its line', async () => {
       // Arrange
       const toolUse: ToolUse = {
@@ -193,12 +227,12 @@ describe('message-list', () => {
       // Act
       await line.click();
       await expect.element(page.getByText('content:', { exact: false })).toBeVisible();
-      await settle();
 
       // Assert
-      await expect.element(line).toBeInViewport({ ratio: 1 });
       const panel = page.getByText('content:', { exact: false }).element().closest('pre');
-      expect(panel?.getBoundingClientRect().bottom).toBeLessThanOrEqual(viewport().getBoundingClientRect().bottom);
+      await expect.poll(() => panel?.getBoundingClientRect().bottom).toBeLessThanOrEqual(viewport().getBoundingClientRect().bottom);
+      await settle();
+      await expect.element(line).toBeInViewport({ ratio: 1 });
     });
   });
 

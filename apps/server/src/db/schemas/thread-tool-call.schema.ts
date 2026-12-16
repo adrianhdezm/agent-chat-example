@@ -2,7 +2,7 @@ import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core
 import { createInsertSchema, createSelectSchema } from 'drizzle-zod';
 import type { z } from 'zod';
 
-import { type ToolCallStatus, type ToolInput, toolInputSchema } from '@agent-chat/protocol';
+import { type ToolCallStatus, type ToolInput, toolInputSchema } from '@cortex/protocol';
 
 import { thread } from './thread.schema.ts';
 

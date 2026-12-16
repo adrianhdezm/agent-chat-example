@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import createError from 'http-errors';
 import { z } from 'zod';
 
-import { newAgentSchema } from '@agent-chat/protocol';
+import { newAgentSchema } from '@cortex/protocol';
 
 import { toAgent } from '../helpers/agent-row.helper.ts';
 import { ConflictError } from '../models/conflict-error.model.ts';

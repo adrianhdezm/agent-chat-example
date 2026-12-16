@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 
-import type { ClientCommand, ServerEvent } from '@agent-chat/protocol';
+import type { ClientCommand, ServerEvent } from '@cortex/protocol';
 
 /** A WebSocket without a server: it records the commands it was sent, and the test opens it, drops it and says what comes in. */
 export class FakeSocket {

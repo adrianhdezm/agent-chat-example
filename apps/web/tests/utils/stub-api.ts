@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 
-import type { Agent, HarnessId, Harnesses, Thread } from '@agent-chat/protocol';
+import type { Agent, HarnessId, Harnesses, Thread } from '@cortex/protocol';
 
 /** A request the test answers when it wants to, so that it decides what is late. */
 export interface PendingRequest {

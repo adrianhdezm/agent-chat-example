@@ -52,19 +52,23 @@ interface ToolSectionProps {
 
 /** One line that opens to more. The line stays where it was clicked, and what it opens to is scrolled into view. */
 function ToolSection({ icon: Icon, name, summary, step, status, children }: ToolSectionProps) {
-  const reveal = useReveal();
+  const { hold, reveal } = useReveal();
 
   const handleTransitionEnd = (event: TransitionEvent<HTMLElement>): void => {
     const panel = event.currentTarget;
     // A section within this one ends its own transition here too; a closed panel has no height left to show.
     if (event.target === panel && event.propertyName === 'height' && panel.offsetHeight > 0) {
-      reveal(panel.parentElement ?? panel, 'smooth');
+      reveal(panel.parentElement ?? panel);
     }
   };
 
   return (
     <TraceCollapsible>
-      <TraceCollapsibleTrigger>
+      <TraceCollapsibleTrigger
+        onClick={(event) => {
+          hold(event.currentTarget);
+        }}
+      >
         <TraceLine status={status}>
           <TraceIcon>
             <Icon />

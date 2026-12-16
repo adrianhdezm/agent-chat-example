@@ -1,5 +1,5 @@
 {
-  "extends": "@agent-chat/tsconfig/node.json",
+  "extends": "@cortex/tsconfig/node.json",
   "compilerOptions": {
     // For eslint.config.js, the one file that is not TypeScript.
     "allowJs": true,

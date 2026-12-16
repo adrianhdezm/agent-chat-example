@@ -1,4 +1,4 @@
-import type { ServerEvent, ThreadMessage, ToolCallStatus, ToolInput, Turn } from '@agent-chat/protocol';
+import type { ServerEvent, ThreadMessage, ToolCallStatus, ToolInput, Turn } from '@cortex/protocol';
 
 export interface SpokenMessage extends Pick<ThreadMessage, 'role' | 'content'> {
   /** Set on a reply the agent is still writing. */
@@ -34,13 +34,13 @@ export interface OpenThreadState {
   readonly entries: readonly ThreadEntry[];
   /**
    * `opening` until its messages are in, `sending` until the server has a new one, `working` until the agent's turn ends,
-   * with `stopping` at the end of it when it was asked to stop.
+   * with `stopping` at the end of it when it was asked to stop. `not_found` when the URL names a thread there is not.
    */
-  readonly status: 'opening' | 'idle' | 'sending' | 'working' | 'stopping';
+  readonly status: 'not_found' | 'opening' | 'idle' | 'sending' | 'working' | 'stopping';
   /** Messages that wait for the agent's turn to end, in order; each joins the entries when its turn starts. */
   readonly queuedMessages: readonly string[];
   readonly error: string | null;
-  /** The thread that was open until it was deleted, or the server said it does not have it, so that the URL lets it go too. */
+  /** The thread that was open until it was deleted, so that the URL lets it go too. */
   readonly goneThreadId: string | null;
   /** The agent picked for the thread before its first message, which sends it; null for the one the thread has. */
   readonly chosenAgentId: string | null;
@@ -49,6 +49,7 @@ export interface OpenThreadState {
 export type OpenThreadAction =
   | { readonly type: 'opened'; readonly threadId: string }
   | { readonly type: 'closed' }
+  | { readonly type: 'not_found' }
   | { readonly type: 'deleted'; readonly threadId: string }
   | { readonly type: 'sent' }
   | { readonly type: 'stop_requested' }
@@ -171,8 +172,8 @@ function addContent(state: OpenThreadState, event: ContentEvent): OpenThreadStat
  * was being read stays, with the reason and with what waited, so that nothing written is lost.
  */
 function loseThread(state: OpenThreadState, reason: string): OpenThreadState {
-  if (state.status === 'opening') {
-    return closeGone(state);
+  if (state.status === 'opening' || state.status === 'not_found') {
+    return { ...noOpenThread, threadId: state.threadId, status: 'not_found' };
   }
   const unanswered = state.queuedMessages.map((content) => ({ role: 'user' as const, content, hasWaited: true }));
   return { ...state, entries: [...keepPartialReply(state.entries), ...unanswered], status: 'idle', queuedMessages: [], error: reason };
@@ -220,6 +221,8 @@ export function openThreadReducer(state: OpenThreadState, action: OpenThreadActi
       return action.threadId === state.threadId ? state : { ...noOpenThread, threadId: action.threadId, status: 'opening' };
     case 'closed':
       return noOpenThread;
+    case 'not_found':
+      return { ...noOpenThread, status: 'not_found' };
     case 'deleted':
       // Another one may have been opened before the server answered.
       return action.threadId === state.threadId ? closeGone(state) : state;

@@ -1,7 +1,7 @@
-import { MessagesSquareIcon, Trash2Icon } from 'lucide-react';
+import { Trash2Icon } from 'lucide-react';
 import { useReducer, useRef } from 'react';
 
-import type { Thread, ThreadStatus } from '@agent-chat/protocol';
+import type { Thread, ThreadStatus } from '@cortex/protocol';
 
 import { ConfirmDelete } from '~/components/confirm-delete';
 import { NEW_THREAD, SEARCH_THREADS, ThreadActions } from '~/components/thread-actions';
@@ -134,8 +134,8 @@ export function ThreadSidebar() {
     <Sidebar>
       <SidebarHeader>
         <p className="flex h-8 items-center gap-2 px-2 text-sm font-semibold">
-          <MessagesSquareIcon aria-hidden="true" className="size-4" />
-          Simple Threads
+          <img src="/icon.svg" alt="" className="size-5" />
+          Cortex
         </p>
         <ThreadActions
           query={query}

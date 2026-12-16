@@ -1,5 +1,5 @@
 import { CircleAlertIcon, CircleCheckIcon, CircleSlashIcon, CircleStopIcon, LoaderCircleIcon } from 'lucide-react';
-import { useEffectEvent, useLayoutEffect, useRef } from 'react';
+import { useReducer } from 'react';
 
 import { MessageText } from '~/components/message-text';
 import { ToolUses } from '~/components/tool-uses';
@@ -10,15 +10,17 @@ import {
   MessageScrollerContent,
   MessageScrollerItem,
   MessageScrollerProvider,
-  MessageScrollerViewport,
-  useMessageScrollerScrollable
+  MessageScrollerViewport
 } from '~/components/ui/message-scroller';
 import { Trace, TraceDescription, TraceIcon, TraceLine, TraceTitle } from '~/components/ui/trace';
 import { useOpenThread } from '~/contexts/open-thread-context';
 import { useThreadList } from '~/contexts/thread-list-context';
-import { useReveal } from '~/hooks/use-reveal';
-import { type TurnEnd, groupToolUses } from '~/lib/open-thread';
+import { type OpenThreadState, type TurnEnd, groupToolUses } from '~/lib/open-thread';
 import { formatTurnStats } from '~/lib/turn-stats';
+
+function isAtWork(status: OpenThreadState['status']): boolean {
+  return status === 'working' || status === 'stopping';
+}
 
 function Thinking() {
   return (
@@ -64,25 +66,14 @@ function isAnchor(block: ReturnType<typeof groupToolUses>[number] | undefined): 
   return block?.role === 'user' && block.hasWaited !== true;
 }
 
-/**
- * The rows of the open thread. The scroller brings a new question to the top. One that waited for its turn, and what the agent adds,
- * are followed here, only while the reader is at the end. A reply taller than the screen is shown from its start, where the reader
- * stays as it is written.
- */
+/** The rows of the open thread. */
 function Messages() {
   const { threadId, entries, status } = useOpenThread();
   const { threads } = useThreadList();
   const thread = threads.find(({ id }) => id === threadId);
   // Until the list is in, nobody knows which one it is.
   const agentName = thread?.agent.name ?? 'Agent';
-  const isWorking = status === 'working' || status === 'stopping';
-  const reveal = useReveal();
-  // As of this render, so before the rows it adds: whether something was already out of sight below.
-  const { end: isAwayFromEnd } = useMessageScrollerScrollable();
-  const lastRef = useRef<HTMLDivElement>(null);
-  const isRevealingRef = useRef(false);
-  // What the thread opened with is not news: the scroller finds the place to open it at.
-  const openedWithRef = useRef(entries);
+  const isWorking = isAtWork(status);
 
   const blocks = groupToolUses(entries);
   // A turn that ended well says so under its answer, not on a row of its own.
@@ -91,25 +82,6 @@ function Messages() {
     return block?.role === 'turn_ended' && block.outcome === 'completed' && blocks[index - 1]?.role === 'assistant';
   };
   const last = blocks.findLastIndex((_block, index) => !isInAnswer(index));
-  const isLastAnchor = isAnchor(blocks[last]);
-
-  const revealLast = useEffectEvent((): void => {
-    const row = lastRef.current;
-    if (!row || entries === openedWithRef.current || isLastAnchor || (isAwayFromEnd && !isRevealingRef.current)) {
-      return;
-    }
-    if (reveal(row, 'smooth')) {
-      // Rows that come in during the scroll are followed too, though the end is out of sight until it stops.
-      isRevealingRef.current = true;
-      const stop = (): void => {
-        isRevealingRef.current = false;
-      };
-      row.closest('[data-slot=message-scroller-viewport]')?.addEventListener('scrollend', stop, { once: true });
-    }
-  });
-  useLayoutEffect(() => {
-    revealLast();
-  }, [entries, status]);
 
   return blocks.map((block, index) => {
     if (isInAnswer(index)) {
@@ -118,13 +90,7 @@ function Messages() {
     const next = blocks[index + 1];
     return (
       // Measured as it is: the guessed height of a row out of sight makes the scroller overshoot, then jump back.
-      <MessageScrollerItem
-        key={index}
-        ref={index === last ? lastRef : undefined}
-        messageId={String(index)}
-        scrollAnchor={isAnchor(block)}
-        className="[content-visibility:visible]"
-      >
+      <MessageScrollerItem key={index} messageId={String(index)} scrollAnchor={isAnchor(block)} className="[content-visibility:visible]">
         <Row
           block={block}
           agentName={agentName}
@@ -162,7 +128,34 @@ function Row({ block, agentName, isLastWorking, isTurnOver, turnEnd }: RowProps)
   );
 }
 
-/** The messages of the open thread, and what the agent is doing. It opens on the last turn. */
+/**
+ * The messages, in a scroller that brings a new question to the top. A reply is followed to its end as it is written, until the reader
+ * scrolls up, and again once they are back at the end.
+ */
+function ScrolledMessages() {
+  const { status } = useOpenThread();
+  // As it was when the thread was opened: one the agent works in opens at its end, another on its last question.
+  const [position] = useReducer(
+    (opened: 'end' | 'last-anchor') => opened,
+    status,
+    (opened) => (isAtWork(opened) ? 'end' : 'last-anchor')
+  );
+  return (
+    <MessageScrollerProvider autoScroll defaultScrollPosition={position} scrollPreviousItemPeek={0}>
+      <MessageScroller className="flex-1">
+        <MessageScrollerViewport aria-label="Messages">
+          {/* As much space between the rows as above them, so that nothing of the row before shows over one at the top. */}
+          <MessageScrollerContent className="mx-auto w-full max-w-3xl gap-6 px-4 py-6">
+            <Messages />
+          </MessageScrollerContent>
+        </MessageScrollerViewport>
+        <MessageScrollerButton />
+      </MessageScroller>
+    </MessageScrollerProvider>
+  );
+}
+
+/** The messages of the open thread, and what the agent is doing. */
 export function MessageList() {
   const { entries, status } = useOpenThread();
 
@@ -186,17 +179,5 @@ export function MessageList() {
     );
   }
 
-  return (
-    <MessageScrollerProvider defaultScrollPosition="last-anchor" scrollPreviousItemPeek={0}>
-      <MessageScroller className="flex-1">
-        <MessageScrollerViewport aria-label="Messages">
-          {/* As much space between the rows as above them, so that nothing of the row before shows over one at the top. */}
-          <MessageScrollerContent className="mx-auto w-full max-w-3xl gap-6 px-4 py-6">
-            <Messages />
-          </MessageScrollerContent>
-        </MessageScrollerViewport>
-        <MessageScrollerButton />
-      </MessageScroller>
-    </MessageScrollerProvider>
-  );
+  return <ScrolledMessages />;
 }

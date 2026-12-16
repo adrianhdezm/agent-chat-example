@@ -1,6 +1,6 @@
 import { generatePath } from 'react-router';
 
-import { threadSchema } from '@agent-chat/protocol';
+import { threadSchema } from '@cortex/protocol';
 
 /** Where a thread is, in the URL's hash. */
 export const THREAD_PATH = '/threads/:threadId';

@@ -13,8 +13,8 @@
     "test:browser": "vitest run --project browser"
   },
   "devDependencies": {
-    "@agent-chat/eslint-config": "workspace:*",
-    "@agent-chat/tsconfig": "workspace:*",
+    "@cortex/eslint-config": "workspace:*",
+    "@cortex/tsconfig": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "catalog:",
     "@types/react": "^19.3.3",
@@ -31,7 +31,7 @@
     "vitest-browser-react": "^2.3.0"
   },
   "dependencies": {
-    "@agent-chat/protocol": "workspace:*",
+    "@cortex/protocol": "workspace:*",
     "@base-ui/react": "^1.9.0",
     "@shadcn/react": "^0.3.1",
     "class-variance-authority": "^0.7.1",

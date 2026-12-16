@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { harnessesSchema, threadSchema } from '@agent-chat/protocol';
+import { harnessesSchema, threadSchema } from '@cortex/protocol';
 
 import { type TestServer, startTestServer } from '../utils/test-server.ts';
 

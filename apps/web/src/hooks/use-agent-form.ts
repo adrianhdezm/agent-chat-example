@@ -1,6 +1,6 @@
 import { useReducer } from 'react';
 
-import type { Agent } from '@agent-chat/protocol';
+import type { Agent } from '@cortex/protocol';
 
 import { useAgentList } from '~/contexts/agent-list-context';
 import {

@@ -1,4 +1,4 @@
-import type { NewAgent } from '@agent-chat/protocol';
+import type { NewAgent } from '@cortex/protocol';
 
 import type { AgentDao } from '../daos/agent.dao.ts';
 import type { AgentRow } from '../db/schemas/agent.schema.ts';

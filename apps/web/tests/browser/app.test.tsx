@@ -1,32 +1,105 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
 
+import { pathOfThread } from '~/lib/thread-route';
 import { routes } from '~/routes';
 
+import { stubSocket } from '../utils/fake-socket';
 import { renderRoutes } from '../utils/render-routes';
-import { stubApi, threadOf } from '../utils/stub-api';
+import { bothHarnesses, claude, stubApi, threadOf } from '../utils/stub-api';
 
 const confirmDelete = () => page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
 
 describe('app', () => {
-  afterEach(() => {
+  // Unmounted before the real WebSocket is back: a URL event the browser fires late would have it send through a fake one.
+  afterEach(async () => {
+    await cleanup();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
   it('opens on the welcome screen, with no server to answer', async () => {
     await renderRoutes(routes);
 
-    await expect.element(page.getByRole('heading', { name: 'Welcome to Simple Threads' })).toBeVisible();
+    await expect.element(page.getByRole('heading', { name: 'Welcome to Cortex' })).toBeVisible();
     await expect.element(page.getByRole('button', { name: 'New Thread' })).toBeVisible();
   });
 
-  it('goes to the welcome screen from a page it does not have', async () => {
-    window.history.replaceState(null, '', '#/settings');
-
+  it.each([
+    ['a page it does not have', '#/settings/theme', 'Page not found', { link: 'Go to the start', to: 'Welcome to Cortex' }],
+    ['a thread no id can be of', '#/threads/plans', 'Thread not found', { link: 'Go to the start', to: 'Welcome to Cortex' }],
+    ['an agent there is not', '#/agents/nobody', 'Agent not found', { link: 'See all agents', to: 'Agents' }]
+  ])('says that it cannot find %s, and leads on', async (_case, hash, title, { link, to }) => {
+    // Arrange
+    const requests = stubApi();
+    const sockets = stubSocket();
+    window.history.replaceState(null, '', hash);
     await renderRoutes(routes);
+    await expect.poll(() => sockets.length).toBe(1);
+    sockets[0]?.accept();
+    const answer = async (path: string, body: unknown): Promise<void> => {
+      const find = () => requests.find(({ request }) => request === `GET ${path}`);
+      await expect.poll(find).toBeDefined();
+      find()?.answer(body);
+    };
+    await answer('/api/agents', [claude]);
+    await answer('/api/harnesses', bothHarnesses);
 
-    await expect.element(page.getByRole('heading', { name: 'Welcome to Simple Threads' })).toBeVisible();
-    expect(window.location.hash).toBe('#/');
+    // Act and assert
+    await expect.element(page.getByRole('heading', { name: title })).toBeVisible();
+    expect(window.location.hash).toBe(hash);
+    await page.getByRole('link', { name: link }).click();
+    await expect.element(page.getByRole('heading', { name: to, exact: true })).toBeVisible();
+  });
+
+  it('says that it failed to start, with why, and can be left for the start', async () => {
+    // Arrange
+    vi.spyOn(console, 'error').mockReturnValue();
+    const cookie = vi.spyOn(document, 'cookie', 'get').mockImplementation(() => {
+      throw new Error('No cookies here');
+    });
+
+    // Act and assert
+    await renderRoutes(routes);
+    await expect.element(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
+    await expect.element(page.getByText('No cookies here')).toBeVisible();
+    cookie.mockRestore();
+    await page.getByRole('link', { name: 'Go to the start' }).click();
+    await expect.element(page.getByRole('heading', { name: 'Welcome to Cortex' })).toBeVisible();
+  });
+
+  it('keeps the sidebar beside a page that fails', async () => {
+    vi.spyOn(console, 'error').mockReturnValue();
+    const Broken = () => {
+      throw new Error('Broken');
+    };
+    const [app] = routes;
+    const pages = app?.children?.[0];
+
+    await renderRoutes([{ ...app, index: false, children: [{ ...pages, index: false, children: [{ path: '*', element: <Broken /> }] }] }]);
+
+    await expect.element(page.getByRole('img', { name: /dizzy brain/ })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'New Thread', exact: true })).toBeVisible();
+  });
+
+  it('says that the server does not have the thread a link names', async () => {
+    // Arrange
+    stubApi();
+    const sockets = stubSocket();
+    const { id: threadId } = threadOf(1, 'Plans');
+    window.history.replaceState(null, '', `#${pathOfThread(threadId)}`);
+    await renderRoutes(routes);
+    await expect.poll(() => sockets.length).toBe(1);
+    sockets[0]?.accept();
+    await expect.poll(() => sockets[0]?.commands).toEqual([{ type: 'subscribe', threadId }]);
+
+    // Act
+    sockets[0]?.receive({ type: 'command_rejected', threadId, reason: 'Thread not found' });
+
+    // Assert
+    await expect.element(page.getByRole('heading', { name: 'Thread not found' })).toBeVisible();
+    expect(page.getByRole('textbox', { name: 'Message' }).elements()).toHaveLength(0);
   });
 
   it('opens the threads again with Back and Forward, but not one that was deleted', async () => {
@@ -48,7 +121,7 @@ describe('app', () => {
     await page.getByRole('button', { name: 'Delete Ideas' }).click();
     await confirmDelete();
     requests[3]?.answer();
-    await heading('Welcome to Simple Threads');
+    await heading('Welcome to Cortex');
     window.history.back();
     await heading('Notes');
   });

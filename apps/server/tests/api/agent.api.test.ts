@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { agentSchema, threadSchema } from '@agent-chat/protocol';
+import { agentSchema, threadSchema } from '@cortex/protocol';
 
 import { BUILT_IN_AGENT_ID } from '../../src/db/schemas/agent.schema.ts';
 import { turnEnded } from '../utils/fake-agent.ts';
