@@ -1,0 +1,267 @@
+# Thread persistence and agent harnesses
+
+**Status:** proposed, for review before the work starts.
+
+Two changes that shape each other: threads that survive a browser refresh and a server restart, and a seam that runs a thread
+on Claude or on Codex, and on more harnesses later.
+
+## Goals
+
+- A thread, its messages, its turns and its status survive a browser refresh and a server restart.
+- The agent remembers the thread after a restart.
+- A thread runs on Claude, through the Claude Agent SDK, or on Codex, through the Codex SDK, chosen when it is created.
+
+Not goals: running agents anywhere but this machine, keeping a turn running across a restart, moving a thread to another
+harness, accounts.
+
+## Decisions
+
+1. **The app stays local.** The agents run on this machine, in `workspace/`, and the server only listens on localhost.
+2. **The harness layer is ours.** The [AI SDK harnesses](#references) are a reference for its shape: we take ideas, not code, and
+   depend on none of their packages. Their Claude Code and Codex adapters also need a network sandbox, which a local app does
+   not have.
+3. **Drizzle on SQLite, with migrations**, after the [Drizzle guide](#references) this project's conventions come from.
+4. **Codex runs through `@openai/codex-sdk`.**
+5. **A thread's harness, instructions and tool policy are set when it is created and never change.** Codex starts a new native
+   thread, without what was said, when its instructions or tools change. The model may change between turns.
+6. **The store is the record the client sees.** The harness's own transcript only gives the agent its memory: neither the Claude
+   SDK nor the Codex SDK can read one back in a form the client could show.
+
+## What is kept, and where
+
+| State                                                                 | Kept in                  | After a refresh | After a restart                                  |
+| --------------------------------------------------------------------- | ------------------------ | --------------- | ------------------------------------------------ |
+| Threads, messages, turns, tokens, title                               | SQLite                   | kept            | kept                                             |
+| Whether the thread has news nobody has seen (`finished`)              | SQLite, as two times     | kept            | kept                                             |
+| The agent's memory of the thread                                      | the harness's own store  | kept            | kept, reached through its resume state in SQLite |
+| The turn under way, the reply so far, messages waiting for their turn | `LiveThread`, in memory  | kept            | lost; the turn is marked `interrupted`           |
+| Which thread is open                                                  | the URL, `#/threads/:id` | kept            | kept                                             |
+
+## The browser
+
+The open thread is in the URL, so a refresh opens it again and subscribes to it. Everything else already comes from the
+server: `subscribe` sends the messages, the turns, whether the agent works, its reply so far and the waiting messages.
+
+## Storage
+
+### Packages
+
+| Package          | Version line | For                                      |
+| ---------------- | ------------ | ---------------------------------------- |
+| `drizzle-orm`    | 0.45         | queries, the migrator                    |
+| `drizzle-zod`    | 0.8          | the row schemas, and the types from them |
+| `better-sqlite3` | 13           | the SQLite driver                        |
+| `drizzle-kit`    | 0.31 (dev)   | `db:generate`, `db:migrate`              |
+
+`better-sqlite3` is built on install, so it goes in `allowBuilds`. Node's own `node:sqlite` would need no build, but
+Drizzle's driver for it is only in its 1.0 release candidates; moving to it later changes `db/client.ts` and
+`drizzle.config.ts`, nothing else.
+
+### Where it lives
+
+As in the Drizzle guide, in `apps/server`:
+
+| File                                  | Holds                                                                                        |
+| ------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `drizzle.config.ts`                   | `dialect: 'sqlite'`, the schema files, `db/migrations`, timestamp prefixes, `__migrations__` |
+| `db/migrations/`                      | the generated migrations, committed                                                          |
+| `src/db/client.ts`                    | `createDbClient(path)`: the connection, its pragmas, the Drizzle client                      |
+| `src/db/schema.ts`                    | every table, for `drizzle(…, { schema })`                                                    |
+| `src/db/schemas/<resource>.schema.ts` | a table, its zod inputs and the types inferred from them                                     |
+| `src/daos/<resource>.dao.ts`          | one class per table, queries only                                                            |
+| `src/models/dao.model.ts`             | the `Dao` contract                                                                           |
+
+`storage/thread-store.ts` goes. The DAOs are the only code that imports Drizzle, besides the health probe's `select 1`; lint
+enforces it as it does the SDK boundary.
+
+### Tables
+
+`threads`: `id`, `title`, `has_own_title`, `harness`, `created_at`, `updated_at`, `last_seen_at`, `last_finished_at`,
+`active_turn_started_at`, and the thread's tokens: `input_tokens`, `cached_input_tokens`, `output_tokens`.
+
+`thread_messages`: `id`, `thread_id`, `role`, `content`, `created_at`, indexed on `(thread_id, created_at)`.
+
+`thread_turns`: `id`, `thread_id`, `outcome`, `duration_ms`, the turn's tokens, `last_message_id`, `ended_at`.
+
+`thread_sessions`: `thread_id`, `harness`, `resume_state` (JSON), `updated_at`. Apart from `threads`, so the resume state is
+never in a row that goes to a client: it is for the server alone.
+
+Messages, turns and sessions are deleted with their thread (`on delete cascade`). Times are `integer` milliseconds, as the
+guide has them, and become ISO strings where a row turns into the protocol's types.
+
+### Client and migrations
+
+- `createDbClient` opens the file and sets `journal_mode = WAL` and `foreign_keys = ON`: SQLite ignores `on delete cascade`
+  without the second, on every connection.
+- `DATABASE_URL` in `.env` is the file's path, from the repository root, as `workspace/` is; `data/` is ignored by git.
+  `server.ts` and `drizzle.config.ts` both resolve it from the root and throw when it is unset.
+- `db:generate --name <name>` writes a migration and `db:migrate` applies one; there is no `db:push`. The first one is
+  `init`.
+- **`server.ts` applies the migrations at start**, with Drizzle's migrator, before it listens. A local app has one process and
+  one database, and nobody should have to remember `db:migrate` after a pull.
+
+### DAOs
+
+- The `Dao` contract, the list inputs and their builders are the guide's.
+- DAOs are async, as the contract is. `LiveThread` awaits a write before it tells the clients, and handles the agent's events
+  one at a time, as it already does.
+- What is a rule rather than a query leaves storage: a thread's title from its first message moves to `LiveThread`. Adding a
+  turn inserts it and adds its tokens to the thread in one transaction, in `ThreadTurnDao`.
+
+### A restart
+
+- `working` is never saved: nothing works after a restart.
+- `finished` is `last_finished_at` after `last_seen_at`, or `last_finished_at` set and `last_seen_at` not. Opening the
+  thread sets `last_seen_at`.
+- A turn sets `active_turn_started_at` when it starts and clears it when it ends. At start, before listening, the server ends
+  each turn still marked with a new outcome, `interrupted`, and clears the mark. This also covers a crash, which no shutdown
+  hook sees.
+- Waiting messages and the reply so far are lost.
+
+### Tests
+
+- Each DAO has a suite against a throwaway SQLite, `:memory:`, migrated with Drizzle's migrator, one per suite. SQLite needs
+  no container.
+- The API and `LiveThread` tests use the same, so there is no in-memory store to keep beside the real one.
+- The tests need `db/migrations/` to exist: they come after the first `db:generate`.
+
+## Agent harnesses
+
+### The seam
+
+The shape borrows from the AI SDK's harness contract: the server names the session, the harness hands back an opaque resume
+state, and what only some harnesses can do is an optional method.
+
+```ts
+/** Whatever the harness needs to continue a session: opaque to everyone else, and kept on the server. */
+export interface ResumeState {
+  readonly harness: HarnessId;
+  readonly data: unknown;
+}
+
+export interface AgentHarness {
+  readonly id: HarnessId;
+  start(options: { readonly sessionId: string; readonly cwd: string; readonly resumeFrom?: ResumeState }): AgentSession;
+}
+
+export interface AgentSession {
+  /** Everything the agent does, across turns, including turns it starts unasked. */
+  readonly events: AsyncIterable<AgentEvent>;
+  /** Starts a turn. */
+  prompt(content: string): void;
+  /** Ends the turn as `stopped`; the session stays and knows what was said. */
+  interrupt(): Promise<void>;
+  /** Only where the runtime takes a message during a turn. */
+  submitUserMessage?(content: string): void;
+  close(): void;
+}
+```
+
+Where it differs from the AI SDK's contract, and why:
+
+- **Events come for the whole session, not per turn.** Claude starts a turn unasked when a command it left running ends.
+- **The resume state comes as an event as soon as there is one**, not from a `detach()` at the end: a crash skips any
+  shutdown hook. `LiveThread` saves it at once.
+- **No sandbox, no approvals, no turn suspended across a restart.** Both harnesses run without asking, on this machine.
+
+### Events
+
+`AgentEvent` gains and changes:
+
+- `session_resumable { state }`: the state to save, when the harness first knows it.
+- `tool_started` names the tool by its common name where there is one, with the harness's own beside it:
+  `{ toolUseId, toolName, nativeToolName, toolInput }`. The client's `lib/tool-summary.ts` reads the common name and falls back
+  to the native one.
+- `file_changed { paths }`: Codex edits files without a tool call.
+
+| Common name | Claude      | Codex                            |
+| ----------- | ----------- | -------------------------------- |
+| `bash`      | `Bash`      | `command_execution`              |
+| `read`      | `Read`      | (through `bash`)                 |
+| `write`     | `Write`     | `file_change`, as `file_changed` |
+| `edit`      | `Edit`      | `file_change`, as `file_changed` |
+| `glob`      | `Glob`      |                                  |
+| `grep`      | `Grep`      |                                  |
+| `webSearch` | `WebSearch` | `web_search`                     |
+| (native)    | `WebFetch`  | `mcp_tool_call`, `todo_list`     |
+
+### A session in `LiveThread`
+
+- The first message starts it: `start({ sessionId: threadId, cwd, resumeFrom })`, with the thread's saved state if it has one.
+- `session_resumable` is saved to `thread_sessions` when it comes.
+- A session idle for some minutes is closed; the next message resumes it.
+- A resume that fails starts a new session, and the thread says the agent does not know what was said.
+- Deleting the thread closes its session and deletes its state with it.
+- Messages sent during a turn wait in `LiveThread`, as now, for every harness. `submitUserMessage` is there for later.
+
+### Claude
+
+As now, plus resuming:
+
+- The SDK's `init` message carries the `session_id`; the adapter sends it as `session_resumable`.
+- `resumeFrom` becomes the SDK's `resume` option.
+
+### Codex
+
+Through `@openai/codex-sdk` (0.178 when this was written):
+
+- One `Codex` for the server. A session is a Codex thread: `startThread(options)`, or `resumeThread(id, options)` with the
+  saved id.
+- `prompt` runs one turn, `thread.runStreamed(content, { signal })`; `interrupt` aborts the signal, and the turn ends as
+  `stopped`. Each turn is its own `codex exec` process, so a session between turns costs nothing.
+- `thread.started` carries the thread id: `session_resumable`.
+- `item.started` and `item.completed` give the tool events, `agent_message` the reply, `turn.completed` the tokens:
+  `input_tokens`, `cached_input_tokens` and `output_tokens` are ours.
+- No message during a turn, and no turn unasked.
+- Its options: `workingDirectory` is `workspace/`, `skipGitRepoCheck` as it is no repository, `approvalPolicy: 'never'` as
+  nobody can answer.
+- Credentials: `CODEX_API_KEY` or `OPENAI_API_KEY`, or the machine's `codex login`.
+
+To check when it is built:
+
+- whether `turn.completed`'s tokens are the turn's or the thread's so far (the Claude reader already handles a running total);
+- whether `item.updated` streams an `agent_message` as it is written, or the reply only comes whole;
+- how to give Codex the app's instructions: `ThreadOptions` has no field for them, so they go through `CodexOptions.config`.
+
+### Choosing the harness
+
+- `POST /api/threads` takes `harness`, `claude` by default, and it is in the protocol's `Thread`.
+- The server starts when at least one harness has credentials, and tells the client which do.
+- Only `services/<harness>-agent.service.ts` and `helpers/<harness>-*.helper.ts` import a harness's SDK.
+
+## Order of work
+
+Each step is a pull request that leaves the app working.
+
+1. The open thread in the URL.
+2. Drizzle and SQLite: the tables, the DAOs, migrations at start, `last_seen_at`, `active_turn_started_at` and `interrupted`.
+3. `AgentHarness` and `AgentSession` in place of `Agent`, resume state, idle sessions closed; Claude only.
+4. Common tool names and `file_changed` in the protocol and the client.
+5. Codex, and choosing the harness.
+
+`coding-conventions.md` changes with each, as its rules do.
+
+## Open questions
+
+- **The SQLite driver**: `better-sqlite3` on Drizzle 0.45, as above, or Drizzle 1.0's release candidate on `node:sqlite`, with no
+  native build.
+- **Listing threads**: the guide's paged `list` now, with the sidebar asking for pages, or every thread as today until there
+  are too many.
+- **Codex's sandbox**: `workspace-write`, which keeps it in `workspace/` and offline unless `networkAccessEnabled`, or
+  `danger-full-access`, as free as Claude is here.
+- **Choosing a harness in the client**: a picker on New, or a default in `.env`.
+
+## References
+
+Read for this design; nothing is copied from them.
+
+- AI SDK harnesses: [overview](https://ai-sdk.dev/docs/ai-sdk-harnesses/overview),
+  [HarnessAgent](https://ai-sdk.dev/docs/ai-sdk-harnesses/harness-agent), [tools](https://ai-sdk.dev/docs/ai-sdk-harnesses/tools),
+  [skills](https://ai-sdk.dev/docs/ai-sdk-harnesses/skills), [adapters](https://ai-sdk.dev/docs/ai-sdk-harnesses/harness-adapters),
+  and their [Claude Code](https://ai-sdk.dev/providers/ai-sdk-harnesses/claude-code) and
+  [Codex](https://ai-sdk.dev/providers/ai-sdk-harnesses/codex) adapters.
+- [Drizzle](https://github.com/adrianhdezm/agent-skills/blob/main/plugins/dev-setup/skills/consult-stack-knowledge/references/technologies/drizzle.md),
+  [Express + Drizzle](https://github.com/adrianhdezm/agent-skills/blob/main/plugins/dev-setup/skills/consult-stack-knowledge/references/integrations/express-drizzle.md)
+  and, for SQLite, [Drizzle + D1](https://github.com/adrianhdezm/agent-skills/blob/main/plugins/dev-setup/skills/consult-stack-knowledge/references/integrations/drizzle-d1.md).
+- [`@openai/codex-sdk`](https://www.npmjs.com/package/@openai/codex-sdk) and the
+  [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview).
