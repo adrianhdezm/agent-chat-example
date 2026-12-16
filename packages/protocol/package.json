@@ -1,5 +1,5 @@
 {
-  "name": "@agent-chat/shared",
+  "name": "@agent-chat/protocol",
   "version": "0.0.0",
   "description": "The thread protocol: the schemas and types the server and the web client both use.",
   "private": true,

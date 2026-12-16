@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import { WebSocket } from 'ws';
 
-import { type ClientEvent, type ServerEvent, serverEventSchema } from '@agent-chat/shared';
+import { type ClientCommand, type ServerEvent, serverEventSchema } from '@agent-chat/protocol';
 
 /** A WebSocket client that keeps every event it received, checked against the protocol. */
 export class TestClient {
@@ -19,8 +19,8 @@ export class TestClient {
     return client;
   }
 
-  send(event: ClientEvent): void {
-    this.sendRaw(JSON.stringify(event));
+  send(command: ClientCommand): void {
+    this.sendRaw(JSON.stringify(command));
   }
 
   sendRaw(data: string): void {

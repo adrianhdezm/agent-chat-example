@@ -29,15 +29,15 @@ describe('socket-server', () => {
     server.agents[0]?.emit(
       { type: 'tool_use', toolName: 'Bash', toolInput: { command: 'ls' } },
       { type: 'text', text: 'None.' },
-      { type: 'result', outcome: 'completed' }
+      { type: 'turn_ended', outcome: 'completed' }
     );
 
     // Assert
     for (const client of [sender, watcher]) {
       await vi.waitFor(() => {
-        expect(client.ofType('result')).toEqual([{ type: 'result', threadId, outcome: 'completed' }]);
+        expect(client.ofType('turn_ended')).toEqual([{ type: 'turn_ended', threadId, outcome: 'completed' }]);
       });
-      expect(client.events.slice(-4).map(({ type }) => type)).toEqual(['user_message', 'tool_use', 'assistant_message', 'result']);
+      expect(client.events.slice(-4).map(({ type }) => type)).toEqual(['user_message', 'tool_use', 'assistant_message', 'turn_ended']);
     }
     const late = await TestClient.connect(server.wsUrl);
     late.send({ type: 'subscribe', threadId });
@@ -111,8 +111,8 @@ describe('socket-server', () => {
     // Assert
     await vi.waitFor(() => {
       expect(client.ofType('error')).toEqual([
-        { type: 'error', threadId: null, error: 'Invalid message' },
-        { type: 'error', threadId, error: 'Thread not found' }
+        { type: 'error', threadId: null, message: 'Invalid message' },
+        { type: 'error', threadId, message: 'Thread not found' }
       ]);
     });
   });

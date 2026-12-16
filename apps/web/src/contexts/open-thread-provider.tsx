@@ -3,7 +3,7 @@ import { ReadyState } from 'react-use-websocket';
 // The package's default export is CommonJS, which Vite hands to ESM as the whole module object; this named one is the hook.
 import { useWebSocket } from 'react-use-websocket/dist/lib/use-websocket';
 
-import { type ClientEvent, type ServerEvent, serverEventSchema } from '@agent-chat/shared';
+import { type ClientCommand, type ServerEvent, serverEventSchema } from '@agent-chat/protocol';
 
 import { OpenThreadContext } from '~/contexts/open-thread-context';
 import { useThreadList } from '~/contexts/thread-list-context';
@@ -42,26 +42,26 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
       }
       dispatch({ type: 'receive', event });
       // `connected` also comes after every reconnect, and gives the list its first load; a first message gives its thread a title.
-      if (event.type === 'connected' || event.type === 'user_message' || event.type === 'result') {
+      if (event.type === 'connected' || event.type === 'user_message' || event.type === 'turn_ended') {
         void refresh();
       }
     }
   });
   const isConnected = readyState === ReadyState.OPEN;
 
-  const sendEvent = useCallback(
-    (event: ClientEvent) => {
-      // `false`: an event is dropped, not queued, while disconnected; subscribing again on reconnect catches up.
-      sendJsonMessage(event, false);
+  const sendCommand = useCallback(
+    (command: ClientCommand) => {
+      // `false`: a command is dropped, not queued, while disconnected; subscribing again on reconnect catches up.
+      sendJsonMessage(command, false);
     },
     [sendJsonMessage]
   );
 
   useEffect(() => {
     if (isConnected && threadId !== null) {
-      sendEvent({ type: 'subscribe', threadId });
+      sendCommand({ type: 'subscribe', threadId });
     }
-  }, [isConnected, threadId, sendEvent]);
+  }, [isConnected, threadId, sendCommand]);
 
   const open = useCallback((next: string) => {
     dispatch({ type: 'open', threadId: next });
@@ -74,19 +74,19 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
   const send = useCallback(
     (content: string) => {
       if (threadId !== null && isConnected) {
-        sendEvent({ type: 'send', threadId, content });
+        sendCommand({ type: 'send', threadId, content });
         dispatch({ type: 'sent' });
       }
     },
-    [threadId, isConnected, sendEvent]
+    [threadId, isConnected, sendCommand]
   );
 
   const stop = useCallback(() => {
     if (threadId !== null && isConnected) {
-      sendEvent({ type: 'stop', threadId });
+      sendCommand({ type: 'stop', threadId });
       dispatch({ type: 'stopRequested' });
     }
-  }, [threadId, isConnected, sendEvent]);
+  }, [threadId, isConnected, sendCommand]);
 
   const value = useMemo(
     () => ({ ...state, isConnected, open, closeDeleted, send, stop }),

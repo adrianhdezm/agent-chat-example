@@ -1,4 +1,4 @@
-import { type Thread, threadSchema } from '@agent-chat/shared';
+import { type Thread, threadSchema } from '@agent-chat/protocol';
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(`/api${path}`, init);

@@ -34,7 +34,7 @@ With both a key and a token set, the token is used. A gateway has to offer the m
 ```
 apps/server       Express REST API, WebSocket server, Claude agents
 apps/web          React, Vite and Tailwind client
-packages/shared   the protocol: zod schemas and types both apps use
+packages/protocol the protocol: zod schemas and types both apps use
 tooling/          the ESLint and TypeScript configs every package extends
 workspace/        where the agent works (git-ignored)
 ```
@@ -62,10 +62,10 @@ The model, tools and system prompt are in [apps/server/src/services/claude-agent
 | server: `user_message`      | a message someone sent                                               |
 | server: `assistant_message` | a message from the agent                                             |
 | server: `tool_use`          | a tool the agent is using, with its input                            |
-| server: `result`            | the agent's turn ended: completed, stopped or failed                 |
-| server: `error`             | a request was refused, or the agent failed                           |
+| server: `turn_ended`        | the agent's turn ended: completed, stopped or failed                 |
+| server: `error`             | a command was refused, or the agent failed                           |
 
-The schemas are in [packages/shared/src](packages/shared/src).
+The schemas are in [packages/protocol/src](packages/protocol/src).
 
 ## Commands
 

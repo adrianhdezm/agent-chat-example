@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { threadSchema } from '@agent-chat/shared';
+import { threadSchema } from '@agent-chat/protocol';
 
 import { type TestServer, startTestServer } from '../utils/test-server.ts';
 

@@ -246,14 +246,14 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 
 | Package                 | Is                                                              | May import            |
 | ----------------------- | --------------------------------------------------------------- | --------------------- |
-| `apps/server`           | the REST API, the WebSocket server and the agents               | `shared`, `tooling/*` |
-| `apps/web`              | the React client                                                | `shared`, `tooling/*` |
-| `packages/shared`       | the thread protocol: zod schemas and the types inferred from them | `tooling/*`           |
+| `apps/server`           | the REST API, the WebSocket server and the agents               | `protocol`, `tooling/*` |
+| `apps/web`              | the React client                                                | `protocol`, `tooling/*` |
+| `packages/protocol`     | the thread protocol: zod schemas and the types inferred from them | `tooling/*`           |
 | `tooling/eslint-config` | the ESLint configs the others extend                            | `tooling/tsconfig`    |
 | `tooling/tsconfig`      | the compiler options the others extend                          | nothing here          |
 
-- **A change to what travels between client and server starts in `packages/shared`**; neither app declares its own copy.
-- **Both sides parse what they receive** with the shared schemas, over HTTP and over the WebSocket.
+- **A change to what travels between client and server starts in `packages/protocol`**; neither app declares its own copy.
+- **Both sides parse what they receive** with its schemas, over HTTP and over the WebSocket.
 
 ### Tooling
 
@@ -339,7 +339,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 ### Departures from the sections above
 
-- **The server runs as TypeScript, not compiled**: it ships no image, and Node can then import `packages/shared` as it is.
+- **The server runs as TypeScript, not compiled**: it ships no image, and Node can then import `packages/protocol` as it is.
   Imports end in `.ts`.
 - **`GET /api/threads` and `GET /api/threads/:id/messages` answer plain arrays**, without the list params and envelope: the
   store is in memory and the client shows everything.

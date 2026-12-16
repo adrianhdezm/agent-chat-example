@@ -1,6 +1,6 @@
 import type { SDKMessage, SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
 
-import { type TurnOutcome, toolInputSchema } from '@agent-chat/shared';
+import { type TurnOutcome, toolInputSchema } from '@agent-chat/protocol';
 
 import type { AgentEvent } from '../models/agent.model.ts';
 
@@ -15,7 +15,7 @@ function readOutcome({ subtype, terminal_reason: reason }: SDKResultMessage): Tu
 /** Reduces one SDK message to what a thread shows of it, which for most kinds is nothing. */
 export function toAgentEvents(message: SDKMessage): AgentEvent[] {
   if (message.type === 'result') {
-    return [{ type: 'result', outcome: readOutcome(message) }];
+    return [{ type: 'turn_ended', outcome: readOutcome(message) }];
   }
   if (message.type !== 'assistant') {
     return [];

@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-import type { Thread } from '@agent-chat/shared';
+import type { Thread } from '@agent-chat/protocol';
 
 import type { ThreadListState } from '~/lib/thread-list';
 

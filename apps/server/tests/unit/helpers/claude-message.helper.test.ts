@@ -36,7 +36,7 @@ describe('claude-message.helper', () => {
     ['error_during_execution', 'aborted_streaming', 'stopped'],
     ['error_during_execution', 'aborted_tools', 'stopped']
   ])('reads a turn that ended with %s, because of %s, as %s', (subtype, reason, outcome) => {
-    expect(map({ type: 'result', subtype, terminal_reason: reason })).toEqual([{ type: 'result', outcome }]);
+    expect(map({ type: 'result', subtype, terminal_reason: reason })).toEqual([{ type: 'turn_ended', outcome }]);
   });
 
   it.each(['user', 'system'])('shows nothing of a %s message', (type) => {

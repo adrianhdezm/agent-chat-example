@@ -14,12 +14,9 @@ export const threadMessageSchema = z.object({
   threadId: z.uuid(),
   role: z.enum(['user', 'assistant']),
   content: z.string(),
-  timestamp: z.iso.datetime()
+  createdAt: z.iso.datetime()
 });
 export type ThreadMessage = z.infer<typeof threadMessageSchema>;
 
-export const toolInputSchema = z.record(z.string(), z.unknown());
-export type ToolInput = z.infer<typeof toolInputSchema>;
-
 /** The body of `POST /api/threads`. */
-export const createThreadSchema = z.strictObject({ title: z.string().trim().min(1).max(200).optional() });
+export const newThreadSchema = z.strictObject({ title: z.string().trim().min(1).max(200).optional() });
