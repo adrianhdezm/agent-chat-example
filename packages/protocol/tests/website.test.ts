@@ -9,6 +9,7 @@ describe('website', () => {
     ['https://example.com/docs?page=2#top', 'example.com'],
     ['*.github.com', '*.github.com'],
     ['registry.npmjs.org', 'registry.npmjs.org'],
+    ['github.corp.internal', 'github.corp.internal'],
     ['xn--bcher-kva.example', 'xn--bcher-kva.example']
   ])('reads %s as %s', (address, website) => {
     expect(websiteSchema.parse(address)).toBe(website);

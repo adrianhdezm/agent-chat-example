@@ -1,5 +1,7 @@
 import { useReducer } from 'react';
 
+import { splitRepositoryName } from '@cortex/protocol';
+
 import { fetchGitHubRepository, fetchGitHubStatus } from '~/lib/api';
 import { ApiError } from '~/lib/api-error';
 import { type RepositoryCheckState, emptyCheck, problemOf, readAddress, repositoryCheckReducer } from '~/lib/repository-check';
@@ -22,8 +24,9 @@ export function useRepositoryCheck(names: readonly string[], onFound: (fullName:
     }
     dispatch({ type: 'checking' });
     try {
-      const status = await fetchGitHubStatus();
-      const problem = problemOf(status);
+      const { host } = splitRepositoryName(read.fullName);
+      const status = await fetchGitHubStatus(host);
+      const problem = problemOf(status, host);
       if (problem !== undefined) {
         dispatch({ type: 'refused', error: problem });
         return;

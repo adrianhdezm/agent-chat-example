@@ -13,7 +13,7 @@ them, and what it may reach. A thread picks one before its first message, as it 
 - An agent changes nothing outside its environment, and reaches only the websites the environment allows.
 
 Not goals, for now: secrets such as a Jira token, sending a reply from one thread to another, agents that take turns by
-themselves, repositories that are not on GitHub, and running anywhere but this machine.
+themselves, repositories that are not on GitHub or a GitHub Enterprise server, and running anywhere but this machine.
 
 ## Words
 
@@ -106,14 +106,17 @@ The form checks a repository when it is added, and the server checks all of them
 saved, and the form says which and why.
 
 1. `gh` is installed. If not: how to install it.
-2. `gh` is logged in to github.com. If not: `gh auth login`. The form shows which account is used, as there can be several.
+2. `gh` is logged in to the host of the repository. If not: `gh auth login`, with `--hostname` for another than github.com. The form shows which account is used, as there can be several.
 3. The account can read the repository. GitHub answers the same for one that does not exist and one it may not see, so the message
    says both. If the account can read but not push, the form warns and lets it be saved.
 
 ### An address is never trusted
 
-- Only `https://github.com/<owner>/<name>`, `git@github.com:<owner>/<name>` and `<owner>/<name>` are read. All become
-  `<owner>/<name>`, and only that is kept. Any other address, or one with a login in it, is refused.
+- `<owner>/<name>` is on github.com. An address, as `https://<host>/<owner>/<name>` or `git@<host>:<owner>/<name>`, can be on a GitHub
+  Enterprise server too, and is kept as `gh` writes it, `<host>/<owner>/<name>`. Any other form, or one with a login in it, is refused.
+- **A host counts as a GitHub only when `gh` has a login for it.** That is asked first, as `gh` answers it without a word to the host.
+  Any other request goes to whatever host is named, with the token in `GH_ENTERPRISE_TOKEN` if there is one.
+- Git gets the login from `gh` for the host of the repository, and for no other.
 - `gh` and `git` are started with a list of arguments, never through a shell.
 - They never ask a question: `GIT_TERMINAL_PROMPT=0`, and a time limit. Submodules are not cloned.
 
@@ -266,6 +269,8 @@ What stays open, and the form and the README will say it:
 - **The setup script has no sandbox** in the first version.
 - **Codex's list of websites is experimental**, so an update can change it. Without its feature switched on, the list is ignored and
   everything can be reached. A test tries a website that is not allowed, and this machine, with the Codex that is installed.
+- **Codex reaches no private address**, also when it is listed. Its one setting for that opens this machine too, and so the app's own
+  server. With a GitHub Enterprise server behind a VPN, Codex can commit and not push.
 - **Claude's web fetch and Codex's web search are not held to the list**, and can carry a little out in an address or a question.
 
 ## Data

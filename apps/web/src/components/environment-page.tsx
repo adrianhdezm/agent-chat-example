@@ -51,7 +51,7 @@ function EditEnvironmentForm({ environment }: { readonly environment: Environmen
       )}
       {fields.repositories.length > 0 && (
         <>
-          <GitHubIsOff websites={fields.allowedWebsites} onEdit={editWebsites} />
+          <GitHubIsOff repositories={fields.repositories} websites={fields.allowedWebsites} onEdit={editWebsites} />
           <EnvironmentScript
             script={fields.setupScript}
             onEdit={(setupScript) => {

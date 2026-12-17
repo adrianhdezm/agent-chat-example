@@ -18,7 +18,8 @@ export class FakePlaces {
   gitHubRepositories = new Map<string, string[]>([
     ['me/app', ['feat/one']],
     ['me/docs', []],
-    ['you/app', []]
+    ['you/app', []],
+    ['github.example.com/me/app', ['fix/two']]
   ]);
   gitHubStatus: GitHubStatus = { status: 'ready', account: 'me' };
   branch: string | null = 'main';
@@ -43,7 +44,7 @@ export class FakePlaces {
     update: () => Promise.resolve(),
     hasBranch: (at, branch) => {
       const found = [...this.gitHubRepositories].some(
-        ([name, branches]) => at.endsWith(name.slice(name.indexOf('/'))) && branches.includes(branch)
+        ([name, branches]) => at.endsWith(name.slice(name.lastIndexOf('/'))) && branches.includes(branch)
       );
       return Promise.resolve(found);
     },

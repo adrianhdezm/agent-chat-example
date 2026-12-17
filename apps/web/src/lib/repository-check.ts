@@ -1,4 +1,4 @@
-import { type GitHubRepository, type GitHubStatus, repositoryNameSchema } from '@cortex/protocol';
+import { GITHUB_HOST, type GitHubRepository, type GitHubStatus, repositoryNameSchema } from '@cortex/protocol';
 
 /** The adding of a repository to an environment, which is looked up first. */
 export interface RepositoryCheckState {
@@ -35,15 +35,24 @@ export function repositoryCheckReducer(state: RepositoryCheckState, action: Repo
   }
 }
 
-const PROBLEM: Record<Exclude<GitHubStatus['status'], 'ready'>, string> = {
-  not_installed: 'Repositories need gh, which is not installed. Get it at cli.github.com.',
-  logged_out: 'gh has no login for GitHub. Run "gh auth login" in a terminal.',
-  unreachable: 'GitHub does not answer. Try again later.'
-};
+function loggedOut(host: string): string {
+  return host === GITHUB_HOST
+    ? 'gh has no login for GitHub. Run "gh auth login" in a terminal.'
+    : `gh has no login for ${host}. If that is a GitHub Enterprise server, run "gh auth login --hostname ${host}" in a terminal.`;
+}
 
-/** Why no repository can be added now; undefined when one can. */
-export function problemOf(status: GitHubStatus): string | undefined {
-  return status.status === 'ready' ? undefined : PROBLEM[status.status];
+/** Why no repository of a host can be added now; undefined when one can. */
+export function problemOf({ status }: GitHubStatus, host: string): string | undefined {
+  switch (status) {
+    case 'ready':
+      return undefined;
+    case 'not_installed':
+      return 'Repositories need gh, which is not installed. Get it at cli.github.com.';
+    case 'logged_out':
+      return loggedOut(host);
+    case 'unreachable':
+      return `${host} does not answer. Try again later.`;
+  }
 }
 
 /** The full name an address stands for, or why it cannot be added to those there are. */

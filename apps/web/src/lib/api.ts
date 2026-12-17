@@ -14,6 +14,7 @@ import {
   gitHubRepositorySchema,
   gitHubStatusSchema,
   harnessesSchema,
+  splitRepositoryName,
   threadSchema,
   unsavedWorkSchema
 } from '@cortex/protocol';
@@ -77,15 +78,17 @@ export async function fetchBranches(environmentId: string): Promise<string[]> {
   return branchesSchema.parse(body);
 }
 
-export async function fetchGitHubStatus(): Promise<GitHubStatus> {
-  const response = await request('/github/status');
+/** Whether repositories can be had from a GitHub: github.com, or an Enterprise server. */
+export async function fetchGitHubStatus(host: string): Promise<GitHubStatus> {
+  const response = await request(`/github/status?host=${host}`);
   const body: unknown = await response.json();
   return gitHubStatusSchema.parse(body);
 }
 
-/** A repository by its full name, as `owner/name`. */
+/** A repository by its full name, as `owner/name`, or `host/owner/name` on an Enterprise server. */
 export async function fetchGitHubRepository(fullName: string): Promise<GitHubRepository> {
-  const response = await request(`/github/repositories/${fullName}`);
+  const { host, path } = splitRepositoryName(fullName);
+  const response = await request(`/github/repositories/${path}?host=${host}`);
   const body: unknown = await response.json();
   return gitHubRepositorySchema.parse(body);
 }

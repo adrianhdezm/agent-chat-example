@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { CommandError } from '../../src/helpers/run-command.helper.ts';
@@ -74,7 +75,7 @@ describe('repositories.service', () => {
     git(work, 'push', '-qf', 'origin', 'HEAD:main');
     git(work, 'push', '-q', 'origin', ':feat/two');
 
-    await repositories.update({ at: base() });
+    await repositories.update({ fullName: 'me/app', at: base() });
 
     expect(git(base(), 'log', '-1', '--format=%s', 'main')).toBe('feat: rewritten');
     expect(await repositories.hasBranch(base(), 'feat/two')).toBe(false);
@@ -125,6 +126,24 @@ describe('repositories.service', () => {
     expect((await repositories.unsavedWork(at)).changedFiles).toBeGreaterThan(0);
 
     expect(existsSync(ran)).toBe(false);
+  });
+
+  it('sees a change of the same length right after the copy was made', async () => {
+    const at = await copyOn('main');
+    const index = path.join(at, '.git', 'index');
+    const file = path.join(at, 'one.txt');
+    // As git keeps it: to the second, and with the index written in the same one.
+    const now = new Date(Math.floor(Date.now() / 1000) * 1000);
+    utimesSync(file, now, now);
+    git(at, 'update-index', '--refresh');
+    utimesSync(index, now, now);
+
+    writeFileSync(file, 'ONE.txt');
+    utimesSync(file, now, now);
+    // Looked at in a later second, when only the time of the index tells that the file can have changed.
+    await setTimeout(1100);
+
+    expect((await repositories.unsavedWork(at)).changedFiles).toBe(1);
   });
 
   it('keeps copies apart: what is done to one, its settings and hooks, is in no other', async () => {
