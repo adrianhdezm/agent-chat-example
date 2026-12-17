@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { branchNameSchema, repositoryNameSchema } from '../src/github.ts';
+import { branchNameSchema, repositoryNameSchema, splitRepositoryName } from '../src/github.ts';
 
 describe('github', () => {
   it.each([
@@ -8,16 +8,33 @@ describe('github', () => {
     ' https://github.com/me/app ',
     'https://github.com/me/app.git',
     'https://github.com/me/app/',
-    'git@github.com:me/app.git'
+    'git@github.com:me/app.git',
+    'github.com/me/app'
   ])('reads "%s" as me/app', (address) => {
     expect(repositoryNameSchema.parse(address)).toBe('me/app');
   });
 
   it.each([
+    'github.example.com/me/app',
+    'https://GitHub.Example.com/me/app',
+    'https://github.example.com/me/app.git',
+    'git@github.example.com:me/app.git'
+  ])('reads "%s" as one on another server', (address) => {
+    const fullName = repositoryNameSchema.parse(address);
+
+    expect(fullName).toBe('github.example.com/me/app');
+    expect(splitRepositoryName(fullName)).toEqual({ host: 'github.example.com', path: 'me/app' });
+    expect(splitRepositoryName('me/app')).toEqual({ host: 'github.com', path: 'me/app' });
+  });
+
+  it.each([
     'app',
-    'https://gitlab.com/me/app',
     'https://token@github.com/me/app',
-    'https://github.com.evil.example/me/app',
+    'https://127.0.0.1/me/app',
+    'https://localhost/me/app',
+    'https://github.example.com:8443/me/app',
+    'https://token@github.example.com/me/app',
+    'https://me/app',
     'https://github.com/me/app/tree/main',
     'http://github.com/me/app',
     'ext::sh -c touch% /tmp/x',

@@ -5,7 +5,7 @@ import { RemovableList } from '~/components/removable-list';
 import { SettingRow } from '~/components/setting-row';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
-import { GITHUB, WEBSITE_GROUPS, addWebsites, hasWebsites, readWebsite } from '~/lib/websites';
+import { WEBSITE_GROUPS, addWebsites, gitHubsOf, hasWebsites, readWebsite } from '~/lib/websites';
 
 interface EnvironmentNetworkProps {
   readonly websites: readonly string[];
@@ -77,7 +77,8 @@ export function EnvironmentNetwork({ websites, onEdit }: EnvironmentNetworkProps
     <SettingRow title="Network access" summary={websites.length === 0 ? 'Off' : `Only ${websites.join(', ')}`}>
       <p className="text-sm text-muted-foreground">
         Agents&apos; commands reach these websites and nothing else, also not this machine. It does not limit the setup script, or the
-        agents&apos; own web search and page reading. An agent can send what it reads to any website you allow.
+        agents&apos; own web search and page reading. An agent can send what it reads to any website you allow. Codex cannot reach a website
+        on a private address, as behind a VPN; Claude can.
       </p>
       <RemovableList
         label="Websites"
@@ -113,24 +114,34 @@ export function EnvironmentNetwork({ websites, onEdit }: EnvironmentNetworkProps
   );
 }
 
-/** Says that agents can only commit in the repositories, and has GitHub allowed at once. */
-export function GitHubIsOff({ websites, onEdit }: EnvironmentNetworkProps) {
-  return (
-    !hasWebsites(websites, GITHUB.websites) && (
-      <div className="flex flex-col gap-3 rounded-xl border p-4 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-        <p className="text-muted-foreground">Agents can commit, but not push or open pull requests: their commands cannot reach GitHub.</p>
+interface GitHubIsOffProps extends EnvironmentNetworkProps {
+  /** By their full names. */
+  readonly repositories: readonly string[];
+}
+
+/** Says that agents can only commit in the repositories, while the GitHub they are on is not allowed, and has it allowed at once. */
+export function GitHubIsOff({ repositories, websites, onEdit }: GitHubIsOffProps) {
+  return gitHubsOf(repositories)
+    .filter((gitHub) => !hasWebsites(websites, gitHub.websites))
+    .map((gitHub) => (
+      <div
+        key={gitHub.name}
+        className="flex flex-col gap-3 rounded-xl border p-4 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+      >
+        <p className="min-w-0 wrap-anywhere text-muted-foreground">
+          Agents can commit, but not push or open pull requests: their commands cannot reach {gitHub.name}.
+        </p>
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className="self-start sm:self-auto"
+          className="max-w-full self-start sm:self-auto"
           onClick={() => {
-            onEdit(addWebsites(websites, GITHUB.websites));
+            onEdit(addWebsites(websites, gitHub.websites));
           }}
         >
-          Allow GitHub
+          <span className="truncate">Allow {gitHub.name}</span>
         </Button>
       </div>
-    )
-  );
+    ));
 }

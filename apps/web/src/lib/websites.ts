@@ -1,4 +1,4 @@
-import { websiteSchema } from '@cortex/protocol';
+import { GITHUB_HOST, splitRepositoryName, websiteSchema } from '@cortex/protocol';
 
 /** What most work needs, each added at once. */
 export const WEBSITE_GROUPS = [
@@ -7,7 +7,13 @@ export const WEBSITE_GROUPS = [
   { name: 'PyPI', websites: ['pypi.org', 'files.pythonhosted.org'] }
 ] as const;
 
-export const [GITHUB] = WEBSITE_GROUPS;
+const [GITHUB] = WEBSITE_GROUPS;
+
+/** The GitHubs that repositories are on, each with the websites needed to push there and to open pull requests. */
+export function gitHubsOf(repositories: readonly string[]): readonly { readonly name: string; readonly websites: readonly string[] }[] {
+  const hosts = new Set(repositories.map((fullName) => splitRepositoryName(fullName).host));
+  return [...hosts].map((host) => (host === GITHUB_HOST ? GITHUB : { name: host, websites: [host, `*.${host}`] }));
+}
 
 /** Adds the websites that are not there yet. */
 export function addWebsites(websites: readonly string[], more: readonly string[]): readonly string[] {

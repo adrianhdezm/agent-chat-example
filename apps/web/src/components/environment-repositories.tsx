@@ -45,7 +45,7 @@ export function EnvironmentRepositories({ repositories, onEdit }: EnvironmentRep
           name="repository"
           autoComplete="off"
           spellCheck={false}
-          placeholder="owner/name, or an address on github.com"
+          placeholder="owner/name, or an address on GitHub"
           value={address}
           aria-invalid={error !== null}
           aria-describedby={`${id}-note`}
@@ -63,7 +63,9 @@ export function EnvironmentRepositories({ repositories, onEdit }: EnvironmentRep
         role={error === null ? undefined : 'alert'}
         className={error === null ? 'text-sm text-muted-foreground' : 'text-sm text-destructive'}
       >
-        {error ?? note ?? 'Each new thread gets a copy of its own. They are cloned with the GitHub login of gh.'}
+        {error ??
+          note ??
+          'Each new thread gets a copy of its own. They are cloned with the login of gh, also from a GitHub Enterprise server.'}
       </p>
     </div>
   );

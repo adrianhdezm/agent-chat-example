@@ -96,15 +96,13 @@ describe('environment-page', () => {
     expect(page.getByRole('button', { name: /^Setup script/ }).elements()).toHaveLength(0);
 
     // Act and assert
-    await field('Repositories').fill('gitlab.com/me/app');
+    await field('Repositories').fill('not a repository');
     await button('Add').click();
-    await expect
-      .element(page.getByRole('alert'))
-      .toHaveTextContent('Write a repository as owner/name, or paste its address on github.com.');
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Write a repository as owner/name, or paste its address on GitHub.');
     await field('Repositories').fill('https://github.com/me/app');
     await userEvent.keyboard('{Enter}');
-    await answer('/github/status', { status: 'ready', account: 'me' });
-    await answer('/github/repositories/me/app', { fullName: 'me/app', mainBranch: 'main', canPush: false });
+    await answer('/github/status?host=github.com', { status: 'ready', account: 'me' });
+    await answer('/github/repositories/me/app?host=github.com', { fullName: 'me/app', mainBranch: 'main', canPush: false });
     await expect.element(button('Remove me/app')).toBeVisible();
     await expect.element(page.getByText(/You can read me\/app, and not push to it/)).toBeVisible();
     await page.getByRole('button', { name: /^Setup script/ }).click();
@@ -128,6 +126,33 @@ describe('environment-page', () => {
 
     await expect.element(page.getByRole('alert')).toHaveTextContent('gh has no login for GitHub. Run "gh auth login" in a terminal.');
     expect(requests).toHaveLength(1);
+  });
+
+  it('takes a repository from a GitHub Enterprise server, which gh needs a login for', async () => {
+    const requests = stubApi();
+    await show(shop.id);
+
+    await field('Repositories').fill('https://github.example.com/me/app');
+    await button('Add').click();
+    await expect.poll(() => requests.length).toBe(1);
+    expect(requests[0]?.request).toBe('GET /api/github/status?host=github.example.com');
+    requests[0]?.answer({ status: 'logged_out' });
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent(
+        'gh has no login for github.example.com. If that is a GitHub Enterprise server, run "gh auth login --hostname github.example.com" in a terminal.'
+      );
+    await button('Add').click();
+    await expect.poll(() => requests.length).toBe(2);
+    requests[1]?.answer({ status: 'ready', account: 'me_corp' });
+    await expect.poll(() => requests.length).toBe(3);
+    requests[2]?.answer({ fullName: 'github.example.com/me/app', mainBranch: 'main', canPush: true });
+
+    await button('Allow github.example.com').click();
+
+    await expect
+      .element(page.getByRole('button', { name: /^Network access/ }))
+      .toHaveTextContent('Network accessOnly github.example.com, *.github.example.com');
   });
 
   it('shows why the setup failed, and tries it again', async () => {

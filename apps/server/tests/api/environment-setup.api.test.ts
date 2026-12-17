@@ -45,6 +45,18 @@ describe('environment setup API', () => {
     expect(server.places.removed).toEqual([server.places.scripts[0]?.cwd]);
   });
 
+  it('takes one of the same name from a GitHub Enterprise server, in a folder of its own', async () => {
+    const repositories = ['me/app', 'https://github.example.com/me/app'];
+
+    const created = await environmentFrom(await send('POST', '/environments', { name: 'Shop', repositories }));
+
+    expect(created.repositories).toMatchObject([
+      { fullName: 'me/app', folder: 'app' },
+      { fullName: 'github.example.com/me/app', folder: 'github.example.com-me-app' }
+    ]);
+    await setUpEnds(created.id, 'ready');
+  });
+
   it('says why the setup failed, and tries again when asked', async () => {
     server.places.scriptResult = { isOk: false, output: 'no such command' };
     const { id } = await environmentFrom(await send('POST', '/environments', shop));
@@ -73,10 +85,10 @@ describe('environment setup API', () => {
   });
 
   it.each([
-    ['a repository there is not', { status: 'ready', account: 'me' }, 'me/nowhere is not on GitHub, or the account of gh may not see it'],
+    ['a repository there is not', { status: 'ready', account: 'me' }, 'me/nowhere is not there, or the account of gh may not see it'],
     ['no gh', { status: 'not_installed' }, 'Repositories need gh, which is not installed: https://cli.github.com'],
-    ['no login', { status: 'logged_out' }, 'gh has no login for GitHub: run "gh auth login" in a terminal'],
-    ['no connection', { status: 'unreachable' }, 'GitHub does not answer. Try again later']
+    ['no login', { status: 'logged_out' }, 'gh has no login for github.com: run "gh auth login --hostname github.com" in a terminal'],
+    ['no connection', { status: 'unreachable' }, 'github.com does not answer. Try again later']
   ] as const)('saves nothing with %s', async (_case, status, message) => {
     server.places.gitHubStatus = status;
 
@@ -93,6 +105,10 @@ describe('environment setup API', () => {
 
     expect(await (await send('GET', '/github/status')).json()).toEqual({ status: 'ready', account: 'me' });
     expect(await (await send('GET', '/github/repositories/you/app')).json()).toMatchObject({ canPush: false });
+    const onServer = await send('GET', '/github/repositories/me/app?host=github.example.com');
+    expect(await onServer.json()).toMatchObject({ fullName: 'github.example.com/me/app' });
+    expect((await send('GET', '/github/repositories/me/app?host=127.0.0.1')).status).toBe(400);
+    expect((await send('GET', '/github/status?host=a%20b')).status).toBe(400);
     expect((await send('GET', '/github/repositories/me/nowhere')).status).toBe(404);
     expect((await send('GET', '/github/repositories/-x/app')).status).toBe(400);
     expect(await (await send('GET', `/environments/${id}/branches`)).json()).toEqual(['feat/one']);
