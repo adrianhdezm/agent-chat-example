@@ -33,6 +33,18 @@ describe('live-thread', () => {
     expect(agents[0]?.sent).toEqual(['one', 'two']);
   });
 
+  it('tells of trouble the agent has, without ending its turn or keeping it', async () => {
+    const { agents, events, lastEventIs, liveThread, threadId } = setUp();
+    liveThread.send('hi');
+
+    agents[0]?.emit({ type: 'trouble', message: 'Reconnecting... 1/5' });
+    await lastEventIs('agent_trouble');
+
+    expect(events.at(-1)).toEqual({ type: 'agent_trouble', threadId, message: 'Reconnecting... 1/5' });
+    expect(liveThread.status).toBe('working');
+    expect(opened(liveThread)).toMatchObject({ isWorking: true, messages: [{ content: 'hi' }] });
+  });
+
   it('sends what the agent does, and keeps only what was said', async () => {
     // Arrange
     const { agents, threadId, events, lastEventIs, liveThread, messagesOf } = setUp();

@@ -130,6 +130,7 @@ Threads from before each had a folder go on where they were: in `data/workspace/
 | server: `environments_changed` | to every client: an environment was created or changed                                                                               |
 | server: `thread_deleted`       | the thread was deleted, here or elsewhere                                                                                            |
 | server: `command_rejected`     | a command could not be read, its thread was not found, or it named another agent than the thread's                                   |
+| server: `agent_trouble`        | something holds the agent up, as a connection it has lost; it goes on once it can                                                    |
 | server: `agent_failed`         | the agent could not start or stop, or stopped unexpectedly                                                                           |
 | server: `agent_reset`          | the agent could not pick up the thread where it left off, and goes on without what was said                                          |
 

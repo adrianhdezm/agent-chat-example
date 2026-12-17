@@ -335,6 +335,18 @@ describe('open-thread', () => {
     expect(ended).toMatchObject({ status: 'idle', error: 'Starts again' });
   });
 
+  it.each<[string, ServerEvent]>([
+    ['it does something again', { type: 'message_delta', threadId: 'a', text: 'Hel' }],
+    ['its turn ends', turnEnded('failed')]
+  ])('says what trouble the agent has, still at work, until %s', (_case, event) => {
+    const troubled = receive({ ...open, status: 'working' }, { type: 'agent_trouble', threadId: 'a', message: 'Reconnecting... 1/5' });
+    const queued = receive(troubled, { type: 'message_queued', threadId: 'a', content: 'And?' });
+
+    expect(troubled).toMatchObject({ status: 'working', trouble: 'Reconnecting... 1/5', error: null });
+    expect(queued.trouble).toBe('Reconnecting... 1/5');
+    expect(receive(queued, event).trouble).toBeNull();
+  });
+
   it('says while the files are prepared, and starts over with the branch when another environment is picked', () => {
     const preparing = receive({ ...open, status: 'working' }, { type: 'preparing_started', threadId: 'a' });
     const onBranch = openThreadReducer(open, { type: 'branch_chosen', branch: 'feat/one' });

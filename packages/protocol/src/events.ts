@@ -15,6 +15,9 @@ import { threadTurnSchema, turnSchema } from './turn.ts';
  * `message_added` just before its own `turn_started`. The agent can also start a turn with no message, as when a command it left
  * running ends.
  *
+ * In a turn, `agent_trouble` says what holds the agent up, as a connection it has lost: it goes on once it can, and the turn has not
+ * ended. What comes next from the agent says that it is over.
+ *
  * Those are of the thread the client follows. `threads_changed` goes to every client, when a thread is created or deleted or its status
  * changes: the list of threads is to be read again. `agents_changed` does the same for the agents, when one is created, changed or
  * deleted, and `environments_changed` for the environments.
@@ -69,6 +72,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('thread_deleted'), threadId: z.uuid() }),
   z.object({ type: z.literal('command_rejected'), threadId: z.uuid().nullable(), reason: z.string() }),
   z.object({ type: z.literal('agent_failed'), threadId: z.uuid(), message: z.string() }),
+  z.object({ type: z.literal('agent_trouble'), threadId: z.uuid(), message: z.string() }),
   /** The agent could not pick up the thread where it left off, and goes on without what was said before. */
   z.object({ type: z.literal('agent_reset'), threadId: z.uuid(), message: z.string() })
 ]);

@@ -54,6 +54,8 @@ export interface OpenThreadState {
   readonly chosenBranch: string | null;
   /** Whether its agent waits for the files of its environment. */
   readonly isPreparing: boolean;
+  /** What holds the agent up in its turn, as a connection it has lost, until it goes on; null when nothing does. */
+  readonly trouble: string | null;
 }
 
 export type OpenThreadAction =
@@ -80,7 +82,8 @@ export const noOpenThread: OpenThreadState = {
   chosenAgentId: null,
   chosenEnvironmentId: null,
   chosenBranch: null,
-  isPreparing: false
+  isPreparing: false,
+  trouble: null
 };
 
 /** Whether anything has been said in the thread, which fixes its agent. */
@@ -224,11 +227,13 @@ function refuse(state: OpenThreadState, { threadId, reason }: Extract<ServerEven
   return threadId === null ? { ...next, status: 'idle', error: reason } : loseThread(next, reason);
 }
 
-function receive(state: OpenThreadState, event: ServerEvent): OpenThreadState {
+function receive(current: OpenThreadState, event: ServerEvent): OpenThreadState {
   // An event of the thread that was open a moment ago can still arrive; a rejection without a thread is about this one.
-  if (!('threadId' in event) || (event.threadId !== null && event.threadId !== state.threadId)) {
-    return state;
+  if (!('threadId' in event) || (event.threadId !== null && event.threadId !== current.threadId)) {
+    return current;
   }
+  // A message that waits says nothing of the agent; anything else it would not do while it is held up.
+  const state = event.type === 'message_queued' ? current : { ...current, trouble: null };
   switch (event.type) {
     case 'subscribed': {
       // Also follows a reconnect, which may have missed the end of the turn.
@@ -260,6 +265,8 @@ function receive(state: OpenThreadState, event: ServerEvent): OpenThreadState {
       return refuse(state, event);
     case 'agent_failed':
       return { ...state, entries: keepPartialReply(state.entries), status: 'idle', error: event.message };
+    case 'agent_trouble':
+      return { ...state, trouble: event.message };
     case 'agent_reset':
       // Said, not failed: the agent goes on with the turn.
       return { ...state, error: event.message };
