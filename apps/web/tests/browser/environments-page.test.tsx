@@ -66,7 +66,7 @@ describe('environments-page', () => {
 
     await expect.poll(() => window.location.hash).toBe(`#/environments/${shop.id}`);
     expect(save).toHaveBeenCalledExactlyOnceWith(
-      { name: 'Shop', description: 'The web shop.', variables: [], repositories: [], setupScript: '' },
+      { name: 'Shop', description: 'The web shop.', variables: [], repositories: [], setupScript: '', allowedWebsites: [] },
       undefined
     );
   });

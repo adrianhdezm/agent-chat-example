@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { gitHubRepositorySchema, repositoryNameSchema } from './github.ts';
+import { websitesSchema } from './website.ts';
 
 /** The most characters a setup script may have. */
 export const MAX_SCRIPT_LENGTH = 20_000;
@@ -44,6 +45,8 @@ const environmentFields = {
   description: z.string().trim().max(MAX_DESCRIPTION_LENGTH),
   /** Run with Bash in each new working copy, as `npm ci` is. */
   setupScript: z.string().trim().max(MAX_SCRIPT_LENGTH),
+  /** What the commands of its agents may reach. The setup script and the agents' own web tools are not held to it. */
+  allowedWebsites: websitesSchema,
   variables: z
     .array(environmentVariableSchema)
     .max(50, 'There can be up to 50 variables.')
@@ -60,6 +63,7 @@ const repositoryNamesSchema = z
 export const newEnvironmentSchema = z.strictObject({
   ...environmentFields,
   setupScript: environmentFields.setupScript.default(''),
+  allowedWebsites: environmentFields.allowedWebsites.default([]),
   repositories: repositoryNamesSchema.default([]),
   description: environmentFields.description.default(''),
   variables: environmentFields.variables.default([])

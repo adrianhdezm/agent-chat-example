@@ -14,9 +14,16 @@ export function titleFrom(content: string): string {
   return content.length > TITLE_LENGTH ? `${content.slice(0, TITLE_LENGTH)}...` : content;
 }
 
-/** The agent of a thread for its harness: told what it is, then where it is. */
-export function toAgentProfile({ model, instructions, environmentText }: ThreadRow): AgentProfile {
-  const told = [instructions || AGENT_INSTRUCTIONS, environmentText].filter((text) => text !== '');
+/** What an agent is told of the network, which it would otherwise find out by trying. */
+function networkText(websites: readonly string[]): string {
+  const reached =
+    websites.length === 0 ? 'Your commands have no network' : `Your commands reach only these websites: ${websites.join(', ')}`;
+  return `${reached}. They cannot open a port either, so do not start a server. Your own web tools are not limited by this.`;
+}
+
+/** The agent of a thread for its harness: told what it is, then where it is, and what its commands can reach now. */
+export function toAgentProfile({ model, instructions, environmentText }: ThreadRow, websites: readonly string[]): AgentProfile {
+  const told = [instructions || AGENT_INSTRUCTIONS, environmentText, networkText(websites)].filter((text) => text !== '');
   return { model, instructions: told.join('\n\n') };
 }
 

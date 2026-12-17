@@ -1,6 +1,6 @@
 # Environments
 
-**Status:** being built, in the [order below](#order-of-work). Steps 1 to 3 are done, and step 4 but for network access.
+**Status:** being built, in the [order below](#order-of-work). Steps 1 to 4 are done.
 
 An environment is a place agents work in: one or more GitHub repositories, how to set them up, what the agent should know about
 them, and what it may reach. A thread picks one before its first message, as it picks its agent.
@@ -81,7 +81,8 @@ already is refused, also when that environment is archived.
 
 **The default environment** is built in, as plain Claude and plain Codex are. It has no repositories, cannot be archived, and is
 in `data/workspace/default/shared`. A thread without another choice uses it. Its network access can be changed, and is off to begin with: Claude's commands lose the
-network they have today until websites are allowed. Its own web search and web fetch are not commands, and go on working.
+network they had until websites are allowed. Its own web search and web fetch are not commands, and go on working. Threads without an
+environment have no network.
 
 **Threads from before** have no environment, and go on in `data/workspace/` itself, where their memory is. If `WORKSPACE_DIR`
 names a project of someone's own, new environments would be made inside it: the README will say that it now names the folder for
@@ -89,6 +90,9 @@ all environments.
 
 **Changing an environment** affects new threads. A repository that is added is cloned, and is in the working copies made from
 then on. One that is removed stays in those that have it.
+
+The websites and the values of variables count for the threads there are too, from their next message: their agent starts again then,
+and goes on where it was.
 
 **Archiving** hides it from the picker. Its threads go on as before, and it can be brought back.
 
@@ -250,6 +254,7 @@ change files, and then takes its turn as any writer.
 | A cloned project's code reads the server's API keys              | They are taken out of what commands and the setup script get                           |
 | An agent reads the app's own logins, as `data/codex/auth.json`   | `.env` and the app's folders in `data/` are kept from it where the harness can do so   |
 | An address or a name ends up as a command, or outside its folder | Strict formats, no shell, and every folder checked on its real path                    |
+| An agent changes the environment through the app's own server    | Its commands reach no port of this machine, and cannot open one                        |
 | One agent plants something for another                           | Working copies share no git settings or hooks                                          |
 | An agent plants something for the server, which has no sandbox   | The server runs `git` only with settings no agent can write                            |
 | Unpushed work is lost                                            | Archiving keeps files, and deleting a thread warns first                               |
@@ -259,17 +264,18 @@ What stays open, and the form and the README will say it:
 - **GitHub is not a wall.** With GitHub allowed, an agent can send data to any repository the login can write to. Its commands
   can also read the login, with `gh auth token`. An account or a token for only these repositories is safer.
 - **The setup script has no sandbox** in the first version.
-- **Codex's list of websites is experimental**, so an update can change it. A test that tries a website that is not allowed has to
-  fail before Codex gets a network at all.
+- **Codex's list of websites is experimental**, so an update can change it. Without its feature switched on, the list is ignored and
+  everything can be reached. A test tries a website that is not allowed, and this machine, with the Codex that is installed.
+- **Claude's web fetch and Codex's web search are not held to the list**, and can carry a little out in an address or a question.
 
 ## Data
 
-| Table                     | Holds                                                                                                                                                                                                   |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `environments`            | `name`, `folder`, `description`, `variables` (JSON), `repositories` (JSON), `setup_script`, `setup_status`, `setup_error`, `is_built_in`, `archived_at`; with network access, `allowed_websites` (JSON) |
-| `working_copies`          | `environment_id`, `repositories` (JSON), as they were when it was made, and `branch`, as last read                                                                                                      |
-| `threads`, more columns   | `environment_id`, `environment_name`, `environment_text`, `start_branch`, `working_copy_id`, `can_write`; all empty for those from before                                                               |
-| `agents`, one more column | `can_write`, true for those there are                                                                                                                                                                   |
+| Table                     | Holds                                                                                                                                                                              |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `environments`            | `name`, `folder`, `description`, `variables` (JSON), `repositories` (JSON), `setup_script`, `setup_status`, `setup_error`, `is_built_in`, `archived_at`, `allowed_websites` (JSON) |
+| `working_copies`          | `environment_id`, `repositories` (JSON), as they were when it was made, and `branch`, as last read                                                                                 |
+| `threads`, more columns   | `environment_id`, `environment_name`, `environment_text`, `start_branch`, `working_copy_id`, `can_write`; all empty for those from before                                          |
+| `agents`, one more column | `can_write`, true for those there are                                                                                                                                              |
 
 - **`EnvironmentRegistry`** in `real-time/` is to environments what `AgentRegistry` is to agents: every change goes through it, and
   it has `environments_changed` sent to every client. `WorkingCopyRegistry` beside it makes copies, and hands out the turns.
@@ -393,10 +399,13 @@ Each step is a pull request that leaves the app working.
 - **Step 1, found out:** Codex keeps the keys from its commands with `shell_environment_policy`, and a permission rule holds Claude's
   `Write` and `Edit` to the folder. Claude's sandbox always keeps a repository's git settings and hooks from its commands. They can
   commit and change branches, and cannot clone a repository, create one, or set the branch a push follows, so the server does the
-  first. Until environments can allow websites, Claude's commands keep the whole network, but not SSH.
+  first. Git over SSH does not work, as Claude's network goes through a proxy.
 - **Step 4, found out:** part 1 of the evaluation passes with Claude, which opened the pull request from its sandbox. Claude cannot set
   the branch a push follows, so agents are told to push with `git push origin HEAD`, and to name the branch to `gh pr create`.
-- **Step 4:** whether a real Codex agent, and not only its sandbox, reaches GitHub with the list of websites.
+- **Step 4, found out:** part 1 passes with Codex too. A permission profile of Codex keeps its commands from reading files such as
+  `.env`, which its plain sandbox mode cannot.
+- **Step 4, found out:** with ports allowed, for dev servers, Claude's commands reached this app's own server, and could have saved a
+  setup script that runs in no sandbox. Commands can open no port now, so agents cannot start a dev server.
 - **Step 4:** whether the setup script can run in a sandbox too.
 - **Step 5:** what `git` a harness itself runs in the folder it starts in, outside its sandbox, once another agent can have written there.
 - **Step 5:** whether `gh pr review` works for a read-only agent. Reading a pull request does; posting was not tried.

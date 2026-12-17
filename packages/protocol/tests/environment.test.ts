@@ -16,7 +16,8 @@ describe('environment', () => {
       description: '',
       variables: [],
       repositories: [],
-      setupScript: ''
+      setupScript: '',
+      allowedWebsites: []
     });
     expect(environmentChangesSchema.parse({ isArchived: true })).toEqual({ isArchived: true });
   });

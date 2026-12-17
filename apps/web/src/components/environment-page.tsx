@@ -6,6 +6,7 @@ import type { Environment } from '@cortex/protocol';
 
 import { ConfirmDestructive } from '~/components/confirm-destructive';
 import { EnvironmentFields } from '~/components/environment-fields';
+import { EnvironmentNetwork, GitHubIsOff } from '~/components/environment-network';
 import { EnvironmentRepositories } from '~/components/environment-repositories';
 import { EnvironmentScript } from '~/components/environment-script';
 import { EnvironmentSetup } from '~/components/environment-setup';
@@ -33,6 +34,10 @@ function EditEnvironmentForm({ environment }: { readonly environment: Environmen
     void submit();
   };
 
+  const editWebsites = (allowedWebsites: readonly string[]): void => {
+    edit({ allowedWebsites });
+  };
+
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <EnvironmentFields fields={fields} onEdit={edit} isNameFixed={environment.isBuiltIn} />
@@ -45,13 +50,17 @@ function EditEnvironmentForm({ environment }: { readonly environment: Environmen
         />
       )}
       {fields.repositories.length > 0 && (
-        <EnvironmentScript
-          script={fields.setupScript}
-          onEdit={(setupScript) => {
-            edit({ setupScript });
-          }}
-        />
+        <>
+          <GitHubIsOff websites={fields.allowedWebsites} onEdit={editWebsites} />
+          <EnvironmentScript
+            script={fields.setupScript}
+            onEdit={(setupScript) => {
+              edit({ setupScript });
+            }}
+          />
+        </>
       )}
+      <EnvironmentNetwork websites={fields.allowedWebsites} onEdit={editWebsites} />
       <EnvironmentVariables
         variables={fields.variables}
         onEdit={(variables) => {
@@ -59,8 +68,8 @@ function EditEnvironmentForm({ environment }: { readonly environment: Environmen
         }}
       />
       <p className="text-sm text-muted-foreground">
-        New threads are told what is here. Those already in it keep what they were told, and get new values the next time their agent
-        starts.
+        New threads are told what is here. Those already in it keep what they were told. Changes to the network access and the values of
+        variables count for them too, from their next message.
       </p>
       <FormActions status={status} error={error} isChanged={isChanged} discard={discard} />
       <UnsavedChangesGuard isChanged={isChanged} what="environment" />

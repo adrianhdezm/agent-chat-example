@@ -51,11 +51,13 @@ const HARNESS_HOME: Record<HarnessId, string> = {
 const WORKSPACE = resolveFolder(ROOT, setEnv('WORKSPACE_DIR') ?? 'data/workspace');
 
 /**
- * What Claude is kept from reading: the keys in `.env`, the threads, and Codex's login. Codex has no such setting, and its commands
- * are offline.
+ * What agents are kept from reading: the keys in `.env`, the threads, and what the other harness keeps. Of its own folder Codex needs
+ * some to run commands, so only the login and the transcripts in it are private.
  */
-function privatePaths(database: string): string[] {
-  return [path.join(ROOT, '.env'), database, `${database}-wal`, `${database}-shm`, HARNESS_HOME.codex];
+function privatePaths(database: string): Record<HarnessId, string[]> {
+  const shared = [path.join(ROOT, '.env'), database, `${database}-wal`, `${database}-shm`];
+  const { claude, codex } = HARNESS_HOME;
+  return { claude: [...shared, codex], codex: [...shared, claude, path.join(codex, 'auth.json'), path.join(codex, 'sessions')] };
 }
 
 function requireEnv(name: string): string {
@@ -80,9 +82,11 @@ const HAS_CREDENTIALS: Record<HarnessId, () => boolean> = {
 function chooseHarnesses(database: string): HarnessChoice {
   // `codex exec` reads no OPENAI_API_KEY, so it is passed on as its own.
   const codexKey = setEnv('CODEX_API_KEY') ?? setEnv('OPENAI_API_KEY');
+  const kept = privatePaths(database);
   const start: Record<HarnessId, () => AgentHarness> = {
-    claude: () => createClaudeHarness(HARNESS_HOME.claude, privatePaths(database)),
-    codex: () => createCodexHarness(HARNESS_HOME.codex, codexKey === undefined ? {} : { apiKey: codexKey })
+    claude: () => createClaudeHarness(HARNESS_HOME.claude, kept.claude),
+    codex: () =>
+      createCodexHarness(HARNESS_HOME.codex, { privatePaths: kept.codex, ...(codexKey === undefined ? {} : { apiKey: codexKey }) })
   };
   const available = harnessIdSchema.options.filter((id) => HAS_CREDENTIALS[id]());
   const [first] = available;

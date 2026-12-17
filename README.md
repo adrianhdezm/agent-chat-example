@@ -2,7 +2,7 @@
 
 Cortex is an agent chat app over the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) and the [Codex SDK](https://www.npmjs.com/package/@openai/codex-sdk): a React client, and an Express and WebSocket server that runs one agent per thread, on Claude or on Codex. It does what Anthropic's [simple-chatapp](https://github.com/anthropics/claude-agent-sdk-demos/tree/main/simple-chatapp) demo does, rebuilt as a pnpm monorepo.
 
-> **The agent can run commands on your machine.** It has Bash and file tools that run without asking. Claude and Codex each run commands in a sandbox: they change files only in the thread's [environment](#environments) and the temporary folders, and do not get your API keys. They can still read most files on the machine: Claude is kept from `.env`, the threads and Codex's login, and Codex, which has no such setting, is not. Claude's commands reach the whole internet; Codex's are offline. The server only listens on localhost and refuses requests from other websites. Do not expose it to a network.
+> **The agent can run commands on your machine.** It has Bash and file tools that run without asking. Claude and Codex each run commands in a sandbox: they change files only in the thread's [environment](#environments) and the temporary folders, and do not get your API keys. They have no network but the websites the environment allows. They can still read most files on the machine, though not `.env`, the threads, or what the other agent keeps. The server only listens on localhost and refuses requests from other websites. Do not expose it to a network.
 
 ## Getting started
 
@@ -71,39 +71,40 @@ An environment is a place agents work in, with a folder of its own: `data/worksp
 - **Its repositories** are on GitHub, and need [`gh`](https://cli.github.com), logged in with `gh auth login`. The page says when it is not, or when the login cannot read a repository. Each thread gets a copy of its own, in `data/workspace/<name>/copies/`, instead of `shared/`.
 - **Its setup script** runs with Bash in each new copy, before the agent starts, as `cd my-app` and `pnpm install`. It is tried out when the environment is saved, and threads can start once that has worked. **It runs in no sandbox**, as if you typed it, though without the server's API keys: use only commands and repositories you trust.
 
+- **Its network access** is off until you list websites, as `example.com`, or `*.example.com` for all that is under it. GitHub, npm and PyPI can be added at once; agents need GitHub to push and to open pull requests. It holds for the agents' commands, which never reach this machine's own ports. It does not hold for the setup script, or for the agents' own web search and page reading. An agent can send what it reads to any website you allow.
 - **Its description** is told to the agents in it, after their own instructions.
 - **Its variables** are references to your tools, such as `JIRA_PROJECT`. Agents are told their names and descriptions, and their commands have the values. They are not for passwords or tokens: an agent can print any of them.
 - **Archiving** keeps new threads out of it. Those in it go on, and its files stay.
 
-Changes are for new threads. Threads in an environment keep what they were told, and get new values when their agent next starts. The folder keeps the name it was made with.
+Changes are for new threads. Threads in an environment keep what they were told; the network access and the values of variables count for them too, from their next message. The folder keeps the name it was made with.
 
-With repositories, a thread also picks its **branch**: a new one, which the agent makes and names, or one that is on GitHub. The message box then shows the branch its agent is on. Claude can push it and open a pull request; Codex can only commit, as its commands are offline. Deleting a thread deletes its copy, and says so first if that would lose changes that are not committed or not pushed.
+With repositories, a thread also picks its **branch**: a new one, which the agent makes and names, or one that is on GitHub. The message box then shows the branch its agent is on. With GitHub among the websites, the agent can push it and open a pull request. Deleting a thread deletes its copy, and says so first if that would lose changes that are not committed or not pushed.
 
-Threads from before there were environments go on in `data/workspace/` itself, where their agents remember them. The plan for what comes next is in [docs/design/environments.md](docs/design/environments.md).
+Threads from before there were environments go on in `data/workspace/` itself, where their agents remember them, and their commands have no network. The plan for what comes next is in [docs/design/environments.md](docs/design/environments.md).
 
 ## Protocol
 
-| REST                                        |                                                                                                                   |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `GET /api/harnesses`                        | the harnesses an agent can run on, which this server can run, and the default                                     |
-| `GET /api/agents`                           | list the agents a thread can be with, the built-in ones first                                                     |
-| `POST /api/agents`                          | create an agent, with a `name`, `harness`, `model` and `instructions`                                             |
-| `PATCH /api/agents/:id`                     | change some of these, for new threads                                                                             |
-| `DELETE /api/agents/:id`                    | delete an agent; its threads go on with the built-in one                                                          |
-| `GET /api/environments`                     | list the environments a thread can be in, the default one first                                                   |
-| `POST /api/environments`                    | create an environment, with a `name`, and a `description`, `variables`, `repositories` and a `setupScript` if any |
-| `PATCH /api/environments/:id`               | change some of these, for new threads, or archive it with `isArchived`                                            |
-| `POST /api/environments/:id/setup`          | clone its repositories and try its setup script out, again                                                        |
-| `GET /api/environments/:id/branches`        | the branches its repositories have on GitHub, besides the main ones                                               |
-| `GET /api/github/status`                    | whether `gh` is there and logged in, and as whom                                                                  |
-| `GET /api/github/repositories/:owner/:name` | a repository the login can read, and whether it can push                                                          |
-| `GET /api/threads`                          | list threads, the most recently active first, with the status of each                                             |
-| `POST /api/threads`                         | create a thread, with an optional `title`                                                                         |
-| `GET /api/threads/:id`                      | read a thread                                                                                                     |
-| `DELETE /api/threads/:id`                   | delete a thread and stop its agent                                                                                |
-| `GET /api/threads/:id/messages`             | read what was said in it                                                                                          |
-| `GET /api/threads/:id/unsaved-work`         | what deleting it would lose: files not committed, commits not pushed                                              |
-| `GET /health`                               | check the server and its database are up                                                                          |
+| REST                                        |                                                                                                                                      |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /api/harnesses`                        | the harnesses an agent can run on, which this server can run, and the default                                                        |
+| `GET /api/agents`                           | list the agents a thread can be with, the built-in ones first                                                                        |
+| `POST /api/agents`                          | create an agent, with a `name`, `harness`, `model` and `instructions`                                                                |
+| `PATCH /api/agents/:id`                     | change some of these, for new threads                                                                                                |
+| `DELETE /api/agents/:id`                    | delete an agent; its threads go on with the built-in one                                                                             |
+| `GET /api/environments`                     | list the environments a thread can be in, the default one first                                                                      |
+| `POST /api/environments`                    | create an environment, with a `name`, and a `description`, `variables`, `repositories`, `allowedWebsites` and a `setupScript` if any |
+| `PATCH /api/environments/:id`               | change some of these, for new threads, or archive it with `isArchived`                                                               |
+| `POST /api/environments/:id/setup`          | clone its repositories and try its setup script out, again                                                                           |
+| `GET /api/environments/:id/branches`        | the branches its repositories have on GitHub, besides the main ones                                                                  |
+| `GET /api/github/status`                    | whether `gh` is there and logged in, and as whom                                                                                     |
+| `GET /api/github/repositories/:owner/:name` | a repository the login can read, and whether it can push                                                                             |
+| `GET /api/threads`                          | list threads, the most recently active first, with the status of each                                                                |
+| `POST /api/threads`                         | create a thread, with an optional `title`                                                                                            |
+| `GET /api/threads/:id`                      | read a thread                                                                                                                        |
+| `DELETE /api/threads/:id`                   | delete a thread and stop its agent                                                                                                   |
+| `GET /api/threads/:id/messages`             | read what was said in it                                                                                                             |
+| `GET /api/threads/:id/unsaved-work`         | what deleting it would lose: files not committed, commits not pushed                                                                 |
+| `GET /health`                               | check the server and its database are up                                                                                             |
 
 | WebSocket, at `/ws`            |                                                                                                                                      |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -145,7 +146,8 @@ The schemas are in [packages/protocol/src](packages/protocol/src).
 
 - Threads are kept in SQLite, at `DATABASE_URL`, and a thread's agent picks up where it left off after a restart, from the SDK's own transcripts: Claude's under `data/claude/projects/`, Codex's under `data/codex/sessions/`. A turn under way when the server stops ends as interrupted, and what the agent had written by then is kept. Deleting a thread leaves its transcript there.
 - Claude's commands can commit in a repository, and cannot clone or create one, change its git settings, or use SSH: its sandbox prevents it. The server clones the repositories of an environment; they are not set to follow a branch on GitHub, so agents push with `git push origin HEAD`. Claude cannot run on a machine without a sandbox; on Linux it needs `bubblewrap` and `socat`.
-- With GitHub's login on the machine, Claude's commands can do what that login can, in any of its repositories. A login for only the repositories you use is safer.
+- Where GitHub is allowed, agents' commands can do what the login of `gh` can, in any of its repositories. A login for only the repositories you use is safer.
+- Agents' commands cannot open a port, so an agent cannot start a dev server. They could reach this app's own server otherwise, and through it run a setup script in no sandbox.
 - Repositories come from github.com only, without submodules. What git ignores, such as `.env`, is not in a copy: the setup script has to make it.
 - Commits are not signed, as nobody could type the passphrase of a key.
 - A thread's agent is chosen before its first message, and stays: what was said belongs to one agent.

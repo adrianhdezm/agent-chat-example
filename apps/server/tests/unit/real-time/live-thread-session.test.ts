@@ -107,7 +107,8 @@ describe('live-thread, its session and its agent', () => {
 
       // Assert
       expect(refusal).toBeUndefined();
-      expect(agents[0]?.profile).toEqual({ model: 'opus', instructions: 'Review code.' });
+      expect(agents[0]?.profile).toMatchObject({ model: 'opus' });
+      expect(agents[0]?.profile.instructions).toMatch(/^Review code\.\n\nYour commands/);
       expect(daos.threadDao.get({ id: threadId })).toMatchObject({ agentId: id, agentName: 'Reviewer', instructions: 'Review code.' });
       expect(liveThread.send('more', { agentId: id })).toBeUndefined();
       expect(liveThread.send('more', { agentId: BUILT_IN_AGENT_ID.claude })).toBe(
@@ -162,7 +163,8 @@ describe('live-thread, its session and its agent', () => {
 
       liveThread.send('hi');
 
-      expect(agents[0]?.profile).toEqual({ model: null, instructions: AGENT_INSTRUCTIONS });
+      expect(agents[0]?.profile.model).toBeNull();
+      expect(agents[0]?.profile.instructions.startsWith(`${AGENT_INSTRUCTIONS}\n\nYour commands`)).toBe(true);
     });
 
     it('refuses one that is gone, and keeps the message out', () => {
@@ -223,22 +225,24 @@ describe('live-thread, its session and its agent', () => {
       expect(daos.threadDao.get({ id: threadId })).toMatchObject({ agentId: BUILT_IN_AGENT_ID.claude, environmentId: null });
     });
 
-    it('is told to its agent as it was with the first message, with the variables as they are when a session starts', async () => {
+    it('is told to its agent as it was with the first message, with the variables and websites as they are with each message', async () => {
       // Arrange
-      const { agents, daos, lastEventIs, liveThread } = setUp();
+      const { agents, daos, events, lastEventIs, liveThread } = setUp();
       const variable = { name: 'JIRA_PROJECT', value: 'ABC', description: 'Where our tickets are' };
       const plain = { name: 'STAGE', value: 'test', description: '' };
       const environment = { name: 'Shop', folder: 'shop', description: 'The web shop.', variables: [variable, plain] };
       const { id } = daos.environmentDao.create(environment);
       liveThread.send('hi', { environmentId: id });
-      agents[0]?.emit(turnEnded());
+      agents[0]?.emit(sessionResumable('s1'), turnEnded());
       await lastEventIs('turn_ended');
 
       // Act
-      daos.environmentDao.update({ id, description: 'Something else.', variables: [{ ...variable, value: 'XYZ' }] });
-      agents[0]?.close();
-      await lastEventIs('agent_failed');
+      const variables = [{ ...variable, value: 'XYZ' }];
+      daos.environmentDao.update({ id, description: 'Something else.', variables, allowedWebsites: ['github.com', '*.github.com'] });
       liveThread.send('more');
+      agents[1]?.emit(turnEnded());
+      await lastEventIs('turn_ended');
+      liveThread.send('and more');
 
       // Assert
       const instructions = [
@@ -247,7 +251,18 @@ describe('live-thread, its session and its agent', () => {
         'The web shop.',
         'Variables your commands have:\n- JIRA_PROJECT: Where our tickets are\n- STAGE'
       ].join('\n\n');
-      expect(agents.map(({ profile }) => profile.instructions)).toEqual([instructions, instructions]);
+      const network = [
+        'Your commands have no network. They cannot open a port either',
+        'Your commands reach only these websites: github.com, *.github.com. They cannot open a port either'
+      ];
+      expect(agents).toHaveLength(2);
+      expect(agents[0]).toMatchObject({ isClosed: true, sent: ['hi'] });
+      expect(agents[1]).toMatchObject({ resumedFrom: { data: { sessionId: 's1' } }, sent: ['more', 'and more'] });
+      for (const [index, { profile }] of agents.entries()) {
+        expect(profile.instructions).toContain(`${instructions}\n\n${network[index] ?? ''}`);
+      }
+      expect(agents.map(({ place }) => place.websites)).toEqual([[], ['github.com', '*.github.com']]);
+      expect(events.map(({ type }) => type)).not.toContain('agent_failed');
       expect(agents.map(({ place }) => place.variables)).toEqual([{ JIRA_PROJECT: 'ABC', STAGE: 'test' }, { JIRA_PROJECT: 'XYZ' }]);
     });
 

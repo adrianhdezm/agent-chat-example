@@ -8,7 +8,8 @@ import {
   type EnvironmentVariable,
   type SetupStatus,
   environmentRepositorySchema,
-  environmentVariableSchema
+  environmentVariableSchema,
+  websitesSchema
 } from '@cortex/protocol';
 
 /** The environment of a thread that names none. The migration that made the table added it. */
@@ -27,6 +28,7 @@ export const environment = sqliteTable(
     variables: text('variables', { mode: 'json' }).$type<EnvironmentVariable[]>().notNull().default([]),
     repositories: text('repositories', { mode: 'json' }).$type<EnvironmentRepository[]>().notNull().default([]),
     setupScript: text('setup_script').notNull().default(''),
+    allowedWebsites: text('allowed_websites', { mode: 'json' }).$type<string[]>().notNull().default([]),
     setupStatus: text('setup_status', { enum: ['ready', 'setting_up', 'failed'] as const satisfies readonly SetupStatus[] })
       .notNull()
       .default('ready'),
@@ -45,11 +47,24 @@ export const environment = sqliteTable(
 
 const variables = environmentVariableSchema.array();
 const repositories = environmentRepositorySchema.array();
-const optionalLists = { variables: variables.optional(), repositories: repositories.optional() };
+const optionalLists = {
+  variables: variables.optional(),
+  repositories: repositories.optional(),
+  allowedWebsites: websitesSchema.optional()
+};
 
-export const selectEnvironmentSchema = createSelectSchema(environment, { variables, repositories });
+export const selectEnvironmentSchema = createSelectSchema(environment, { variables, repositories, allowedWebsites: websitesSchema });
 export const createEnvironmentInputSchema = createInsertSchema(environment, optionalLists)
-  .pick({ name: true, folder: true, description: true, variables: true, repositories: true, setupScript: true, setupStatus: true })
+  .pick({
+    name: true,
+    folder: true,
+    description: true,
+    variables: true,
+    repositories: true,
+    setupScript: true,
+    allowedWebsites: true,
+    setupStatus: true
+  })
   .strict();
 export const updateEnvironmentInputSchema = createUpdateSchema(environment, optionalLists)
   .pick({
@@ -58,6 +73,7 @@ export const updateEnvironmentInputSchema = createUpdateSchema(environment, opti
     variables: true,
     repositories: true,
     setupScript: true,
+    allowedWebsites: true,
     setupStatus: true,
     setupError: true,
     archivedAt: true

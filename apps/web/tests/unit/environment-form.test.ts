@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { fieldsOf, readFields } from '~/lib/environment-form';
 
 const variable = { name: 'JIRA_PROJECT', value: 'ABC', description: 'Where our tickets are' };
-const fields = { name: ' Web shop ', description: ' The shop. ', variables: [variable], repositories: [], setupScript: '' };
+const fields = {
+  name: ' Web shop ',
+  description: ' The shop. ',
+  variables: [variable],
+  repositories: [],
+  setupScript: '',
+  allowedWebsites: []
+};
 
 describe('environment-form', () => {
   it('reads the environment, trimmed', () => {
@@ -12,7 +19,8 @@ describe('environment-form', () => {
       description: 'The shop.',
       variables: [variable],
       repositories: [],
-      setupScript: ''
+      setupScript: '',
+      allowedWebsites: []
     });
   });
 

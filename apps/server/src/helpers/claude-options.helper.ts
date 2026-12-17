@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 
 import type { AgentProfile, Place } from '../models/agent.model.ts';
 import { CREDENTIAL_VARIABLES } from '../models/credentials.model.ts';
+import { SANDBOX_VARIABLES } from './command-variables.helper.ts';
 
 /** For an agent that names none. */
 const MODEL = 'claude-opus-5-5';
@@ -17,7 +18,7 @@ const FREE_TOOLS = TOOLS.filter((tool) => tool !== 'Write' && tool !== 'Edit');
  * What Claude's commands can reach. They write in the workspace and the temporary folders, as Codex's do. The sandbox also keeps a
  * repository's git settings and hooks from them, so they can commit, and cannot clone or create a repository.
  */
-function sandboxFor(privatePaths: readonly string[]): NonNullable<Options['sandbox']> {
+function sandboxFor(privatePaths: readonly string[], websites: readonly string[]): NonNullable<Options['sandbox']> {
   return {
     enabled: true,
     // A machine that cannot have a sandbox fails the turn, rather than run commands without one.
@@ -31,9 +32,12 @@ function sandboxFor(privatePaths: readonly string[]): NonNullable<Options['sandb
     },
     credentials: { envVars: CREDENTIAL_VARIABLES.map((name) => ({ name, mode: 'deny' })) },
     network: {
-      allowedDomains: ['*'],
-      // For what an agent starts, such as a dev server.
-      allowLocalBinding: true,
+      allowedDomains: [...websites],
+      // The others are refused, rather than asked about.
+      strictAllowlist: true,
+      // Or they could reach this server too, which runs the setup scripts of environments in no sandbox. It also keeps an agent from
+      // starting a dev server.
+      allowLocalBinding: false,
       // Where programs written in Go, such as `gh`, have certificates checked.
       allowMachLookup: ['com.apple.trustd.agent']
     }
@@ -45,7 +49,7 @@ function sandboxFor(privatePaths: readonly string[]): NonNullable<Options['sandb
  * the file tools may touch is up to the rules, which take an absolute path after one more `/`.
  */
 export function claudeOptionsIn(
-  { cwd, variables }: Place,
+  { cwd, variables, websites }: Place,
   privatePaths: readonly string[],
   { model, instructions }: AgentProfile
 ): Options {
@@ -62,9 +66,8 @@ export function claudeOptionsIn(
     allowedTools: [...FREE_TOOLS, `Edit(/${cwd}/**)`],
     disallowedTools: privatePaths.flatMap((path) => [`Read(/${path})`, `Read(/${path}/**)`]),
     permissionMode: 'dontAsk',
-    sandbox: sandboxFor(privatePaths),
-    // The network goes through the sandbox's proxy, which Node's own `fetch` passes by unless told.
-    env: { ...process.env, ...variables, NODE_USE_ENV_PROXY: '1' },
+    sandbox: sandboxFor(privatePaths, websites),
+    env: { ...process.env, ...variables, ...SANDBOX_VARIABLES },
     // Keeps the machine's own Claude Code settings, hooks and CLAUDE.md files out of the thread.
     settingSources: [],
     // Keeps out the connectors of the Claude account too, which the sources do not cover: tens of thousands of tokens in every
