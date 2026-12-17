@@ -40,6 +40,10 @@ export function environmentOf(digit: number, name: string): Environment {
     folder: name.toLowerCase(),
     description: '',
     variables: [],
+    repositories: [],
+    setupScript: '',
+    setupStatus: 'ready',
+    setupError: '',
     isBuiltIn: name === 'Default',
     isArchived: false,
     createdAt: '2026-01-01T00:00:00Z',
@@ -59,6 +63,7 @@ export function threadOf(digit: number, title: string): Thread {
     usage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },
     agent: { id: claude.id, name: 'Claude', harness: 'claude' },
     environment: { id: defaultEnvironment.id, name: 'Default' },
+    branch: null,
     status: 'waiting'
   };
 }

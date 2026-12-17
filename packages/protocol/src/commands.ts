@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { branchNameSchema } from './github.ts';
+
 /** The most characters a message may have, once trimmed. The client checks it too: the server refuses a longer one unread. */
 export const MAX_MESSAGE_LENGTH = 100_000;
 
@@ -13,7 +15,9 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     /** The agent the thread is to be with; it can change only with the first message, and is refused if it differs later. */
     agentId: z.uuid().optional(),
     /** The environment the thread is to be in, by the same rule. */
-    environmentId: z.uuid().optional()
+    environmentId: z.uuid().optional(),
+    /** A branch that exists, for an environment with repositories; a new one when left out. By the same rule. */
+    branch: branchNameSchema.optional()
   }),
   z.strictObject({ type: z.literal('stop'), threadId: z.uuid() })
 ]);

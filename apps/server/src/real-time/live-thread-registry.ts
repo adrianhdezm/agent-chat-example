@@ -7,9 +7,8 @@ import { toThreadAgentColumns } from '../helpers/agent-row.helper.ts';
 import { toThreadEnvironmentColumns } from '../helpers/environment-row.helper.ts';
 import { hasUnseenEnd, toThread } from '../helpers/thread-row.helper.ts';
 import type { HarnessChoice } from '../models/agent.model.ts';
-import type { ThreadDaos } from '../models/app-context.model.ts';
+import type { ThreadDaos, ThreadRuntime } from '../models/app-context.model.ts';
 import { NotFoundError } from '../models/error.model.ts';
-import type { Workspace } from '../models/workspace.model.ts';
 import { LiveThread } from './live-thread.ts';
 
 const DEFAULT_TITLE = 'New Thread';
@@ -19,13 +18,13 @@ export class LiveThreadRegistry {
   readonly #threads = new Map<string, LiveThread>();
   readonly #daos: ThreadDaos;
   readonly #choice: HarnessChoice;
-  readonly #workspace: Workspace;
+  readonly #places: Pick<ThreadRuntime, 'workspace' | 'workingCopyRegistry'>;
   readonly #listeners = new Set<() => void>();
 
-  constructor(daos: ThreadDaos, choice: HarnessChoice, workspace: Workspace) {
+  constructor(daos: ThreadDaos, choice: HarnessChoice, places: Pick<ThreadRuntime, 'workspace' | 'workingCopyRegistry'>) {
     this.#daos = daos;
     this.#choice = choice;
-    this.#workspace = workspace;
+    this.#places = places;
   }
 
   /** The harnesses this server can run, and the one whose built-in agent a new thread is with. */
@@ -41,7 +40,8 @@ export class LiveThreadRegistry {
   /** A thread as the clients see it, with its status, and with the agent that is on a turn when that is another by now. */
   describe(thread: ThreadRow): Thread {
     const live = this.#threads.get(thread.id);
-    const described = toThread(thread, live?.status ?? (hasUnseenEnd(thread) ? 'finished' : 'waiting'));
+    const branch = thread.workingCopyId === null ? thread.startBranch : this.#places.workingCopyRegistry.branchOf(thread.workingCopyId);
+    const described = toThread(thread, live?.status ?? (hasUnseenEnd(thread) ? 'finished' : 'waiting'), branch);
     return live?.leavingAgent ? { ...described, agent: live.leavingAgent } : described;
   }
 
@@ -77,18 +77,22 @@ export class LiveThreadRegistry {
     if (existing || !this.#daos.threadDao.get({ id: threadId })) {
       return existing;
     }
-    const thread = new LiveThread(threadId, this.#daos, { harnesses: this.#choice.harnesses, workspace: this.#workspace }, () => {
+    const thread = new LiveThread(threadId, this.#daos, { harnesses: this.#choice.harnesses, ...this.#places }, () => {
       this.#notify();
     });
     this.#threads.set(threadId, thread);
     return thread;
   }
 
-  /** Deletes the thread for good and stops its agent. Whether there was one to delete. */
+  /** Deletes the thread for good, with its working copy, and stops its agent. Whether there was one to delete. */
   delete(threadId: string): boolean {
+    const workingCopyId = this.#daos.threadDao.get({ id: threadId })?.workingCopyId ?? null;
     const isDeleted = this.#deleteSaved(threadId);
     this.#threads.get(threadId)?.closeAsDeleted();
     this.#threads.delete(threadId);
+    if (workingCopyId !== null) {
+      void this.#places.workingCopyRegistry.remove(workingCopyId);
+    }
     if (isDeleted) {
       this.#notify();
     }

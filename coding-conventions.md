@@ -307,7 +307,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   about something that is deleted while it is open leads away with `replace`; a URL that never had anything shows a
   `NoticePage` and stays as it is. Its picture is one of `components/pictures.tsx`, in the theme's `brain`, `signal` and `spark`: shades of one blue, with grey for what is missing. The app's icon, `public/icon.svg`,
   has the same brain; the tab and the sidebar both use that file.
-- **Deleting for good goes through `ConfirmDelete`**, which asks first, wherever the button is.
+- **What deletes or archives goes through `ConfirmDestructive`**, which asks first, behind a red button, wherever that is.
 - **A form keeps what was changed, not a copy of what it changes**, with `hooks/use-form.ts`: the rest follows what the server
   says, and `UnsavedChangesGuard` knows when leaving would lose something.
 - **The URL says which thread is open**, as `#/threads/<id>`, and only `hooks/use-routed-thread.ts` reads or changes it. Opening a
@@ -379,6 +379,15 @@ Boundaries, enforced in the package's `eslint.config.js`:
   and the folder never changes: a harness finds what was said by where it worked. A thread without one is from before there were
   any, and is in the workspace itself. What agents are told of it is copied into the thread, as their instructions are; the values of
   its variables are not.
+- **With repositories, a thread works in a working copy**, a row in `working_copies` made through `WorkingCopyRegistry` with its first
+  message: a clone of each repository's base clone, then the setup script. `ThreadPreparation` does it for `LiveThread`, whose turn
+  has started by then, so that it can be stopped. A message whose copy could not be made is given to the agent with the next one.
+- **The agent starts in the folder above its repositories**: Codex's sandbox lets nothing write in the `.git` of the folder it starts in.
+- **Only a service runs a program**, through `runCommand`, which takes the arguments as a list and leaves out the server's keys:
+  `github.service.ts` runs `gh`, `repositories.service.ts` runs `git`, and `script-runner.service.ts` the setup script.
+- **Never run `git` with a working copy's own `.git`.** An agent can write in it, and git runs the programs its settings and hooks
+  name, in no sandbox. `readCopy` looks at a copy through a git folder of the server's own. That, and the base clones, are in `git/`
+  beside the database, where no agent can write.
 - **A thread copies its agent into its own row** with its first message, which can name one, and runs on the copy: an agent that is
   changed changes no thread. A harness gets the copy as an `AgentProfile`. The threads of one that is deleted go on with the
   built-in agent of the harness they run on, in a new session: the old one would stay the agent it began with.

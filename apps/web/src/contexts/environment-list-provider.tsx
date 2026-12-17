@@ -41,7 +41,17 @@ export function EnvironmentListProvider({ children }: { readonly children: React
     }
   }, []);
 
-  const value = useMemo(() => ({ ...state, refresh, save }), [state, refresh, save]);
+  const setUp = useCallback(async (environmentId: string) => {
+    try {
+      const environment = await api.setUpEnvironment(environmentId);
+      dispatch({ type: 'saved', environment });
+    } catch (err) {
+      console.error('Could not set up the environment', err);
+      dispatch({ type: 'failed', error: 'Could not set up the environment' });
+    }
+  }, []);
+
+  const value = useMemo(() => ({ ...state, refresh, save, setUp }), [state, refresh, save, setUp]);
 
   return <EnvironmentListContext value={value}>{children}</EnvironmentListContext>;
 }

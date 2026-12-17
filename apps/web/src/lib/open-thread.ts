@@ -46,6 +46,10 @@ export interface OpenThreadState {
   readonly chosenAgentId: string | null;
   /** The environment picked for it, in the same way. */
   readonly chosenEnvironmentId: string | null;
+  /** The branch that exists it is to start on there; null for a new one. */
+  readonly chosenBranch: string | null;
+  /** Whether its agent waits for the files of its environment. */
+  readonly isPreparing: boolean;
 }
 
 export type OpenThreadAction =
@@ -57,6 +61,7 @@ export type OpenThreadAction =
   | { readonly type: 'stop_requested' }
   | { readonly type: 'agent_chosen'; readonly agentId: string }
   | { readonly type: 'environment_chosen'; readonly environmentId: string }
+  | { readonly type: 'branch_chosen'; readonly branch: string | null }
   | { readonly type: 'received'; readonly event: ServerEvent };
 
 export const noOpenThread: OpenThreadState = {
@@ -67,7 +72,9 @@ export const noOpenThread: OpenThreadState = {
   error: null,
   goneThreadId: null,
   chosenAgentId: null,
-  chosenEnvironmentId: null
+  chosenEnvironmentId: null,
+  chosenBranch: null,
+  isPreparing: false
 };
 
 /** Whether anything has been said in the thread, which fixes its agent. */
@@ -146,7 +153,12 @@ function entriesOf({ messages, turns, toolCalls, partialReply }: Extract<ServerE
   return partialReply === null ? entries : [...entries, { role: 'assistant', content: partialReply, isPartial: true }];
 }
 
-type ContentEvent = Extract<ServerEvent, { type: 'message_queued' | 'message_added' | 'message_delta' | 'tool_started' | 'tool_finished' }>;
+type ContentEvent = Extract<
+  ServerEvent,
+  {
+    type: 'message_queued' | 'message_added' | 'message_delta' | 'tool_started' | 'tool_finished' | 'preparing_started' | 'preparing_ended';
+  }
+>;
 
 /** Adds what someone said, or what the agent did. */
 function addContent(state: OpenThreadState, event: ContentEvent): OpenThreadState {
@@ -162,6 +174,9 @@ function addContent(state: OpenThreadState, event: ContentEvent): OpenThreadStat
       return { ...state, entries: addReply(state.entries, event.message) };
     case 'message_delta':
       return { ...state, entries: addToReply(state.entries, event.text) };
+    case 'preparing_started':
+    case 'preparing_ended':
+      return { ...state, isPreparing: event.type === 'preparing_started' };
     case 'tool_started': {
       const { toolUseId, toolName, toolInput } = event;
       return { ...state, entries: [...state.entries, { role: 'tool_use', toolUseId, toolName, toolInput, status: 'running' }] };
@@ -191,8 +206,8 @@ function receive(state: OpenThreadState, event: ServerEvent): OpenThreadState {
   switch (event.type) {
     case 'subscribed': {
       // Also follows a reconnect, which may have missed the end of the turn.
-      const { isWorking, queuedMessages } = event;
-      return { ...state, entries: entriesOf(event), status: isWorking ? 'working' : 'idle', queuedMessages, error: null };
+      const { isWorking, isPreparing, queuedMessages } = event;
+      return { ...state, entries: entriesOf(event), status: isWorking ? 'working' : 'idle', isPreparing, queuedMessages, error: null };
     }
     case 'turn_started':
       return { ...state, status: 'working' };
@@ -238,7 +253,10 @@ export function openThreadReducer(state: OpenThreadState, action: OpenThreadActi
     case 'agent_chosen':
       return { ...state, chosenAgentId: action.agentId };
     case 'environment_chosen':
-      return { ...state, chosenEnvironmentId: action.environmentId };
+      // Its branches are others.
+      return { ...state, chosenEnvironmentId: action.environmentId, chosenBranch: null };
+    case 'branch_chosen':
+      return { ...state, chosenBranch: action.branch };
     case 'received':
       return receive(state, action.event);
   }

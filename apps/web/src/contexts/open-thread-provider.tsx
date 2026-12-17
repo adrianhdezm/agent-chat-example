@@ -8,8 +8,8 @@ import { OpenThreadContext } from '~/contexts/open-thread-context';
 import { useThreadList } from '~/contexts/thread-list-context';
 import { useRoutedThread } from '~/hooks/use-routed-thread';
 import { useServerSocket } from '~/hooks/use-server-socket';
-import { openEnvironments } from '~/lib/environment-list';
-import { hasMessages, noOpenThread, openThreadReducer } from '~/lib/open-thread';
+import { useThreadChoice } from '~/hooks/use-thread-choice';
+import { noOpenThread, openThreadReducer } from '~/lib/open-thread';
 
 /**
  * The events after which the thread list is read again. `connected` gives the list its first load, and makes up for what was missed
@@ -28,16 +28,11 @@ const ENVIRONMENT_LIST_EVENTS: readonly ServerEvent['type'][] = ['connected', 'e
  */
 export function OpenThreadProvider({ children }: { readonly children: ReactNode }) {
   const { refresh } = useThreadList();
-  const { agents, refresh: refreshAgents } = useAgentList();
-  const { environments, refresh: refreshEnvironments } = useEnvironmentList();
+  const { refresh: refreshAgents } = useAgentList();
+  const { refresh: refreshEnvironments } = useEnvironmentList();
   const [state, dispatch] = useReducer(openThreadReducer, noOpenThread);
   const { threadId, goneThreadId } = state;
-  // One that was deleted since, or an environment that was archived, is no choice any longer.
-  const chosenAgentId = agents.find(({ id }) => id === state.chosenAgentId)?.id ?? null;
-  // Sent until something has been said; the server refuses another one after.
-  const agentId = chosenAgentId !== null && !hasMessages(state) ? chosenAgentId : undefined;
-  const chosenEnvironmentId = openEnvironments(environments).find(({ id }) => id === state.chosenEnvironmentId)?.id ?? null;
-  const environmentId = chosenEnvironmentId !== null && !hasMessages(state) ? chosenEnvironmentId : undefined;
+  const { choice, choosing } = useThreadChoice(state, dispatch);
 
   const { isConnected, sendCommand } = useServerSocket((event) => {
     dispatch({ type: 'received', event });
@@ -65,11 +60,11 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
     (content: string) => {
       if (threadId !== null && isConnected) {
         // What is undefined is not sent: JSON leaves it out.
-        sendCommand({ type: 'send', threadId, content, agentId, environmentId });
+        sendCommand({ type: 'send', threadId, content, ...choice });
         dispatch({ type: 'sent' });
       }
     },
-    [threadId, isConnected, sendCommand, agentId, environmentId]
+    [threadId, isConnected, sendCommand, choice]
   );
 
   const stop = useCallback(() => {
@@ -79,17 +74,9 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
     }
   }, [threadId, isConnected, sendCommand]);
 
-  const chooseAgent = useCallback((next: string) => {
-    dispatch({ type: 'agent_chosen', agentId: next });
-  }, []);
-
-  const chooseEnvironment = useCallback((next: string) => {
-    dispatch({ type: 'environment_chosen', environmentId: next });
-  }, []);
-
   const value = useMemo(
-    () => ({ ...state, chosenAgentId, chosenEnvironmentId, isConnected, open, close, send, stop, chooseAgent, chooseEnvironment }),
-    [state, chosenAgentId, chosenEnvironmentId, isConnected, open, close, send, stop, chooseAgent, chooseEnvironment]
+    () => ({ ...state, ...choosing, isConnected, open, close, send, stop }),
+    [state, choosing, isConnected, open, close, send, stop]
   );
 
   return <OpenThreadContext value={value}>{children}</OpenThreadContext>;

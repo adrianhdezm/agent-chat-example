@@ -22,14 +22,16 @@ function isAtWork(status: OpenThreadState['status']): boolean {
   return status === 'working' || status === 'stopping';
 }
 
+/** What the agent does before it has said anything: it thinks, or waits for its files. */
 function Thinking() {
+  const { isPreparing } = useOpenThread();
   return (
     <Trace className="mt-6">
       <TraceLine status="running">
         <TraceIcon>
           <LoaderCircleIcon className="animate-spin" />
         </TraceIcon>
-        <TraceTitle>Thinking...</TraceTitle>
+        <TraceTitle>{isPreparing ? 'Preparing the files...' : 'Thinking...'}</TraceTitle>
       </TraceLine>
     </Trace>
   );

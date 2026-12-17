@@ -35,7 +35,8 @@ const stubEnvironmentList: EnvironmentListContextValue = {
   status: 'ready',
   environments: [defaultEnvironment],
   refresh: () => Promise.resolve(),
-  save: () => Promise.resolve('Not in this test')
+  save: () => Promise.resolve('Not in this test'),
+  setUp: () => Promise.resolve()
 };
 
 const stubOpenThread: OpenThreadContextValue = {
@@ -46,7 +47,8 @@ const stubOpenThread: OpenThreadContextValue = {
   send: () => undefined,
   stop: () => undefined,
   chooseAgent: () => undefined,
-  chooseEnvironment: () => undefined
+  chooseEnvironment: () => undefined,
+  chooseBranch: () => undefined
 };
 
 interface StubContextsProps {

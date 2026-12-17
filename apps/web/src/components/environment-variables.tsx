@@ -1,9 +1,9 @@
-import { ChevronRightIcon, PlusIcon, XIcon } from 'lucide-react';
+import { PlusIcon, XIcon } from 'lucide-react';
 
 import type { EnvironmentVariable } from '@cortex/protocol';
 
+import { SettingRow } from '~/components/setting-row';
 import { Button } from '~/components/ui/button';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible';
 import { Input } from '~/components/ui/input';
 
 const EMPTY: EnvironmentVariable = { name: '', value: '', description: '' };
@@ -70,51 +70,39 @@ interface EnvironmentVariablesProps {
 export function EnvironmentVariables({ variables, onEdit }: EnvironmentVariablesProps) {
   const names = variables.map(({ name }) => name.trim()).filter((name) => name !== '');
   return (
-    <Collapsible className="rounded-xl border">
-      <CollapsibleTrigger className="group flex w-full items-center gap-3 rounded-xl p-4 text-left hover:bg-muted/50">
-        <span className="min-w-0 flex-1 text-sm">
-          <span className="block font-medium">Variables</span>
-          <span className="block truncate text-muted-foreground">{names.length === 0 ? 'None' : names.join(', ')}</span>
-        </span>
-        <ChevronRightIcon
-          aria-hidden="true"
-          className="size-4 text-muted-foreground transition-transform group-data-panel-open:rotate-90"
-        />
-      </CollapsibleTrigger>
-      <CollapsibleContent className="flex flex-col gap-3 px-4 pb-4">
-        <p className="text-sm text-muted-foreground">
-          References to your tools, such as the project your tickets are in. Agents get the names and descriptions, and their commands the
-          values. Keep passwords and tokens out: an agent can print any of them.
-        </p>
-        {variables.length > 0 && (
-          <ul aria-label="Variables" className="flex flex-col gap-3">
-            {variables.map((variable, index) => (
-              <VariableRow
-                key={index}
-                number={index + 1}
-                variable={variable}
-                onEdit={(next) => {
-                  onEdit(variables.with(index, next));
-                }}
-                onRemove={() => {
-                  onEdit(variables.toSpliced(index, 1));
-                }}
-              />
-            ))}
-          </ul>
-        )}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="self-start"
-          onClick={() => {
-            onEdit([...variables, EMPTY]);
-          }}
-        >
-          <PlusIcon /> Add variable
-        </Button>
-      </CollapsibleContent>
-    </Collapsible>
+    <SettingRow title="Variables" summary={names.length === 0 ? 'None' : names.join(', ')}>
+      <p className="text-sm text-muted-foreground">
+        References to your tools, such as the project your tickets are in. Agents get the names and descriptions, and their commands the
+        values. Keep passwords and tokens out: an agent can print any of them.
+      </p>
+      {variables.length > 0 && (
+        <ul aria-label="Variables" className="flex flex-col gap-3">
+          {variables.map((variable, index) => (
+            <VariableRow
+              key={index}
+              number={index + 1}
+              variable={variable}
+              onEdit={(next) => {
+                onEdit(variables.with(index, next));
+              }}
+              onRemove={() => {
+                onEdit(variables.toSpliced(index, 1));
+              }}
+            />
+          ))}
+        </ul>
+      )}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="self-start"
+        onClick={() => {
+          onEdit([...variables, EMPTY]);
+        }}
+      >
+        <PlusIcon /> Add variable
+      </Button>
+    </SettingRow>
   );
 }

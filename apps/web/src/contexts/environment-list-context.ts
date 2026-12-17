@@ -8,6 +8,8 @@ export interface EnvironmentListContextValue extends EnvironmentListState {
   readonly refresh: () => Promise<void>;
   /** Creates an environment, or changes the one with the id. Says why when it could not. */
   readonly save: (input: EnvironmentChanges, environmentId?: string) => Promise<Environment | string>;
+  /** Tries the setup of an environment again. */
+  readonly setUp: (environmentId: string) => Promise<void>;
 }
 
 export const EnvironmentListContext = createContext<EnvironmentListContextValue | null>(null);

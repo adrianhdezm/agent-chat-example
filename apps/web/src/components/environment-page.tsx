@@ -4,7 +4,11 @@ import { Link, useParams } from 'react-router';
 
 import type { Environment } from '@cortex/protocol';
 
+import { ConfirmDestructive } from '~/components/confirm-destructive';
 import { EnvironmentFields } from '~/components/environment-fields';
+import { EnvironmentRepositories } from '~/components/environment-repositories';
+import { EnvironmentScript } from '~/components/environment-script';
+import { EnvironmentSetup } from '~/components/environment-setup';
 import { EnvironmentVariables } from '~/components/environment-variables';
 import { FormActions } from '~/components/form-actions';
 import { NoticePage } from '~/components/notice';
@@ -19,6 +23,7 @@ import { UnsavedChangesGuard } from '~/components/unsaved-changes-guard';
 import { useEnvironmentList } from '~/contexts/environment-list-context';
 import { useEnvironmentForm } from '~/hooks/use-environment-form';
 import { ENVIRONMENTS_PATH } from '~/lib/environment-route';
+import { cn } from '~/lib/utils';
 
 function EditEnvironmentForm({ environment }: { readonly environment: Environment }) {
   const { fields, isChanged, status, error, edit, discard, submit } = useEnvironmentForm(environment);
@@ -31,6 +36,22 @@ function EditEnvironmentForm({ environment }: { readonly environment: Environmen
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <EnvironmentFields fields={fields} onEdit={edit} isNameFixed={environment.isBuiltIn} />
+      {!environment.isBuiltIn && (
+        <EnvironmentRepositories
+          repositories={fields.repositories}
+          onEdit={(repositories) => {
+            edit({ repositories });
+          }}
+        />
+      )}
+      {fields.repositories.length > 0 && (
+        <EnvironmentScript
+          script={fields.setupScript}
+          onEdit={(setupScript) => {
+            edit({ setupScript });
+          }}
+        />
+      )}
       <EnvironmentVariables
         variables={fields.variables}
         onEdit={(variables) => {
@@ -47,12 +68,12 @@ function EditEnvironmentForm({ environment }: { readonly environment: Environmen
   );
 }
 
-/** Apart from the rest, at the end. Nothing is lost by it, so it does not ask. */
+/** Apart from the rest, at the end, as deleting an agent is. Bringing it back takes nothing away, so that does not ask. */
 function ArchiveSection({ environment }: { readonly environment: Environment }) {
   const { save } = useEnvironmentList();
   const [error, setError] = useReducer((_error: string | null, next: string | null) => next, null);
   const titleId = useId();
-  const { id, isArchived } = environment;
+  const { id, name, isArchived } = environment;
 
   const toggle = async (): Promise<void> => {
     const saved = await save({ isArchived: !isArchived }, id);
@@ -62,7 +83,10 @@ function ArchiveSection({ environment }: { readonly environment: Environment }) 
   return (
     <section
       aria-labelledby={titleId}
-      className="mt-4 flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+      className={cn(
+        'mt-4 flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6',
+        !isArchived && 'border-destructive/40'
+      )}
     >
       <div className="text-sm">
         <h2 id={titleId} className="font-medium">
@@ -79,10 +103,21 @@ function ArchiveSection({ environment }: { readonly environment: Environment }) 
           </p>
         )}
       </div>
-      <Button type="button" variant="outline" className="self-start sm:self-auto" onClick={() => void toggle()}>
-        {isArchived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
-        {isArchived ? 'Bring back' : 'Archive'}
-      </Button>
+      {isArchived ? (
+        <Button variant="outline" className="self-start sm:self-auto" onClick={() => void toggle()}>
+          <ArchiveRestoreIcon /> Bring back
+        </Button>
+      ) : (
+        <ConfirmDestructive
+          trigger={<Button variant="destructive" className="self-start sm:self-auto" />}
+          title={`Archive ${name}?`}
+          description="You can no longer start a thread in it. Those already in it go on, and all files stay. You can bring it back later."
+          action="Archive"
+          onConfirm={() => void toggle()}
+        >
+          <ArchiveIcon /> Archive environment
+        </ConfirmDestructive>
+      )}
     </section>
   );
 }
@@ -100,6 +135,7 @@ function EnvironmentDetails({ environment }: { readonly environment: Environment
         </div>
         {environment.isArchived && <Badge variant="outline">Archived</Badge>}
       </div>
+      <EnvironmentSetup environment={environment} />
       <EditEnvironmentForm environment={environment} />
       {!environment.isBuiltIn && <ArchiveSection environment={environment} />}
     </div>
