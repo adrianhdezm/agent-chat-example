@@ -3,7 +3,13 @@ import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from 'drizzle-zod';
 import { z } from 'zod';
 
-import { type EnvironmentVariable, environmentVariableSchema } from '@cortex/protocol';
+import {
+  type EnvironmentRepository,
+  type EnvironmentVariable,
+  type SetupStatus,
+  environmentRepositorySchema,
+  environmentVariableSchema
+} from '@cortex/protocol';
 
 /** The environment of a thread that names none. The migration that made the table added it. */
 export const DEFAULT_ENVIRONMENT_ID = 'defa0000-0000-4000-8000-000000000001';
@@ -19,6 +25,12 @@ export const environment = sqliteTable(
     description: text('description').notNull().default(''),
     // Read and written as a whole, so not in a table of their own.
     variables: text('variables', { mode: 'json' }).$type<EnvironmentVariable[]>().notNull().default([]),
+    repositories: text('repositories', { mode: 'json' }).$type<EnvironmentRepository[]>().notNull().default([]),
+    setupScript: text('setup_script').notNull().default(''),
+    setupStatus: text('setup_status', { enum: ['ready', 'setting_up', 'failed'] as const satisfies readonly SetupStatus[] })
+      .notNull()
+      .default('ready'),
+    setupError: text('setup_error').notNull().default(''),
     isBuiltIn: integer('is_built_in', { mode: 'boolean' }).notNull().default(false),
     archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
@@ -32,13 +44,24 @@ export const environment = sqliteTable(
 );
 
 const variables = environmentVariableSchema.array();
+const repositories = environmentRepositorySchema.array();
+const optionalLists = { variables: variables.optional(), repositories: repositories.optional() };
 
-export const selectEnvironmentSchema = createSelectSchema(environment, { variables });
-export const createEnvironmentInputSchema = createInsertSchema(environment, { variables: variables.optional() })
-  .pick({ name: true, folder: true, description: true, variables: true })
+export const selectEnvironmentSchema = createSelectSchema(environment, { variables, repositories });
+export const createEnvironmentInputSchema = createInsertSchema(environment, optionalLists)
+  .pick({ name: true, folder: true, description: true, variables: true, repositories: true, setupScript: true, setupStatus: true })
   .strict();
-export const updateEnvironmentInputSchema = createUpdateSchema(environment, { variables: variables.optional() })
-  .pick({ name: true, description: true, variables: true, archivedAt: true })
+export const updateEnvironmentInputSchema = createUpdateSchema(environment, optionalLists)
+  .pick({
+    name: true,
+    description: true,
+    variables: true,
+    repositories: true,
+    setupScript: true,
+    setupStatus: true,
+    setupError: true,
+    archivedAt: true
+  })
   .extend({ id: z.uuid() })
   .strict();
 

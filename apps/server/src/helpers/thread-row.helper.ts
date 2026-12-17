@@ -4,6 +4,21 @@ import type { ThreadMessageRow } from '../db/schemas/thread-message.schema.ts';
 import type { ThreadToolCallRow } from '../db/schemas/thread-tool-call.schema.ts';
 import type { ThreadTurnRow } from '../db/schemas/thread-turn.schema.ts';
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
+import type { AgentProfile } from '../models/agent.model.ts';
+import { AGENT_INSTRUCTIONS } from '../models/instructions.model.ts';
+
+const TITLE_LENGTH = 50;
+
+/** The title of a thread that was given none, from its first message. */
+export function titleFrom(content: string): string {
+  return content.length > TITLE_LENGTH ? `${content.slice(0, TITLE_LENGTH)}...` : content;
+}
+
+/** The agent of a thread for its harness: told what it is, then where it is. */
+export function toAgentProfile({ model, instructions, environmentText }: ThreadRow): AgentProfile {
+  const told = [instructions || AGENT_INSTRUCTIONS, environmentText].filter((text) => text !== '');
+  return { model, instructions: told.join('\n\n') };
+}
 
 /** Whether the agent ended a turn that nobody has seen, since the thread was last open. */
 export function hasUnseenEnd({ lastFinishedAt, lastSeenAt }: Pick<ThreadRow, 'lastFinishedAt' | 'lastSeenAt'>): boolean {
@@ -19,7 +34,7 @@ function toThreadEnvironment({ environmentId, environmentName }: ThreadRow): Thr
   return environmentId === null || environmentName === null ? null : { id: environmentId, name: environmentName };
 }
 
-export function toThread(row: ThreadRow, status: ThreadStatus): Thread {
+export function toThread(row: ThreadRow, status: ThreadStatus, branch: string | null): Thread {
   const { id, title, createdAt, updatedAt, inputTokens, cachedInputTokens, outputTokens } = row;
   return {
     id,
@@ -29,6 +44,7 @@ export function toThread(row: ThreadRow, status: ThreadStatus): Thread {
     usage: { inputTokens, cachedInputTokens, outputTokens },
     agent: toThreadAgent(row),
     environment: toThreadEnvironment(row),
+    branch,
     status
   };
 }

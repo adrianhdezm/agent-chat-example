@@ -12,6 +12,7 @@ import { ThreadSessionDao } from './daos/thread-session.dao.ts';
 import { ThreadToolCallDao } from './daos/thread-tool-call.dao.ts';
 import { ThreadTurnDao } from './daos/thread-turn.dao.ts';
 import { ThreadDao } from './daos/thread.dao.ts';
+import { WorkingCopyDao } from './daos/working-copy.dao.ts';
 import { applyMigrations, createDbClient } from './db/client.ts';
 import { resolveFolder } from './helpers/folder.helper.ts';
 import { logger } from './logger.ts';
@@ -19,8 +20,12 @@ import type { AgentHarness, HarnessChoice } from './models/agent.model.ts';
 import { AgentRegistry } from './real-time/agent-registry.ts';
 import { EnvironmentRegistry } from './real-time/environment-registry.ts';
 import { LiveThreadRegistry } from './real-time/live-thread-registry.ts';
+import { WorkingCopyRegistry } from './real-time/working-copy-registry.ts';
 import { createClaudeHarness } from './services/claude-agent.service.ts';
 import { createCodexHarness } from './services/codex-agent.service.ts';
+import { createGitHub } from './services/github.service.ts';
+import { createRepositories } from './services/repositories.service.ts';
+import { createScriptRunner } from './services/script-runner.service.ts';
 import { createWorkspace } from './services/workspace.service.ts';
 import { createSocketServer } from './socket-server.ts';
 
@@ -123,18 +128,28 @@ const daos = {
   threadMessageDao: new ThreadMessageDao(db),
   threadTurnDao: new ThreadTurnDao(db),
   threadToolCallDao: new ThreadToolCallDao(db),
-  threadSessionDao: new ThreadSessionDao(db)
+  threadSessionDao: new ThreadSessionDao(db),
+  workingCopyDao: new WorkingCopyDao(db)
 };
 const harnessChoice = chooseHarnesses(databaseFile);
 logger.info(`Harnesses: ${[...harnessChoice.harnesses.keys()].join(', ')}; new threads run on ${harnessChoice.defaultHarness}`);
 logger.info(`Environments are in ${WORKSPACE}`);
 logger.info(`Claude keeps its files in ${HARNESS_HOME.claude}, Codex in ${HARNESS_HOME.codex}`);
-const workspace = createWorkspace(WORKSPACE);
-const liveThreadRegistry = new LiveThreadRegistry(daos, harnessChoice, workspace);
+// Where the server runs git, beside the threads and away from the agents.
+const gitFolder = path.join(path.dirname(databaseFile), 'git');
+const workspace = createWorkspace(WORKSPACE, gitFolder);
+const gitHub = createGitHub();
+const workingCopyRegistry = new WorkingCopyRegistry(daos, {
+  workspace,
+  repositories: createRepositories(gitFolder),
+  scriptRunner: createScriptRunner()
+});
+const liveThreadRegistry = new LiveThreadRegistry(daos, harnessChoice, { workspace, workingCopyRegistry });
 liveThreadRegistry.endInterruptedTurns();
 const agentRegistry = new AgentRegistry(daos.agentDao, liveThreadRegistry);
-const environmentRegistry = new EnvironmentRegistry(daos.environmentDao, workspace, liveThreadRegistry);
-const registries = { agentRegistry, environmentRegistry, liveThreadRegistry };
+const environmentRegistry = new EnvironmentRegistry(daos.environmentDao, { workspace, gitHub, workingCopyRegistry, liveThreadRegistry });
+environmentRegistry.endInterruptedSetups();
+const registries = { agentRegistry, environmentRegistry, liveThreadRegistry, workingCopyRegistry, gitHub };
 const server = createServer(createApp({ db, ...daos, ...registries }, webRoot));
 const socketServer = createSocketServer(server, registries);
 
@@ -143,6 +158,7 @@ server.listen(port, HOST, () => {
 });
 
 function shutDown(): void {
+  environmentRegistry.closeAll();
   liveThreadRegistry.closeAll();
   for (const client of socketServer.clients) {
     client.terminate();

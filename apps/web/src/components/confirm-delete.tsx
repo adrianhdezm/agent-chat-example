@@ -18,14 +18,22 @@ interface ConfirmDeleteProps {
   /** What is lost, and what is not. */
   readonly description: ReactNode;
   readonly onConfirm: () => void;
+  /** Called when it is asked for, to find out more to say. */
+  readonly onAsk?: () => void;
   /** What the button shows. */
   readonly children: ReactNode;
 }
 
 /** A button that deletes something for good, once that is confirmed. */
-export function ConfirmDelete({ trigger, title, description, onConfirm, children }: ConfirmDeleteProps) {
+export function ConfirmDelete({ trigger, title, description, onConfirm, onAsk, children }: ConfirmDeleteProps) {
   return (
-    <AlertDialog>
+    <AlertDialog
+      onOpenChange={(isOpen) => {
+        if (isOpen) {
+          onAsk?.();
+        }
+      }}
+    >
       <AlertDialogTrigger render={trigger}>{children}</AlertDialogTrigger>
       {/* What it names may be one long word, such as a link: it wraps, rather than push the buttons out. */}
       <AlertDialogContent className="wrap-anywhere">

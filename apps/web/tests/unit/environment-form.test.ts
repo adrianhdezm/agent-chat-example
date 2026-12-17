@@ -3,11 +3,17 @@ import { describe, expect, it } from 'vitest';
 import { fieldsOf, readFields } from '~/lib/environment-form';
 
 const variable = { name: 'JIRA_PROJECT', value: 'ABC', description: 'Where our tickets are' };
-const fields = { name: ' Web shop ', description: ' The shop. ', variables: [variable] };
+const fields = { name: ' Web shop ', description: ' The shop. ', variables: [variable], repositories: [], setupScript: '' };
 
 describe('environment-form', () => {
   it('reads the environment, trimmed', () => {
-    expect(readFields(fields)).toEqual({ name: 'Web shop', description: 'The shop.', variables: [variable] });
+    expect(readFields(fields)).toEqual({
+      name: 'Web shop',
+      description: 'The shop.',
+      variables: [variable],
+      repositories: [],
+      setupScript: ''
+    });
   });
 
   it.each([

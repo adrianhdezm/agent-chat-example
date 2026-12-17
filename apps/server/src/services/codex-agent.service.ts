@@ -2,6 +2,7 @@ import { Codex, type Thread, type ThreadEvent, type ThreadOptions } from '@opena
 
 import { AsyncQueue } from '../helpers/async-queue.helper.ts';
 import { codexResumeDataSchema, createCodexEventReader } from '../helpers/codex-event.helper.ts';
+import { environmentWithoutKeys } from '../helpers/run-command.helper.ts';
 import { NO_TOKENS } from '../helpers/token-usage.helper.ts';
 import { logger } from '../logger.ts';
 import type { AgentEvent, AgentHarness, AgentProfile, Place } from '../models/agent.model.ts';
@@ -93,11 +94,7 @@ export interface CodexHarnessOptions {
 
 /** What Codex runs with: what the server has without its keys, the variables, and `home` as the folder Codex keeps everything in. The SDK adds Codex's key. */
 function environmentWith(home: string, variables: Place['variables']): Record<string, string> {
-  const keys: readonly string[] = CREDENTIAL_VARIABLES;
-  const entries = Object.entries(process.env).filter(
-    (entry): entry is [string, string] => entry[1] !== undefined && !keys.includes(entry[0])
-  );
-  return { ...Object.fromEntries(entries), ...variables, CODEX_HOME: home };
+  return { ...environmentWithoutKeys(), ...variables, CODEX_HOME: home };
 }
 
 /**

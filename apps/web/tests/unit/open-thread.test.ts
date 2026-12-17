@@ -75,6 +75,7 @@ describe('open-thread', () => {
       turns: [],
       toolCalls: [],
       isWorking: true,
+      isPreparing: false,
       partialReply: 'Hel',
       queuedMessages: ['And?']
     });
@@ -156,6 +157,7 @@ describe('open-thread', () => {
         turns: [],
         toolCalls: [],
         isWorking: false,
+        isPreparing: false,
         partialReply: null,
         queuedMessages: []
       }
@@ -181,6 +183,7 @@ describe('open-thread', () => {
       ],
       toolCalls: [],
       isWorking: true,
+      isPreparing: false,
       partialReply: 'On',
       queuedMessages: []
     });
@@ -217,6 +220,7 @@ describe('open-thread', () => {
         { ...call, toolUseId: 't4', toolName: 'glob', lastMessageId: 'assistant-Done.', turnsBefore: 2, status: 'running' }
       ],
       isWorking: true,
+      isPreparing: false,
       partialReply: null,
       queuedMessages: []
     });
@@ -329,6 +333,19 @@ describe('open-thread', () => {
     const ended = receive(told, turnEnded('completed'));
 
     expect(ended).toMatchObject({ status: 'idle', error: 'Starts again' });
+  });
+
+  it('says while the files are prepared, and starts over with the branch when another environment is picked', () => {
+    const preparing = receive({ ...open, status: 'working' }, { type: 'preparing_started', threadId: 'a' });
+    const onBranch = openThreadReducer(open, { type: 'branch_chosen', branch: 'feat/one' });
+
+    expect(preparing).toMatchObject({ isPreparing: true, status: 'working' });
+    expect(receive(preparing, { type: 'preparing_ended', threadId: 'a' }).isPreparing).toBe(false);
+    expect(onBranch.chosenBranch).toBe('feat/one');
+    expect(openThreadReducer(onBranch, { type: 'environment_chosen', environmentId: 'e' })).toMatchObject({
+      chosenEnvironmentId: 'e',
+      chosenBranch: null
+    });
   });
 
   it('finds no thread the server does not have when it is opened, and keeps what was written in one being read', () => {

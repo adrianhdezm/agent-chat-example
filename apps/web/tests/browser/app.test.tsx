@@ -7,7 +7,14 @@ import { routes } from '~/routes';
 
 import { stubSocket } from '../utils/fake-socket';
 import { renderRoutes } from '../utils/render-routes';
-import { bothHarnesses, claude, stubApi, threadOf } from '../utils/stub-api';
+import { type PendingRequest, bothHarnesses, claude, stubApi, threadOf } from '../utils/stub-api';
+
+/** Answers the request that deletes a thread, once it is made. */
+const answerDelete = async (requests: readonly PendingRequest[]): Promise<void> => {
+  const find = () => requests.find(({ request }) => request.startsWith('DELETE'));
+  await expect.poll(find).toBeDefined();
+  find()?.answer();
+};
 
 const confirmDelete = () => page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
 
@@ -120,7 +127,7 @@ describe('app', () => {
     await heading('Ideas');
     await page.getByRole('button', { name: 'Delete Ideas' }).click();
     await confirmDelete();
-    requests[3]?.answer();
+    await answerDelete(requests);
     await heading('Welcome to Cortex');
     window.history.back();
     await heading('Notes');
@@ -156,7 +163,7 @@ describe('app', () => {
     await page.getByRole('button', { name: 'Delete Notes' }).click();
     await confirmDelete();
     await page.getByRole('button', { name: 'Plans', exact: true }).click();
-    requests[2]?.answer();
+    await answerDelete(requests);
     await expect.element(page.getByRole('button', { name: 'Notes', exact: true })).not.toBeInTheDocument();
 
     // Assert

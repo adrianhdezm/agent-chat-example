@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
 
 import { EnvironmentPage } from '~/components/environment-page';
 import { SidebarProvider } from '~/components/ui/sidebar';
@@ -7,7 +7,7 @@ import type { EnvironmentListContextValue } from '~/contexts/environment-list-co
 import { ENVIRONMENT_PATH, pathOfEnvironment } from '~/lib/environment-route';
 
 import { renderRoutes } from '../utils/render-routes';
-import { defaultEnvironment, environmentOf } from '../utils/stub-api';
+import { defaultEnvironment, environmentOf, stubApi } from '../utils/stub-api';
 import { StubContexts } from '../utils/stub-contexts';
 
 const jira = { name: 'JIRA_PROJECT', value: 'ABC', description: 'Where our tickets are' };
@@ -35,6 +35,10 @@ const button = (name: string) => page.getByRole('button', { name, exact: true })
 const field = (name: string) => page.getByRole('textbox', { name });
 
 describe('environment-page', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('opens to the variables, which are changed, added and removed', async () => {
     // Arrange
     const save = vi.fn(() => Promise.resolve(shop));
@@ -53,7 +57,13 @@ describe('environment-page', () => {
 
     // Assert
     expect(save).toHaveBeenCalledExactlyOnceWith(
-      { name: 'Shop', description: 'The web shop.', variables: [{ name: 'STAGE', value: 'test', description: '' }] },
+      {
+        name: 'Shop',
+        description: 'The web shop.',
+        variables: [{ name: 'STAGE', value: 'test', description: '' }],
+        repositories: [],
+        setupScript: ''
+      },
       shop.id
     );
   });
@@ -70,6 +80,64 @@ describe('environment-page', () => {
       .element(page.getByRole('alert'))
       .toHaveTextContent('JIRA_PROJECT: This looks like a token. Keep secrets out: an agent can print any variable.');
     expect(save).not.toHaveBeenCalled();
+  });
+
+  it('adds a repository once GitHub has it, and then takes a script', async () => {
+    // Arrange
+    const save = vi.fn(() => Promise.resolve(shop));
+    const requests = stubApi();
+    await show(shop.id, { save });
+    const answer = async (path: string, body: unknown, status?: number) => {
+      const find = () => requests.findLast(({ request }) => request === `GET /api${path}`);
+      await expect.poll(find).toBeDefined();
+      find()?.answer(body, status);
+    };
+    expect(page.getByRole('button', { name: /^Setup script/ }).elements()).toHaveLength(0);
+
+    // Act and assert
+    await field('Repositories').fill('gitlab.com/me/app');
+    await button('Add').click();
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('Write a repository as owner/name, or paste its address on github.com.');
+    await field('Repositories').fill('https://github.com/me/app');
+    await userEvent.keyboard('{Enter}');
+    await answer('/github/status', { status: 'ready', account: 'me' });
+    await answer('/github/repositories/me/app', { fullName: 'me/app', mainBranch: 'main', canPush: false });
+    await expect.element(button('Remove me/app')).toBeVisible();
+    await expect.element(page.getByText(/You can read me\/app, and not push to it/)).toBeVisible();
+    await page.getByRole('button', { name: /^Setup script/ }).click();
+    await field('Setup script').fill('cd app\npnpm install');
+    expect(save).not.toHaveBeenCalled();
+    await button('Save').click();
+    expect(save).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ repositories: ['me/app'], setupScript: 'cd app\npnpm install' }),
+      shop.id
+    );
+  });
+
+  it('says what keeps a repository from being added', async () => {
+    const requests = stubApi();
+    await show(shop.id);
+
+    await field('Repositories').fill('me/app');
+    await button('Add').click();
+    await expect.poll(() => requests.length).toBe(1);
+    requests[0]?.answer({ status: 'logged_out' });
+
+    await expect.element(page.getByRole('alert')).toHaveTextContent('gh has no login for GitHub. Run "gh auth login" in a terminal.');
+    expect(requests).toHaveLength(1);
+  });
+
+  it('shows why the setup failed, and tries it again', async () => {
+    const setUp = vi.fn(() => Promise.resolve());
+    const failed = { ...shop, setupStatus: 'failed' as const, setupError: 'The setup script failed.\nno such command' };
+    await show(shop.id, { environments: [defaultEnvironment, failed], setUp });
+
+    await expect.element(page.getByText(/no such command/)).toBeVisible();
+    await button('Try again').click();
+
+    expect(setUp).toHaveBeenCalledExactlyOnceWith(shop.id);
   });
 
   it('archives an environment, and brings one back', async () => {

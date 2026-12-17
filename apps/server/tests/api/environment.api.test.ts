@@ -126,7 +126,7 @@ describe('environment API', () => {
     const refused = await send('PATCH', `/${DEFAULT_ENVIRONMENT_ID}`, changes);
 
     expect(refused.status).toBe(409);
-    expect(await refused.json()).toMatchObject({ message: 'Default is built in, and cannot be renamed or archived' });
+    expect(await refused.json()).toMatchObject({ message: 'Default is built in, and cannot be renamed, archived or given repositories' });
     expect((await send('PATCH', `/${DEFAULT_ENVIRONMENT_ID}`, { name: 'Default', description: 'For odd jobs.' })).status).toBe(200);
   });
 

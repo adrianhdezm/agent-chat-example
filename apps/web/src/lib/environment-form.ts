@@ -2,6 +2,7 @@ import {
   type Environment,
   type EnvironmentVariable,
   MAX_DESCRIPTION_LENGTH,
+  MAX_SCRIPT_LENGTH,
   type NewEnvironment,
   environmentVariableSchema,
   newEnvironmentSchema
@@ -12,11 +13,20 @@ export interface EnvironmentFieldValues {
   readonly name: string;
   readonly description: string;
   readonly variables: readonly EnvironmentVariable[];
+  /** By their full names. */
+  readonly repositories: readonly string[];
+  readonly setupScript: string;
 }
 
 /** What the form starts from. */
 export function fieldsOf(environment?: Environment): EnvironmentFieldValues {
-  return { name: environment?.name ?? '', description: environment?.description ?? '', variables: environment?.variables ?? [] };
+  return {
+    name: environment?.name ?? '',
+    description: environment?.description ?? '',
+    variables: environment?.variables ?? [],
+    repositories: environment?.repositories.map(({ fullName }) => fullName) ?? [],
+    setupScript: environment?.setupScript ?? ''
+  };
 }
 
 /** What is wrong with the first variable that has something wrong. */
@@ -40,6 +50,10 @@ export function readFields(fields: EnvironmentFieldValues): NewEnvironment | str
       return 'Give the environment a name of up to 50 characters.';
     case 'description':
       return `The description is too long. The limit is ${MAX_DESCRIPTION_LENGTH.toLocaleString('en')} characters.`;
+    case 'setupScript':
+      return `The setup script is too long. The limit is ${MAX_SCRIPT_LENGTH.toLocaleString('en')} characters.`;
+    case 'repositories':
+      return issue.message;
     case 'variables':
       return variableError(fields.variables) ?? issue.message;
     default:

@@ -11,7 +11,14 @@ import { StubContexts } from '../utils/stub-contexts';
 
 const variable = { name: 'JIRA_PROJECT', value: 'ABC', description: '' };
 const old = { ...environmentOf(2, 'Attic'), isArchived: true };
-const shop = { ...environmentOf(3, 'Shop'), description: 'The web shop.', variables: [variable] };
+const app = { fullName: 'me/app', folder: 'app', mainBranch: 'main' };
+const shop = {
+  ...environmentOf(3, 'Shop'),
+  description: 'The web shop.',
+  variables: [variable],
+  repositories: [app, app],
+  setupStatus: 'failed' as const
+};
 
 const show = (environments: Partial<EnvironmentListContextValue> = {}) =>
   renderRoutes([
@@ -37,7 +44,11 @@ describe('environments-page', () => {
     const cards = page.getByRole('list', { name: 'Environments' }).getByRole('listitem');
     await expect
       .poll(() => cards.elements().map(({ textContent }) => textContent))
-      .toEqual(['DefaultdefaultBuilt inNo description.', 'Shopshop, 1 variableThe web shop.', 'AtticatticArchivedNo description.']);
+      .toEqual([
+        'DefaultdefaultBuilt inNo description.',
+        'Shopshop, 2 repositories, 1 variableSetup failedThe web shop.',
+        'AtticatticArchivedNo description.'
+      ]);
     await page.getByRole('link', { name: 'Shop' }).click();
 
     await expect.poll(() => window.location.hash).toBe(`#/environments/${shop.id}`);
@@ -54,7 +65,10 @@ describe('environments-page', () => {
     await button('Create').click();
 
     await expect.poll(() => window.location.hash).toBe(`#/environments/${shop.id}`);
-    expect(save).toHaveBeenCalledExactlyOnceWith({ name: 'Shop', description: 'The web shop.', variables: [] }, undefined);
+    expect(save).toHaveBeenCalledExactlyOnceWith(
+      { name: 'Shop', description: 'The web shop.', variables: [], repositories: [], setupScript: '' },
+      undefined
+    );
   });
 
   it('stays in the dialog with why when the server refuses', async () => {

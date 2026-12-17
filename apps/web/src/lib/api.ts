@@ -2,13 +2,20 @@ import {
   type Agent,
   type Environment,
   type EnvironmentChanges,
+  type GitHubRepository,
+  type GitHubStatus,
   type Harnesses,
   type NewAgent,
   type Thread,
+  type UnsavedWork,
   agentSchema,
+  branchesSchema,
   environmentSchema,
+  gitHubRepositorySchema,
+  gitHubStatusSchema,
   harnessesSchema,
-  threadSchema
+  threadSchema,
+  unsavedWorkSchema
 } from '@cortex/protocol';
 
 import { ApiError } from '~/lib/api-error';
@@ -56,6 +63,33 @@ export async function fetchEnvironments(): Promise<Environment[]> {
   return environmentSchema.array().parse(body);
 }
 
+/** Tries the setup of an environment again, which goes on after this. */
+export async function setUpEnvironment(environmentId: string): Promise<Environment> {
+  const response = await request(`/environments/${environmentId}/setup`, { method: 'POST' });
+  const body: unknown = await response.json();
+  return environmentSchema.parse(body);
+}
+
+/** The branches a thread in the environment can start on. */
+export async function fetchBranches(environmentId: string): Promise<string[]> {
+  const response = await request(`/environments/${environmentId}/branches`);
+  const body: unknown = await response.json();
+  return branchesSchema.parse(body);
+}
+
+export async function fetchGitHubStatus(): Promise<GitHubStatus> {
+  const response = await request('/github/status');
+  const body: unknown = await response.json();
+  return gitHubStatusSchema.parse(body);
+}
+
+/** A repository by its full name, as `owner/name`. */
+export async function fetchGitHubRepository(fullName: string): Promise<GitHubRepository> {
+  const response = await request(`/github/repositories/${fullName}`);
+  const body: unknown = await response.json();
+  return gitHubRepositorySchema.parse(body);
+}
+
 /** Creates an environment, or changes the one with the id. */
 export async function saveEnvironment(input: EnvironmentChanges, environmentId?: string): Promise<Environment> {
   const response = await request(environmentId === undefined ? '/environments' : `/environments/${environmentId}`, {
@@ -86,6 +120,13 @@ export async function createThread(): Promise<Thread> {
   const response = await request('/threads', { method: 'POST' });
   const body: unknown = await response.json();
   return threadSchema.parse(body);
+}
+
+/** What is lost with a thread. */
+export async function fetchUnsavedWork(threadId: string): Promise<UnsavedWork> {
+  const response = await request(`/threads/${threadId}/unsaved-work`);
+  const body: unknown = await response.json();
+  return unsavedWorkSchema.parse(body);
 }
 
 export async function deleteThread(threadId: string): Promise<void> {

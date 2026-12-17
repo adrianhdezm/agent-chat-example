@@ -25,6 +25,10 @@ export const thread = sqliteTable('threads', {
   environmentName: text('environment_name'),
   // What its agent is told of the environment, as it was when the thread began.
   environmentText: text('environment_text').notNull().default(''),
+  // The branch its working copy starts on; null for a new one.
+  startBranch: text('start_branch'),
+  // Made after its first message, in an environment with repositories.
+  workingCopyId: text('working_copy_id'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' })
     .notNull()
     .$defaultFn(() => new Date()),
@@ -67,6 +71,8 @@ export const updateThreadInputSchema = createUpdateSchema(thread, { title: z.str
     environmentId: true,
     environmentName: true,
     environmentText: true,
+    startBranch: true,
+    workingCopyId: true,
     updatedAt: true,
     lastSeenAt: true,
     lastFinishedAt: true,

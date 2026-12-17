@@ -5,6 +5,9 @@ import { Link, useParams } from 'react-router';
 import type { Environment } from '@cortex/protocol';
 
 import { EnvironmentFields } from '~/components/environment-fields';
+import { EnvironmentRepositories } from '~/components/environment-repositories';
+import { EnvironmentScript } from '~/components/environment-script';
+import { EnvironmentSetup } from '~/components/environment-setup';
 import { EnvironmentVariables } from '~/components/environment-variables';
 import { FormActions } from '~/components/form-actions';
 import { NoticePage } from '~/components/notice';
@@ -31,6 +34,22 @@ function EditEnvironmentForm({ environment }: { readonly environment: Environmen
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <EnvironmentFields fields={fields} onEdit={edit} isNameFixed={environment.isBuiltIn} />
+      {!environment.isBuiltIn && (
+        <EnvironmentRepositories
+          repositories={fields.repositories}
+          onEdit={(repositories) => {
+            edit({ repositories });
+          }}
+        />
+      )}
+      {fields.repositories.length > 0 && (
+        <EnvironmentScript
+          script={fields.setupScript}
+          onEdit={(setupScript) => {
+            edit({ setupScript });
+          }}
+        />
+      )}
       <EnvironmentVariables
         variables={fields.variables}
         onEdit={(variables) => {
@@ -100,6 +119,7 @@ function EnvironmentDetails({ environment }: { readonly environment: Environment
         </div>
         {environment.isArchived && <Badge variant="outline">Archived</Badge>}
       </div>
+      <EnvironmentSetup environment={environment} />
       <EditEnvironmentForm environment={environment} />
       {!environment.isBuiltIn && <ArchiveSection environment={environment} />}
     </div>

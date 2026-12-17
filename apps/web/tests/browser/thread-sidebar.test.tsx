@@ -7,7 +7,7 @@ import type { Thread } from '@cortex/protocol';
 import { ThreadSidebar } from '~/components/thread-sidebar';
 import { SidebarProvider, SidebarTrigger } from '~/components/ui/sidebar';
 
-import { claude } from '../utils/stub-api';
+import { claude, stubApi } from '../utils/stub-api';
 import { StubContexts } from '../utils/stub-contexts';
 
 const thread = (id: string, title: string): Thread => ({
@@ -18,6 +18,7 @@ const thread = (id: string, title: string): Thread => ({
   usage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },
   agent: { id: claude.id, name: 'Claude', harness: 'claude' },
   environment: null,
+  branch: null,
   status: 'waiting'
 });
 const modifier = navigator.userAgent.includes('Mac') ? 'Meta' : 'Control';
@@ -214,6 +215,24 @@ describe('thread-sidebar', () => {
     // Assert
     await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument();
     await expect.element(page.getByRole('button', { name: focused, exact: true })).toHaveFocus();
+  });
+
+  it('warns of work that is nowhere else before a thread is deleted', async () => {
+    const requests = stubApi();
+    await render(
+      <StubContexts threads={{ threads }}>
+        <SidebarProvider>
+          <ThreadSidebar />
+        </SidebarProvider>
+      </StubContexts>
+    );
+
+    await page.getByRole('button', { name: 'Delete Plans' }).click();
+    expect(requests[0]?.request).toBe('GET /api/threads/a/unsaved-work');
+    requests[0]?.answer({ changedFiles: 1, unpushedCommits: 0 });
+
+    await expect.element(page.getByText('Its files go too, with 1 changed file that is not committed.')).toBeVisible();
+    vi.restoreAllMocks();
   });
 
   it('asks whether to delete a thread titled with one long word within its dialog', async () => {

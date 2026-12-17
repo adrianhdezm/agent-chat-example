@@ -45,7 +45,7 @@ export function ThreadWindow() {
             {error !== null && (
               <Alert variant="destructive">
                 <CircleAlertIcon />
-                <AlertDescription className="wrap-anywhere">{error}</AlertDescription>
+                <AlertDescription className="max-h-48 overflow-y-auto wrap-anywhere whitespace-pre-wrap">{error}</AlertDescription>
               </Alert>
             )}
             {/* Keyed, so a draft does not follow the reader into another thread. */}

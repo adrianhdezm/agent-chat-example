@@ -6,4 +6,10 @@ export interface Workspace {
   remove(folder: string): void;
   /** Where the agents of an environment work; of a thread from before there were environments, in the workspace itself. */
   open(folder: string | null): string;
+  /** The base clone of a repository, out of reach of every agent. */
+  basePath(folder: string, repository: string): string;
+  /** A working copy, with a folder for each repository. */
+  copyPath(folder: string, id: string): string;
+  /** Removes a working copy, if it is there. */
+  removeCopy(folder: string, id: string): Promise<void>;
 }

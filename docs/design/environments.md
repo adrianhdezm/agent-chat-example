@@ -1,6 +1,6 @@
 # Environments
 
-**Status:** proposed, for review before the work starts.
+**Status:** being built, in the [order below](#order-of-work). Steps 1 to 3 are done, and step 4 but for network access.
 
 An environment is a place agents work in: one or more GitHub repositories, how to set them up, what the agent should know about
 them, and what it may reach. A thread picks one before its first message, as it picks its agent.
@@ -115,7 +115,7 @@ saved, and the form says which and why.
 
 ### After it is saved
 
-The repositories are cloned into `base/`, and a first working copy is made and set up, to find out early whether the setup script
+The base clones are made, and a first working copy is made and set up, to find out early whether the setup script
 works. The environment's card says `Setting up`, `Ready` or `Failed`, with the output and a button to try again. It can be picked
 once it is ready.
 
@@ -125,11 +125,17 @@ finished. Two repositories with the same name have the owner added to their fold
 ## Working copies
 
 ```text
+data/git/fundamental-sample/
+  fundamental-ngx-registry-sample              the base clone, kept up to date by the server
 data/workspace/fundamental-sample/
-  base/fundamental-ngx-registry-sample        kept up to date by the server
   copies/<id>/fundamental-ngx-registry-sample  what agents work on
   notes/<thread id>/                           where a read-only agent can write
 ```
+
+The base clones are bare, so their branches are GitHub's. They are outside the workspace because the server runs `git` there, in no
+sandbox, and git runs the programs a repository's settings and hooks name: nothing an agent can write in may be used that way. Threads
+from before there were environments can write in all of `data/workspace/`. For the same reason the server never uses the `.git` of a
+working copy. To read its branch and what is not saved, it makes a git folder of its own from the copy's branches and index.
 
 Without repositories there is `shared/` instead, one folder for all its threads. It is one level down so that adding a repository
 later does not put the working copies inside what those threads can change.
@@ -159,7 +165,8 @@ With the first message, before the agent starts:
 3. In these clones only: commits are not signed, and git gets its login from `gh`.
 4. The setup script.
 
-The thread says `Preparing` until then, and shows the output if a step fails, with a button to try again. The message is kept.
+The thread says "Preparing the files..." until then, and shows the output if a step fails. The next message tries again, and the agent
+gets both. Stopping while it is made leaves nothing behind.
 
 ### The setup script
 
@@ -244,6 +251,7 @@ change files, and then takes its turn as any writer.
 | An agent reads the app's own logins, as `data/codex/auth.json`   | `.env` and the app's folders in `data/` are kept from it where the harness can do so   |
 | An address or a name ends up as a command, or outside its folder | Strict formats, no shell, and every folder checked on its real path                    |
 | One agent plants something for another                           | Working copies share no git settings or hooks                                          |
+| An agent plants something for the server, which has no sandbox   | The server runs `git` only with settings no agent can write                            |
 | Unpushed work is lost                                            | Archiving keeps files, and deleting a thread warns first                               |
 
 What stays open, and the form and the README will say it:
@@ -256,23 +264,23 @@ What stays open, and the form and the README will say it:
 
 ## Data
 
-| Table                      | Holds                                                                                                                                  |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `environments`             | `name`, `folder`, `description`, `variables` (JSON), `setup_script`, `allowed_websites` (JSON), `status`, `is_built_in`, `archived_at` |
-| `environment_repositories` | `environment_id`, `owner`, `name`, `folder`, `main_branch`, `branch_convention`, `commit_convention`                                   |
-| `working_copies`           | `environment_id`, `branch`, as last read, and `status`                                                                                 |
-| `threads`, more columns    | `environment_id`, `environment_name`, `environment_text`, `working_copy_id`, `can_write`; all empty for those from before              |
-| `agents`, one more column  | `can_write`, true for those there are                                                                                                  |
+| Table                     | Holds                                                                                                                                                                                                   |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `environments`            | `name`, `folder`, `description`, `variables` (JSON), `repositories` (JSON), `setup_script`, `setup_status`, `setup_error`, `is_built_in`, `archived_at`; with network access, `allowed_websites` (JSON) |
+| `working_copies`          | `environment_id`, `repositories` (JSON), as they were when it was made, and `branch`, as last read                                                                                                      |
+| `threads`, more columns   | `environment_id`, `environment_name`, `environment_text`, `start_branch`, `working_copy_id`, `can_write`; all empty for those from before                                                               |
+| `agents`, one more column | `can_write`, true for those there are                                                                                                                                                                   |
 
 - **`EnvironmentRegistry`** in `real-time/` is to environments what `AgentRegistry` is to agents: every change goes through it, and
   it has `environments_changed` sent to every client. `WorkingCopyRegistry` beside it makes copies, and hands out the turns.
-- **`services/github.service.ts`** is the only code that runs `gh` and `git`, behind an interface in `models/`, so tests use a
-  fake one.
+- **`services/github.service.ts`** runs `gh`, `services/repositories.service.ts` runs `git`, and `services/script-runner.service.ts` the
+  setup script, each behind an interface in `models/`, so tests use fake ones.
 - **`AgentHarness.start`** takes where the agent works, whether it can write, the websites and the variables, with each session. The
   harnesses get one folder for all threads today.
 - **`send`** carries `environmentId` and `branch` with the first message, beside `agentId`, and is refused later if they differ.
 - Routes: `/api/environments`, as for agents, with `isArchived` as one more thing to change, and `POST …/:id/setup`; `GET /api/github/status`, and
-  `GET /api/github/repositories/:owner/:name` with its branches and suggested conventions.
+  `GET /api/github/repositories/:owner/:name`, later with its suggested conventions. The branches are those of the environment, at
+  `GET …/:id/branches`, and what deleting a thread would lose is at `GET /api/threads/:id/unsaved-work`.
 
 A restart: an environment or a working copy that was being set up is `Failed`, and can be tried again. Turns that waited are kept as
 messages, as waiting messages are now.
@@ -302,7 +310,7 @@ The design is done when this works with real agents, in a visible browser. The r
 | Network access | GitHub, and the npm registry                                                                                       |
 
 **Passes when** the form shows the GitHub account and that it can push, the card goes from `Setting up` to `Ready`, the base clone
-is in `data/workspace/fundamental-sample/base/`, the suggested commits are Conventional Commits, and the suggested branches say that they rest on a single pull request.
+is in `data/git/fundamental-sample/`, the suggested commits are Conventional Commits, and the suggested branches say that they rest on a single pull request.
 
 ### Part 1: the writer opens a pull request
 
@@ -386,8 +394,11 @@ Each step is a pull request that leaves the app working.
   `Write` and `Edit` to the folder. Claude's sandbox always keeps a repository's git settings and hooks from its commands. They can
   commit and change branches, and cannot clone a repository, create one, or set the branch a push follows, so the server does the
   first. Until environments can allow websites, Claude's commands keep the whole network, but not SSH.
+- **Step 4, found out:** part 1 of the evaluation passes with Claude, which opened the pull request from its sandbox. Claude cannot set
+  the branch a push follows, so agents are told to push with `git push origin HEAD`, and to name the branch to `gh pr create`.
 - **Step 4:** whether a real Codex agent, and not only its sandbox, reaches GitHub with the list of websites.
 - **Step 4:** whether the setup script can run in a sandbox too.
+- **Step 5:** what `git` a harness itself runs in the folder it starts in, outside its sandbox, once another agent can have written there.
 - **Step 5:** whether `gh pr review` works for a read-only agent. Reading a pull request does; posting was not tried.
 
 ## References

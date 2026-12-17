@@ -7,7 +7,7 @@ import { EnvironmentRegistry } from '../../src/real-time/environment-registry.ts
 import { LiveThreadRegistry } from '../../src/real-time/live-thread-registry.ts';
 import { createSocketServer } from '../../src/socket-server.ts';
 import { type FakeAgentSession, fakeChoice } from './fake-agent.ts';
-import { fakeWorkspace } from './fake-workspace.ts';
+import { FakePlaces } from './fake-places.ts';
 import { type TestDb, createTestDb } from './test-db.ts';
 
 export interface TestServer {
@@ -15,6 +15,7 @@ export interface TestServer {
   readonly wsUrl: string;
   readonly daos: TestDb;
   readonly agents: FakeAgentSession[];
+  readonly places: FakePlaces;
   readonly close: () => Promise<void>;
 }
 
@@ -22,11 +23,13 @@ export interface TestServer {
 export async function startTestServer(): Promise<TestServer> {
   const { agents, choice } = fakeChoice();
   const daos = createTestDb();
-  const workspace = fakeWorkspace();
-  const liveThreadRegistry = new LiveThreadRegistry(daos, choice, workspace);
+  const places = new FakePlaces();
+  const threadPlaces = places.for(daos);
+  const liveThreadRegistry = new LiveThreadRegistry(daos, choice, threadPlaces);
   const agentRegistry = new AgentRegistry(daos.agentDao, liveThreadRegistry);
-  const environmentRegistry = new EnvironmentRegistry(daos.environmentDao, workspace, liveThreadRegistry);
-  const registries = { agentRegistry, environmentRegistry, liveThreadRegistry };
+  const environmentRegistry = new EnvironmentRegistry(daos.environmentDao, { ...threadPlaces, gitHub: places.gitHub, liveThreadRegistry });
+  const { workingCopyRegistry } = threadPlaces;
+  const registries = { agentRegistry, environmentRegistry, liveThreadRegistry, workingCopyRegistry, gitHub: places.gitHub };
   const server = createServer(createApp({ ...daos, ...registries }));
   const wss = createSocketServer(server, registries);
   await new Promise<void>((resolve) => {
@@ -38,6 +41,7 @@ export async function startTestServer(): Promise<TestServer> {
     wsUrl: `ws://${host}/ws`,
     daos,
     agents,
+    places,
     close: async () => {
       liveThreadRegistry.closeAll();
       for (const client of wss.clients) {

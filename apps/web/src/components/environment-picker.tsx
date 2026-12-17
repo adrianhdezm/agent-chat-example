@@ -1,6 +1,8 @@
 import { BoxIcon } from 'lucide-react';
 import { useNavigate } from 'react-router';
 
+import type { Environment } from '@cortex/protocol';
+
 import { InputGroupText } from '~/components/ui/input-group';
 import {
   Select,
@@ -21,6 +23,20 @@ import { hasMessages } from '~/lib/open-thread';
 
 /** The row that leads to the environments' page, rather than picking one. No environment has it for an id. */
 const MANAGE = 'manage';
+
+/** An environment to pick, or why it cannot be yet. */
+function EnvironmentItem({ environment }: { readonly environment: Environment }) {
+  return (
+    <SelectItem value={environment.id} disabled={environment.setupStatus !== 'ready'} className="rounded-lg py-2 pr-9 pl-2.5">
+      <BoxIcon className="mt-0.5" />
+      <span className="max-w-40 truncate font-medium">{environment.name}</span>
+      {/* The space is for a screen reader, which would run the two together. */}
+      {environment.setupStatus !== 'ready' && (
+        <span className="text-muted-foreground"> {environment.setupStatus === 'failed' ? 'Setup failed' : 'Setting up'}</span>
+      )}
+    </SelectItem>
+  );
+}
 
 /**
  * Which environment the open thread is in, changed until the first message as the agent is. Nothing while there is only the default
@@ -79,10 +95,7 @@ export function EnvironmentPicker() {
         <SelectGroup className="p-0">
           <SelectLabel className="px-2.5 pt-1.5 pb-2">Environment for this whole thread</SelectLabel>
           {open.map((environment) => (
-            <SelectItem key={environment.id} value={environment.id} className="rounded-lg py-2 pr-9 pl-2.5">
-              <BoxIcon className="mt-0.5" />
-              <span className="max-w-48 truncate font-medium">{environment.name}</span>
-            </SelectItem>
+            <EnvironmentItem key={environment.id} environment={environment} />
           ))}
         </SelectGroup>
         <SelectSeparator />
