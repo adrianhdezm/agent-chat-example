@@ -1,4 +1,10 @@
-import type { EnvironmentChanges, EnvironmentRepository, GitHubStatus, NewEnvironment } from '@cortex/protocol';
+import {
+  type EnvironmentChanges,
+  type EnvironmentRepository,
+  type GitHubStatus,
+  type NewEnvironment,
+  splitRepositoryName
+} from '@cortex/protocol';
 
 import type { EnvironmentDao } from '../daos/environment.dao.ts';
 import type { CreateEnvironmentInput, EnvironmentRow } from '../db/schemas/environment.schema.ts';
@@ -20,10 +26,10 @@ export interface EnvironmentTools {
   readonly liveThreadRegistry: LiveThreadRegistry;
 }
 
-const GITHUB_PROBLEM: Record<Exclude<GitHubStatus['status'], 'ready'>, string> = {
-  not_installed: 'Repositories need gh, which is not installed: https://cli.github.com',
-  logged_out: 'gh has no login for GitHub: run "gh auth login" in a terminal',
-  unreachable: 'GitHub does not answer. Try again later'
+const GITHUB_PROBLEM: Record<Exclude<GitHubStatus['status'], 'ready'>, (host: string) => string> = {
+  not_installed: () => 'Repositories need gh, which is not installed: https://cli.github.com',
+  logged_out: (host) => `gh has no login for ${host}: run "gh auth login --hostname ${host}" in a terminal`,
+  unreachable: (host) => `${host} does not answer. Try again later`
 };
 
 /** Throws when the changes are more than the default environment allows. */
@@ -35,7 +41,7 @@ function requireAllowed({ name }: EnvironmentRow, changes: EnvironmentChanges): 
 }
 
 function folderOf(fullName: string): string {
-  return fullName.slice(fullName.indexOf('/') + 1);
+  return fullName.slice(fullName.lastIndexOf('/') + 1);
 }
 
 /** What changes the environments a thread can be in, each with its folder, and tells who shows them. */
@@ -148,20 +154,21 @@ export class EnvironmentRegistry {
       const same = known.find(({ fullName }) => fullName.toLowerCase() === name.toLowerCase());
       const repository = same ?? (await this.#askGitHub(name));
       const taken = [...known, ...found].some(({ folder }) => folder.toLowerCase() === folderOf(repository.fullName).toLowerCase());
-      found.push(same ?? { ...repository, folder: taken ? repository.fullName.replace('/', '-') : folderOf(repository.fullName) });
+      found.push(same ?? { ...repository, folder: taken ? repository.fullName.replaceAll('/', '-') : folderOf(repository.fullName) });
     }
     return found;
   }
 
   async #askGitHub(name: string): Promise<Pick<EnvironmentRepository, 'fullName' | 'mainBranch'>> {
     const { gitHub } = this.#tools;
-    const { status } = await gitHub.status();
+    const { host } = splitRepositoryName(name);
+    const { status } = await gitHub.status(host);
     if (status !== 'ready') {
-      throw new ConflictError(GITHUB_PROBLEM[status]);
+      throw new ConflictError(GITHUB_PROBLEM[status](host));
     }
     const repository = await gitHub.repository(name);
     if (!repository) {
-      throw new ConflictError(`${name} is not on GitHub, or the account of gh may not see it`);
+      throw new ConflictError(`${name} is not there, or the account of gh may not see it`);
     }
     return { fullName: repository.fullName, mainBranch: repository.mainBranch };
   }

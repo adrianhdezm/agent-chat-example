@@ -1,0 +1,27 @@
+#!/usr/bin/env node
+// Stands in for `gh` in tests: it has a login for github.com and github.example.com, and fails as `gh` does for any other host. Each
+// call is written down.
+import { appendFileSync } from 'node:fs';
+
+const args = process.argv.slice(2);
+appendFileSync(process.env.FAKE_GH_LOG, `${args.join(' ')}\n`);
+
+const host = args[args.indexOf('--hostname') + 1];
+const fail = (message, code = 1) => {
+  process.stderr.write(`${message}\n`);
+  process.exit(code);
+};
+
+if (args[0] === 'auth') {
+  if (host !== 'github.com' && host !== 'github.example.com') {
+    fail(`You are not logged into any accounts on ${host}`);
+  }
+} else if (args.includes('user')) {
+  process.stdout.write(host === 'github.com' ? 'me\n' : 'me_corp\n');
+} else if (args.includes('repos/me/app')) {
+  process.stdout.write('{"mainBranch":"main","canPush":true,"path":"me/app"}\n');
+} else if (args.includes('repos/me/app/branches?per_page=100')) {
+  process.stdout.write('main\nfeat/one\n');
+} else {
+  fail('gh: Not Found (HTTP 404)');
+}

@@ -158,7 +158,7 @@ export class WorkingCopyRegistry {
     const work = async (): Promise<void> => {
       signal.throwIfAborted();
       await this.#tools.repositories.clone({ fullName, to: at, signal });
-      await this.#tools.repositories.update({ at, signal });
+      await this.#tools.repositories.update({ fullName, at, signal });
     };
     const update = before.then(work);
     // The next one waits for this one, and not for it to succeed.

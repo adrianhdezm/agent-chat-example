@@ -389,6 +389,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **The agent starts in the folder above its repositories**: Codex's sandbox lets nothing write in the `.git` of the folder it starts in.
 - **Only a service runs a program**, through `runCommand`, which takes the arguments as a list and leaves out the server's keys:
   `github.service.ts` runs `gh`, `repositories.service.ts` runs `git`, and `script-runner.service.ts` the setup script.
+- **Ask `gh` about a host only once it has a login there**, as `hasLogin` does: it sends its requests, and the token in
+  `GH_ENTERPRISE_TOKEN`, to any host it is given. A repository's full name is as `gh` writes it, `owner/name` on github.com and
+  `host/owner/name` elsewhere; `splitRepositoryName` takes it apart.
 - **Never run `git` with a working copy's own `.git`.** An agent can write in it, and git runs the programs its settings and hooks
   name, in no sandbox. `readCopy` looks at a copy through a git folder of the server's own. That, and the base clones, are in `git/`
   beside the database, where no agent can write.

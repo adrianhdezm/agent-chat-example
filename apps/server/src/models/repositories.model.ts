@@ -9,7 +9,7 @@ export interface Repositories {
   /** Clones a repository from GitHub into the folder `to`. Nothing when it is there already. */
   clone(options: { readonly fullName: string; readonly to: string } & Stoppable): Promise<void>;
   /** Brings a base clone up to date with GitHub. */
-  update(options: { readonly at: string } & Stoppable): Promise<void>;
+  update(options: { readonly fullName: string; readonly at: string } & Stoppable): Promise<void>;
   hasBranch(at: string, branch: string): Promise<boolean>;
   /** Makes a copy of a base clone to work in, on a branch, which pushes to GitHub. */
   copy(
