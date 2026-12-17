@@ -82,11 +82,18 @@ const HAS_CREDENTIALS: Record<HarnessId, () => boolean> = {
 function chooseHarnesses(database: string): HarnessChoice {
   // `codex exec` reads no OPENAI_API_KEY, so it is passed on as its own.
   const codexKey = setEnv('CODEX_API_KEY') ?? setEnv('OPENAI_API_KEY');
+  const codexBaseUrl = setEnv('CODEX_BASE_URL');
+  const codexGatewayName = setEnv('CODEX_GATEWAY_NAME') ?? 'OpenAI-compatible gateway';
   const kept = privatePaths(database);
   const start: Record<HarnessId, () => AgentHarness> = {
-    claude: () => createClaudeHarness(HARNESS_HOME.claude, kept.claude),
+    claude: () => createClaudeHarness(HARNESS_HOME.claude, { privatePaths: kept.claude, defaultModel: setEnv('CLAUDE_MODEL') }),
     codex: () =>
-      createCodexHarness(HARNESS_HOME.codex, { privatePaths: kept.codex, ...(codexKey === undefined ? {} : { apiKey: codexKey }) })
+      createCodexHarness(HARNESS_HOME.codex, {
+        privatePaths: kept.codex,
+        defaultModel: setEnv('CODEX_MODEL'),
+        ...(codexKey === undefined ? {} : { apiKey: codexKey }),
+        ...(codexBaseUrl === undefined ? {} : { gateway: { baseUrl: codexBaseUrl, name: codexGatewayName } })
+      })
   };
   const available = harnessIdSchema.options.filter((id) => HAS_CREDENTIALS[id]());
   const [first] = available;

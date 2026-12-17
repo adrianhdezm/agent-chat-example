@@ -6,7 +6,7 @@ import type { AgentProfile, Place } from '../models/agent.model.ts';
 import { CREDENTIAL_VARIABLES } from '../models/credentials.model.ts';
 import { SANDBOX_VARIABLES } from './command-variables.helper.ts';
 
-/** For an agent that names none. */
+/** For an agent that names none, when `.env` does not either. */
 const MODEL = 'claude-opus-5-5';
 
 const TOOLS = ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'WebSearch', 'WebFetch'];
@@ -44,18 +44,25 @@ function sandboxFor(privatePaths: readonly string[], websites: readonly string[]
   };
 }
 
+export interface ClaudeHarnessOptions {
+  /** What agents cannot read. */
+  readonly privatePaths: readonly string[];
+  /** The model of an agent that names none. */
+  readonly defaultModel?: string | undefined;
+}
+
 /**
  * Where a session runs and what it can do: the same for a session that continues another. The sandbox is for commands only: what
  * the file tools may touch is up to the rules, which take an absolute path after one more `/`.
  */
 export function claudeOptionsIn(
   { cwd, variables, websites }: Place,
-  privatePaths: readonly string[],
+  { privatePaths, defaultModel = MODEL }: ClaudeHarnessOptions,
   { model, instructions }: AgentProfile
 ): Options {
   return {
     cwd,
-    model: model ?? MODEL,
+    model: model ?? defaultModel,
     maxTurns: 100,
     // Replies are shown as they are written.
     includePartialMessages: true,
