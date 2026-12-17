@@ -65,6 +65,8 @@ export interface Place {
   readonly cwd: string;
   /** What its commands have in their environment, besides what they get from the machine. */
   readonly variables: Readonly<Record<string, string>>;
+  /** What its commands can reach, as `example.com` or `*.example.com`; nothing when there are none, and never this machine. */
+  readonly websites: readonly string[];
 }
 
 /** An agent runtime, such as Claude through its Agent SDK, that runs the sessions of threads. */

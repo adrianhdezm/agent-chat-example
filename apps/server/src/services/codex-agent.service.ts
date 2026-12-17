@@ -2,6 +2,8 @@ import { Codex, type Thread, type ThreadEvent, type ThreadOptions } from '@opena
 
 import { AsyncQueue } from '../helpers/async-queue.helper.ts';
 import { codexResumeDataSchema, createCodexEventReader } from '../helpers/codex-event.helper.ts';
+import { codexPermissions } from '../helpers/codex-permissions.helper.ts';
+import { SANDBOX_VARIABLES } from '../helpers/command-variables.helper.ts';
 import { environmentWithoutKeys } from '../helpers/run-command.helper.ts';
 import { NO_TOKENS } from '../helpers/token-usage.helper.ts';
 import { logger } from '../logger.ts';
@@ -17,8 +19,7 @@ function threadOptionsIn(cwd: string, { model }: AgentProfile): ThreadOptions {
     workingDirectory: cwd,
     // The workspace need not be a repository, and Codex refuses to work outside one unless told.
     skipGitRepoCheck: true,
-    // Writes only in the workspace, and its commands stay offline; web search goes through Codex itself.
-    sandboxMode: 'workspace-write',
+    // Through Codex itself, not its sandbox.
     webSearchMode: 'live',
     // Nobody can answer a question about a command, as with Claude's `dontAsk`.
     approvalPolicy: 'never'
@@ -88,13 +89,15 @@ async function* runTurn(
 export interface CodexHarnessOptions {
   /** An OpenAI key, which `codex exec` reads only as `CODEX_API_KEY`; without one it uses what `codex login` kept in its home. */
   readonly apiKey?: string;
+  /** What commands cannot read. */
+  readonly privatePaths?: readonly string[];
   /** The `codex` to run in place of the one the SDK ships, as tests do. */
   readonly codexPath?: string;
 }
 
 /** What Codex runs with: what the server has without its keys, the variables, and `home` as the folder Codex keeps everything in. The SDK adds Codex's key. */
 function environmentWith(home: string, variables: Place['variables']): Record<string, string> {
-  return { ...environmentWithoutKeys(), ...variables, CODEX_HOME: home };
+  return { ...environmentWithoutKeys(), ...variables, ...SANDBOX_VARIABLES, CODEX_HOME: home };
 }
 
 /**
@@ -102,8 +105,8 @@ function environmentWith(home: string, variables: Place['variables']): Record<st
  * what was said in `home`, under `sessions/`. It must exist, and is a folder of the app's own rather than `~/.codex`: that keeps
  * the machine's own Codex settings, MCP servers, hooks and AGENTS.md out of the threads.
  */
-export function createCodexHarness(home: string, { apiKey, codexPath }: CodexHarnessOptions = {}): AgentHarness {
-  const createCodex = ({ instructions }: AgentProfile, { variables }: Place): Codex =>
+export function createCodexHarness(home: string, { apiKey, codexPath, privatePaths = [] }: CodexHarnessOptions = {}): AgentHarness {
+  const createCodex = ({ instructions }: AgentProfile, { variables, websites }: Place): Codex =>
     new Codex({
       env: environmentWith(home, variables),
       config: {
@@ -114,6 +117,7 @@ export function createCodexHarness(home: string, { apiKey, codexPath }: CodexHar
         features: { apps: false, plugins: false },
         skills: { include_instructions: false }
       },
+      configOverrides: codexPermissions(websites, privatePaths),
       ...(apiKey === undefined ? {} : { apiKey }),
       ...(codexPath === undefined ? {} : { codexPathOverride: codexPath })
     });

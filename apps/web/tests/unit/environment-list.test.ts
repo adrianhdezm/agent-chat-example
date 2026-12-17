@@ -10,6 +10,7 @@ const environment = (name: string, isArchived = false) => ({
   variables: [],
   repositories: [],
   setupScript: '',
+  allowedWebsites: [],
   setupStatus: 'ready' as const,
   setupError: '',
   isBuiltIn: name === 'Default',

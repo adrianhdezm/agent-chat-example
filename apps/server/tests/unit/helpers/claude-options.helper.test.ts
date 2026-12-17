@@ -1,11 +1,16 @@
+import { tmpdir } from 'node:os';
 import { describe, expect, it } from 'vitest';
 
 import { claudeOptionsIn } from '../../../src/helpers/claude-options.helper.ts';
 
-const options = claudeOptionsIn({ cwd: '/app/data/workspace', variables: { JIRA_PROJECT: 'ABC' } }, ['/app/.env'], {
-  model: null,
-  instructions: 'Be brief.'
-});
+const options = claudeOptionsIn(
+  { cwd: '/app/data/workspace', variables: { JIRA_PROJECT: 'ABC' }, websites: ['github.com'] },
+  ['/app/.env'],
+  {
+    model: null,
+    instructions: 'Be brief.'
+  }
+);
 
 describe('claude-options.helper', () => {
   it('runs every command in the sandbox, without the keys', () => {
@@ -15,8 +20,13 @@ describe('claude-options.helper', () => {
     );
   });
 
-  it('gives the commands the variables of the environment', () => {
-    expect(options.env).toMatchObject({ JIRA_PROJECT: 'ABC' });
+  it('lets the commands reach only the websites, and not this server, which runs scripts in no sandbox', () => {
+    expect(options.sandbox?.network).toMatchObject({ allowedDomains: ['github.com'], strictAllowlist: true, allowLocalBinding: false });
+  });
+
+  it('gives the commands the variables of the environment, and what npm and Node need in a sandbox', () => {
+    expect(options.env).toMatchObject({ JIRA_PROJECT: 'ABC', NODE_USE_ENV_PROXY: '1' });
+    expect(options.env?.npm_config_cache).toContain(tmpdir());
   });
 
   it('lets the file tools write only in the workspace', () => {

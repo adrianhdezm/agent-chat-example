@@ -16,6 +16,7 @@ export interface EnvironmentFieldValues {
   /** By their full names. */
   readonly repositories: readonly string[];
   readonly setupScript: string;
+  readonly allowedWebsites: readonly string[];
 }
 
 /** What the form starts from. */
@@ -25,7 +26,8 @@ export function fieldsOf(environment?: Environment): EnvironmentFieldValues {
     description: environment?.description ?? '',
     variables: environment?.variables ?? [],
     repositories: environment?.repositories.map(({ fullName }) => fullName) ?? [],
-    setupScript: environment?.setupScript ?? ''
+    setupScript: environment?.setupScript ?? '',
+    allowedWebsites: environment?.allowedWebsites ?? []
   };
 }
 
@@ -53,6 +55,7 @@ export function readFields(fields: EnvironmentFieldValues): NewEnvironment | str
     case 'setupScript':
       return `The setup script is too long. The limit is ${MAX_SCRIPT_LENGTH.toLocaleString('en')} characters.`;
     case 'repositories':
+    case 'allowedWebsites':
       return issue.message;
     case 'variables':
       return variableError(fields.variables) ?? issue.message;

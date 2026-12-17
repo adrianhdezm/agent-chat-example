@@ -62,7 +62,8 @@ describe('environment-page', () => {
         description: 'The web shop.',
         variables: [{ name: 'STAGE', value: 'test', description: '' }],
         repositories: [],
-        setupScript: ''
+        setupScript: '',
+        allowedWebsites: []
       },
       shop.id
     );
@@ -138,6 +139,48 @@ describe('environment-page', () => {
     await button('Try again').click();
 
     expect(setUp).toHaveBeenCalledExactlyOnceWith(shop.id);
+  });
+
+  it('has no network until websites are added, one by one or a group at once', async () => {
+    // Arrange
+    const save = vi.fn(() => Promise.resolve(shop));
+    await show(shop.id, { save });
+    const network = page.getByRole('button', { name: /^Network access/ });
+    await expect.element(network).toHaveTextContent('Network accessOff');
+    await network.click();
+
+    // Act
+    await field('Website').fill('127.0.0.1');
+    await userEvent.keyboard('{Enter}');
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('Write a website as example.com, or as *.example.com for all that is under it.');
+    await field('Website').fill('https://Docs.example.com/start');
+    await userEvent.keyboard('{Enter}');
+    await button('npm').click();
+    await button('PyPI').click();
+    expect(button('npm').elements()).toHaveLength(0);
+    await button('Remove pypi.org').click();
+    await expect.element(network).toHaveTextContent('Network accessOnly docs.example.com, registry.npmjs.org, files.pythonhosted.org');
+    await button('Save').click();
+
+    // Assert
+    expect(save).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ allowedWebsites: ['docs.example.com', 'registry.npmjs.org', 'files.pythonhosted.org'] }),
+      shop.id
+    );
+  });
+
+  it('says that agents cannot push while GitHub is not allowed, and allows it', async () => {
+    const repositories = [{ fullName: 'me/app', folder: 'app', mainBranch: 'main' }];
+    await show(shop.id, { environments: [defaultEnvironment, { ...shop, repositories }] });
+
+    await button('Allow GitHub').click();
+
+    await expect
+      .element(page.getByRole('button', { name: /^Network access/ }))
+      .toHaveTextContent('Network accessOnly github.com, *.github.com, *.githubusercontent.com');
+    expect(button('Allow GitHub').elements()).toHaveLength(0);
   });
 
   it('archives an environment once that is confirmed, and brings one back without asking', async () => {

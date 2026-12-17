@@ -369,9 +369,13 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **The machine's own agent settings stay out of the threads**: each harness has a home of the app's own, `data/claude/` and
   `data/codex/` unless `.env` names another. Claude loads no setting sources and no connectors, and Codex has connectors, plugins
   and skills off.
-- **Commands run in a sandbox, without the keys.** Codex's is its own. Claude's is set in `helpers/claude-options.helper.ts`, with a
-  rule for its file tools, which the sandbox does not cover. A login the server gets in a new variable goes in
+- **Commands run in a sandbox, without the keys.** Codex's is set in `helpers/codex-permissions.helper.ts`, which a test tries with
+  the real Codex: after an update it can ignore a setting without a word. Claude's is set in `helpers/claude-options.helper.ts`, with a
+  rule for its file tools, which the sandbox does not cover. What every command needs to work in one is in `SANDBOX_VARIABLES`. A login the server gets in a new variable goes in
   `CREDENTIAL_VARIABLES`, and a file an agent must not read in `privatePaths` in `server.ts`.
+- **No command may reach this machine's ports**, so not the server either: it has no login, and runs setup scripts in no sandbox.
+- **What changes of an environment for a thread that is under way is its `Place`**: the variables and the websites. `LiveThread`
+  starts the session again, with the next message, when that is another than before.
 - **An agent is a harness with a model and instructions of its own**, a row in `agents`. Each harness has a built-in one, which the
   migration added with the ids in `BUILT_IN_AGENT_ID`. In the code of the harnesses, `Agent…` still means the runtime.
 - **An environment is a folder agents work in**, a row in `environments` made through `EnvironmentRegistry`, with a default one the

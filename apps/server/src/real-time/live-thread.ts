@@ -1,8 +1,9 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import type { ServerEvent, ThreadAgent, ThreadMessage, ThreadStatus } from '@cortex/protocol';
 
 import type { EnvironmentRow } from '../db/schemas/environment.schema.ts';
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
-import { variablesOf } from '../helpers/environment-row.helper.ts';
 import {
   hasUnseenEnd,
   titleFrom,
@@ -17,6 +18,7 @@ import { logger } from '../logger.ts';
 import type { AgentEvent, AgentHarness, AgentSession, Place, ResumeState } from '../models/agent.model.ts';
 import type { ThreadDaos, ThreadRuntime } from '../models/app-context.model.ts';
 import { HARNESS_NAME, type ThreadChoice, chooseFor, refuseOther } from './thread-choice.ts';
+import { placeOf } from './thread-place.ts';
 import { ThreadPreparation } from './thread-preparation.ts';
 
 /**
@@ -53,6 +55,8 @@ export class LiveThread {
   #isStopping = false;
   /** The agent the session was started for. */
   #sessionAgent: ThreadAgent | undefined;
+  /** Where it was started. */
+  #sessionPlace: Place | undefined;
   /** Set while that agent ends its last turn: the thread is with another one by now, and the session closes after the turn. */
   #leavingAgent: ThreadAgent | undefined;
   /** What the agent has written so far of the reply it is writing, empty between replies. */
@@ -205,27 +209,25 @@ export class LiveThread {
     this.#subscribers.clear();
   }
 
-  /** The session, on the thread's harness, started to continue the saved one when there is one of that harness. */
+  /**
+   * The session, on the thread's harness, started to continue the saved one when there is one of that harness. Started again when its
+   * environment has other variables or websites by now.
+   */
   #ensureSession(harness: AgentHarness, thread: ThreadRow): AgentSession {
+    const place = placeOf(thread, this.#environmentOf(thread), this.#runtime);
+    if (!isDeepStrictEqual(place, this.#sessionPlace)) {
+      this.#closeSession();
+    }
     if (!this.#session) {
       const saved = this.#daos.threadSessionDao.get({ threadId: this.#threadId });
       const resumeFrom: ResumeState | undefined =
         saved?.harness === harness.id ? { harness: saved.harness, data: saved.resumeState } : undefined;
-      this.#session = harness.start({ profile: toAgentProfile(thread), place: this.#placeOf(thread), resumeFrom });
+      this.#session = harness.start({ profile: toAgentProfile(thread, place.websites), place, resumeFrom });
+      this.#sessionPlace = place;
       this.#sessionAgent = toThreadAgent(thread);
       void this.#consumeEvents(this.#session);
     }
     return this.#session;
-  }
-
-  /** Where the agent of the thread works, with the environment's variables as they are now. */
-  #placeOf(thread: ThreadRow): Place {
-    const { workspace, workingCopyRegistry } = this.#runtime;
-    const environment = this.#environmentOf(thread);
-    return {
-      cwd: thread.workingCopyId === null ? workspace.open(environment?.folder ?? null) : workingCopyRegistry.open(thread.workingCopyId),
-      variables: environment ? variablesOf(environment) : {}
-    };
   }
 
   #environmentOf({ environmentId }: ThreadRow): EnvironmentRow | null {

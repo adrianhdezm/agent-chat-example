@@ -1,6 +1,7 @@
-import { BookMarkedIcon, LoaderCircleIcon, PlusIcon, XIcon } from 'lucide-react';
+import { BookMarkedIcon, LoaderCircleIcon, PlusIcon } from 'lucide-react';
 import { type KeyboardEvent, useId } from 'react';
 
+import { RemovableList } from '~/components/removable-list';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
@@ -30,27 +31,14 @@ export function EnvironmentRepositories({ repositories, onEdit }: EnvironmentRep
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>Repositories</Label>
-      {repositories.length > 0 && (
-        <ul aria-label="Repositories" className="divide-y rounded-xl border">
-          {repositories.map((fullName) => (
-            <li key={fullName} className="flex items-center gap-2 py-1 pr-1 pl-3 text-sm">
-              <BookMarkedIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1 truncate">{fullName}</span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Remove ${fullName}`}
-                onClick={() => {
-                  onEdit(repositories.filter((name) => name !== fullName));
-                }}
-              >
-                <XIcon />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <RemovableList
+        label="Repositories"
+        items={repositories}
+        icon={<BookMarkedIcon aria-hidden="true" />}
+        onRemove={(fullName) => {
+          onEdit(repositories.filter((name) => name !== fullName));
+        }}
+      />
       <div className="flex gap-2">
         <Input
           id={id}

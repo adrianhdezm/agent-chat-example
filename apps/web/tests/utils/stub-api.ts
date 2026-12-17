@@ -42,6 +42,7 @@ export function environmentOf(digit: number, name: string): Environment {
     variables: [],
     repositories: [],
     setupScript: '',
+    allowedWebsites: [],
     setupStatus: 'ready',
     setupError: '',
     isBuiltIn: name === 'Default',

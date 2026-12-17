@@ -46,6 +46,8 @@ describe('environment API', () => {
   it.each([
     [400, 'no name', { name: ' ' }, 'Invalid environment'],
     [400, 'a field there is not', { name: 'App', path: '/etc' }, 'Invalid environment'],
+    [400, 'a website that is every one', { name: 'App', allowedWebsites: ['*'] }, 'Invalid environment'],
+    [400, 'a website that is this machine', { name: 'App', allowedWebsites: ['localhost'] }, 'Invalid environment'],
     [409, 'a name that is taken, in any case', { name: 'DEFAULT' }, 'There is already an environment named Default'],
     [409, 'a name whose folder is taken', { name: 'Default!' }, 'There is already a folder default in the workspace'],
     [409, 'a name no folder can be made from', { name: '../..' }, 'The name needs a letter from a to z or a digit, for the folder']
