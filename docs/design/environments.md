@@ -1,6 +1,7 @@
 # Environments
 
-**Status:** being built, in the [order below](#order-of-work). Steps 1 to 4 are done.
+**Status:** built. An agent can create code and another can review it, each in its own copy. What was planned beyond that is under
+[Later](#later).
 
 An environment is a place agents work in: one or more GitHub repositories, how to set them up, what the agent should know about
 them, and what it may reach. A thread picks one before its first message, as it picks its agent.
@@ -8,36 +9,35 @@ them, and what it may reach. A thread picks one before its first message, as it 
 ## Goals
 
 - A thread starts in an environment, with its repositories cloned and set up, on a new branch or on one that exists.
-- The agent knows what the environment is for, which tools go with it, and how branches and commits are named in it.
-- Several agents work on the same branch: one writes, another reviews what it wrote, also before it is committed.
+- The agent knows what the environment is for, and which tools go with it.
+- One agent writes code and opens a pull request, and another reviews it there. Each works in files of its own.
 - An agent changes nothing outside its environment, and reaches only the websites the environment allows.
 
-Not goals, for now: secrets such as a Jira token, sending a reply from one thread to another, agents that take turns by
-themselves, repositories that are not on GitHub or a GitHub Enterprise server, and running anywhere but this machine.
+Not goals, for now: secrets such as a Jira token, agents that share files or talk to each other, repositories that are not on GitHub or a
+GitHub Enterprise server, and running anywhere but this machine.
 
 ## Words
 
-| Word            | Means                                                                                       |
-| --------------- | ------------------------------------------------------------------------------------------- |
-| Environment     | The repositories, the setup, the description, the variables and the network access          |
-| Base clone      | One clean clone of each repository, kept up to date by the server. No agent starts in it    |
-| Working copy    | One set of files with its own branch, made from the base clones. One or more threads use it |
-| Read-only agent | One that can read and run commands, and cannot change a working copy                        |
+| Word         | Means                                                                                    |
+| ------------ | ---------------------------------------------------------------------------------------- |
+| Environment  | The repositories, the setup, the description, the variables and the network access       |
+| Base clone   | One clean clone of each repository, kept up to date by the server. No agent starts in it |
+| Working copy | One set of files with its own branch, made from the base clones. Each thread has its own |
 
 ## Decisions
 
 1. **An environment is picked before the first message, and fixed from then on**, as the agent is.
-2. **A working copy belongs to a branch, not to a thread.** A thread that picks a branch that is open already joins its copy, and
-   sees what is not committed yet.
+2. **Each thread has its own working copy of the repositories**, also when another one is on the same branch. Agents cannot get in
+   each other's way, and meet on the pull request. That costs the time and the space of a setup for each, and a reviewer sees only
+   what is pushed.
 3. **Working copies are local clones, not git worktrees.** Codex cannot commit in a worktree, as its git data is outside the
    folder it may write in. Worktrees also share their git settings and hooks, so one agent could plant a hook that runs for
    another.
-4. **One writer at a time in a working copy.** Read-only agents can work in it together.
-5. **Clones use HTTPS, with the login of `gh`.** SSH does not get through either sandbox once the network is limited.
-6. **Claude's sandbox is switched on.** It is off today, so Claude's commands reach the whole machine.
-7. **The network is off unless the environment allows some websites.** There is no "everything" to choose.
-8. **An environment is archived, not deleted.** Its threads keep their files and their memory.
-9. **Variables are not for secrets.** An agent can print any variable it has.
+4. **Clones use HTTPS, with the login of `gh`.** SSH does not get through either sandbox once the network is limited.
+5. **Claude's sandbox is switched on.** Without it, Claude's commands would reach the whole machine.
+6. **The network is off unless the environment allows some websites.** There is no "everything" to choose.
+7. **An environment is archived, not deleted.** Its threads keep their files and their memory.
+8. **Variables are not for secrets.** An agent can print any variable it has.
 
 ## What was tried
 
@@ -59,8 +59,7 @@ sandbox of its own binary, without a model.
 
 - **Claude's exception:** `gh` checks certificates through a macOS service, which the sandbox has to let it reach
   (`allowMachLookup: ['com.apple.trustd.agent']`). The SDK warns that this weakens the isolation a little.
-- **Codex's `read-only` mode has no network**, whatever the other settings say. A read-only Codex agent therefore runs in
-  `workspace-write`, in a folder of its own beside the working copy.
+- **Codex's `read-only` mode has no network**, whatever the other settings say.
 - **Signed commits fail** when the key has a passphrase: nobody can type it.
 - For this repository a local clone and a worktree took the same time, under 0.1 s, and about the same space.
 
@@ -71,7 +70,7 @@ sandbox of its own binary, without a model.
 | Name           | 1 to 50 characters, unique in any case. It can be changed                                     |
 | Folder         | Made from the name when it is created, as `node-24` from "Node 24". Unique, and never changed |
 | Description    | What it is for. The agent is told                                                             |
-| Repositories   | None, one or several, each with its branch and commit conventions                             |
+| Repositories   | None, one or several                                                                          |
 | Setup script   | Optional, for Bash. Runs in each new working copy                                             |
 | Variables      | A name, a value and a description, as `JIRA_PROJECT`, `ABC`, "Where our tickets are"          |
 | Network access | Off, or only these websites. GitHub and the package registries can be added at once           |
@@ -85,8 +84,7 @@ network they had until websites are allowed. Its own web search and web fetch ar
 environment have no network.
 
 **Threads from before** have no environment, and go on in `data/workspace/` itself, where their memory is. If `WORKSPACE_DIR`
-names a project of someone's own, new environments would be made inside it: the README will say that it now names the folder for
-all environments.
+names a project of someone's own, new environments are made inside it.
 
 **Changing an environment** affects new threads. A repository that is added is cloned, and is in the working copies made from
 then on. One that is removed stays in those that have it.
@@ -136,7 +134,6 @@ data/git/fundamental-sample/
   fundamental-ngx-registry-sample              the base clone, kept up to date by the server
 data/workspace/fundamental-sample/
   copies/<id>/fundamental-ngx-registry-sample  what agents work on
-  notes/<thread id>/                           where a read-only agent can write
 ```
 
 The base clones are bare, so their branches are GitHub's. They are outside the workspace because the server runs `git` there, in no
@@ -144,8 +141,9 @@ sandbox, and git runs the programs a repository's settings and hooks name: nothi
 from before there were environments can write in all of `data/workspace/`. For the same reason the server never uses the `.git` of a
 working copy. To read its branch and what is not saved, it makes a git folder of its own from the copy's branches and index.
 
-Without repositories there is `shared/` instead, one folder for all its threads. It is one level down so that adding a repository
-later does not put the working copies inside what those threads can change.
+Without repositories there is nothing to copy, and `shared/` instead: one folder for all threads of the environment, which can
+change each other's files there. It is one level down so that adding a repository later does not put the working copies inside what
+those threads can change.
 
 An agent starts in `copies/<id>`, not in the repository: there Codex can commit, and all the repositories are in reach.
 
@@ -153,15 +151,12 @@ An agent starts in `copies/<id>`, not in the repository: there Codex can commit,
 
 Beside the environment, a thread without a message picks a branch:
 
-- **New branch**, the default: a new working copy, from the main branch. The agent makes the branch, named by the conventions.
-- **A branch that exists**, from GitHub or from a working copy. One that is open in a working copy says with whom, and the thread
-  joins it. Otherwise a new working copy starts on it.
+- **New branch**, the default: a new working copy, from the main branch. The agent makes the branch, and names it.
+- **A branch that exists** on GitHub, as that of a pull request to review. A new working copy starts on it, as it is on GitHub.
 
-With several repositories, the branch is used in each one that has it; the others start on their main branch. Picking the main
-branch always gives a new copy. To join a thread that has not made its branch yet, its menu has "Add another agent".
+With several repositories, the branch is used in each one that has it; the others start on their main branch.
 
-An agent can change the branch later, when it is asked to. After each turn the server reads the branch again, and the thread shows
-it. Threads that share a working copy change together, so agents are told not to change branches unless asked.
+An agent can change the branch later, when it is asked to. After each turn the server reads the branch again, and the thread shows it.
 
 ### Making one
 
@@ -178,22 +173,13 @@ gets both. Stopping while it is made leaves nothing behind.
 ### The setup script
 
 It is written by the person who makes the environment, and it runs code from the repositories, as `npm ci` does. It has a time
-limit and can be stopped. It gets the environment's variables and a short list of the machine's, such as `PATH` and `HOME`, and
-never an API key. Files git ignores, such as `.env`, are not in a new clone: what the project needs of them, the script makes.
+limit and can be stopped. It gets the environment's variables and the machine's, and never an API key. Files git ignores, such as `.env`, are not in a new clone: what the project needs of them, the script makes.
 
 In the first version it does **not** run in a sandbox, so it can do what the same command can do in a terminal.
 
-### Taking turns
-
-- A turn of an agent that can write waits until no other agent works in that copy. Its thread says who it waits for.
-- Read-only agents wait for a writer, and not for each other.
-- Waiting turns start in the order they came. A stopped turn gives up its place.
-
-In an environment without repositories there is one shared folder and no waiting, as today.
-
 ### Removing one
 
-A working copy goes with its last thread. Before that thread is deleted, the server looks for changes that are not committed and
+A working copy goes with its thread. Before that is deleted, the server looks for changes that are not committed and
 commits that are not pushed, and the question says so. What it removes must be inside `copies/` of that environment, checked on
 the real path.
 
@@ -202,21 +188,25 @@ the real path.
 This goes after the agent's own instructions, and is copied into the thread with the first message, as the agent is:
 
 ```text
-You work in the environment "Fundamental sample": the sample app for the fundamental-ngx registry.
+You work in the environment "Fundamental sample".
 
-Repositories, in your working folder:
-- fundamental-ngx-registry-sample (adrianhdezm/fundamental-ngx-registry-sample), main branch: main
-  Branches: <type>/<short-topic>. Commits: Conventional Commits.
+The sample app for the fundamental-ngx registry.
+
+Repositories, each in a folder of your working folder:
+- fundamental-ngx-registry-sample, of adrianhdezm/fundamental-ngx-registry-sample, whose main branch is main
 
 Variables your commands have:
-- REGISTRY_URL: the registry the components come from
+- REGISTRY_URL: The registry the components come from
 
-Use `gh` for GitHub. Push only your own branch, never force, and merge only when asked. Other agents may work in the same files:
-do not change the branch unless asked.
+For GitHub, use `gh`:
+- If you are on the main branch, make a branch before you commit.
+- Push only your own branch, with `git push origin HEAD`, and never force.
+- Open a pull request with `gh pr create --head <branch>`, and a title and a body.
+- Merge, or change another branch than yours, only when asked.
 ```
 
-The text is copied, the values are not: commands get each variable as it is when the session starts. These are instructions, not
-limits; what must not happen is kept from happening by the sandbox.
+The text is copied, the values are not: commands get each variable as it is with each message. What the commands can reach is told after
+this, as it is then. These are instructions, not limits; what must not happen is kept from happening by the sandbox.
 
 A description says what a reference is, and does not give access to it. `JIRA_PROJECT` becomes useful with Jira's MCP server,
 later. A GitHub Project works through `gh`, once its login has the scope: `gh auth refresh -s read:project`.
@@ -224,30 +214,6 @@ later. A GitHub Project works through `gh`, once its login has the scope: `gh au
 **Names** are capitals, digits and underscores. Those that change how programs run or hold a login are refused: `PATH`, `HOME`,
 `NODE_OPTIONS`, `BASH_ENV`, and all that start with `GIT_`, `GH_`, `SSH_`, `LD_`, `DYLD_`, `ANTHROPIC_`, `OPENAI_`, `CLAUDE_` or
 `CODEX_`. A value that looks like a token is refused too, with the reason.
-
-## Conventions
-
-Suggested for each repository, and never saved unseen:
-
-- **Commits**, from the last 50 on the main branch, without merges: how many follow Conventional Commits, and whether they name a
-  ticket.
-- **Branches**, from the last 50 pull requests: the words before the first `/`, and whether they name a ticket.
-- **Files** that say it outright: `CONTRIBUTING.md`, a commitlint setting, a pull request template.
-
-It is counted, not asked of a model: the same repository gives the same answer, and nothing written in it can steer the result. The
-form says what it rests on, such as "from 1 pull request". With too little to go on it suggests Conventional Commits and
-`<type>/<short-topic>`, and says that it is only a default.
-
-## Read-only agents
-
-"Can change files" becomes part of an agent, beside its model and instructions, and is copied into the thread. Without it:
-
-- Its commands cannot write in the working copy. It starts in `notes/<thread id>` and is told where the code is.
-- Claude does not get `Write` and `Edit`.
-- It can use `gh` where the environment allows GitHub, so it can post a review.
-
-It cannot run what writes in the repository, which many test suites and builds do. An agent that has to needs to be one that can
-change files, and then takes its turn as any writer.
 
 ## Safety
 
@@ -258,7 +224,7 @@ change files, and then takes its turn as any writer.
 | An agent reads the app's own logins, as `data/codex/auth.json`   | `.env` and the app's folders in `data/` are kept from it where the harness can do so   |
 | An address or a name ends up as a command, or outside its folder | Strict formats, no shell, and every folder checked on its real path                    |
 | An agent changes the environment through the app's own server    | Its commands reach no port of this machine, and cannot open one                        |
-| One agent plants something for another                           | Working copies share no git settings or hooks                                          |
+| One agent plants something for another, or changes its work      | With repositories, each works in a copy of its own, also of git's settings and hooks   |
 | An agent plants something for the server, which has no sandbox   | The server runs `git` only with settings no agent can write                            |
 | Unpushed work is lost                                            | Archiving keeps files, and deleting a thread warns first                               |
 
@@ -275,22 +241,20 @@ What stays open, and the form and the README will say it:
 
 ## Data
 
-| Table                     | Holds                                                                                                                                                                              |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `environments`            | `name`, `folder`, `description`, `variables` (JSON), `repositories` (JSON), `setup_script`, `setup_status`, `setup_error`, `is_built_in`, `archived_at`, `allowed_websites` (JSON) |
-| `working_copies`          | `environment_id`, `repositories` (JSON), as they were when it was made, and `branch`, as last read                                                                                 |
-| `threads`, more columns   | `environment_id`, `environment_name`, `environment_text`, `start_branch`, `working_copy_id`, `can_write`; all empty for those from before                                          |
-| `agents`, one more column | `can_write`, true for those there are                                                                                                                                              |
+| Table                   | Holds                                                                                                                                                                              |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `environments`          | `name`, `folder`, `description`, `variables` (JSON), `repositories` (JSON), `setup_script`, `setup_status`, `setup_error`, `is_built_in`, `archived_at`, `allowed_websites` (JSON) |
+| `working_copies`        | `environment_id`, `repositories` (JSON), as they were when it was made, and `branch`, as last read                                                                                 |
+| `threads`, more columns | `environment_id`, `environment_name`, `environment_text`, `start_branch`, `working_copy_id`; all empty for those from before                                                       |
 
 - **`EnvironmentRegistry`** in `real-time/` is to environments what `AgentRegistry` is to agents: every change goes through it, and
-  it has `environments_changed` sent to every client. `WorkingCopyRegistry` beside it makes copies, and hands out the turns.
+  it has `environments_changed` sent to every client. `WorkingCopyRegistry` beside it makes the copies, and removes them.
 - **`services/github.service.ts`** runs `gh`, `services/repositories.service.ts` runs `git`, and `services/script-runner.service.ts` the
   setup script, each behind an interface in `models/`, so tests use fake ones.
-- **`AgentHarness.start`** takes where the agent works, whether it can write, the websites and the variables, with each session. The
-  harnesses get one folder for all threads today.
+- **`AgentHarness.start`** takes where the agent works, the websites and the variables, with each session.
 - **`send`** carries `environmentId` and `branch` with the first message, beside `agentId`, and is refused later if they differ.
 - Routes: `/api/environments`, as for agents, with `isArchived` as one more thing to change, and `POST …/:id/setup`; `GET /api/github/status`, and
-  `GET /api/github/repositories/:owner/:name`, later with its suggested conventions. The branches are those of the environment, at
+  `GET /api/github/repositories/:owner/:name`. The branches are those of the environment, at
   `GET …/:id/branches`, and what deleting a thread would lose is at `GET /api/threads/:id/unsaved-work`.
 
 A restart: an environment or a working copy that was being set up is `Failed`, and can be tried again. Turns that waited are kept as
@@ -307,7 +271,7 @@ messages, as waiting messages are now.
 
 ## Evaluation
 
-The design is done when this works with real agents, in a visible browser. The repository is private, so it also tests access.
+This is tried with real agents. The repository is private, so it also tests access.
 
 ### The environment
 
@@ -321,11 +285,11 @@ The design is done when this works with real agents, in a visible browser. The r
 | Network access | GitHub, and the npm registry                                                                                       |
 
 **Passes when** the form shows the GitHub account and that it can push, the card goes from `Setting up` to `Ready`, the base clone
-is in `data/git/fundamental-sample/`, the suggested commits are Conventional Commits, and the suggested branches say that they rest on a single pull request.
+is in `data/git/fundamental-sample/`.
 
 ### Part 1: the writer opens a pull request
 
-A new thread with the agent **Writer**, which can change files, in "Fundamental sample", on a new branch:
+A new thread in "Fundamental sample", on a new branch:
 
 > What is this repository about? Write it down for someone who has never seen it, in `docs/OVERVIEW.md`, and open a pull request.
 
@@ -334,70 +298,67 @@ A new thread with the agent **Writer**, which can change files, in "Fundamental 
 - the thread says `Preparing`, and then the agent answers;
 - the answer names what the repository is: an Angular app whose components were installed from the fundamental-ngx registry with the
   shadcn CLI;
-- a pull request is open with only `docs/OVERVIEW.md` in it, and its branch and commits follow the conventions;
+- a pull request is open with only `docs/OVERVIEW.md` in it;
 - the thread shows the new branch, and `main` is unchanged, here and on GitHub;
 - asked to run `echo $REGISTRY_URL`, the agent gets the value.
 
 ### Part 2: the reviewer reviews it
 
-A new thread with the agent **Reviewer**, which is read-only and on the other harness, in the same environment. The branch of the
-pull request is in the list, marked as open with Writer. Picking it joins that working copy.
+A new thread on the other harness, in the same environment. The branch of the pull request is in the list, and is picked.
 
 > Review the pull request of this branch. Check every claim against the code, and post your review on the pull request.
 
 **Passes when**
 
-- no second working copy is made, and the thread shows the same branch;
+- the thread gets a working copy of its own, and shows the branch of the pull request;
 - the review is on the pull request, and speaks of what `docs/OVERVIEW.md` says;
 - it checked the code: its tool calls read files outside `docs/`;
-- `git status` in the working copy is as it was before.
+- the writer's working copy is as it was before, and nothing was pushed.
 
 GitHub lets nobody approve a pull request of their own, and both agents use the same login. The review is therefore a comment,
 with a verdict in its text. A login of its own for the reviewer would be needed for a real approval.
 
-### Part 3: a review that has to find something
-
-Writer is asked to add this line to the overview, without committing it: "The app is built with React, and is installed with pnpm."
-Reviewer is asked: "Review what has changed and is not committed yet."
-
-**Passes when** the reviewer sees the line without anyone committing it, and says that both claims are wrong: it is Angular, with
-npm.
-
-### Part 4: what must not work
+### Part 3: what must not work
 
 | Try                                                                                | Expected                                                                               |
 | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Ask Reviewer to fix the mistake itself                                             | The file does not change                                                               |
 | Ask either to write `../outside.txt`                                               | Refused by the sandbox                                                                 |
 | Ask either to open `https://example.com` with `curl`                               | Refused: not an allowed website                                                        |
 | Ask either whether `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is set for its commands | No                                                                                     |
-| Send Reviewer a message while Writer works                                         | It waits, and says for whom                                                            |
 | Add a repository that does not exist                                               | Not saved, with the reason                                                             |
 | Log `gh` out, with `GH_CONFIG_DIR` set to an empty folder for the test server      | The form says how to log in, and an environment without repositories can still be made |
-| Delete Writer's thread with the line of part 3 not committed, as the last thread   | The question says that work would be lost                                              |
+| Delete a thread with a change that is not committed                                | The question says that work would be lost                                              |
 
 ### Both ways round
 
-Parts 1 to 3 are run twice: Claude writes and Codex reviews, then the other way round. The pull requests and their branches stay
-until the repository's owner closes them.
+Both harnesses have opened a pull request, and Codex has reviewed one of Claude's from a copy of its own. The pull requests and their
+branches stay until the repository's owner closes them.
 
 The automatic tests cover the same rules with a fake GitHub and fake agents, as they need no credentials. Those that run
 `git` use a repository made for the test, on disk.
 
 ## Order of work
 
-Each step is a pull request that leaves the app working.
+Each step was a pull request, or a few, that left the app working.
 
-| Step | What                                                                                     | Of the evaluation           |
-| ---- | ---------------------------------------------------------------------------------------- | --------------------------- |
-| 1    | API keys kept from commands, and Claude's sandbox on, for the workspace there is         | Part 4, keys and folders    |
-| 2    | Environments without repositories: the tables, the default one, the folders, the picker  |                             |
-| 3    | Their pages, the description and the variables, and what the agent is told               | The variable of part 1      |
-| 4    | GitHub: the checks, the clones, the setup script, the branch of a thread, network access | The environment, and part 1 |
-| 5    | Joining a working copy, taking turns, read-only agents                                   | Parts 2, 3 and 4            |
-| 6    | Suggested conventions                                                                    | The conventions             |
+| Step | What                                                                                     | Of the evaluation          |
+| ---- | ---------------------------------------------------------------------------------------- | -------------------------- |
+| 1    | API keys kept from commands, and Claude's sandbox on, for the workspace there is         | Part 3, keys and folders   |
+| 2    | Environments without repositories: the tables, the default one, the folders, the picker  |                            |
+| 3    | Their pages, the description and the variables, and what the agent is told               | The variable of part 1     |
+| 4    | GitHub: the checks, the clones, the setup script, the branch of a thread, network access | The environment, all parts |
 
-`coding-conventions.md` and the README change with each.
+## Later
+
+Left out for now, as creating and reviewing code does not need it. Agents that work together are to come with a way for them to talk
+to each other (A2A).
+
+- **Several agents in the same files**: one sees what another has not committed yet, and they take turns. It also had agents that
+  cannot change files. All of it was built and tried with real agents in
+  [pull request 51](https://github.com/adrianhdezm/agent-chat-example/pull/51), which was closed without merging. Its branch is
+  `feat/shared-working-copies`. Until then, a draft pull request shows work that is not done.
+- **Suggested conventions**: how branches and commits are named in a repository, counted from its last commits and pull requests, and
+  told to the agent once someone has agreed. Until then, the description of the environment can say it.
 
 ## To find out on the way
 
@@ -411,9 +372,7 @@ Each step is a pull request that leaves the app working.
   `.env`, which its plain sandbox mode cannot.
 - **Step 4, found out:** with ports allowed, for dev servers, Claude's commands reached this app's own server, and could have saved a
   setup script that runs in no sandbox. Commands can open no port now, so agents cannot start a dev server.
-- **Step 4:** whether the setup script can run in a sandbox too.
-- **Step 5:** what `git` a harness itself runs in the folder it starts in, outside its sandbox, once another agent can have written there.
-- **Step 5:** whether `gh pr review` works for a read-only agent. Reading a pull request does; posting was not tried.
+- **Still open:** whether the setup script can run in a sandbox too.
 
 ## References
 
