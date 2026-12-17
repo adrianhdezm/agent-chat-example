@@ -50,6 +50,8 @@ export interface OpenThreadState {
   readonly chosenBranch: string | null;
   /** Whether its agent waits for the files of its environment. */
   readonly isPreparing: boolean;
+  /** The threads whose agents have to end their turn before its own can go on. */
+  readonly waitingFor: readonly string[];
 }
 
 export type OpenThreadAction =
@@ -74,7 +76,8 @@ export const noOpenThread: OpenThreadState = {
   chosenAgentId: null,
   chosenEnvironmentId: null,
   chosenBranch: null,
-  isPreparing: false
+  isPreparing: false,
+  waitingFor: []
 };
 
 /** Whether anything has been said in the thread, which fixes its agent. */
@@ -156,7 +159,15 @@ function entriesOf({ messages, turns, toolCalls, partialReply }: Extract<ServerE
 type ContentEvent = Extract<
   ServerEvent,
   {
-    type: 'message_queued' | 'message_added' | 'message_delta' | 'tool_started' | 'tool_finished' | 'preparing_started' | 'preparing_ended';
+    type:
+      | 'message_queued'
+      | 'message_added'
+      | 'message_delta'
+      | 'tool_started'
+      | 'tool_finished'
+      | 'preparing_started'
+      | 'preparing_ended'
+      | 'waiting_changed';
   }
 >;
 
@@ -177,6 +188,8 @@ function addContent(state: OpenThreadState, event: ContentEvent): OpenThreadStat
     case 'preparing_started':
     case 'preparing_ended':
       return { ...state, isPreparing: event.type === 'preparing_started' };
+    case 'waiting_changed':
+      return { ...state, waitingFor: event.waitingFor };
     case 'tool_started': {
       const { toolUseId, toolName, toolInput } = event;
       return { ...state, entries: [...state.entries, { role: 'tool_use', toolUseId, toolName, toolInput, status: 'running' }] };
@@ -206,8 +219,9 @@ function receive(state: OpenThreadState, event: ServerEvent): OpenThreadState {
   switch (event.type) {
     case 'subscribed': {
       // Also follows a reconnect, which may have missed the end of the turn.
-      const { isWorking, isPreparing, queuedMessages } = event;
-      return { ...state, entries: entriesOf(event), status: isWorking ? 'working' : 'idle', isPreparing, queuedMessages, error: null };
+      const { isWorking, isPreparing, waitingFor, queuedMessages } = event;
+      const status = isWorking ? 'working' : 'idle';
+      return { ...state, entries: entriesOf(event), status, isPreparing, waitingFor, queuedMessages, error: null };
     }
     case 'turn_started':
       return { ...state, status: 'working' };

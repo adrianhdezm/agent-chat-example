@@ -8,7 +8,7 @@ import { AgentListProvider } from '~/contexts/agent-list-provider';
 import { agentOf, bothHarnesses, claude, stubApi } from '../utils/stub-api';
 
 const writer = agentOf(3, 'Writer');
-const input = { name: 'Writer', harness: 'claude', model: null, instructions: '' } as const;
+const input = { name: 'Writer', harness: 'claude', model: null, instructions: '', canWrite: true } as const;
 const onSaved = vi.fn();
 
 function Screen() {

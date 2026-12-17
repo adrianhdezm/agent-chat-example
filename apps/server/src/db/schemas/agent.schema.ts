@@ -21,6 +21,7 @@ export const agent = sqliteTable(
     harness: text('harness', { enum: ['claude', 'codex'] as const satisfies readonly HarnessId[] }).notNull(),
     model: text('model'),
     instructions: text('instructions').notNull(),
+    canWrite: integer('can_write', { mode: 'boolean' }).notNull().default(true),
     isBuiltIn: integer('is_built_in', { mode: 'boolean' }).notNull().default(false),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
@@ -34,10 +35,10 @@ export const agent = sqliteTable(
 
 export const selectAgentSchema = createSelectSchema(agent);
 export const createAgentInputSchema = createInsertSchema(agent)
-  .pick({ name: true, harness: true, model: true, instructions: true })
+  .pick({ name: true, harness: true, model: true, instructions: true, canWrite: true })
   .strict();
 export const updateAgentInputSchema = createUpdateSchema(agent)
-  .pick({ name: true, harness: true, model: true, instructions: true })
+  .pick({ name: true, harness: true, model: true, instructions: true, canWrite: true })
   .extend({ id: z.uuid() })
   .strict();
 

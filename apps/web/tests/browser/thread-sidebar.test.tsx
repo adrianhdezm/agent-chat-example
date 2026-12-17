@@ -19,6 +19,7 @@ const thread = (id: string, title: string): Thread => ({
   agent: { id: claude.id, name: 'Claude', harness: 'claude' },
   environment: null,
   branch: null,
+  workingCopyId: null,
   status: 'waiting'
 });
 const modifier = navigator.userAgent.includes('Mac') ? 'Meta' : 'Control';
@@ -232,6 +233,24 @@ describe('thread-sidebar', () => {
     requests[0]?.answer({ changedFiles: 1, unpushedCommits: 0 });
 
     await expect.element(page.getByText('Its files go too, with 1 changed file that is not committed.')).toBeVisible();
+    vi.restoreAllMocks();
+  });
+
+  it('says that its files stay when another agent works in them', async () => {
+    stubApi();
+    const workingCopyId = '00000000-0000-4000-8000-0000000000c1';
+    const sharing = threads.map((one) => ({ ...one, workingCopyId }));
+    await render(
+      <StubContexts threads={{ threads: sharing }}>
+        <SidebarProvider>
+          <ThreadSidebar />
+        </SidebarProvider>
+      </StubContexts>
+    );
+
+    await page.getByRole('button', { name: 'Delete Plans' }).click();
+
+    await expect.element(page.getByText(/Its files stay, as Claude works in them too\./)).toBeVisible();
     vi.restoreAllMocks();
   });
 

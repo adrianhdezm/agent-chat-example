@@ -8,6 +8,7 @@ const agent = (name: string, isBuiltIn = false) => ({
   harness: 'claude' as const,
   model: null,
   instructions: '',
+  canWrite: true,
   isBuiltIn,
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z'

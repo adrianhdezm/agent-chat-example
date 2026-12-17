@@ -6,8 +6,8 @@ import type { ThreadListState } from '~/lib/thread-list';
 
 export interface ThreadListContextValue extends ThreadListState {
   readonly refresh: () => Promise<void>;
-  /** The new thread, or undefined when it could not be created. */
-  readonly create: () => Promise<Thread | undefined>;
+  /** The new thread, or undefined when it could not be created. Named another one, it is in the same files. */
+  readonly create: (besideThreadId?: string) => Promise<Thread | undefined>;
   /** Whether the thread was deleted. */
   readonly remove: (threadId: string) => Promise<boolean>;
 }

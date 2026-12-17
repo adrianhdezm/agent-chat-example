@@ -49,8 +49,13 @@ describe('workspace.service', () => {
     await workspace.removeCopy('app', copy);
 
     expect(existsSync(workspace.copyPath('app', copy))).toBe(false);
-    await expect(workspace.removeCopy('app', linked)).rejects.toThrow('is no working copy');
-    await expect(workspace.removeCopy('app', '..')).rejects.toThrow('is no working copy');
+    await expect(workspace.removeCopy('app', linked)).rejects.toThrow('is not one an agent was given');
+    const notes = workspace.openNotes('app', copy);
+    expect(notes).toBe(path.join(root, 'app', 'notes', copy));
+    expect(existsSync(notes)).toBe(true);
+    await workspace.removeNotes('app', copy);
+    expect(existsSync(notes)).toBe(false);
+    await expect(workspace.removeCopy('app', '..')).rejects.toThrow('is not one an agent was given');
     expect(existsSync(elsewhere)).toBe(true);
   });
 });

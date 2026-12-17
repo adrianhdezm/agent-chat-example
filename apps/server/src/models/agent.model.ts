@@ -57,12 +57,16 @@ export interface AgentProfile {
   /** As the harness names it; null for the harness's default. */
   readonly model: string | null;
   readonly instructions: string;
+  /** Whether it can change the files it works on. One that cannot starts in a folder of its own, for notes. */
+  readonly canWrite: boolean;
 }
 
 /** Where a session works. */
 export interface Place {
   /** The only folder it can change, besides the temporary ones. */
   readonly cwd: string;
+  /** Where the files are that it works on: the same folder, unless it can only read them. */
+  readonly files: string;
   /** What its commands have in their environment, besides what they get from the machine. */
   readonly variables: Readonly<Record<string, string>>;
   /** What its commands can reach, as `example.com` or `*.example.com`; nothing when there are none, and never this machine. */

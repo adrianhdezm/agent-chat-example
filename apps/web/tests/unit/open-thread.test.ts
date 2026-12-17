@@ -76,6 +76,7 @@ describe('open-thread', () => {
       toolCalls: [],
       isWorking: true,
       isPreparing: false,
+      waitingFor: [],
       partialReply: 'Hel',
       queuedMessages: ['And?']
     });
@@ -158,6 +159,7 @@ describe('open-thread', () => {
         toolCalls: [],
         isWorking: false,
         isPreparing: false,
+        waitingFor: [],
         partialReply: null,
         queuedMessages: []
       }
@@ -184,6 +186,7 @@ describe('open-thread', () => {
       toolCalls: [],
       isWorking: true,
       isPreparing: false,
+      waitingFor: [],
       partialReply: 'On',
       queuedMessages: []
     });
@@ -221,6 +224,7 @@ describe('open-thread', () => {
       ],
       isWorking: true,
       isPreparing: false,
+      waitingFor: [],
       partialReply: null,
       queuedMessages: []
     });
@@ -341,6 +345,8 @@ describe('open-thread', () => {
 
     expect(preparing).toMatchObject({ isPreparing: true, status: 'working' });
     expect(receive(preparing, { type: 'preparing_ended', threadId: 'a' }).isPreparing).toBe(false);
+    const waiting = receive(preparing, { type: 'waiting_changed', threadId: 'a', waitingFor: ['b'] });
+    expect(waiting).toMatchObject({ waitingFor: ['b'], status: 'working' });
     expect(onBranch.chosenBranch).toBe('feat/one');
     expect(openThreadReducer(onBranch, { type: 'environment_chosen', environmentId: 'e' })).toMatchObject({
       chosenEnvironmentId: 'e',

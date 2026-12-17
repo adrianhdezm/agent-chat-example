@@ -341,6 +341,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   it, and saves what is said through the DAOs on the `AppContext`. The saved side knows nothing of live threads or agents.
 - **Create, change and delete an agent through `AgentRegistry`**, for the same reason as a thread through its own, below. It also
   keeps the rules: the built-in ones stay as they are, and no two share a name.
+- **What happens in a thread is saved and told by its `ThreadRecord`**; `LiveThread` decides what happens, and runs the agent.
 - **Create and delete a thread through `LiveThreadRegistry`**, never through its DAO alone: the other clients would not hear of it,
   and the agent of a deleted one would go on running.
 
@@ -386,6 +387,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **With repositories, a thread works in a working copy**, a row in `working_copies` made through `WorkingCopyRegistry` with its first
   message: a clone of each repository's base clone, then the setup script. `ThreadPreparation` does it for `LiveThread`, whose turn
   has started by then, so that it can be stopped. A message whose copy could not be made is given to the agent with the next one.
+- **Threads can share a working copy**, when one starts on a branch that another is on, or is put beside it. `WorkingCopyTurns` keeps who
+  works there and who waits: one that can write works alone, in the order of asking. `ThreadFileTurn` is a thread's place in that line,
+  and whatever ends a turn in `LiveThread` has to leave it. A copy is removed with its last thread.
+- **An agent that cannot change files starts elsewhere**, in `notes/<thread id>`: a sandbox lets commands write where they start. A
+  `Place` has both, `cwd` and `files`. `can_write` stays with the thread when another agent takes over.
 - **The agent starts in the folder above its repositories**: Codex's sandbox lets nothing write in the `.git` of the folder it starts in.
 - **Only a service runs a program**, through `runCommand`, which takes the arguments as a list and leaves out the server's keys:
   `github.service.ts` runs `gh`, `repositories.service.ts` runs `git`, and `script-runner.service.ts` the setup script.

@@ -16,7 +16,10 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     agentId: z.uuid().optional(),
     /** The environment the thread is to be in, by the same rule. */
     environmentId: z.uuid().optional(),
-    /** A branch that exists, for an environment with repositories; a new one when left out. By the same rule. */
+    /**
+     * A branch that exists, for an environment with repositories; a new one when left out. By the same rule. When another thread is on it,
+     * this one shares its files.
+     */
     branch: branchNameSchema.optional()
   }),
   z.strictObject({ type: z.literal('stop'), threadId: z.uuid() })

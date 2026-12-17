@@ -6,12 +6,15 @@ import type { ThreadRuntime } from '../models/app-context.model.ts';
 
 /** Where the agent of a thread works, with its environment's variables and websites as they are now. Without an environment it has neither. */
 export function placeOf(
-  { workingCopyId }: ThreadRow,
+  { id, workingCopyId, canWrite }: ThreadRow,
   environment: EnvironmentRow | null,
   { workspace, workingCopyRegistry }: ThreadRuntime
 ): Place {
+  const folder = environment?.folder ?? null;
+  const files = workingCopyId === null ? workspace.open(folder) : workingCopyRegistry.open(workingCopyId);
   return {
-    cwd: workingCopyId === null ? workspace.open(environment?.folder ?? null) : workingCopyRegistry.open(workingCopyId),
+    cwd: canWrite ? files : workspace.openNotes(folder, id),
+    files,
     variables: environment ? variablesOf(environment) : {},
     websites: environment?.allowedWebsites ?? []
   };

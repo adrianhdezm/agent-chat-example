@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 
 import type { DbClient } from '../db/client.ts';
 import {
@@ -19,6 +19,12 @@ export class WorkingCopyDao implements Dao<WorkingCopyRow, CreateWorkingCopyInpu
 
   get({ id }: IdInput): WorkingCopyRow | null {
     return this.#db.select().from(workingCopy).where(eq(workingCopy.id, id)).get() ?? null;
+  }
+
+  /** The newest of an environment on this branch. */
+  getByBranch({ environmentId, branch }: { readonly environmentId: string; readonly branch: string }): WorkingCopyRow | null {
+    const isIt = and(eq(workingCopy.environmentId, environmentId), eq(workingCopy.branch, branch));
+    return this.#db.select().from(workingCopy).where(isIt).orderBy(desc(workingCopy.createdAt)).get() ?? null;
   }
 
   create(input: CreateWorkingCopyInput): WorkingCopyRow {

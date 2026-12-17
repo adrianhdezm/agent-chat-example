@@ -12,6 +12,7 @@ import type { Repositories } from '../models/repositories.model.ts';
 import type { ScriptRunner } from '../models/script-runner.model.ts';
 import { SetupError } from '../models/setup-error.model.ts';
 import type { Workspace } from '../models/workspace.model.ts';
+import { WorkingCopyTurns } from './working-copy-turns.ts';
 
 /** What the registry works with, besides what is saved. */
 export interface WorkingCopyTools {
@@ -35,6 +36,8 @@ export class WorkingCopyRegistry {
   readonly #environmentDao: EnvironmentDao;
   readonly #workingCopyDao: WorkingCopyDao;
   readonly #tools: WorkingCopyTools;
+  /** Who works in each copy, and who waits. */
+  readonly turns = new WorkingCopyTurns();
   /** What is done to each base clone, one after the other: git locks it. */
   readonly #queues = new Map<string, Promise<void>>();
 
@@ -68,6 +71,15 @@ export class WorkingCopyRegistry {
       await this.#tools.workspace.removeCopy(environment.folder, id);
       throw err;
     }
+  }
+
+  /**
+   * The copy that is on a branch already, for another agent to join: it then sees what is not committed yet. None for a main branch, as
+   * that is where copies begin.
+   */
+  findOn(environmentId: string, branch: string): string | null {
+    const copy = this.#workingCopyDao.getByBranch({ environmentId, branch });
+    return copy && !copy.repositories.some(({ mainBranch }) => mainBranch === branch) ? copy.id : null;
   }
 
   /** The branch a copy is on, as last read. */

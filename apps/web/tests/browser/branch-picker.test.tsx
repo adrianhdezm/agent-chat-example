@@ -8,7 +8,7 @@ import { BranchPicker } from '~/components/branch-picker';
 import { MessageComposer } from '~/components/message-composer';
 import type { OpenThreadContextValue } from '~/contexts/open-thread-context';
 
-import { defaultEnvironment, environmentOf, stubApi, threadOf } from '../utils/stub-api';
+import { codex, defaultEnvironment, environmentOf, stubApi, threadOf } from '../utils/stub-api';
 import { StubContexts } from '../utils/stub-contexts';
 
 const shop = { ...environmentOf(2, 'Shop'), repositories: [{ fullName: 'me/app', folder: 'app', mainBranch: 'main' }] };
@@ -47,6 +47,48 @@ describe('branch-picker', () => {
     await page.getByRole('option', { name: 'feat/two' }).click();
 
     expect(chooseBranch).toHaveBeenCalledExactlyOnceWith('feat/two');
+  });
+
+  it('says who is on a branch that other threads have open, and offers it once', async () => {
+    const requests = stubApi();
+    const chooseBranch = vi.fn();
+    const at = { environment: { id: shop.id, name: 'Shop' }, workingCopyId: '00000000-0000-4000-8000-0000000000c1' };
+    const reviewer = { id: codex.id, name: 'Reviewer', harness: 'codex' as const };
+    const others = [
+      { ...threadOf(2, 'Write'), ...at, branch: 'feat/one' },
+      { ...threadOf(3, 'Review'), ...at, branch: 'feat/one', agent: reviewer },
+      { ...threadOf(4, 'Begin'), ...at, branch: 'main', workingCopyId: '00000000-0000-4000-8000-0000000000c2' }
+    ];
+    await render(
+      <StubContexts
+        threads={{ threads: [plans, ...others] }}
+        open={{ threadId: plans.id, chosenEnvironmentId: shop.id, chooseBranch }}
+        environments={{ environments: [defaultEnvironment, shop] }}
+      >
+        <BranchPicker />
+      </StubContexts>
+    );
+
+    await picker().click();
+    await expect.poll(() => requests.length).toBe(1);
+    requests[0]?.answer(['feat/one', 'feat/two']);
+
+    await expect.element(page.getByRole('option', { name: 'feat/two' })).toBeVisible();
+    expect(
+      page
+        .getByRole('option')
+        .elements()
+        .map(({ textContent }) => textContent)
+    ).toEqual(['New branch The agent names it', 'feat/one Claude, Reviewer', 'feat/two']);
+    await page.getByRole('option', { name: /^feat\/one/ }).click();
+    expect(chooseBranch).toHaveBeenCalledExactlyOnceWith('feat/one');
+  });
+
+  it('is fixed from the start beside another thread', async () => {
+    await render(<Screen thread={{ ...plans, branch: 'feat/one', workingCopyId: '00000000-0000-4000-8000-0000000000c1' }} />);
+
+    await expect.element(page.getByText('Branch: feat/one')).toBeVisible();
+    expect(picker().elements()).toHaveLength(0);
   });
 
   it('is not there without repositories', async () => {

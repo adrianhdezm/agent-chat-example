@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { fieldsOf, readFields } from '~/lib/agent-form';
 
-const fields = { name: 'Writer', harness: 'codex', model: '', instructions: 'Write.' } as const;
+const fields = { name: 'Writer', harness: 'codex', model: '', instructions: 'Write.', canWrite: false } as const;
 
 describe('agent-form', () => {
   it('reads the agent, with no model for the default, and says what is wrong with one that is none', () => {

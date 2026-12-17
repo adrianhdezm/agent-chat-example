@@ -164,6 +164,7 @@ describe('open-thread-provider', () => {
       toolCalls: [],
       isWorking: false,
       isPreparing: false,
+      waitingFor: [],
       partialReply: null,
       queuedMessages: []
     });

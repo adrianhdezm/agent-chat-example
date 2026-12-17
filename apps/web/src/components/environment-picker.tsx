@@ -52,7 +52,8 @@ export function EnvironmentPicker() {
   if (!thread?.environment) {
     return null;
   }
-  if (hasMessages(openThread)) {
+  // Beside another thread, it is where that one is.
+  if (hasMessages(openThread) || thread.workingCopyId !== null) {
     if (environments.length < 2) {
       return null;
     }

@@ -11,11 +11,13 @@ const GITHUB_GUIDE = `For GitHub, use \`gh\`:
 - If you are on the main branch, make a branch before you commit.
 - Push only your own branch, with \`git push origin HEAD\`, and never force.
 - Open a pull request with \`gh pr create --head <branch>\`, and a title and a body.
-- Merge, or change another branch than yours, only when asked.`;
+- Merge, or change another branch than yours, only when asked.
+
+Other agents can work in the same files, one after the other. Do not change to another branch unless asked: it would change theirs too.`;
 
 function repositoriesText(repositories: readonly EnvironmentRepository[]): string {
   const listed = repositories.map(({ fullName, folder, mainBranch }) => `- ${folder}, of ${fullName}, whose main branch is ${mainBranch}`);
-  return `Repositories, each in a folder of your working folder:\n${listed.join('\n')}`;
+  return `Repositories, each in a folder of its own:\n${listed.join('\n')}`;
 }
 
 /** The variables of an environment, as commands get them. */

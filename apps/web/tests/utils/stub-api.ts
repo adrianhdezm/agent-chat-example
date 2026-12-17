@@ -16,6 +16,7 @@ export function agentOf(digit: number, name: string, harness: HarnessId = 'claud
     harness,
     model: null,
     instructions: '',
+    canWrite: true,
     isBuiltIn: name.toLowerCase() === harness,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z'
@@ -65,6 +66,7 @@ export function threadOf(digit: number, title: string): Thread {
     agent: { id: claude.id, name: 'Claude', harness: 'claude' },
     environment: { id: defaultEnvironment.id, name: 'Default' },
     branch: null,
+    workingCopyId: null,
     status: 'waiting'
   };
 }

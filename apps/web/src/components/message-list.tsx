@@ -16,22 +16,25 @@ import { Trace, TraceDescription, TraceIcon, TraceLine, TraceTitle } from '~/com
 import { useOpenThread } from '~/contexts/open-thread-context';
 import { useThreadList } from '~/contexts/thread-list-context';
 import { type OpenThreadState, type TurnEnd, groupToolUses } from '~/lib/open-thread';
+import { waitText } from '~/lib/shared-files';
 import { formatTurnStats } from '~/lib/turn-stats';
 
 function isAtWork(status: OpenThreadState['status']): boolean {
   return status === 'working' || status === 'stopping';
 }
 
-/** What the agent does before it has said anything: it thinks, or waits for its files. */
+/** What the agent does before it has said anything: it thinks, or waits for its files, which have to be made or that others work in. */
 function Thinking() {
-  const { isPreparing } = useOpenThread();
+  const { isPreparing, waitingFor } = useOpenThread();
+  const { threads } = useThreadList();
+  const doing = isPreparing ? 'Preparing the files...' : 'Thinking...';
   return (
     <Trace className="mt-6">
       <TraceLine status="running">
         <TraceIcon>
           <LoaderCircleIcon className="animate-spin" />
         </TraceIcon>
-        <TraceTitle>{isPreparing ? 'Preparing the files...' : 'Thinking...'}</TraceTitle>
+        <TraceTitle>{waitingFor.length > 0 ? waitText(waitingFor, threads) : doing}</TraceTitle>
       </TraceLine>
     </Trace>
   );

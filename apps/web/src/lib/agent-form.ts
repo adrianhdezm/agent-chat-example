@@ -7,19 +7,21 @@ export interface AgentFieldValues {
   /** Empty for the harness's default. */
   readonly model: string;
   readonly instructions: string;
+  readonly canWrite: boolean;
 }
 
 /** What the form starts from: an agent, or an empty one on the harness. */
 export function fieldsOf(agent: Agent | undefined, harness: HarnessId): AgentFieldValues {
   return agent
-    ? { name: agent.name, harness: agent.harness, model: agent.model ?? '', instructions: agent.instructions }
-    : { name: '', harness, model: '', instructions: '' };
+    ? { name: agent.name, harness: agent.harness, model: agent.model ?? '', instructions: agent.instructions, canWrite: agent.canWrite }
+    : { name: '', harness, model: '', instructions: '', canWrite: true };
 }
 
 const FIELD_ERROR: Record<keyof NewAgent, string> = {
   name: 'Give the agent a name of up to 50 characters.',
   harness: 'Pick what it runs on.',
   model: 'Write the model as its maker names it, without spaces.',
+  canWrite: 'Say whether it can change files.',
   instructions: `The instructions are too long. The limit is ${MAX_INSTRUCTIONS_LENGTH.toLocaleString('en')} characters.`
 };
 

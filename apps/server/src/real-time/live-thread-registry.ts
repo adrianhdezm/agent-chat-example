@@ -1,17 +1,24 @@
-import { type HarnessId, type Thread, harnessIdSchema } from '@cortex/protocol';
+import { type HarnessId, type NewThread, type Thread, harnessIdSchema } from '@cortex/protocol';
 
 import { type AgentRow, BUILT_IN_AGENT_ID } from '../db/schemas/agent.schema.ts';
 import { DEFAULT_ENVIRONMENT_ID, type EnvironmentRow } from '../db/schemas/environment.schema.ts';
-import type { ThreadRow } from '../db/schemas/thread.schema.ts';
+import type { CreateThreadInput, ThreadAgentInput, ThreadRow } from '../db/schemas/thread.schema.ts';
 import { toThreadAgentColumns } from '../helpers/agent-row.helper.ts';
 import { toThreadEnvironmentColumns } from '../helpers/environment-row.helper.ts';
 import { hasUnseenEnd, toThread } from '../helpers/thread-row.helper.ts';
+import { logger } from '../logger.ts';
 import type { HarnessChoice } from '../models/agent.model.ts';
 import type { ThreadDaos, ThreadRuntime } from '../models/app-context.model.ts';
+import { ConflictError } from '../models/conflict-error.model.ts';
 import { NotFoundError } from '../models/error.model.ts';
 import { LiveThread } from './live-thread.ts';
 
 const DEFAULT_TITLE = 'New Thread';
+
+/** The agent without what it may do, which a thread keeps when another agent takes over. */
+function agentOnly({ canWrite: _canWrite, ...agent }: ReturnType<typeof toThreadAgentColumns>): ThreadAgentInput {
+  return agent;
+}
 
 /** The threads that are live, each since the first time someone opened it, and what changes the list of all threads. */
 export class LiveThreadRegistry {
@@ -45,14 +52,14 @@ export class LiveThreadRegistry {
     return live?.leavingAgent ? { ...described, agent: live.leavingAgent } : described;
   }
 
-  create(title?: string): Thread {
+  /** Makes a thread with the default agent, in the default environment, or in the files of the thread it is put beside. */
+  create({ title, besideThreadId }: NewThread = {}): Thread {
     const agent = this.#builtInAgent(this.#choice.defaultHarness);
-    const environment = this.#defaultEnvironment();
     const input = {
       title: title ?? DEFAULT_TITLE,
       hasOwnTitle: title !== undefined,
       ...toThreadAgentColumns(agent),
-      ...toThreadEnvironmentColumns(environment)
+      ...(besideThreadId === undefined ? toThreadEnvironmentColumns(this.#defaultEnvironment()) : this.#placeBeside(besideThreadId))
     };
     const thread = this.describe(this.#daos.threadDao.create(input));
     this.#notify();
@@ -84,14 +91,14 @@ export class LiveThreadRegistry {
     return thread;
   }
 
-  /** Deletes the thread for good, with its working copy, and stops its agent. Whether there was one to delete. */
+  /** Deletes the thread for good, with its working copy when no other thread shares it, and stops its agent. Whether there was one to delete. */
   delete(threadId: string): boolean {
-    const workingCopyId = this.#daos.threadDao.get({ id: threadId })?.workingCopyId ?? null;
+    const thread = this.#daos.threadDao.get({ id: threadId });
     const isDeleted = this.#deleteSaved(threadId);
     this.#threads.get(threadId)?.closeAsDeleted();
     this.#threads.delete(threadId);
-    if (workingCopyId !== null) {
-      void this.#places.workingCopyRegistry.remove(workingCopyId);
+    if (thread) {
+      this.#removeFiles(thread);
     }
     if (isDeleted) {
       this.#notify();
@@ -101,11 +108,12 @@ export class LiveThreadRegistry {
 
   /**
    * Has the threads with an agent go on with the built-in one of their harness, which is not always that of the agent: it may have
-   * been changed since. A session would stay the agent it began with, so they start anew, without what was said before.
+   * been changed since. A session would stay the agent it began with, so they start anew, without what was said before. One that could
+   * not change files still cannot.
    */
   moveToBuiltIn(agentId: string): void {
     const moved = harnessIdSchema.options.flatMap((harness) =>
-      this.#daos.threadDao.replaceAgent({ agentId, harness }, toThreadAgentColumns(this.#builtInAgent(harness)))
+      this.#daos.threadDao.replaceAgent({ agentId, harness }, agentOnly(toThreadAgentColumns(this.#builtInAgent(harness))))
     );
     for (const id of moved) {
       this.#threads.get(id)?.startAnew();
@@ -128,6 +136,33 @@ export class LiveThreadRegistry {
       thread.close();
     }
     this.#threads.clear();
+  }
+
+  /** Where a thread is that is put beside another one: in the same working copy. */
+  #placeBeside(threadId: string): Pick<CreateThreadInput, 'environmentId' | 'environmentName' | 'environmentText' | 'workingCopyId'> {
+    const thread = this.#daos.threadDao.get({ id: threadId });
+    if (!thread) {
+      throw new NotFoundError('Thread', threadId);
+    }
+    const { environmentId, environmentName, environmentText, workingCopyId } = thread;
+    if (workingCopyId === null) {
+      throw new ConflictError('That thread has no files of its own to share');
+    }
+    return { environmentId, environmentName, environmentText, workingCopyId };
+  }
+
+  /** Removes what only a deleted thread had. */
+  #removeFiles({ id, workingCopyId, environmentId, canWrite }: ThreadRow): void {
+    const { workingCopyRegistry, workspace } = this.#places;
+    if (workingCopyId !== null && this.#daos.threadDao.countInWorkingCopy({ workingCopyId }) === 0) {
+      void workingCopyRegistry.remove(workingCopyId);
+    }
+    if (!canWrite) {
+      const folder = environmentId === null ? null : (this.#daos.environmentDao.get({ id: environmentId })?.folder ?? null);
+      workspace.removeNotes(folder, id).catch((err: unknown) => {
+        logger.error({ err, threadId: id }, 'notes not removed');
+      });
+    }
   }
 
   #builtInAgent(harness: HarnessId): AgentRow {

@@ -11,7 +11,7 @@ const MODEL = 'claude-opus-5-5';
 
 const TOOLS = ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'WebSearch', 'WebFetch'];
 
-/** Those that run unasked anywhere. `Write` and `Edit` do so only in the workspace, by a rule of their own. */
+/** Those that run unasked anywhere, and all there are for an agent that cannot change files. `Write` and `Edit` have a rule of their own. */
 const FREE_TOOLS = TOOLS.filter((tool) => tool !== 'Write' && tool !== 'Edit');
 
 /**
@@ -51,7 +51,7 @@ function sandboxFor(privatePaths: readonly string[], websites: readonly string[]
 export function claudeOptionsIn(
   { cwd, variables, websites }: Place,
   privatePaths: readonly string[],
-  { model, instructions }: AgentProfile
+  { model, instructions, canWrite }: AgentProfile
 ): Options {
   return {
     cwd,
@@ -61,9 +61,9 @@ export function claudeOptionsIn(
     includePartialMessages: true,
     systemPrompt: instructions,
     // `tools` is what the agent has, `allowedTools` what runs unasked; `dontAsk` refuses the rest, as nobody can answer.
-    tools: TOOLS,
+    tools: canWrite ? TOOLS : FREE_TOOLS,
     // A rule for `Edit` is one for `Write` too.
-    allowedTools: [...FREE_TOOLS, `Edit(/${cwd}/**)`],
+    allowedTools: canWrite ? [...FREE_TOOLS, `Edit(/${cwd}/**)`] : FREE_TOOLS,
     disallowedTools: privatePaths.flatMap((path) => [`Read(/${path})`, `Read(/${path}/**)`]),
     permissionMode: 'dontAsk',
     sandbox: sandboxFor(privatePaths, websites),

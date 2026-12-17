@@ -39,17 +39,20 @@ export function ThreadListProvider({ children }: { readonly children: ReactNode 
     }
   }, [fail]);
 
-  const create = useCallback(async () => {
-    try {
-      const thread = await api.createThread();
-      changesRef.current += 1;
-      dispatch({ type: 'created', thread });
-      return thread;
-    } catch (err) {
-      fail('Could not create a thread', err);
-      return undefined;
-    }
-  }, [fail]);
+  const create = useCallback(
+    async (besideThreadId?: string) => {
+      try {
+        const thread = await api.createThread(besideThreadId);
+        changesRef.current += 1;
+        dispatch({ type: 'created', thread });
+        return thread;
+      } catch (err) {
+        fail('Could not create a thread', err);
+        return undefined;
+      }
+    },
+    [fail]
+  );
 
   const remove = useCallback(
     async (threadId: string) => {

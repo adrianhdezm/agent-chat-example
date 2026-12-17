@@ -12,4 +12,8 @@ export interface Workspace {
   copyPath(folder: string, id: string): string;
   /** Removes a working copy, if it is there. */
   removeCopy(folder: string, id: string): Promise<void>;
+  /** The only folder that the agent of a thread can write in when it cannot change files; in the workspace itself without an environment. */
+  openNotes(folder: string | null, threadId: string): string;
+  /** Removes that folder, if it is there. */
+  removeNotes(folder: string | null, threadId: string): Promise<void>;
 }

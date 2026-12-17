@@ -24,6 +24,8 @@ export const threadSchema = z.object({
   environment: threadEnvironmentSchema.nullable(),
   /** The branch its agent works on, as last seen, or the one chosen until its files are copied; null for a new one until then, and without repositories. */
   branch: z.string().nullable(),
+  /** The copy of the repositories its agent works in, which threads can share; null without repositories, and until it is made. */
+  workingCopyId: z.uuid().nullable(),
   status: threadStatusSchema
 });
 export type Thread = z.infer<typeof threadSchema>;
@@ -38,7 +40,7 @@ export const threadMessageSchema = z.object({
 });
 export type ThreadMessage = z.infer<typeof threadMessageSchema>;
 
-/** The answer of `GET /api/threads/:id/unsaved-work`: what is lost with the thread, as nobody else has it. */
+/** The answer of `GET /api/threads/:id/unsaved-work`: what is lost with the thread, as nobody else has it. Nothing while others share its files. */
 export const unsavedWorkSchema = z.object({
   changedFiles: z.int().nonnegative(),
   /** Commits that are not on GitHub. */
@@ -47,4 +49,9 @@ export const unsavedWorkSchema = z.object({
 export type UnsavedWork = z.infer<typeof unsavedWorkSchema>;
 
 /** The body of `POST /api/threads`. */
-export const newThreadSchema = z.strictObject({ title: z.string().trim().min(1).max(200).optional() });
+export const newThreadSchema = z.strictObject({
+  title: z.string().trim().min(1).max(200).optional(),
+  /** A thread whose files it is to share, as another agent on the same work. */
+  besideThreadId: z.uuid().optional()
+});
+export type NewThread = z.infer<typeof newThreadSchema>;

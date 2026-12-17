@@ -10,9 +10,24 @@ import type { Workspace } from '../models/workspace.model.ts';
  */
 const SHARED = 'shared';
 const COPIES = 'copies';
+const NOTES = 'notes';
 
-/** What a working copy's folder is called: an id, and nothing that leads elsewhere. */
-const COPY_ID = /^[0-9a-f-]{36}$/;
+/** What a folder made for one working copy or one thread is called: an id, and nothing that leads elsewhere. */
+const ID = /^[0-9a-f-]{36}$/;
+
+/** Removes the folder `id` in `parent`, if it is there. */
+async function removeFrom(parent: string, id: string): Promise<void> {
+  const folder = path.join(parent, id);
+  if (!existsSync(folder)) {
+    return;
+  }
+  // An agent works in there: a folder it swapped for a link must not lead the removal out.
+  if (!ID.test(id) || realpathSync(folder) !== path.join(realpathSync(parent), id)) {
+    throw new Error(`${folder} is not one an agent was given`);
+  }
+  // An agent that has just been stopped can still write a last file.
+  await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+}
 
 /**
  * The environments' folders on this machine, in `root`. Their base clones are in `bases`, which no agent can write in: the server runs
@@ -42,18 +57,12 @@ export function createWorkspace(root: string, bases: string): Workspace {
     },
     basePath: (folder, repository) => path.join(bases, folder, repository),
     copyPath: (folder, id) => path.join(root, folder, COPIES, id),
-    async removeCopy(folder, id) {
-      const copies = path.join(root, folder, COPIES);
-      const copy = path.join(copies, id);
-      if (!existsSync(copy)) {
-        return;
-      }
-      // An agent works in there: a folder it swapped for a link must not lead the removal out.
-      if (!COPY_ID.test(id) || realpathSync(copy) !== path.join(realpathSync(copies), id)) {
-        throw new Error(`${copy} is no working copy`);
-      }
-      // An agent that has just been stopped can still write a last file.
-      await rm(copy, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-    }
+    removeCopy: (folder, id) => removeFrom(path.join(root, folder, COPIES), id),
+    openNotes(folder, threadId) {
+      const opened = path.join(root, folder ?? '', NOTES, threadId);
+      mkdirSync(opened, { recursive: true });
+      return opened;
+    },
+    removeNotes: (folder, threadId) => removeFrom(path.join(root, folder ?? '', NOTES), threadId)
   };
 }

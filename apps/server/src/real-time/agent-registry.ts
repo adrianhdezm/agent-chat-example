@@ -1,4 +1,4 @@
-import type { NewAgent } from '@cortex/protocol';
+import type { AgentChanges, NewAgent } from '@cortex/protocol';
 
 import type { AgentDao } from '../daos/agent.dao.ts';
 import type { AgentRow } from '../db/schemas/agent.schema.ts';
@@ -32,7 +32,7 @@ export class AgentRegistry {
     return created;
   }
 
-  update(id: string, changes: Partial<NewAgent>): AgentRow {
+  update(id: string, changes: AgentChanges): AgentRow {
     this.#requireOwn(id);
     if (changes.name !== undefined) {
       this.#requireFreeName(changes.name, id);

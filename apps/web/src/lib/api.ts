@@ -119,10 +119,12 @@ export async function deleteAgent(agentId: string): Promise<void> {
   await request(`/agents/${agentId}`, { method: 'DELETE' });
 }
 
-export async function createThread(): Promise<Thread> {
-  const response = await request('/threads', { method: 'POST' });
-  const body: unknown = await response.json();
-  return threadSchema.parse(body);
+/** Makes a thread, in the files of another one when that is named. */
+export async function createThread(besideThreadId?: string): Promise<Thread> {
+  const body = { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ besideThreadId }) };
+  const response = await request('/threads', { method: 'POST', ...(besideThreadId === undefined ? {} : body) });
+  const thread: unknown = await response.json();
+  return threadSchema.parse(thread);
 }
 
 /** What is lost with a thread. */

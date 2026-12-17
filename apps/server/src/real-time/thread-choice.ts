@@ -60,8 +60,20 @@ function chooseEnvironment(environmentId: string | null, { environmentDao }: Cho
     : toThreadEnvironmentColumns(environment);
 }
 
+/** Why a thread that was put beside another one cannot choose where it is: it is there already. */
+function refuseElsewhere(thread: ThreadRow, { environmentId, branch }: ThreadChoice): string | undefined {
+  const isElsewhere = branch !== undefined || (environmentId !== undefined && environmentId !== thread.environmentId);
+  return thread.workingCopyId !== null && isElsewhere
+    ? 'This thread shares the files of another one. Start a new one to work elsewhere.'
+    : undefined;
+}
+
 /** What a thread that nothing has been said in is to keep of what was chosen, as it is now; or why that cannot be. */
 export function chooseFor(thread: ThreadRow, choice: ThreadChoice, choices: Choices): ChosenColumns | string {
+  const refusal = refuseElsewhere(thread, choice);
+  if (refusal !== undefined) {
+    return refusal;
+  }
   const agent = chooseAgent(choice.agentId ?? thread.agentId, thread, choices);
   if (typeof agent === 'string') {
     return agent;

@@ -78,9 +78,12 @@ export function AgentPicker() {
             <SelectItem key={agent.id} value={agent.id} disabled={!isAvailable(agent, harnesses)} className="rounded-lg py-2 pr-9 pl-2.5">
               <HarnessIcon harness={agent.harness} className="mt-0.5" />
               {/* Set by hand, as the item does not shrink its text: what is left beside the icon, and beside "Not set up". */}
-              <span className={cn('truncate font-medium', isAvailable(agent, harnesses) ? 'max-w-56' : 'max-w-36')}>{agent.name}</span>
+              <span className={cn('truncate font-medium', isAvailable(agent, harnesses) && agent.canWrite ? 'max-w-56' : 'max-w-36')}>
+                {agent.name}
+              </span>
               {/* The space is for a screen reader, which would run the two together. */}
               {!isAvailable(agent, harnesses) && <span className="text-muted-foreground"> Not set up</span>}
+              {isAvailable(agent, harnesses) && !agent.canWrite && <span className="text-muted-foreground"> Read-only</span>}
             </SelectItem>
           ))}
         </SelectGroup>

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 
 import type { DbClient } from '../db/client.ts';
 import { threadSession } from '../db/schemas/thread-session.schema.ts';
@@ -32,6 +32,11 @@ export class ThreadDao implements Dao<ThreadRow, CreateThreadInput, UpdateThread
   /** The threads whose agent was on a turn when the server stopped. */
   listWithActiveTurn(): ThreadRow[] {
     return this.#db.select().from(thread).where(isNotNull(thread.activeTurnStartedAt)).orderBy(asc(thread.id)).all();
+  }
+
+  /** How many threads share a working copy. */
+  countInWorkingCopy({ workingCopyId }: { readonly workingCopyId: string }): number {
+    return this.#db.select({ count: count() }).from(thread).where(eq(thread.workingCopyId, workingCopyId)).get()?.count ?? 0;
   }
 
   create(input: CreateThreadInput): ThreadRow {

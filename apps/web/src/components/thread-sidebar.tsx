@@ -26,6 +26,7 @@ import { useThreadList } from '~/contexts/thread-list-context';
 import { useShortcut } from '~/hooks/use-shortcut';
 import { useSidebarSearch } from '~/hooks/use-sidebar-search';
 import { fetchUnsavedWork } from '~/lib/api';
+import { agentNamesOf, sharersOf } from '~/lib/shared-files';
 import { searchThreads } from '~/lib/thread-list';
 import { warningOf } from '~/lib/unsaved-work';
 import { cn } from '~/lib/utils';
@@ -43,7 +44,8 @@ const STATUS_TEXT: Record<ThreadStatus, string> = {
 };
 
 function ThreadListItem({ thread }: { readonly thread: Thread }) {
-  const { remove } = useThreadList();
+  const { threads, remove } = useThreadList();
+  const sharers = sharersOf(thread, threads);
   const { threadId, isConnected, open, close } = useOpenThread();
   const { setOpenMobile } = useSidebar();
   const isOpen = thread.id === threadId;
@@ -94,6 +96,7 @@ function ThreadListItem({ thread }: { readonly thread: Thread }) {
         description={
           <>
             “{thread.title}” and all that was said in it will be gone for good.
+            {sharers.length > 0 && ` Its files stay, as ${agentNamesOf(sharers)} works in them too.`}
             {warning !== undefined && <strong className="mt-2 block font-medium text-destructive">{warning}</strong>}
           </>
         }

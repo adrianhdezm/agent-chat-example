@@ -63,7 +63,22 @@ describe('agent-page', () => {
     await expect.element(page.getByText('Saved', { exact: true })).toBeVisible();
     await expect.element(page.getByRole('heading', { name: 'Editor' })).toBeVisible();
     await expect.element(button('Save')).toHaveAttribute('aria-disabled', 'true');
-    expect(save).toHaveBeenCalledExactlyOnceWith({ name: 'Editor', harness: 'codex', model: 'gpt-x', instructions: 'Write.' }, writer.id);
+    expect(save).toHaveBeenCalledExactlyOnceWith(
+      { name: 'Editor', harness: 'codex', model: 'gpt-x', instructions: 'Write.', canWrite: true },
+      writer.id
+    );
+  });
+
+  it('makes an agent one that only reads', async () => {
+    const save = vi.fn(() => Promise.resolve(undefined));
+    await show(writer.id, { save });
+    const canWrite = page.getByRole('switch', { name: 'Can change files' });
+    await expect.element(canWrite).toBeChecked();
+
+    await canWrite.click();
+    await button('Save').click();
+
+    expect(save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ canWrite: false }), writer.id);
   });
 
   it('keeps what was typed, with why, when the server refuses', async () => {

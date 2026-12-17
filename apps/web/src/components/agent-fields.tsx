@@ -6,6 +6,7 @@ import { HarnessIcon } from '~/components/harness-icon';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/components/ui/select';
+import { Switch } from '~/components/ui/switch';
 import { Textarea } from '~/components/ui/textarea';
 import { useAgentList } from '~/contexts/agent-list-context';
 import type { AgentFieldValues } from '~/lib/agent-form';
@@ -101,6 +102,23 @@ export function AgentFields({ fields, onEdit }: FieldsProps) {
           }}
           className="max-h-[40dvh] min-h-40"
         />
+      </div>
+      <div className="flex items-start gap-3">
+        <Switch
+          id={`${id}-can-write`}
+          aria-describedby={`${id}-can-write-note`}
+          checked={fields.canWrite}
+          onCheckedChange={(canWrite) => {
+            onEdit({ canWrite });
+          }}
+          className="mt-0.5"
+        />
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-can-write`}>Can change files</Label>
+          <p id={`${id}-can-write-note`} className="text-sm text-muted-foreground">
+            Without it, the agent reads the files and runs commands that do not write in them, as a reviewer does.
+          </p>
+        </div>
       </div>
     </>
   );

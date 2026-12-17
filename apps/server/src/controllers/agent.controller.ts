@@ -2,14 +2,13 @@ import type { NextFunction, Request, Response } from 'express';
 import createError from 'http-errors';
 import { z } from 'zod';
 
-import { newAgentSchema } from '@cortex/protocol';
+import { agentChangesSchema, newAgentSchema } from '@cortex/protocol';
 
 import { toAgent } from '../helpers/agent-row.helper.ts';
 import { ConflictError } from '../models/conflict-error.model.ts';
 import { NotFoundError } from '../models/error.model.ts';
 
 const paramsSchema = z.strictObject({ id: z.uuid() });
-const changesSchema = newAgentSchema.partial();
 
 function parseId(params: unknown): string {
   const parsed = paramsSchema.safeParse(params);
@@ -50,7 +49,7 @@ export async function createAgent(req: Request, res: Response, next: NextFunctio
 export async function updateAgent(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const id = parseId(req.params);
-    const body = changesSchema.safeParse(req.body);
+    const body = agentChangesSchema.safeParse(req.body);
     if (!body.success) {
       throw createError(400, 'Invalid agent', { expose: true, cause: z.flattenError(body.error) });
     }

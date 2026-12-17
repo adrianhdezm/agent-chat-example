@@ -162,8 +162,8 @@ describe('live-thread-registry', () => {
     // Arrange
     const { agents, registry } = startServer();
     const agentRegistry = new AgentRegistry(daos.agentDao, registry);
-    const reviewer = agentRegistry.create({ name: 'Reviewer', harness: 'claude', model: 'opus', instructions: 'Review.' });
-    const other = agentRegistry.create({ name: 'Other', harness: 'claude', model: null, instructions: '' });
+    const reviewer = agentRegistry.create({ name: 'Reviewer', harness: 'claude', model: 'opus', instructions: 'Review.', canWrite: true });
+    const other = agentRegistry.create({ name: 'Other', harness: 'claude', model: null, instructions: '', canWrite: true });
     const begin = (agentId: string): string => {
       const { id } = registry.create();
       registry.open(id)?.send('hi', { agentId: agentId });
@@ -198,7 +198,7 @@ describe('live-thread-registry', () => {
     // Arrange
     const { agents, registry } = startServer();
     const agentRegistry = new AgentRegistry(daos.agentDao, registry);
-    const reviewer = agentRegistry.create({ name: 'Reviewer', harness: 'claude', model: null, instructions: 'Review.' });
+    const reviewer = agentRegistry.create({ name: 'Reviewer', harness: 'claude', model: null, instructions: 'Review.', canWrite: true });
     const { id } = registry.create();
     registry.open(id)?.send('hi', { agentId: reviewer.id });
     const agentOf = () => {
@@ -236,7 +236,7 @@ describe('live-thread-registry', () => {
 
   it('says a thread is gone once deleted, and only once', () => {
     const { registry } = startServer();
-    const { id } = registry.create('Plans');
+    const { id } = registry.create({ title: 'Plans' });
 
     expect(registry.delete(id)).toBe(true);
     expect(registry.delete(id)).toBe(false);

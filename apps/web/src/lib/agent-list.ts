@@ -38,9 +38,9 @@ export function agentListReducer(state: AgentListState, action: AgentListAction)
   }
 }
 
-/** What an agent runs on, and with which model. */
-export function describeAgent({ harness, model }: Pick<Agent, 'harness' | 'model'>): string {
-  return `${HARNESS_NAME[harness]}, ${model ?? 'default model'}`;
+/** What an agent runs on, with which model, and whether it only reads. */
+export function describeAgent({ harness, model, canWrite }: Pick<Agent, 'harness' | 'model' | 'canWrite'>): string {
+  return `${HARNESS_NAME[harness]}, ${model ?? 'default model'}${canWrite ? '' : ', read-only'}`;
 }
 
 /** Whether the server can run the agent: it has the credentials of its harness. */

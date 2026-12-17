@@ -34,6 +34,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     isWorking: z.boolean(),
     /** Whether the agent waits for its working copy, which the first message has made. */
     isPreparing: z.boolean(),
+    /** The threads whose agents have to end their turn first, as they work in the same files. */
+    waitingFor: z.array(z.uuid()),
     /** What the agent has written so far of a reply it is still writing. */
     partialReply: z.string().nullable(),
     /** Messages that wait for the agent's turn to end, in order. */
@@ -58,6 +60,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   /** The repositories are being copied and set up for the thread, between its `turn_started` and the agent's first word. */
   z.object({ type: z.literal('preparing_started'), threadId: z.uuid() }),
   z.object({ type: z.literal('preparing_ended'), threadId: z.uuid() }),
+  /** Its turn has started, and its agent waits for those of other threads, which work in the same files; for none once it can go on. */
+  z.object({ type: z.literal('waiting_changed'), threadId: z.uuid(), waitingFor: z.array(z.uuid()) }),
   z.object({
     type: z.literal('turn_ended'),
     threadId: z.uuid(),

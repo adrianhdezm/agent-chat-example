@@ -66,7 +66,7 @@ describe('agents-page', () => {
     // Assert
     await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
     expect(save).toHaveBeenCalledExactlyOnceWith(
-      { name: 'Reviewer', harness: 'codex', model: null, instructions: 'Review code.' },
+      { name: 'Reviewer', harness: 'codex', model: null, instructions: 'Review code.', canWrite: true },
       undefined
     );
   });

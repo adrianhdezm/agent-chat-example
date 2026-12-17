@@ -30,6 +30,7 @@ describe('thread.dao', () => {
       environmentId: null,
       environmentName: null,
       environmentText: '',
+      canWrite: true,
       startBranch: null,
       workingCopyId: null,
       createdAt: new Date('2026-01-01T00:00:00Z'),

@@ -5,8 +5,17 @@ import { z } from 'zod';
 import { type UnsavedWork, newThreadSchema } from '@cortex/protocol';
 
 import { toThreadMessage } from '../helpers/thread-row.helper.ts';
+import { ConflictError } from '../models/conflict-error.model.ts';
+import { NotFoundError } from '../models/error.model.ts';
 
 const paramsSchema = z.strictObject({ id: z.uuid() });
+
+function toHttpError(err: unknown): unknown {
+  if (err instanceof NotFoundError) {
+    return createError(404, 'Thread not found', { expose: true, cause: err });
+  }
+  return err instanceof ConflictError ? createError(409, err.message, { expose: true, cause: err }) : err;
+}
 
 export async function listThreads(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
@@ -24,9 +33,9 @@ export async function createThread(req: Request, res: Response, next: NextFuncti
     if (!body.success) {
       throw createError(400, 'Invalid thread', { expose: true, cause: z.flattenError(body.error) });
     }
-    res.status(201).json(req.app.locals.context.liveThreadRegistry.create(body.data.title));
+    res.status(201).json(req.app.locals.context.liveThreadRegistry.create(body.data));
   } catch (err) {
-    next(err);
+    next(toHttpError(err));
   }
 }
 
@@ -63,7 +72,7 @@ export async function listThreadMessages(req: Request, res: Response, next: Next
   }
 }
 
-/** What is lost when the thread is deleted. */
+/** What is lost when the thread is deleted: nothing while others share its files. */
 export async function getUnsavedWork(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const params = paramsSchema.safeParse(req.params);
@@ -75,8 +84,10 @@ export async function getUnsavedWork(req: Request, res: Response, next: NextFunc
     if (!thread) {
       throw createError(404, 'Thread not found', { expose: true });
     }
+    const { workingCopyId } = thread;
+    const isLast = workingCopyId !== null && threadDao.countInWorkingCopy({ workingCopyId }) === 1;
     const nothing: UnsavedWork = { changedFiles: 0, unpushedCommits: 0 };
-    res.json(thread.workingCopyId === null ? nothing : await workingCopyRegistry.unsavedWork(thread.workingCopyId));
+    res.json(isLast ? await workingCopyRegistry.unsavedWork(workingCopyId) : nothing);
   } catch (err) {
     next(err);
   }

@@ -4,7 +4,7 @@ import type { ThreadMessageRow } from '../db/schemas/thread-message.schema.ts';
 import type { ThreadToolCallRow } from '../db/schemas/thread-tool-call.schema.ts';
 import type { ThreadTurnRow } from '../db/schemas/thread-turn.schema.ts';
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
-import type { AgentProfile } from '../models/agent.model.ts';
+import type { AgentProfile, Place } from '../models/agent.model.ts';
 import { AGENT_INSTRUCTIONS } from '../models/instructions.model.ts';
 
 const TITLE_LENGTH = 50;
@@ -21,10 +21,15 @@ function networkText(websites: readonly string[]): string {
   return `${reached}. They cannot open a port either, so do not start a server. Your own web tools are not limited by this.`;
 }
 
-/** The agent of a thread for its harness: told what it is, then where it is, and what its commands can reach now. */
-export function toAgentProfile({ model, instructions, environmentText }: ThreadRow, websites: readonly string[]): AgentProfile {
-  const told = [instructions || AGENT_INSTRUCTIONS, environmentText, networkText(websites)].filter((text) => text !== '');
-  return { model, instructions: told.join('\n\n') };
+/** What an agent that cannot change files is told of where they are; another one starts among them. */
+function readOnlyText(files: string): string {
+  return `You can read files and run commands, and you cannot change the files you work on: they are in ${files}. Your own working folder is for notes. Say what should change, and leave it to others to change it.`;
+}
+
+/** The agent of a thread for its harness: told what it is, then where it is, and what its commands can do and reach now. */
+export function toAgentProfile({ model, instructions, environmentText, canWrite }: ThreadRow, { files, websites }: Place): AgentProfile {
+  const parts = [instructions || AGENT_INSTRUCTIONS, environmentText, canWrite ? '' : readOnlyText(files), networkText(websites)];
+  return { model, instructions: parts.filter((text) => text !== '').join('\n\n'), canWrite };
 }
 
 /** Whether the agent ended a turn that nobody has seen, since the thread was last open. */
@@ -42,7 +47,7 @@ function toThreadEnvironment({ environmentId, environmentName }: ThreadRow): Thr
 }
 
 export function toThread(row: ThreadRow, status: ThreadStatus, branch: string | null): Thread {
-  const { id, title, createdAt, updatedAt, inputTokens, cachedInputTokens, outputTokens } = row;
+  const { id, title, createdAt, updatedAt, inputTokens, cachedInputTokens, outputTokens, workingCopyId } = row;
   return {
     id,
     title,
@@ -52,6 +57,7 @@ export function toThread(row: ThreadRow, status: ThreadStatus, branch: string | 
     agent: toThreadAgent(row),
     environment: toThreadEnvironment(row),
     branch,
+    workingCopyId,
     status
   };
 }

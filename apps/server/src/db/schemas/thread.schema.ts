@@ -20,6 +20,7 @@ export const thread = sqliteTable('threads', {
     .default('claude'),
   model: text('model'),
   instructions: text('instructions').notNull().default(''),
+  canWrite: integer('can_write', { mode: 'boolean' }).notNull().default(true),
   // Null for one that began before there were environments.
   environmentId: text('environment_id'),
   environmentName: text('environment_name'),
@@ -27,7 +28,7 @@ export const thread = sqliteTable('threads', {
   environmentText: text('environment_text').notNull().default(''),
   // The branch its working copy starts on; null for a new one.
   startBranch: text('start_branch'),
-  // Made after its first message, in an environment with repositories.
+  // Made after its first message, in an environment with repositories, or that of a thread it was put beside.
   workingCopyId: text('working_copy_id'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' })
     .notNull()
@@ -54,9 +55,11 @@ export const createThreadInputSchema = createInsertSchema(thread, { title: z.str
     harness: true,
     model: true,
     instructions: true,
+    canWrite: true,
     environmentId: true,
     environmentName: true,
-    environmentText: true
+    environmentText: true,
+    workingCopyId: true
   })
   .strict();
 export const updateThreadInputSchema = createUpdateSchema(thread, { title: z.string().min(1).max(200).optional() })
@@ -68,6 +71,7 @@ export const updateThreadInputSchema = createUpdateSchema(thread, { title: z.str
     harness: true,
     model: true,
     instructions: true,
+    canWrite: true,
     environmentId: true,
     environmentName: true,
     environmentText: true,
@@ -84,7 +88,7 @@ export const updateThreadInputSchema = createUpdateSchema(thread, { title: z.str
 export type ThreadRow = z.infer<typeof selectThreadSchema>;
 export type ThreadIdInput = z.infer<typeof threadIdInputSchema>;
 export type CreateThreadInput = z.infer<typeof createThreadInputSchema>;
-/** What a thread has of its agent. */
+/** What a thread has of its agent, besides whether it can write: that stays when another agent takes over. */
 export type ThreadAgentInput = Pick<CreateThreadInput, 'agentId' | 'agentName' | 'harness' | 'model' | 'instructions'>;
 export type ThreadOfAgentInput = Pick<ThreadRow, 'agentId' | 'harness'>;
 export type UpdateThreadInput = z.infer<typeof updateThreadInputSchema>;

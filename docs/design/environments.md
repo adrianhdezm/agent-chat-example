@@ -1,6 +1,6 @@
 # Environments
 
-**Status:** being built, in the [order below](#order-of-work). Steps 1 to 4 are done.
+**Status:** being built, in the [order below](#order-of-work). Steps 1 to 5 are done.
 
 An environment is a place agents work in: one or more GitHub repositories, how to set them up, what the agent should know about
 them, and what it may reach. A thread picks one before its first message, as it picks its agent.
@@ -158,7 +158,7 @@ Beside the environment, a thread without a message picks a branch:
   joins it. Otherwise a new working copy starts on it.
 
 With several repositories, the branch is used in each one that has it; the others start on their main branch. Picking the main
-branch always gives a new copy. To join a thread that has not made its branch yet, its menu has "Add another agent".
+branch always gives a new copy. To join a thread that has not made its branch yet, "Add agent" is at the top of it.
 
 An agent can change the branch later, when it is asked to. After each turn the server reads the branch again, and the thread shows
 it. Threads that share a working copy change together, so agents are told not to change branches unless asked.
@@ -187,7 +187,8 @@ In the first version it does **not** run in a sandbox, so it can do what the sam
 
 - A turn of an agent that can write waits until no other agent works in that copy. Its thread says who it waits for.
 - Read-only agents wait for a writer, and not for each other.
-- Waiting turns start in the order they came. A stopped turn gives up its place.
+- Waiting turns start in the order they came. A stopped turn gives up its place, and its message goes to the agent with the next one.
+- A turn that an agent begins by itself, as Claude does when a command it left running ends, cannot wait. The others wait for it.
 
 In an environment without repositories there is one shared folder and no waiting, as today.
 
@@ -412,8 +413,10 @@ Each step is a pull request that leaves the app working.
 - **Step 4, found out:** with ports allowed, for dev servers, Claude's commands reached this app's own server, and could have saved a
   setup script that runs in no sandbox. Commands can open no port now, so agents cannot start a dev server.
 - **Step 4:** whether the setup script can run in a sandbox too.
-- **Step 5:** what `git` a harness itself runs in the folder it starts in, outside its sandbox, once another agent can have written there.
-- **Step 5:** whether `gh pr review` works for a read-only agent. Reading a pull request does; posting was not tried.
+- **Step 5, found out:** parts 2 to 4 of the evaluation pass, with Claude writing and Codex reviewing, and the other way round. A
+  read-only agent can post its review with `gh pr review --comment`.
+- **Step 5, found out:** neither harness runs what is planted in the git settings or hooks of the folder it starts in, and commands
+  cannot make a `.git` there. What one agent leaves in a repository's hooks can run for another, in the sandbox of that one.
 
 ## References
 

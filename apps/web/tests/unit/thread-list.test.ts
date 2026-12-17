@@ -13,6 +13,7 @@ const thread = (id: string): Thread => ({
   agent: { id: 'c', name: 'Claude', harness: 'claude' },
   environment: null,
   branch: null,
+  workingCopyId: null,
   status: 'waiting'
 });
 const failed: ThreadListState = {

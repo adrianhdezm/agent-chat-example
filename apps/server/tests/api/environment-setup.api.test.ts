@@ -136,4 +136,30 @@ describe('environment setup API', () => {
       expect(server.places.removed).toContain(server.agents[0]?.place.cwd);
     });
   });
+
+  it('puts a thread beside another, whose files then are not lost with either', async () => {
+    // Arrange
+    const { id: environmentId } = await environmentFrom(await send('POST', '/environments', { name: 'Shop', repositories: ['me/app'] }));
+    await setUpEnds(environmentId, 'ready');
+    const client = await TestClient.connect(server.wsUrl);
+    const first = threadSchema.parse(await (await send('POST', '/threads')).json());
+    expect((await send('POST', '/threads', { besideThreadId: first.id })).status).toBe(409);
+    expect((await send('POST', '/threads', { besideThreadId: crypto.randomUUID() })).status).toBe(404);
+    client.send({ type: 'send', threadId: first.id, content: 'hi', environmentId });
+    await vi.waitFor(() => {
+      expect(server.agents).toHaveLength(1);
+    });
+    server.places.unsaved = { changedFiles: 2, unpushedCommits: 0 };
+    const unsaved = async (id: string) => (await send('GET', `/threads/${id}/unsaved-work`)).json();
+    expect(await unsaved(first.id)).toEqual({ changedFiles: 2, unpushedCommits: 0 });
+
+    // Act
+    const beside = threadSchema.parse(await (await send('POST', '/threads', { besideThreadId: first.id })).json());
+
+    // Assert
+    expect(beside.workingCopyId).not.toBeNull();
+    expect(await unsaved(first.id)).toEqual({ changedFiles: 0, unpushedCommits: 0 });
+    await send('DELETE', `/threads/${first.id}`);
+    expect(await unsaved(beside.id)).toEqual({ changedFiles: 2, unpushedCommits: 0 });
+  });
 });

@@ -48,7 +48,7 @@ A new thread is with Claude or Codex, whichever `DEFAULT_HARNESS` names, or else
 
 ### Agents
 
-An agent is Claude or Codex with a name, a model and instructions of its own. **Agents** in the sidebar shows them all and makes new ones; each has a page of its own, where it is changed and deleted. They are kept in the database. Claude and Codex as they are come built in, and cannot be changed. A thread keeps its agent as it was at the first message: changing the agent later is for new threads only. When an agent is deleted, its threads go on with plain Claude or Codex, which does not remember what was said in them before.
+An agent is Claude or Codex with a name, a model and instructions of its own. **Agents** in the sidebar shows them all and makes new ones; each has a page of its own, where it is changed and deleted. One that **cannot change files** is for reviews: it reads the files and runs commands, and its sandbox lets it write only in a folder of its own for notes. That holds for the files here: where GitHub is allowed, it can still act there with your login, as posting a review does. They are kept in the database. Claude and Codex as they are come built in, and cannot be changed. A thread keeps its agent as it was at the first message: changing the agent later is for new threads only. When an agent is deleted, its threads go on with plain Claude or Codex, which does not remember what was said in them before.
 
 ## Layout
 
@@ -80,6 +80,8 @@ Changes are for new threads. Threads in an environment keep what they were told;
 
 With repositories, a thread also picks its **branch**: a new one, which the agent makes and names, or one that is on GitHub. The message box then shows the branch its agent is on. With GitHub among the websites, the agent can push it and open a pull request. Deleting a thread deletes its copy, and says so first if that would lose changes that are not committed or not pushed.
 
+**Several agents can work in the same files**, such as one that writes and one that reviews. Pick the branch another thread is on, or use "Add agent" at the top of that thread, also before it has a branch. The new thread then sees what is not committed yet. One agent that can change files works at a time, and the others wait for its turn to end, in the order they were asked; the thread says for whom. Agents that cannot change files work together. The files go with the last thread.
+
 Threads from before there were environments go on in `data/workspace/` itself, where their agents remember them, and their commands have no network. The plan for what comes next is in [docs/design/environments.md](docs/design/environments.md).
 
 ## Protocol
@@ -88,7 +90,7 @@ Threads from before there were environments go on in `data/workspace/` itself, w
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `GET /api/harnesses`                               | the harnesses an agent can run on, which this server can run, and the default                                                        |
 | `GET /api/agents`                                  | list the agents a thread can be with, the built-in ones first                                                                        |
-| `POST /api/agents`                                 | create an agent, with a `name`, `harness`, `model` and `instructions`                                                                |
+| `POST /api/agents`                                 | create an agent, with a `name`, `harness`, `model` and `instructions`, and whether it `canWrite`                                     |
 | `PATCH /api/agents/:id`                            | change some of these, for new threads                                                                                                |
 | `DELETE /api/agents/:id`                           | delete an agent; its threads go on with the built-in one                                                                             |
 | `GET /api/environments`                            | list the environments a thread can be in, the default one first                                                                      |
@@ -99,7 +101,7 @@ Threads from before there were environments go on in `data/workspace/` itself, w
 | `GET /api/github/status?host=…`                    | whether `gh` is there and logged in, and as whom                                                                                     |
 | `GET /api/github/repositories/:owner/:name?host=…` | a repository the login can read, and whether it can push                                                                             |
 | `GET /api/threads`                                 | list threads, the most recently active first, with the status of each                                                                |
-| `POST /api/threads`                                | create a thread, with an optional `title`                                                                                            |
+| `POST /api/threads`                                | create a thread, with an optional `title`, and in the files of `besideThreadId` if that is named                                     |
 | `GET /api/threads/:id`                             | read a thread                                                                                                                        |
 | `DELETE /api/threads/:id`                          | delete a thread and stop its agent                                                                                                   |
 | `GET /api/threads/:id/messages`                    | read what was said in it                                                                                                             |
@@ -120,6 +122,7 @@ Threads from before there were environments go on in `data/workspace/` itself, w
 | server: `tool_finished`        | the tool finished, or failed                                                                                                         |
 | server: `preparing_started`    | the thread's copy of the repositories is being made, before its agent starts                                                         |
 | server: `preparing_ended`      | it is there, and the agent starts                                                                                                    |
+| server: `waiting_changed`      | the agent waits for those of other threads, which work in the same files, or no longer does                                          |
 | server: `turn_started`         | the agent started a turn                                                                                                             |
 | server: `turn_ended`           | the turn ended, completed, stopped or failed, with how long it took and the tokens it used                                           |
 | server: `threads_changed`      | to every client: a thread was created or deleted, or its status changed                                                              |
@@ -151,6 +154,8 @@ The schemas are in [packages/protocol/src](packages/protocol/src).
 - Codex's commands cannot reach a website on a private address, also when it is listed: its sandbox prevents it. On a GitHub Enterprise server behind a VPN, Codex can commit, and only Claude can push. Both refuse a name that leads to this machine.
 - Repositories come from github.com and GitHub Enterprise servers, over HTTPS, without submodules. What git ignores, such as `.env`, is not in a copy: the setup script has to make it.
 - Commits are not signed, as nobody could type the passphrase of a key.
+- A command that Claude leaves running in the background does not count as its turn. When the command ends, Claude goes on by itself, also while another agent works in the same files; the turns after that wait for it.
+- GitHub lets nobody approve their own pull request, and all agents use your login. A review by an agent is therefore a comment.
 - A thread's agent is chosen before its first message, and stays: what was said belongs to one agent.
 - Codex's replies come whole once written, as `codex exec` does not stream them, and it takes no message during a turn.
 - Tool calls are kept with what the agent gave the tool and whether it failed, not with what the tool answered, which the page never shows.
