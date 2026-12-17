@@ -31,11 +31,11 @@ describe('environment-list', () => {
     expect(saved.environments.map(({ name }) => name)).toEqual(['Default', 'Aardvark', 'App 2']);
   });
 
-  it('keeps the environments when a request fails, and says so', () => {
+  it('keeps the environments when they cannot be loaded again, and says why when they never were', () => {
     const ready = environmentListReducer(emptyEnvironmentList, { type: 'loaded', environments: [environment('Default')] });
 
-    expect(environmentListReducer(ready, { type: 'failed', error: 'No' })).toEqual({ ...ready, error: 'No' });
-    expect(environmentListReducer(emptyEnvironmentList, { type: 'failed', error: 'No' }).status).toBe('failed');
+    expect(environmentListReducer(ready, { type: 'failed', error: 'No' })).toEqual(ready);
+    expect(environmentListReducer(emptyEnvironmentList, { type: 'failed', error: 'No' })).toMatchObject({ status: 'failed', error: 'No' });
   });
 
   it('leaves the archived ones out for new threads', () => {

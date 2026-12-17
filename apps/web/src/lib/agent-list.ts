@@ -3,7 +3,7 @@ import type { Agent, Harnesses } from '@cortex/protocol';
 import { byName } from '~/lib/by-name';
 import { HARNESS_NAME } from '~/lib/harness-name';
 
-/** The agents a thread can be with, and why the last request about them failed. */
+/** The agents a thread can be with. */
 export interface AgentListState {
   /** Whether the server's agents are in. */
   readonly status: 'loading' | 'ready' | 'failed';
@@ -11,6 +11,7 @@ export interface AgentListState {
   readonly agents: readonly Agent[];
   /** What the server can run an agent on; null until it says. */
   readonly harnesses: Harnesses | null;
+  /** Why they could not be loaded, when the status is `failed`. */
   readonly error: string | null;
 }
 
@@ -22,19 +23,19 @@ export type AgentListAction =
 
 export const emptyAgentList: AgentListState = { status: 'loading', agents: [], harnesses: null, error: null };
 
-/** A request that fails leaves the agents as they were; the next that succeeds clears the error. */
+/** Once the agents are in, they stay as they are when they cannot be read again. */
 export function agentListReducer(state: AgentListState, action: AgentListAction): AgentListState {
   switch (action.type) {
     case 'loaded':
       return { ...state, status: 'ready', agents: action.agents.toSorted(byName), harnesses: action.harnesses, error: null };
     case 'saved': {
       const others = state.agents.filter(({ id }) => id !== action.agent.id);
-      return { ...state, agents: [...others, action.agent].toSorted(byName), error: null };
+      return { ...state, agents: [...others, action.agent].toSorted(byName) };
     }
     case 'deleted':
-      return { ...state, agents: state.agents.filter(({ id }) => id !== action.agentId), error: null };
+      return { ...state, agents: state.agents.filter(({ id }) => id !== action.agentId) };
     case 'failed':
-      return { ...state, status: state.status === 'ready' ? 'ready' : 'failed', error: action.error };
+      return state.status === 'ready' ? state : { ...state, status: 'failed', error: action.error };
   }
 }
 

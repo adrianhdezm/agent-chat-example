@@ -5,8 +5,8 @@ import type { NewAgent } from '@cortex/protocol';
 import type { AgentListState } from '~/lib/agent-list';
 
 export interface AgentListContextValue extends AgentListState {
-  /** Reads the agents, and what the server can run them on. */
-  readonly refresh: () => Promise<void>;
+  /** Reads the agents, and what the server can run them on. False when it could not. */
+  readonly refresh: () => Promise<boolean>;
   /** Creates an agent, or changes the one with the id. Says why when it could not. */
   readonly save: (input: NewAgent, agentId?: string) => Promise<string | undefined>;
   readonly remove: (agentId: string) => Promise<void>;

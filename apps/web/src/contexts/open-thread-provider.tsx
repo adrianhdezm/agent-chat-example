@@ -10,6 +10,7 @@ import { useRoutedThread } from '~/hooks/use-routed-thread';
 import { useServerSocket } from '~/hooks/use-server-socket';
 import { useThreadChoice } from '~/hooks/use-thread-choice';
 import { noOpenThread, openThreadReducer } from '~/lib/open-thread';
+import { refreshLists } from '~/lib/refresh-lists';
 
 /**
  * The events after which the thread list is read again. `connected` gives the list its first load, and makes up for what was missed
@@ -27,24 +28,21 @@ const ENVIRONMENT_LIST_EVENTS: readonly ServerEvent['type'][] = ['connected', 'e
  * open is the URL's to say, so that a refresh, a link, and Back and Forward open it too.
  */
 export function OpenThreadProvider({ children }: { readonly children: ReactNode }) {
-  const { refresh } = useThreadList();
-  const { refresh: refreshAgents } = useAgentList();
-  const { refresh: refreshEnvironments } = useEnvironmentList();
+  const threadList = useThreadList();
+  const agentList = useAgentList();
+  const environmentList = useEnvironmentList();
   const [state, dispatch] = useReducer(openThreadReducer, noOpenThread);
   const { threadId, goneThreadId } = state;
   const { choice, choosing } = useThreadChoice(state, dispatch);
 
   const { isConnected, sendCommand } = useServerSocket((event) => {
     dispatch({ type: 'received', event });
-    if (THREAD_LIST_EVENTS.includes(event.type)) {
-      void refresh();
-    }
-    if (AGENT_LIST_EVENTS.includes(event.type)) {
-      void refreshAgents();
-    }
-    if (ENVIRONMENT_LIST_EVENTS.includes(event.type)) {
-      void refreshEnvironments();
-    }
+    const lists = [
+      { events: THREAD_LIST_EVENTS, list: threadList },
+      { events: AGENT_LIST_EVENTS, list: agentList },
+      { events: ENVIRONMENT_LIST_EVENTS, list: environmentList }
+    ];
+    void refreshLists(lists.filter(({ events }) => events.includes(event.type)).map(({ list }) => list));
   });
 
   const { open, close } = useRoutedThread(dispatch, goneThreadId);

@@ -15,7 +15,7 @@ import { bothHarnesses, claude, codex, defaultEnvironment } from './stub-api';
 const stubThreadList: ThreadListContextValue = {
   ...emptyThreadList,
   status: 'ready',
-  refresh: () => Promise.resolve(),
+  refresh: () => Promise.resolve(true),
   create: () => Promise.resolve(undefined),
   remove: () => Promise.resolve(false)
 };
@@ -25,7 +25,7 @@ const stubAgentList: AgentListContextValue = {
   status: 'ready',
   agents: [claude, codex],
   harnesses: bothHarnesses,
-  refresh: () => Promise.resolve(),
+  refresh: () => Promise.resolve(true),
   save: () => Promise.resolve(undefined),
   remove: () => Promise.resolve()
 };
@@ -34,7 +34,7 @@ const stubEnvironmentList: EnvironmentListContextValue = {
   ...emptyEnvironmentList,
   status: 'ready',
   environments: [defaultEnvironment],
-  refresh: () => Promise.resolve(),
+  refresh: () => Promise.resolve(true),
   save: () => Promise.resolve('Not in this test'),
   setUp: () => Promise.resolve()
 };

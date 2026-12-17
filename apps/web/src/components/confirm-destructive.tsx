@@ -53,7 +53,7 @@ export function ConfirmDestructive({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          {/* Closes too, unlike `AlertDialogAction`: why it failed is said behind the dialog. */}
+          {/* Closes too, unlike `AlertDialogAction`: why it failed is said in a toast. */}
           <AlertDialogCancel variant="destructive" onClick={onConfirm}>
             {action}
           </AlertDialogCancel>

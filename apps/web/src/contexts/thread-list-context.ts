@@ -5,7 +5,8 @@ import type { Thread } from '@cortex/protocol';
 import type { ThreadListState } from '~/lib/thread-list';
 
 export interface ThreadListContextValue extends ThreadListState {
-  readonly refresh: () => Promise<void>;
+  /** Reads the threads. False when it could not. */
+  readonly refresh: () => Promise<boolean>;
   /** The new thread, or undefined when it could not be created. */
   readonly create: () => Promise<Thread | undefined>;
   /** Whether the thread was deleted. */

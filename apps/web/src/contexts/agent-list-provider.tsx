@@ -6,6 +6,7 @@ import { AgentListContext } from '~/contexts/agent-list-context';
 import { agentListReducer, emptyAgentList } from '~/lib/agent-list';
 import * as api from '~/lib/api';
 import { ApiError } from '~/lib/api-error';
+import { showError } from '~/lib/error-toast';
 
 /** Holds the agents and the requests that change them. */
 export function AgentListProvider({ children }: { readonly children: ReactNode }) {
@@ -26,8 +27,10 @@ export function AgentListProvider({ children }: { readonly children: ReactNode }
       if (isLatest()) {
         console.error('Could not load the agents', err);
         dispatch({ type: 'failed', error: 'Could not load the agents' });
+        return false;
       }
     }
+    return true;
   }, []);
 
   const save = useCallback(async (input: NewAgent, agentId?: string) => {
@@ -47,7 +50,7 @@ export function AgentListProvider({ children }: { readonly children: ReactNode }
       dispatch({ type: 'deleted', agentId });
     } catch (err) {
       console.error('Could not delete the agent', err);
-      dispatch({ type: 'failed', error: 'Could not delete the agent' });
+      showError('Could not delete the agent');
     }
   }, []);
 
