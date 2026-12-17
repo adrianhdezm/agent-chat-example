@@ -307,7 +307,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   about something that is deleted while it is open leads away with `replace`; a URL that never had anything shows a
   `NoticePage` and stays as it is. Its picture is one of `components/pictures.tsx`, in the theme's `brain`, `signal` and `spark`: shades of one blue, with grey for what is missing. The app's icon, `public/icon.svg`,
   has the same brain; the tab and the sidebar both use that file.
-- **Deleting for good goes through `ConfirmDelete`**, which asks first, wherever the button is.
+- **What deletes or archives goes through `ConfirmDestructive`**, which asks first, behind a red button, wherever that is.
 - **A form keeps what was changed, not a copy of what it changes**, with `hooks/use-form.ts`: the rest follows what the server
   says, and `UnsavedChangesGuard` knows when leaving would lose something.
 - **The URL says which thread is open**, as `#/threads/<id>`, and only `hooks/use-routed-thread.ts` reads or changes it. Opening a

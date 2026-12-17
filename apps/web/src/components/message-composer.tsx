@@ -77,9 +77,9 @@ function ComposerButtons({ hasDraft, canSend }: ComposerButtonsProps) {
 function ThreadChoices() {
   return (
     <>
+      <AgentPicker />
       <EnvironmentPicker />
       <BranchPicker />
-      <AgentPicker />
     </>
   );
 }

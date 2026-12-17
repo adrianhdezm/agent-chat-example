@@ -187,7 +187,7 @@ In an environment without repositories there is one shared folder and no waiting
 ### Removing one
 
 A working copy goes with its last thread. Before that thread is deleted, the server looks for changes that are not committed and
-commits that are not pushed, and `ConfirmDelete` says so. What it removes must be inside `copies/` of that environment, checked on
+commits that are not pushed, and the question says so. What it removes must be inside `copies/` of that environment, checked on
 the real path.
 
 ## What the agent is told
@@ -289,9 +289,9 @@ messages, as waiting messages are now.
 
 - **Environments**, in the sidebar below Agents: cards, and a page for each at `#/environments/<id>`.
 - **The page** has the name, the description and the repositories at the top, then a row for each of network access, setup script
-  and variables that says what is set and opens to change it. "Archive environment" is a section at the end, as deleting an agent
-  is.
-- **The message box** of a new thread has the environment, the branch if there are repositories, and the agent. Once something has
+  and variables that says what is set and opens to change it. "Archive environment" is a section at the end, and asks first, as deleting
+  an agent does.
+- **The message box** of a new thread has the agent, the environment, and the branch if there are repositories. Once something has
   been said, labels take their place.
 
 ## Evaluation

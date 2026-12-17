@@ -3,7 +3,7 @@ import { useReducer, useRef } from 'react';
 
 import type { Thread, ThreadStatus } from '@cortex/protocol';
 
-import { ConfirmDelete } from '~/components/confirm-delete';
+import { ConfirmDestructive } from '~/components/confirm-destructive';
 import { NEW_THREAD, SEARCH_THREADS, ThreadActions } from '~/components/thread-actions';
 import { ThreadStatusDot } from '~/components/thread-status-dot';
 import { Alert, AlertDescription } from '~/components/ui/alert';
@@ -88,7 +88,7 @@ function ThreadListItem({ thread }: { readonly thread: Thread }) {
         {isConnected && <ThreadStatusDot status={thread.status} />}
         <span className={cn(isUnseen && 'font-semibold')}>{thread.title}</span>
       </SidebarMenuButton>
-      <ConfirmDelete
+      <ConfirmDestructive
         trigger={<SidebarMenuAction type="button" showOnHover aria-label={`Delete ${thread.title}`} />}
         title="Delete this thread?"
         description={
@@ -101,7 +101,7 @@ function ThreadListItem({ thread }: { readonly thread: Thread }) {
         onConfirm={() => void handleDelete()}
       >
         <Trash2Icon />
-      </ConfirmDelete>
+      </ConfirmDestructive>
     </SidebarMenuItem>
   );
 }

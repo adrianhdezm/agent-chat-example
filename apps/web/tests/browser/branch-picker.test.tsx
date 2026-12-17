@@ -63,7 +63,7 @@ describe('branch-picker', () => {
     expect(picker().elements()).toHaveLength(0);
   });
 
-  it('leaves the agent its name on a phone, next to a long branch', async () => {
+  it('comes last in the message box, and leaves the agent its name on a phone', async () => {
     await page.viewport(375, 720);
     const open = { threadId: plans.id, chosenEnvironmentId: shop.id, chosenBranch: 'claude/registry-sample-app-v2' };
     await render(
@@ -72,6 +72,11 @@ describe('branch-picker', () => {
       </StubContexts>
     );
 
+    const labels = page
+      .getByRole('combobox')
+      .elements()
+      .map((element) => element.getAttribute('aria-label'));
+    expect(labels).toEqual(['Agent', 'Environment', 'Branch']);
     const name = page.getByRole('combobox', { name: 'Agent' }).getByText('Claude').element();
     expect(name.clientWidth).toBeGreaterThan(0);
     expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);

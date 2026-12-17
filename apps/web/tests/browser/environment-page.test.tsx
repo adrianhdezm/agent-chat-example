@@ -140,10 +140,15 @@ describe('environment-page', () => {
     expect(setUp).toHaveBeenCalledExactlyOnceWith(shop.id);
   });
 
-  it('archives an environment, and brings one back', async () => {
+  it('archives an environment once that is confirmed, and brings one back without asking', async () => {
     const save = vi.fn(() => Promise.resolve(shop));
     await show(shop.id, { save });
 
+    await button('Archive environment').click();
+    await expect.element(page.getByRole('alertdialog', { name: 'Archive Shop?' })).toBeVisible();
+    await button('Cancel').click();
+    expect(save).not.toHaveBeenCalled();
+    await button('Archive environment').click();
     await button('Archive').click();
 
     expect(save).toHaveBeenCalledExactlyOnceWith({ isArchived: true }, shop.id);
@@ -157,7 +162,7 @@ describe('environment-page', () => {
 
     await expect.element(field('Description')).toBeVisible();
     expect(field('Name').elements()).toHaveLength(0);
-    expect(button('Archive').elements()).toHaveLength(0);
+    expect(button('Archive environment').elements()).toHaveLength(0);
   });
 
   it('says so when there is no such environment', async () => {

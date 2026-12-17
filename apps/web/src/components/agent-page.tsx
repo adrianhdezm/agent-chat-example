@@ -5,7 +5,7 @@ import { Link, Navigate, useParams } from 'react-router';
 import type { Agent } from '@cortex/protocol';
 
 import { AgentFields } from '~/components/agent-fields';
-import { ConfirmDelete } from '~/components/confirm-delete';
+import { ConfirmDestructive } from '~/components/confirm-destructive';
 import { FormActions } from '~/components/form-actions';
 import { HarnessIcon } from '~/components/harness-icon';
 import { NoticePage } from '~/components/notice';
@@ -54,14 +54,14 @@ function DeleteSection({ agent }: { readonly agent: Agent }) {
         </h2>
         <p className="text-muted-foreground">Threads already using it go on with plain Claude or Codex.</p>
       </div>
-      <ConfirmDelete
+      <ConfirmDestructive
         trigger={<Button variant="destructive" className="self-start sm:self-auto" />}
         title={`Delete ${agent.name}?`}
         description="You can no longer start a thread with it. Threads already using it go on with plain Claude or Codex, which will not remember what was said in them."
         onConfirm={() => void remove(agent.id)}
       >
         <Trash2Icon /> Delete agent
-      </ConfirmDelete>
+      </ConfirmDestructive>
     </section>
   );
 }
