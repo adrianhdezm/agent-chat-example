@@ -123,7 +123,7 @@ describe('open-thread', () => {
     ['working', 'working'],
     ['stopping', 'stopping']
   ])('is, when a message is sent while it is %s, %s', (before, after) => {
-    expect(openThreadReducer({ ...open, status: before }, { type: 'sent' }).status).toBe(after);
+    expect(openThreadReducer({ ...open, status: before }, { type: 'sent', content: 'hi' }).status).toBe(after);
   });
 
   it('keeps a message sent while the agent works apart, until its turn starts', () => {
@@ -362,6 +362,43 @@ describe('open-thread', () => {
         error: 'Thread not found'
       }
     );
+  });
+
+  it('gives back the messages the server refuses, oldest first, and not those it has', () => {
+    // Arrange
+    const rejected: ServerEvent = { type: 'command_rejected', threadId: 'a', reason: 'Archived' };
+    const sent = ['one', 'two', 'three', 'four'].reduce((state, content) => openThreadReducer(state, { type: 'sent', content }), open);
+
+    // Act
+    const answered = receive(sent, added('user', 'one'), { type: 'message_queued', threadId: 'a', content: 'two' });
+    const refused = receive(answered, rejected, { ...rejected, threadId: null });
+
+    // Assert
+    expect(answered).toMatchObject({ sentMessages: ['three', 'four'], refusedMessages: [] });
+    expect(refused).toMatchObject({ sentMessages: [], refusedMessages: ['three', 'four'] });
+    expect(receive(refused, rejected).refusedMessages).toEqual(['three', 'four']);
+  });
+
+  it('does not give back a message that had arrived when the connection was lost', () => {
+    const sent = openThreadReducer(open, { type: 'sent', content: 'hi' });
+
+    const state = receive(
+      sent,
+      {
+        type: 'subscribed',
+        threadId: 'a',
+        messages: [stored('user', 'hi')],
+        turns: [],
+        toolCalls: [],
+        isWorking: true,
+        isPreparing: false,
+        partialReply: null,
+        queuedMessages: []
+      },
+      { type: 'command_rejected', threadId: 'a', reason: 'Gone' }
+    );
+
+    expect(state.refusedMessages).toEqual([]);
   });
 
   it.each<[string, ServerEvent, string | null]>([

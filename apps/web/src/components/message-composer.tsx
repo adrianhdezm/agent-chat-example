@@ -1,5 +1,5 @@
 import { ArrowUpIcon, SquareIcon } from 'lucide-react';
-import { type KeyboardEvent, type MouseEvent, type SubmitEvent, useEffect, useId, useReducer, useRef } from 'react';
+import { type KeyboardEvent, type MouseEvent, type SubmitEvent, useEffect, useId, useRef } from 'react';
 
 import { MAX_MESSAGE_LENGTH } from '@cortex/protocol';
 
@@ -8,12 +8,7 @@ import { BranchPicker } from '~/components/branch-picker';
 import { EnvironmentPicker } from '~/components/environment-picker';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupText, InputGroupTextarea } from '~/components/ui/input-group';
 import { useOpenThread } from '~/contexts/open-thread-context';
-
-type DraftAction = { readonly type: 'edited'; readonly text: string } | { readonly type: 'sent' };
-
-function draftReducer(_draft: string, action: DraftAction): string {
-  return action.type === 'edited' ? action.text : '';
-}
+import { useDraft } from '~/hooks/use-draft';
 
 const BUTTON_CLASS = 'rounded-full aria-disabled:pointer-events-none aria-disabled:opacity-50';
 
@@ -86,11 +81,11 @@ function ThreadChoices() {
 
 /**
  * The message box. Enter sends, Shift+Enter starts a new line, and Escape stops the agent. A message sent while the agent works waits
- * for its turn. Without a connection only sending has to wait: a disabled box would lose the cursor, and what is typed. The draft stays in here, so that typing does not render the messages again.
+ * for its turn, and one the server refuses comes back. Without a connection only sending has to wait: a disabled box would lose the cursor, and what is typed. The draft stays in here, so that typing does not render the messages again.
  */
 export function MessageComposer() {
-  const { status, isConnected, send, stop } = useOpenThread();
-  const [draft, dispatch] = useReducer(draftReducer, '');
+  const { status, isConnected, refusedMessages, send, stop } = useOpenThread();
+  const { draft, edit, clear } = useDraft(refusedMessages);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const tooLongId = useId();
   const content = draft.trim();
@@ -124,7 +119,7 @@ export function MessageComposer() {
     event.preventDefault();
     if (canSend) {
       send(content);
-      dispatch({ type: 'sent' });
+      clear();
     }
   };
 
@@ -140,7 +135,7 @@ export function MessageComposer() {
           autoComplete="off"
           value={draft}
           onChange={(event) => {
-            dispatch({ type: 'edited', text: event.target.value });
+            edit(event.target.value);
           }}
           onKeyDown={handleKeyDown}
           placeholder={isConnected ? 'Type a message...' : 'Connecting...'}

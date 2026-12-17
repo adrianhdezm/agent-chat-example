@@ -59,7 +59,7 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
       if (threadId !== null && isConnected) {
         // What is undefined is not sent: JSON leaves it out.
         sendCommand({ type: 'send', threadId, content, ...choice });
-        dispatch({ type: 'sent' });
+        dispatch({ type: 'sent', content });
       }
     },
     [threadId, isConnected, sendCommand, choice]
