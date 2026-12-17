@@ -27,7 +27,8 @@ GitHub Enterprise server, and running anywhere but this machine.
 ## Decisions
 
 1. **An environment is picked before the first message, and fixed from then on**, as the agent is.
-2. **Each thread has its own working copy of the repositories**, also when another one is on the same branch. Agents cannot get in
+2. **Each thread has its own files**: a working copy of the repositories, also when another one is on the same branch, or an empty folder
+   when there are none. Agents cannot get in
    each other's way, and meet on the pull request. That costs the time and the space of a setup for each, and a reviewer sees only
    what is pushed.
 3. **Working copies are local clones, not git worktrees.** Codex cannot commit in a worktree, as its git data is outside the
@@ -79,7 +80,7 @@ sandbox of its own binary, without a model.
 already is refused, also when that environment is archived.
 
 **The default environment** is built in, as plain Claude and plain Codex are. It has no repositories, cannot be archived, and is
-in `data/workspace/default/shared`. A thread without another choice uses it. Its network access can be changed, and is off to begin with: Claude's commands lose the
+in `data/workspace/default/`. A thread without another choice uses it. Its network access can be changed, and is off to begin with: Claude's commands lose the
 network they had until websites are allowed. Its own web search and web fetch are not commands, and go on working. Threads without an
 environment have no network.
 
@@ -141,9 +142,8 @@ sandbox, and git runs the programs a repository's settings and hooks name: nothi
 from before there were environments can write in all of `data/workspace/`. For the same reason the server never uses the `.git` of a
 working copy. To read its branch and what is not saved, it makes a git folder of its own from the copy's branches and index.
 
-Without repositories there is nothing to copy, and `shared/` instead: one folder for all threads of the environment, which can
-change each other's files there. It is one level down so that adding a repository later does not put the working copies inside what
-those threads can change.
+Without repositories there is nothing to copy, and `copies/<id>` is an empty folder. Threads from before each had one go on in
+`shared/`, one folder for all of them in the environment, as their agents find what was said by the folder they worked in.
 
 An agent starts in `copies/<id>`, not in the repository: there Codex can commit, and all the repositories are in reach.
 
@@ -179,8 +179,8 @@ In the first version it does **not** run in a sandbox, so it can do what the sam
 
 ### Removing one
 
-A working copy goes with its thread. Before that is deleted, the server looks for changes that are not committed and
-commits that are not pushed, and the question says so. What it removes must be inside `copies/` of that environment, checked on
+A working copy goes with its thread. Before that is deleted, the server looks for files outside any repository, changes that are
+not committed and commits that are not pushed, and the question says so. What it removes must be inside `copies/` of that environment, checked on
 the real path.
 
 ## What the agent is told
@@ -224,7 +224,7 @@ later. A GitHub Project works through `gh`, once its login has the scope: `gh au
 | An agent reads the app's own logins, as `data/codex/auth.json`   | `.env` and the app's folders in `data/` are kept from it where the harness can do so   |
 | An address or a name ends up as a command, or outside its folder | Strict formats, no shell, and every folder checked on its real path                    |
 | An agent changes the environment through the app's own server    | Its commands reach no port of this machine, and cannot open one                        |
-| One agent plants something for another, or changes its work      | With repositories, each works in a copy of its own, also of git's settings and hooks   |
+| One agent plants something for another, or changes its work      | Each works in files of its own, also git's settings and hooks                          |
 | An agent plants something for the server, which has no sandbox   | The server runs `git` only with settings no agent can write                            |
 | Unpushed work is lost                                            | Archiving keeps files, and deleting a thread warns first                               |
 

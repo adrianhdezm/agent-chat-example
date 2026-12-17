@@ -150,6 +150,11 @@ export class LiveThread {
     }
     if (Object.keys(chosen).length > 0) {
       const updated = this.#daos.threadDao.update({ id: this.#threadId, ...chosen });
+      const environment = this.#environmentOf(updated);
+      if (environment?.repositories.length === 0) {
+        const workingCopyId = this.#runtime.workingCopyRegistry.makeEmpty(environment.id);
+        this.#daos.threadDao.update({ id: this.#threadId, workingCopyId });
+      }
       if (updated.agentId !== thread.agentId || updated.environmentId !== thread.environmentId) {
         this.#onStatusChange();
       }

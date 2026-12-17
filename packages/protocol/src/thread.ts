@@ -40,6 +40,9 @@ export type ThreadMessage = z.infer<typeof threadMessageSchema>;
 
 /** The answer of `GET /api/threads/:id/unsaved-work`: what is lost with the thread, as nobody else has it. */
 export const unsavedWorkSchema = z.object({
+  /** Files and folders outside any repository, which nothing keeps but the thread. */
+  otherFiles: z.int().nonnegative(),
+  /** Files in repositories that are not committed. */
   changedFiles: z.int().nonnegative(),
   /** Commits that are not on GitHub. */
   unpushedCommits: z.int().nonnegative()

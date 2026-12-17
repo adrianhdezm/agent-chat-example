@@ -6,7 +6,7 @@ import { type EnvironmentRepository, environmentRepositorySchema } from '@cortex
 
 import { environment } from './environment.schema.ts';
 
-/** The repositories of an environment as a thread works on them. Its id names its folder. */
+/** The files a thread works on: the repositories of its environment, or an empty folder when that has none. Its id names the folder. */
 export const workingCopy = sqliteTable('working_copies', {
   id: text('id').primaryKey(),
   environmentId: text('environment_id')

@@ -30,14 +30,14 @@ describe('workspace.service', () => {
   it('opens where the agents of an environment work, apart from the rest of its folder, and makes it when it is not there', () => {
     const workspace = createWorkspace(root, bases);
 
-    expect(workspace.open('default')).toBe(path.join(root, 'default', 'shared'));
+    expect(workspace.openShared('default')).toBe(path.join(root, 'default', 'shared'));
     expect(existsSync(path.join(root, 'default', 'shared'))).toBe(true);
-    expect(workspace.open(null)).toBe(root);
+    expect(workspace.openShared(null)).toBe(root);
     // Where the server runs git: nothing in the workspace, as threads from before work in all of it.
     expect(workspace.basePath('default', 'app')).toBe(path.join(bases, 'default', 'app'));
   });
 
-  it('removes a working copy, and nothing a link leads to', async () => {
+  it('counts what is in a working copy besides its repositories, and removes it, and nothing a link leads to', async () => {
     const workspace = createWorkspace(root, bases);
     const [copy, linked] = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];
     const elsewhere = path.join(root, 'elsewhere');
@@ -45,7 +45,13 @@ describe('workspace.service', () => {
     mkdirSync(elsewhere);
     symlinkSync(elsewhere, workspace.copyPath('app', linked));
 
+    expect(workspace.openEmptyCopy('app', copy)).toBe(workspace.copyPath('app', copy));
+    mkdirSync(path.join(workspace.copyPath('app', copy), '.claude'));
+    mkdirSync(path.join(workspace.copyPath('app', copy), 'my-repository'));
+    expect(await workspace.countOthers('app', copy, ['my-repository'])).toBe(1);
+
     await workspace.removeCopy('app', copy);
+    expect(await workspace.countOthers('app', copy, [])).toBe(0);
     await workspace.removeCopy('app', copy);
 
     expect(existsSync(workspace.copyPath('app', copy))).toBe(false);

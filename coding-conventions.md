@@ -381,11 +381,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **An environment is a folder agents work in**, a row in `environments` made through `EnvironmentRegistry`, with a default one the
   migration added. A thread chooses it with its first message, as its agent. `Workspace` in `models/` is the only way to its folder,
   and the folder never changes: a harness finds what was said by where it worked. A thread without one is from before there were
-  any, and is in the workspace itself. What agents are told of it is copied into the thread, as their instructions are; the values of
-  its variables are not.
-- **With repositories, a thread works in a working copy**, a row in `working_copies` made through `WorkingCopyRegistry` with its first
-  message: a clone of each repository's base clone, then the setup script. `ThreadPreparation` does it for `LiveThread`, whose turn
-  has started by then, so that it can be stopped. A message whose copy could not be made is given to the agent with the next one.
+  any, and is in the workspace itself; one in an environment without a working copy is from before each had one, and is in
+  `shared/`. What agents are told of it is copied into the thread, as their instructions are; the values of its variables are not.
+- **Each thread works in a working copy of its own**, a row in `working_copies` made through `WorkingCopyRegistry` with its first
+  message. Without repositories it is an empty folder. With them it is a clone of each repository's base clone, then the setup
+  script: `ThreadPreparation` does that for `LiveThread`, whose turn has started by then, so that it can be stopped. A message whose copy could not be made is given to the agent with the next one.
 - **The agent starts in the folder above its repositories**: Codex's sandbox lets nothing write in the `.git` of the folder it starts in.
 - **Only a service runs a program**, through `runCommand`, which takes the arguments as a list and leaves out the server's keys:
   `github.service.ts` runs `gh`, `repositories.service.ts` runs `git`, and `script-runner.service.ts` the setup script.

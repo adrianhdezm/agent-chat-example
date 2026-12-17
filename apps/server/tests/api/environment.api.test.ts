@@ -58,7 +58,7 @@ describe('environment API', () => {
     expect(await response.json()).toMatchObject({ message });
   });
 
-  it('starts a thread’s agent in the folder of the environment its first message chose, and keeps it there', async () => {
+  it('gives a thread a folder of its own in the environment its first message chose, and keeps it there until it is deleted', async () => {
     // Arrange
     const { id: environmentId } = await created({ name: 'App' });
     const client = await TestClient.connect(server.wsUrl);
@@ -78,8 +78,21 @@ describe('environment API', () => {
         { reason: 'This thread is in App, which cannot change once something has been said in it.' }
       ]);
     });
-    expect(server.agents[0]?.place.cwd).toBe('/workspace/app/shared');
     expect((await threadOf(thread.id)).environment).toEqual({ id: environmentId, name: 'App' });
+    const other = await newThread();
+    client.send({ type: 'send', threadId: other.id, content: 'hi', environmentId });
+    await vi.waitFor(() => {
+      expect(server.agents).toHaveLength(2);
+    });
+    const [one, two] = server.agents.map(({ place }) => place.cwd);
+    expect(one).toMatch(/^\/workspace\/app\/copies\/[0-9a-f-]{36}$/);
+    expect(two).toMatch(/^\/workspace\/app\/copies\/[0-9a-f-]{36}$/);
+    expect(one).not.toBe(two);
+    server.places.otherFiles.count = 3;
+    const unsaved = await fetch(`${server.baseUrl}/api/threads/${thread.id}/unsaved-work`);
+    expect(await unsaved.json()).toEqual({ otherFiles: 3, changedFiles: 0, unpushedCommits: 0 });
+    await fetch(`${server.baseUrl}/api/threads/${thread.id}`, { method: 'DELETE' });
+    expect(server.places.removed).toEqual([one]);
   });
 
   it('changes what it is given, and has the threads in it go by a new name', async () => {

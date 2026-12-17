@@ -11,7 +11,7 @@ export function placeOf(
   { workspace, workingCopyRegistry }: ThreadRuntime
 ): Place {
   return {
-    cwd: workingCopyId === null ? workspace.open(environment?.folder ?? null) : workingCopyRegistry.open(workingCopyId),
+    cwd: workingCopyId === null ? workspace.openShared(environment?.folder ?? null) : workingCopyRegistry.open(workingCopyId),
     variables: environment ? variablesOf(environment) : {},
     websites: environment?.allowedWebsites ?? []
   };
