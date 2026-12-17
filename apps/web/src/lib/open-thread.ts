@@ -39,6 +39,10 @@ export interface OpenThreadState {
   readonly status: 'not_found' | 'opening' | 'idle' | 'sending' | 'working' | 'stopping';
   /** Messages that wait for the agent's turn to end, in order; each joins the entries when its turn starts. */
   readonly queuedMessages: readonly string[];
+  /** Messages sent that the server has not answered, in order. */
+  readonly sentMessages: readonly string[];
+  /** Messages the server refused, in order. They are nowhere else, so the message box takes them back. */
+  readonly refusedMessages: readonly string[];
   readonly error: string | null;
   /** The thread that was open until it was deleted, so that the URL lets it go too. */
   readonly goneThreadId: string | null;
@@ -57,7 +61,7 @@ export type OpenThreadAction =
   | { readonly type: 'closed' }
   | { readonly type: 'not_found' }
   | { readonly type: 'deleted'; readonly threadId: string }
-  | { readonly type: 'sent' }
+  | { readonly type: 'sent'; readonly content: string }
   | { readonly type: 'stop_requested' }
   | { readonly type: 'agent_chosen'; readonly agentId: string }
   | { readonly type: 'environment_chosen'; readonly environmentId: string }
@@ -69,6 +73,8 @@ export const noOpenThread: OpenThreadState = {
   entries: [],
   status: 'idle',
   queuedMessages: [],
+  sentMessages: [],
+  refusedMessages: [],
   error: null,
   goneThreadId: null,
   chosenAgentId: null,
@@ -160,16 +166,29 @@ type ContentEvent = Extract<
   }
 >;
 
+/** The messages sent, without one the server has by now. */
+function withoutSent(sentMessages: readonly string[], content: string): readonly string[] {
+  const index = sentMessages.indexOf(content);
+  return index === -1 ? sentMessages : sentMessages.toSpliced(index, 1);
+}
+
 /** Adds what someone said, or what the agent did. */
 function addContent(state: OpenThreadState, event: ContentEvent): OpenThreadState {
   // The agent has a message of the user's, and works on it now or once its turn is over.
   const status = state.status === 'sending' ? 'working' : state.status;
   switch (event.type) {
     case 'message_queued':
-      return { ...state, queuedMessages: [...state.queuedMessages, event.content], status, error: null };
+      return {
+        ...state,
+        queuedMessages: [...state.queuedMessages, event.content],
+        sentMessages: withoutSent(state.sentMessages, event.content),
+        status,
+        error: null
+      };
     case 'message_added':
       if (event.message.role === 'user') {
-        return { ...state, ...addUserMessage(state, event.message), status, error: null };
+        const sentMessages = withoutSent(state.sentMessages, event.message.content);
+        return { ...state, ...addUserMessage(state, event.message), sentMessages, status, error: null };
       }
       return { ...state, entries: addReply(state.entries, event.message) };
     case 'message_delta':
@@ -198,6 +217,13 @@ function loseThread(state: OpenThreadState, reason: string): OpenThreadState {
   return { ...state, entries: [...keepPartialReply(state.entries), ...unanswered], status: 'idle', queuedMessages: [], error: reason };
 }
 
+/** Takes a refusal for that of the oldest message without an answer, if there is one: the server answers in order. */
+function refuse(state: OpenThreadState, { threadId, reason }: Extract<ServerEvent, { type: 'command_rejected' }>): OpenThreadState {
+  const [refused, ...sentMessages] = state.sentMessages;
+  const next = refused === undefined ? state : { ...state, sentMessages, refusedMessages: [...state.refusedMessages, refused] };
+  return threadId === null ? { ...next, status: 'idle', error: reason } : loseThread(next, reason);
+}
+
 function receive(state: OpenThreadState, event: ServerEvent): OpenThreadState {
   // An event of the thread that was open a moment ago can still arrive; a rejection without a thread is about this one.
   if (!('threadId' in event) || (event.threadId !== null && event.threadId !== state.threadId)) {
@@ -207,7 +233,16 @@ function receive(state: OpenThreadState, event: ServerEvent): OpenThreadState {
     case 'subscribed': {
       // Also follows a reconnect, which may have missed the end of the turn.
       const { isWorking, isPreparing, queuedMessages } = event;
-      return { ...state, entries: entriesOf(event), status: isWorking ? 'working' : 'idle', isPreparing, queuedMessages, error: null };
+      const received = [...event.messages.map(({ content }) => content), ...queuedMessages];
+      return {
+        ...state,
+        entries: entriesOf(event),
+        status: isWorking ? 'working' : 'idle',
+        isPreparing,
+        queuedMessages,
+        sentMessages: state.sentMessages.filter((content) => !received.includes(content)),
+        error: null
+      };
     }
     case 'turn_started':
       return { ...state, status: 'working' };
@@ -222,7 +257,7 @@ function receive(state: OpenThreadState, event: ServerEvent): OpenThreadState {
     case 'thread_deleted':
       return closeGone(state);
     case 'command_rejected':
-      return event.threadId === null ? { ...state, status: 'idle', error: event.reason } : loseThread(state, event.reason);
+      return refuse(state, event);
     case 'agent_failed':
       return { ...state, entries: keepPartialReply(state.entries), status: 'idle', error: event.message };
     case 'agent_reset':
@@ -247,7 +282,11 @@ export function openThreadReducer(state: OpenThreadState, action: OpenThreadActi
       return action.threadId === state.threadId ? closeGone(state) : state;
     case 'sent':
       // One sent while the agent works waits: the agent is still on its turn.
-      return state.status === 'idle' ? { ...state, status: 'sending' } : state;
+      return {
+        ...state,
+        sentMessages: [...state.sentMessages, action.content],
+        status: state.status === 'idle' ? 'sending' : state.status
+      };
     case 'stop_requested':
       return { ...state, status: 'stopping' };
     case 'agent_chosen':

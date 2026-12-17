@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup } from 'vitest-browser-react';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 
 import { pathOfThread } from '~/lib/thread-route';
 import { routes } from '~/routes';
@@ -170,5 +170,44 @@ describe('app', () => {
     // Long enough for the late answer to have closed it.
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(page.getByRole('heading', { name: 'Plans' }).elements()).toHaveLength(1);
+  });
+
+  it('puts a message the server refuses back in the box, before what was written since', async () => {
+    // Arrange
+    const plans = threadOf(1, 'Plans');
+    stubApi();
+    const sockets = stubSocket();
+    window.history.replaceState(null, '', `#${pathOfThread(plans.id)}`);
+    await renderRoutes(routes);
+    await expect.poll(() => sockets.length).toBe(1);
+    const [socket] = sockets;
+    socket?.accept();
+    socket?.receive({
+      type: 'subscribed',
+      threadId: plans.id,
+      messages: [],
+      turns: [],
+      toolCalls: [],
+      isWorking: false,
+      isPreparing: false,
+      partialReply: null,
+      queuedMessages: []
+    });
+    const input = page.getByRole('textbox', { name: 'Message' });
+    const refuse = () => socket?.receive({ type: 'command_rejected', threadId: plans.id, reason: 'Shop is archived.' });
+
+    // Act and assert
+    await input.fill('list files');
+    await userEvent.keyboard('{Enter}');
+    await expect.element(input).toHaveValue('');
+    refuse();
+    await expect.element(input).toHaveValue('list files');
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Shop is archived.');
+    await userEvent.keyboard('{Enter}');
+    await expect.element(input).toHaveValue('');
+    await input.fill('and sort them');
+    refuse();
+    await expect.element(input).toHaveValue('list files\n\nand sort them');
+    expect(socket?.commands.filter(({ type }) => type === 'send')).toHaveLength(2);
   });
 });
