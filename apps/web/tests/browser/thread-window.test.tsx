@@ -268,6 +268,16 @@ describe('thread-window', () => {
     expect(page.getByText('Thinking...').query()).toBeNull();
   });
 
+  it.each([
+    ['a question', thread.entries.slice(0, 1)],
+    ['a tool call', thread.entries]
+  ])('says what trouble the agent has after %s, while it works', async (_case, entries) => {
+    await render(<Screen status="working" entries={entries} trouble="Reconnecting... 1/5" />);
+
+    await expect.element(page.getByText('Reconnecting... 1/5')).toBeVisible();
+    expect(page.getByText('Thinking...').query()).toBeNull();
+  });
+
   it('does not call a thread empty before its messages are in', async () => {
     await render(<Screen entries={[]} status="opening" />);
 

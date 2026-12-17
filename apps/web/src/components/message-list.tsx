@@ -22,16 +22,19 @@ function isAtWork(status: OpenThreadState['status']): boolean {
   return status === 'working' || status === 'stopping';
 }
 
-/** What the agent does before it has said anything: it thinks, or waits for its files. */
+/** What the agent does while it says nothing: it thinks, waits for its files, or is held up. */
 function Thinking() {
-  const { isPreparing } = useOpenThread();
+  const { isPreparing, trouble } = useOpenThread();
   return (
     <Trace className="mt-6">
       <TraceLine status="running">
         <TraceIcon>
           <LoaderCircleIcon className="animate-spin" />
         </TraceIcon>
-        <TraceTitle>{isPreparing ? 'Preparing the files...' : 'Thinking...'}</TraceTitle>
+        {/* All of it: why is at the end. */}
+        <TraceTitle className={trouble === null ? undefined : 'overflow-visible wrap-anywhere whitespace-normal'}>
+          {trouble ?? (isPreparing ? 'Preparing the files...' : 'Thinking...')}
+        </TraceTitle>
       </TraceLine>
     </Trace>
   );
@@ -116,7 +119,9 @@ interface RowProps {
 }
 
 function Row({ block, agentName, isLastWorking, isTurnOver, turnEnd }: RowProps) {
-  const isPartial = block.role === 'assistant' && block.isPartial === true;
+  const { trouble } = useOpenThread();
+  // Tools show that they run, and a reply that it is written, though not when the agent is held up.
+  const showsWork = block.role === 'tool_uses' || (block.role === 'assistant' && block.isPartial === true);
   return (
     <>
       {block.role === 'tool_uses' && <ToolUses toolUses={block.toolUses} isRunning={isLastWorking} />}
@@ -125,7 +130,7 @@ function Row({ block, agentName, isLastWorking, isTurnOver, turnEnd }: RowProps)
         <MessageText message={block} agentName={agentName} isTurnOver={isTurnOver} turnStats={turnEnd && formatTurnStats(turnEnd)} />
       )}
       {/* Not a row of its own: when a reply takes the place of a row, the scroller goes to an older question. */}
-      {isLastWorking && block.role !== 'tool_uses' && !isPartial && <Thinking />}
+      {isLastWorking && (!showsWork || trouble !== null) && <Thinking />}
     </>
   );
 }

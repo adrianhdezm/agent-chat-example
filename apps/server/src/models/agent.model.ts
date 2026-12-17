@@ -11,7 +11,8 @@ export interface ResumeState {
 
 /**
  * What the agent did, reduced to what a thread shows. A turn runs from `turn_started` to `turn_ended`; the agent can also start one
- * unasked, as when a command it left running ends. A reply comes as `text_delta` pieces, then whole as `text`.
+ * unasked, as when a command it left running ends. A reply comes as `text_delta` pieces, then whole as `text`. `trouble` is what holds
+ * the agent up in a turn, as a connection it has lost, and does not end it.
  *
  * `session_resumable` gives the state to keep as soon as the harness knows it, and again when it changes: a crash would skip any
  * hook at the end. `session_reset` says the saved session could not be continued, so this one starts without what was said.
@@ -31,6 +32,7 @@ export type AgentEvent =
       readonly toolInput: ToolInput;
     }
   | { readonly type: 'tool_finished'; readonly toolUseId: string; readonly isError: boolean }
+  | { readonly type: 'trouble'; readonly message: string }
   | { readonly type: 'turn_ended'; readonly turn: Turn };
 
 /**

@@ -94,8 +94,6 @@ export function createCodexEventReader(resumed?: CodexResumeData): (event: Threa
   let threadId = resumed?.threadId;
   let tokensSoFar = resumed?.tokensSoFar ?? NO_TOKENS;
   let turnStartedAt = Date.now();
-  /** Codex can say a turn failed twice, as an `error` and a `turn.failed`. */
-  let hasTurnEnded = false;
   let items = createItemReader();
 
   const resumableFrom = (id: string): AgentEvent => ({
@@ -114,18 +112,15 @@ export function createCodexEventReader(resumed?: CodexResumeData): (event: Threa
     return wasLost ? [{ type: 'session_reset' }, resumable] : [resumable];
   };
 
-  const turnEnded = (outcome: 'completed' | 'failed', tokens: TokenUsage): AgentEvent[] => {
-    if (hasTurnEnded) {
-      return [];
-    }
-    hasTurnEnded = true;
-    return [{ type: 'turn_ended', turn: { outcome, durationMs: Date.now() - turnStartedAt, ...tokens } }];
-  };
+  const turnEnded = (outcome: 'completed' | 'failed', tokens: TokenUsage): AgentEvent => ({
+    type: 'turn_ended',
+    turn: { outcome, durationMs: Date.now() - turnStartedAt, ...tokens }
+  });
 
   /** Why comes as the last thing said, as Claude gives it: so it is kept with the thread. */
   const readFailure = (message: string): AgentEvent[] => {
     const ended = turnEnded('failed', NO_TOKENS);
-    return ended.length === 0 || message.trim() === '' ? ended : [{ type: 'text', text: message }, ...ended];
+    return message.trim() === '' ? [ended] : [{ type: 'text', text: message }, ended];
   };
 
   const readTurnCompleted = (usage: Usage): AgentEvent[] => {
@@ -133,7 +128,7 @@ export function createCodexEventReader(resumed?: CodexResumeData): (event: Threa
     const tokens = tokensSince(tokensSoFar, total);
     tokensSoFar = total;
     const resumable = threadId === undefined ? [] : [resumableFrom(threadId)];
-    return [...resumable, ...turnEnded('completed', tokens)];
+    return [...resumable, turnEnded('completed', tokens)];
   };
 
   return (event) => {
@@ -142,7 +137,6 @@ export function createCodexEventReader(resumed?: CodexResumeData): (event: Threa
         return readThreadStarted(event.thread_id);
       case 'turn.started':
         turnStartedAt = Date.now();
-        hasTurnEnded = false;
         // Codex starts the ids of its items again, and a stopped turn leaves some that never completed.
         items = createItemReader();
         return [{ type: 'turn_started' }];
@@ -155,7 +149,8 @@ export function createCodexEventReader(resumed?: CodexResumeData): (event: Threa
       case 'turn.failed':
         return readFailure(event.error.message);
       case 'error':
-        return readFailure(event.message);
+        // Not the end, though the SDK calls it that: Codex says so each time it tries again, and a `turn.failed` follows the last one.
+        return [{ type: 'trouble', message: event.message }];
       default:
         return [];
     }

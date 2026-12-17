@@ -150,20 +150,29 @@ describe('codex-event.helper', () => {
 
     expect(events).toMatchObject([
       { type: 'turn_started' },
+      { type: 'trouble', message },
       { type: 'text', text: message },
-      { type: 'turn_ended', turn: { outcome: 'failed' } }
+      { type: 'turn_ended', turn: { outcome: 'failed', inputTokens: 0 } }
     ]);
   });
 
-  it('ends a failed turn once, though Codex says so twice', () => {
+  it('goes on with a turn in which Codex lost its connection and got it back', () => {
+    const message = 'Reconnecting... 1/5 (stream disconnected before completion)';
+
     const events = read(
       undefined,
       { type: 'turn.started' },
-      { type: 'error', message: 'stream lost' },
-      { type: 'turn.failed', error: { message: 'stream lost' } }
+      { type: 'error', message },
+      { type: 'item.completed', item: { id: 'm1', type: 'agent_message', text: 'Done.' } },
+      { type: 'turn.completed', usage }
     );
 
-    expect(events.filter(({ type }) => type === 'turn_ended')).toMatchObject([{ turn: { outcome: 'failed', inputTokens: 0 } }]);
+    expect(events).toMatchObject([
+      { type: 'turn_started' },
+      { type: 'trouble', message },
+      { type: 'text', text: 'Done.' },
+      { type: 'turn_ended', turn: { outcome: 'completed' } }
+    ]);
   });
 
   it('leaves out a blank reply', () => {

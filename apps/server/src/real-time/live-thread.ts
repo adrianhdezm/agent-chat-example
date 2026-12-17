@@ -4,20 +4,13 @@ import type { ServerEvent, ThreadAgent, ThreadMessage, ThreadStatus } from '@cor
 
 import type { EnvironmentRow } from '../db/schemas/environment.schema.ts';
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
-import {
-  hasUnseenEnd,
-  titleFrom,
-  toAgentProfile,
-  toThreadAgent,
-  toThreadMessage,
-  toThreadToolCall,
-  toThreadTurn
-} from '../helpers/thread-row.helper.ts';
+import { hasUnseenEnd, titleFrom, toAgentProfile, toThreadAgent, toThreadMessage } from '../helpers/thread-row.helper.ts';
 import { NO_TOKENS } from '../helpers/token-usage.helper.ts';
 import { logger } from '../logger.ts';
 import type { AgentEvent, AgentHarness, AgentSession, Place, ResumeState } from '../models/agent.model.ts';
 import type { ThreadDaos, ThreadRuntime } from '../models/app-context.model.ts';
 import { HARNESS_NAME, type ThreadChoice, chooseFor, refuseOther } from './thread-choice.ts';
+import { historyOf } from './thread-history.ts';
 import { placeOf } from './thread-place.ts';
 import { ThreadPreparation } from './thread-preparation.ts';
 
@@ -98,9 +91,7 @@ export class LiveThread {
     subscriber({
       type: 'subscribed',
       threadId,
-      messages: this.#daos.threadMessageDao.listByThread({ threadId }).map(toThreadMessage),
-      turns: this.#daos.threadTurnDao.listByThread({ threadId }).map(toThreadTurn),
-      toolCalls: this.#daos.threadToolCallDao.listByThread({ threadId }).map(toThreadToolCall),
+      ...historyOf(threadId, this.#daos),
       isWorking: this.#isWorking,
       isPreparing: this.#preparation !== undefined,
       partialReply: this.#partialReply.trim() === '' ? null : this.#partialReply,
@@ -295,7 +286,7 @@ export class LiveThread {
     if (event.type !== 'turn_ended') {
       this.#markWorking();
     }
-    if (event.type !== 'text_delta') {
+    if (event.type !== 'text_delta' && event.type !== 'trouble') {
       this.#partialReply = '';
     }
     switch (event.type) {
@@ -310,6 +301,10 @@ export class LiveThread {
       case 'tool_started':
       case 'tool_finished':
         this.#handleTool(event);
+        break;
+      case 'trouble':
+        logger.warn({ threadId, trouble: event.message }, 'agent is held up');
+        this.#broadcast({ type: 'agent_trouble', threadId, message: event.message });
         break;
       case 'turn_ended': {
         this.#endWork();
