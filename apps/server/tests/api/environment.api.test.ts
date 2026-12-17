@@ -13,20 +13,24 @@ describe('environment API', () => {
   });
   afterEach(() => server.close());
 
-  const create = (body: unknown) =>
-    fetch(`${server.baseUrl}/api/environments`, {
-      method: 'POST',
+  const send = (method: string, path: string, body: unknown) =>
+    fetch(`${server.baseUrl}/api/environments${path}`, {
+      method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     });
+  const create = (body: unknown) => send('POST', '', body);
+  const created = async (body: unknown) => environmentSchema.parse(await (await create(body)).json());
+  const threadOf = async (id: string) => threadSchema.parse(await (await fetch(`${server.baseUrl}/api/threads/${id}`)).json());
+  const newThread = async () => threadSchema.parse(await (await fetch(`${server.baseUrl}/api/threads`, { method: 'POST' })).json());
 
   it('creates an environment with a folder made from its name, lists it after the default one, and tells every client', async () => {
     const client = await TestClient.connect(server.wsUrl);
 
-    const created = await create({ name: ' Node 24: Café ' });
+    const response201 = await create({ name: ' Node 24: Café ' });
 
-    expect(created.status).toBe(201);
-    expect(environmentSchema.parse(await created.json())).toMatchObject({
+    expect(response201.status).toBe(201);
+    expect(environmentSchema.parse(await response201.json())).toMatchObject({
       name: 'Node 24: Café',
       folder: 'node-24-cafe',
       isBuiltIn: false
@@ -54,10 +58,9 @@ describe('environment API', () => {
 
   it('starts a thread’s agent in the folder of the environment its first message chose, and keeps it there', async () => {
     // Arrange
-    const { id: environmentId } = environmentSchema.parse(await (await create({ name: 'App' })).json());
+    const { id: environmentId } = await created({ name: 'App' });
     const client = await TestClient.connect(server.wsUrl);
-    const created = await fetch(`${server.baseUrl}/api/threads`, { method: 'POST' });
-    const thread = threadSchema.parse(await created.json());
+    const thread = await newThread();
     expect(thread.environment).toEqual({ id: DEFAULT_ENVIRONMENT_ID, name: 'Default' });
 
     // Act
@@ -73,8 +76,67 @@ describe('environment API', () => {
         { reason: 'This thread is in App, which cannot change once something has been said in it.' }
       ]);
     });
-    expect(server.agents[0]?.cwd).toBe('/workspace/app/shared');
-    const response = await fetch(`${server.baseUrl}/api/threads/${thread.id}`);
-    expect(await response.json()).toMatchObject({ environment: { id: environmentId, name: 'App' } });
+    expect(server.agents[0]?.place.cwd).toBe('/workspace/app/shared');
+    expect((await threadOf(thread.id)).environment).toEqual({ id: environmentId, name: 'App' });
+  });
+
+  it('changes what it is given, and has the threads in it go by a new name', async () => {
+    // Arrange
+    const variables = [{ name: 'JIRA_PROJECT', value: 'ABC', description: 'Where our tickets are' }];
+    const { id } = await created({ name: 'App' });
+    const client = await TestClient.connect(server.wsUrl);
+    const thread = await newThread();
+    client.send({ type: 'send', threadId: thread.id, content: 'hi', environmentId: id });
+    await vi.waitFor(() => {
+      expect(server.agents).toHaveLength(1);
+    });
+
+    // Act
+    const changed = await send('PATCH', `/${id}`, { name: 'Shop', description: 'The shop.', variables });
+
+    // Assert
+    expect(changed.status).toBe(200);
+    expect(await changed.json()).toMatchObject({ name: 'Shop', folder: 'app', description: 'The shop.', variables });
+    expect((await threadOf(thread.id)).environment?.name).toBe('Shop');
+  });
+
+  it('keeps new threads out of an archived environment, until it is brought back', async () => {
+    // Arrange
+    const { id } = await created({ name: 'App' });
+    const client = await TestClient.connect(server.wsUrl);
+    const thread = await newThread();
+
+    // Act and assert
+    expect(await (await send('PATCH', `/${id}`, { isArchived: true })).json()).toMatchObject({ isArchived: true });
+    client.send({ type: 'send', threadId: thread.id, content: 'hi', environmentId: id });
+    await vi.waitFor(() => {
+      expect(client.ofType('command_rejected')).toMatchObject([{ reason: 'App is archived. Pick another environment.' }]);
+    });
+    expect(await (await send('PATCH', `/${id}`, { isArchived: false })).json()).toMatchObject({ isArchived: false });
+    client.send({ type: 'send', threadId: thread.id, content: 'hi', environmentId: id });
+    await vi.waitFor(() => {
+      expect(server.agents).toHaveLength(1);
+    });
+  });
+
+  it.each([
+    ['renamed', { name: 'Home' }],
+    ['archived', { isArchived: true }]
+  ])('does not let the default environment be %s, and lets the rest of it change', async (_case, changes) => {
+    const refused = await send('PATCH', `/${DEFAULT_ENVIRONMENT_ID}`, changes);
+
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ message: 'Default is built in, and cannot be renamed or archived' });
+    expect((await send('PATCH', `/${DEFAULT_ENVIRONMENT_ID}`, { name: 'Default', description: 'For odd jobs.' })).status).toBe(200);
+  });
+
+  it('answers 409 to a name that is taken, 404 to an environment there is not, and 400 to what is none', async () => {
+    const { id } = await created({ name: 'App' });
+
+    expect((await send('PATCH', `/${id}`, { name: 'default' })).status).toBe(409);
+    expect((await send('PATCH', `/${id}`, { name: 'APP' })).status).toBe(200);
+    expect((await send('PATCH', '/7d8f7a52-5f0e-4d5e-9a3b-0c5f2d1e8a11', { name: 'Other' })).status).toBe(404);
+    expect((await send('PATCH', '/nobody', { name: 'Other' })).status).toBe(400);
+    expect((await send('PATCH', `/${id}`, { variables: [{ name: 'PATH', value: '/tmp', description: '' }] })).status).toBe(400);
   });
 });

@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { claudeOptionsIn } from '../../../src/helpers/claude-options.helper.ts';
 
-const options = claudeOptionsIn('/app/data/workspace', ['/app/.env'], { model: null, instructions: 'Be brief.' });
+const options = claudeOptionsIn({ cwd: '/app/data/workspace', variables: { JIRA_PROJECT: 'ABC' } }, ['/app/.env'], {
+  model: null,
+  instructions: 'Be brief.'
+});
 
 describe('claude-options.helper', () => {
   it('runs every command in the sandbox, without the keys', () => {
@@ -10,6 +13,10 @@ describe('claude-options.helper', () => {
     expect(options.sandbox?.credentials?.envVars).toEqual(
       ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_API_KEY', 'CODEX_API_KEY'].map((name) => ({ name, mode: 'deny' }))
     );
+  });
+
+  it('gives the commands the variables of the environment', () => {
+    expect(options.env).toMatchObject({ JIRA_PROJECT: 'ABC' });
   });
 
   it('lets the file tools write only in the workspace', () => {

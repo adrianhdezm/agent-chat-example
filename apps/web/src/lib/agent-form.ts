@@ -9,56 +9,6 @@ export interface AgentFieldValues {
   readonly instructions: string;
 }
 
-/** What was changed in the form, apart from the agent, which can be changed elsewhere in the meantime. */
-export interface AgentFormState {
-  readonly changes: Partial<AgentFieldValues>;
-  /** `saved` until something is changed again. */
-  readonly status: 'editing' | 'saving' | 'saved';
-  readonly error: string | null;
-}
-
-export type AgentFormAction =
-  | { readonly type: 'edited'; readonly changes: Partial<AgentFieldValues> }
-  | { readonly type: 'discarded' }
-  | { readonly type: 'submitted' }
-  | { readonly type: 'saved'; readonly changes: Partial<AgentFieldValues> }
-  | { readonly type: 'refused'; readonly error: string };
-
-export const untouchedForm: AgentFormState = { changes: {}, status: 'editing', error: null };
-
-/** The changes that are not in the saved ones: what was typed while they were being saved. */
-function changesSince({ name, harness, model, instructions }: Partial<AgentFieldValues>, saved: Partial<AgentFieldValues>) {
-  return {
-    ...(name === undefined || name === saved.name ? {} : { name }),
-    ...(harness === undefined || harness === saved.harness ? {} : { harness }),
-    ...(model === undefined || model === saved.model ? {} : { model }),
-    ...(instructions === undefined || instructions === saved.instructions ? {} : { instructions })
-  };
-}
-
-export function agentFormReducer(state: AgentFormState, action: AgentFormAction): AgentFormState {
-  switch (action.type) {
-    case 'edited':
-      // What was wrong may be right by now; saving says so if it is not.
-      return { changes: { ...state.changes, ...action.changes }, status: state.status === 'saving' ? 'saving' : 'editing', error: null };
-    case 'discarded':
-      return untouchedForm;
-    case 'submitted':
-      return { ...state, status: 'saving', error: null };
-    case 'saved': {
-      const changes = changesSince(state.changes, action.changes);
-      return { changes, status: hasChanges({}, changes) ? 'editing' : 'saved', error: null };
-    }
-    case 'refused':
-      return { ...state, status: 'editing', error: action.error };
-  }
-}
-
-/** Whether saving the changes would change anything. */
-export function hasChanges(saved: Partial<AgentFieldValues>, changes: Partial<AgentFieldValues>): boolean {
-  return Object.keys(changesSince(changes, saved)).length > 0;
-}
-
 /** What the form starts from: an agent, or an empty one on the harness. */
 export function fieldsOf(agent: Agent | undefined, harness: HarnessId): AgentFieldValues {
   return agent

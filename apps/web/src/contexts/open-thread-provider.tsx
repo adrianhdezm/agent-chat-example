@@ -8,6 +8,7 @@ import { OpenThreadContext } from '~/contexts/open-thread-context';
 import { useThreadList } from '~/contexts/thread-list-context';
 import { useRoutedThread } from '~/hooks/use-routed-thread';
 import { useServerSocket } from '~/hooks/use-server-socket';
+import { openEnvironments } from '~/lib/environment-list';
 import { hasMessages, noOpenThread, openThreadReducer } from '~/lib/open-thread';
 
 /**
@@ -28,14 +29,15 @@ const ENVIRONMENT_LIST_EVENTS: readonly ServerEvent['type'][] = ['connected', 'e
 export function OpenThreadProvider({ children }: { readonly children: ReactNode }) {
   const { refresh } = useThreadList();
   const { agents, refresh: refreshAgents } = useAgentList();
-  const { refresh: refreshEnvironments } = useEnvironmentList();
+  const { environments, refresh: refreshEnvironments } = useEnvironmentList();
   const [state, dispatch] = useReducer(openThreadReducer, noOpenThread);
   const { threadId, goneThreadId } = state;
-  // One that was deleted since is no choice any longer.
+  // One that was deleted since, or an environment that was archived, is no choice any longer.
   const chosenAgentId = agents.find(({ id }) => id === state.chosenAgentId)?.id ?? null;
   // Sent until something has been said; the server refuses another one after.
   const agentId = chosenAgentId !== null && !hasMessages(state) ? chosenAgentId : undefined;
-  const environmentId = state.chosenEnvironmentId !== null && !hasMessages(state) ? state.chosenEnvironmentId : undefined;
+  const chosenEnvironmentId = openEnvironments(environments).find(({ id }) => id === state.chosenEnvironmentId)?.id ?? null;
+  const environmentId = chosenEnvironmentId !== null && !hasMessages(state) ? chosenEnvironmentId : undefined;
 
   const { isConnected, sendCommand } = useServerSocket((event) => {
     dispatch({ type: 'received', event });
@@ -86,8 +88,8 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
   }, []);
 
   const value = useMemo(
-    () => ({ ...state, chosenAgentId, isConnected, open, close, send, stop, chooseAgent, chooseEnvironment }),
-    [state, chosenAgentId, isConnected, open, close, send, stop, chooseAgent, chooseEnvironment]
+    () => ({ ...state, chosenAgentId, chosenEnvironmentId, isConnected, open, close, send, stop, chooseAgent, chooseEnvironment }),
+    [state, chosenAgentId, chosenEnvironmentId, isConnected, open, close, send, stop, chooseAgent, chooseEnvironment]
   );
 
   return <OpenThreadContext value={value}>{children}</OpenThreadContext>;

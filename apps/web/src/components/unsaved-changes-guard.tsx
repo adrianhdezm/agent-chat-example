@@ -12,8 +12,14 @@ import {
   AlertDialogTitle
 } from '~/components/ui/alert-dialog';
 
+interface UnsavedChangesGuardProps {
+  readonly isChanged: boolean;
+  /** What was changed, as "agent". */
+  readonly what: string;
+}
+
 /** Asks before the page is left with changes that are not saved. For the tab itself, the browser asks. */
-export function UnsavedChangesGuard({ isChanged }: { readonly isChanged: boolean }) {
+export function UnsavedChangesGuard({ isChanged, what }: UnsavedChangesGuardProps) {
   const blocker = useBlocker(isChanged);
   useBeforeUnload(
     useCallback(
@@ -38,7 +44,7 @@ export function UnsavedChangesGuard({ isChanged }: { readonly isChanged: boolean
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
-          <AlertDialogDescription>Your changes to this agent will be lost.</AlertDialogDescription>
+          <AlertDialogDescription>Your changes to this {what} will be lost.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Stay</AlertDialogCancel>

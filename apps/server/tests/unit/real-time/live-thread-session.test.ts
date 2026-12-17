@@ -203,12 +203,12 @@ describe('live-thread, its session and its agent', () => {
     it('is the workspace itself for a thread from before there were any, which can still take one until something is said', () => {
       const before = setUp();
       before.liveThread.send('hi');
-      expect(before.agents[0]?.cwd).toBe('/workspace');
+      expect(before.agents[0]?.place.cwd).toBe('/workspace');
 
       const { agents, daos, liveThread } = setUp();
       const { id } = daos.environmentDao.create({ name: 'App', folder: 'app' });
       expect(liveThread.send('hi', { environmentId: id })).toBeUndefined();
-      expect(agents[0]?.cwd).toBe('/workspace/app/shared');
+      expect(agents[0]?.place.cwd).toBe('/workspace/app/shared');
     });
 
     it('leaves the thread as it was when the agent or the environment chosen with it is gone', () => {
@@ -221,6 +221,45 @@ describe('live-thread, its session and its agent', () => {
       expect(liveThread.send('hi', { agentId: gone, environmentId: DEFAULT_ENVIRONMENT_ID })).toBe('That agent is gone. Pick another one.');
       expect(agents).toHaveLength(0);
       expect(daos.threadDao.get({ id: threadId })).toMatchObject({ agentId: BUILT_IN_AGENT_ID.claude, environmentId: null });
+    });
+
+    it('is told to its agent as it was with the first message, with the variables as they are when a session starts', async () => {
+      // Arrange
+      const { agents, daos, lastEventIs, liveThread } = setUp();
+      const variable = { name: 'JIRA_PROJECT', value: 'ABC', description: 'Where our tickets are' };
+      const plain = { name: 'STAGE', value: 'test', description: '' };
+      const environment = { name: 'Shop', folder: 'shop', description: 'The web shop.', variables: [variable, plain] };
+      const { id } = daos.environmentDao.create(environment);
+      liveThread.send('hi', { environmentId: id });
+      agents[0]?.emit(turnEnded());
+      await lastEventIs('turn_ended');
+
+      // Act
+      daos.environmentDao.update({ id, description: 'Something else.', variables: [{ ...variable, value: 'XYZ' }] });
+      agents[0]?.close();
+      await lastEventIs('agent_failed');
+      liveThread.send('more');
+
+      // Assert
+      const instructions = [
+        AGENT_INSTRUCTIONS,
+        'You work in the environment "Shop".',
+        'The web shop.',
+        'Variables your commands have:\n- JIRA_PROJECT: Where our tickets are\n- STAGE'
+      ].join('\n\n');
+      expect(agents.map(({ profile }) => profile.instructions)).toEqual([instructions, instructions]);
+      expect(agents.map(({ place }) => place.variables)).toEqual([{ JIRA_PROJECT: 'ABC', STAGE: 'test' }, { JIRA_PROJECT: 'XYZ' }]);
+    });
+
+    it('is told as it is by the first message, also when it changed since the thread was made', () => {
+      const { agents, daos, liveThread, threadId } = setUp();
+      const { id } = daos.environmentDao.create({ name: 'Shop', folder: 'shop' });
+      daos.threadDao.update({ id: threadId, environmentId: id, environmentName: 'Shop' });
+      daos.environmentDao.update({ id, description: 'The web shop.' });
+
+      liveThread.send('hi');
+
+      expect(agents[0]?.profile.instructions).toContain('The web shop.');
     });
   });
 });

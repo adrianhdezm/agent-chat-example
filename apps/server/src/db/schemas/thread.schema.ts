@@ -23,6 +23,8 @@ export const thread = sqliteTable('threads', {
   // Null for one that began before there were environments.
   environmentId: text('environment_id'),
   environmentName: text('environment_name'),
+  // What its agent is told of the environment, as it was when the thread began.
+  environmentText: text('environment_text').notNull().default(''),
   createdAt: integer('created_at', { mode: 'timestamp_ms' })
     .notNull()
     .$defaultFn(() => new Date()),
@@ -49,7 +51,8 @@ export const createThreadInputSchema = createInsertSchema(thread, { title: z.str
     model: true,
     instructions: true,
     environmentId: true,
-    environmentName: true
+    environmentName: true,
+    environmentText: true
   })
   .strict();
 export const updateThreadInputSchema = createUpdateSchema(thread, { title: z.string().min(1).max(200).optional() })
@@ -63,6 +66,7 @@ export const updateThreadInputSchema = createUpdateSchema(thread, { title: z.str
     instructions: true,
     environmentId: true,
     environmentName: true,
+    environmentText: true,
     updatedAt: true,
     lastSeenAt: true,
     lastFinishedAt: true,

@@ -43,6 +43,13 @@
       "when": 1797464998828,
       "tag": "20261216234958_environments",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797465530769,
+      "tag": "20261216235850_environment-details",
+      "breakpoints": true
     }
   ]
 }

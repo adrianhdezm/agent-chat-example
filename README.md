@@ -65,31 +65,34 @@ The instructions every agent has are in [instructions.model.ts](apps/server/src/
 
 ## Environments
 
-An environment is a place agents work in, with a folder of its own: `data/workspace/<name>/`, of which agents get `shared/`. A thread picks one beside its message box before its first message, and is in "Default" otherwise; the choice shows once there is a second one. Until they have pages of their own, they are made with a request:
+An environment is a place agents work in, with a folder of its own: `data/workspace/<name>/`, of which agents get `shared/`. They are made and changed under "Environments" in the sidebar. A thread picks one beside its message box before its first message, and is in "Default" otherwise; the choice shows once there is a second one.
 
-```sh
-curl -X POST localhost:3001/api/environments -H 'Content-Type: application/json' -d '{"name":"Node 24"}'
-```
+- **Its description** is told to the agents in it, after their own instructions.
+- **Its variables** are references to your tools, such as `JIRA_PROJECT`. Agents are told their names and descriptions, and their commands have the values. They are not for passwords or tokens: an agent can print any of them.
+- **Archiving** keeps new threads out of it. Those in it go on, and its files stay.
 
-Threads from before there were environments go on in `data/workspace/` itself, where their agents remember them. The plan for repositories, variables and more is in [docs/design/environments.md](docs/design/environments.md).
+Changes are for new threads. Threads in an environment keep what they were told, and get new values when their agent next starts. The folder keeps the name it was made with.
+
+Threads from before there were environments go on in `data/workspace/` itself, where their agents remember them. The plan for repositories and more is in [docs/design/environments.md](docs/design/environments.md).
 
 ## Protocol
 
-| REST                            |                                                                               |
-| ------------------------------- | ----------------------------------------------------------------------------- |
-| `GET /api/harnesses`            | the harnesses an agent can run on, which this server can run, and the default |
-| `GET /api/agents`               | list the agents a thread can be with, the built-in ones first                 |
-| `POST /api/agents`              | create an agent, with a `name`, `harness`, `model` and `instructions`         |
-| `PATCH /api/agents/:id`         | change some of these, for new threads                                         |
-| `DELETE /api/agents/:id`        | delete an agent; its threads go on with the built-in one                      |
-| `GET /api/environments`         | list the environments a thread can be in, the default one first               |
-| `POST /api/environments`        | create an environment, with a `name`                                          |
-| `GET /api/threads`              | list threads, the most recently active first, with the status of each         |
-| `POST /api/threads`             | create a thread, with an optional `title`                                     |
-| `GET /api/threads/:id`          | read a thread                                                                 |
-| `DELETE /api/threads/:id`       | delete a thread and stop its agent                                            |
-| `GET /api/threads/:id/messages` | read what was said in it                                                      |
-| `GET /health`                   | check the server and its database are up                                      |
+| REST                            |                                                                                  |
+| ------------------------------- | -------------------------------------------------------------------------------- |
+| `GET /api/harnesses`            | the harnesses an agent can run on, which this server can run, and the default    |
+| `GET /api/agents`               | list the agents a thread can be with, the built-in ones first                    |
+| `POST /api/agents`              | create an agent, with a `name`, `harness`, `model` and `instructions`            |
+| `PATCH /api/agents/:id`         | change some of these, for new threads                                            |
+| `DELETE /api/agents/:id`        | delete an agent; its threads go on with the built-in one                         |
+| `GET /api/environments`         | list the environments a thread can be in, the default one first                  |
+| `POST /api/environments`        | create an environment, with a `name`, and a `description` and `variables` if any |
+| `PATCH /api/environments/:id`   | change some of these, for new threads, or archive it with `isArchived`           |
+| `GET /api/threads`              | list threads, the most recently active first, with the status of each            |
+| `POST /api/threads`             | create a thread, with an optional `title`                                        |
+| `GET /api/threads/:id`          | read a thread                                                                    |
+| `DELETE /api/threads/:id`       | delete a thread and stop its agent                                               |
+| `GET /api/threads/:id/messages` | read what was said in it                                                         |
+| `GET /health`                   | check the server and its database are up                                         |
 
 | WebSocket, at `/ws`            |                                                                                                                                      |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -107,7 +110,7 @@ Threads from before there were environments go on in `data/workspace/` itself, w
 | server: `turn_ended`           | the turn ended, completed, stopped or failed, with how long it took and the tokens it used                                           |
 | server: `threads_changed`      | to every client: a thread was created or deleted, or its status changed                                                              |
 | server: `agents_changed`       | to every client: an agent was created, changed or deleted                                                                            |
-| server: `environments_changed` | to every client: an environment was created                                                                                          |
+| server: `environments_changed` | to every client: an environment was created or changed                                                                               |
 | server: `thread_deleted`       | the thread was deleted, here or elsewhere                                                                                            |
 | server: `command_rejected`     | a command could not be read, its thread was not found, or it named another agent than the thread's                                   |
 | server: `agent_failed`         | the agent could not start or stop, or stopped unexpectedly                                                                           |

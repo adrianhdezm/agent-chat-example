@@ -65,6 +65,11 @@ export class ThreadDao implements Dao<ThreadRow, CreateThreadInput, UpdateThread
     });
   }
 
+  /** Gives the threads of an environment its new name. Says how many there are. */
+  renameEnvironment({ environmentId, name }: { readonly environmentId: string; readonly name: string }): number {
+    return this.#db.update(thread).set({ environmentName: name }).where(eq(thread.environmentId, environmentId)).run().changes;
+  }
+
   /** Deletes the thread with its messages and turns. */
   delete({ id }: IdInput): void {
     const { changes } = this.#db.delete(thread).where(eq(thread.id, id)).run();

@@ -1,6 +1,7 @@
 import {
   type Agent,
   type Environment,
+  type EnvironmentChanges,
   type Harnesses,
   type NewAgent,
   type Thread,
@@ -53,6 +54,17 @@ export async function fetchEnvironments(): Promise<Environment[]> {
   const response = await request('/environments');
   const body: unknown = await response.json();
   return environmentSchema.array().parse(body);
+}
+
+/** Creates an environment, or changes the one with the id. */
+export async function saveEnvironment(input: EnvironmentChanges, environmentId?: string): Promise<Environment> {
+  const response = await request(environmentId === undefined ? '/environments' : `/environments/${environmentId}`, {
+    method: environmentId === undefined ? 'POST' : 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input)
+  });
+  const body: unknown = await response.json();
+  return environmentSchema.parse(body);
 }
 
 /** Creates an agent, or changes the one with the id. */
