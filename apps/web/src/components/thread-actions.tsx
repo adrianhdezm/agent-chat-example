@@ -1,10 +1,11 @@
-import { BotIcon, PlusIcon, SearchIcon } from 'lucide-react';
-import type { Ref } from 'react';
+import { BotIcon, BoxIcon, PlusIcon, SearchIcon } from 'lucide-react';
+import type { ReactNode, Ref } from 'react';
 import { Link, useMatch } from 'react-router';
 
 import { SidebarInput, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '~/components/ui/sidebar';
 import { type Shortcut, ariaShortcut, shortcutLabel } from '~/hooks/use-shortcut';
 import { AGENTS_PATH } from '~/lib/agent-route';
+import { ENVIRONMENTS_PATH } from '~/lib/environment-route';
 import { cn } from '~/lib/utils';
 
 export const NEW_THREAD: Shortcut = { key: 'O', withShift: true };
@@ -25,6 +26,24 @@ function ShortcutHint({ shortcut, className }: { readonly shortcut: Shortcut; re
   );
 }
 
+interface PageLinkProps {
+  readonly path: string;
+  readonly onLeave: () => void;
+  readonly children: ReactNode;
+}
+
+/** A row that leads to a page, and shows when the page or one below it is open. */
+function PageLink({ path, onLeave, children }: PageLinkProps) {
+  const isOpen = useMatch(`${path}/*`) !== null;
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton render={<Link to={path} />} isActive={isOpen} aria-current={isOpen ? 'page' : undefined} onClick={onLeave}>
+        {children}
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
 interface ThreadActionsProps {
   readonly query: string;
   readonly searchRef: Ref<HTMLInputElement>;
@@ -34,9 +53,8 @@ interface ThreadActionsProps {
   readonly onLeave: () => void;
 }
 
-/** What can be done from the sidebar: start a thread, search them by title, or go to the agents they can be with. */
+/** What can be done from the sidebar: start a thread, search them by title, or go to the agents and environments they can have. */
 export function ThreadActions({ query, searchRef, onSearch, onCreate, onLeave }: ThreadActionsProps) {
-  const isOnAgents = useMatch(`${AGENTS_PATH}/*`) !== null;
   return (
     <SidebarMenu className="gap-0.5">
       <SidebarMenuItem>
@@ -65,17 +83,14 @@ export function ThreadActions({ query, searchRef, onSearch, onCreate, onLeave }:
         {/* With a text, the button that clears it is here. */}
         {query === '' && <ShortcutHint shortcut={SEARCH_THREADS} className="absolute top-2 right-2 peer-focus:hidden" />}
       </SidebarMenuItem>
-      <SidebarMenuItem>
-        <SidebarMenuButton
-          render={<Link to={AGENTS_PATH} />}
-          isActive={isOnAgents}
-          aria-current={isOnAgents ? 'page' : undefined}
-          onClick={onLeave}
-        >
-          <BotIcon />
-          <span>Agents</span>
-        </SidebarMenuButton>
-      </SidebarMenuItem>
+      <PageLink path={AGENTS_PATH} onLeave={onLeave}>
+        <BotIcon />
+        <span>Agents</span>
+      </PageLink>
+      <PageLink path={ENVIRONMENTS_PATH} onLeave={onLeave}>
+        <BoxIcon />
+        <span>Environments</span>
+      </PageLink>
     </SidebarMenu>
   );
 }

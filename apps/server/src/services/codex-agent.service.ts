@@ -4,7 +4,7 @@ import { AsyncQueue } from '../helpers/async-queue.helper.ts';
 import { codexResumeDataSchema, createCodexEventReader } from '../helpers/codex-event.helper.ts';
 import { NO_TOKENS } from '../helpers/token-usage.helper.ts';
 import { logger } from '../logger.ts';
-import type { AgentEvent, AgentHarness, AgentProfile } from '../models/agent.model.ts';
+import type { AgentEvent, AgentHarness, AgentProfile, Place } from '../models/agent.model.ts';
 import { CREDENTIAL_VARIABLES } from '../models/credentials.model.ts';
 
 /** What `codex exec` says of a thread to resume that it no longer has, before it does anything else. The SDK has no way to ask first. */
@@ -91,13 +91,13 @@ export interface CodexHarnessOptions {
   readonly codexPath?: string;
 }
 
-/** The environment of the server without its keys, and with `home` as the folder Codex keeps everything in. The SDK adds Codex's key. */
-function environmentWith(home: string): Record<string, string> {
+/** What Codex runs with: what the server has without its keys, the variables, and `home` as the folder Codex keeps everything in. The SDK adds Codex's key. */
+function environmentWith(home: string, variables: Place['variables']): Record<string, string> {
   const keys: readonly string[] = CREDENTIAL_VARIABLES;
   const entries = Object.entries(process.env).filter(
     (entry): entry is [string, string] => entry[1] !== undefined && !keys.includes(entry[0])
   );
-  return { ...Object.fromEntries(entries), CODEX_HOME: home };
+  return { ...Object.fromEntries(entries), ...variables, CODEX_HOME: home };
 }
 
 /**
@@ -106,9 +106,9 @@ function environmentWith(home: string): Record<string, string> {
  * the machine's own Codex settings, MCP servers, hooks and AGENTS.md out of the threads.
  */
 export function createCodexHarness(home: string, { apiKey, codexPath }: CodexHarnessOptions = {}): AgentHarness {
-  const createCodex = ({ instructions }: AgentProfile): Codex =>
+  const createCodex = ({ instructions }: AgentProfile, { variables }: Place): Codex =>
     new Codex({
-      env: environmentWith(home),
+      env: environmentWith(home, variables),
       config: {
         developer_instructions: instructions,
         // Codex has its own key in its environment, which its commands would get too.
@@ -122,9 +122,9 @@ export function createCodexHarness(home: string, { apiKey, codexPath }: CodexHar
     });
   return {
     id: 'codex',
-    start({ profile, cwd, resumeFrom }) {
-      const codex = createCodex(profile);
-      const threadOptions = threadOptionsIn(cwd, profile);
+    start({ profile, place, resumeFrom }) {
+      const codex = createCodex(profile, place);
+      const threadOptions = threadOptionsIn(place.cwd, profile);
       const resumed = codexResumeDataSchema.safeParse(resumeFrom?.data).data;
       let thread: Thread = resumed === undefined ? codex.startThread(threadOptions) : codex.resumeThread(resumed.threadId, threadOptions);
       const read = createCodexEventReader(resumed);

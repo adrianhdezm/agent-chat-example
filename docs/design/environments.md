@@ -256,14 +256,13 @@ What stays open, and the form and the README will say it:
 
 ## Data
 
-| Table                      | Holds                                                                                                                     |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `environments`             | `name`, `folder`, `description`, `setup_script`, `allowed_websites` (JSON), `status`, `is_built_in`, `archived_at`        |
-| `environment_repositories` | `environment_id`, `owner`, `name`, `folder`, `main_branch`, `branch_convention`, `commit_convention`                      |
-| `environment_variables`    | `environment_id`, `name`, `value`, `description`                                                                          |
-| `working_copies`           | `environment_id`, `branch`, as last read, and `status`                                                                    |
-| `threads`, more columns    | `environment_id`, `environment_name`, `environment_text`, `working_copy_id`, `can_write`; all empty for those from before |
-| `agents`, one more column  | `can_write`, true for those there are                                                                                     |
+| Table                      | Holds                                                                                                                                  |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `environments`             | `name`, `folder`, `description`, `variables` (JSON), `setup_script`, `allowed_websites` (JSON), `status`, `is_built_in`, `archived_at` |
+| `environment_repositories` | `environment_id`, `owner`, `name`, `folder`, `main_branch`, `branch_convention`, `commit_convention`                                   |
+| `working_copies`           | `environment_id`, `branch`, as last read, and `status`                                                                                 |
+| `threads`, more columns    | `environment_id`, `environment_name`, `environment_text`, `working_copy_id`, `can_write`; all empty for those from before              |
+| `agents`, one more column  | `can_write`, true for those there are                                                                                                  |
 
 - **`EnvironmentRegistry`** in `real-time/` is to environments what `AgentRegistry` is to agents: every change goes through it, and
   it has `environments_changed` sent to every client. `WorkingCopyRegistry` beside it makes copies, and hands out the turns.
@@ -272,7 +271,7 @@ What stays open, and the form and the README will say it:
 - **`AgentHarness.start`** takes where the agent works, whether it can write, the websites and the variables, with each session. The
   harnesses get one folder for all threads today.
 - **`send`** carries `environmentId` and `branch` with the first message, beside `agentId`, and is refused later if they differ.
-- Routes: `/api/environments`, as for agents, with `POST …/:id/archive` and `…/:id/setup`; `GET /api/github/status`, and
+- Routes: `/api/environments`, as for agents, with `isArchived` as one more thing to change, and `POST …/:id/setup`; `GET /api/github/status`, and
   `GET /api/github/repositories/:owner/:name` with its branches and suggested conventions.
 
 A restart: an environment or a working copy that was being set up is `Failed`, and can be tried again. Turns that waited are kept as

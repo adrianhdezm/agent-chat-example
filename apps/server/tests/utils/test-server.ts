@@ -25,7 +25,7 @@ export async function startTestServer(): Promise<TestServer> {
   const workspace = fakeWorkspace();
   const liveThreadRegistry = new LiveThreadRegistry(daos, choice, workspace);
   const agentRegistry = new AgentRegistry(daos.agentDao, liveThreadRegistry);
-  const environmentRegistry = new EnvironmentRegistry(daos.environmentDao, workspace);
+  const environmentRegistry = new EnvironmentRegistry(daos.environmentDao, workspace, liveThreadRegistry);
   const registries = { agentRegistry, environmentRegistry, liveThreadRegistry };
   const server = createServer(createApp({ ...daos, ...registries }));
   const wss = createSocketServer(server, registries);

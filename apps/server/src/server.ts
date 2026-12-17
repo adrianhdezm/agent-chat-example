@@ -133,7 +133,7 @@ const workspace = createWorkspace(WORKSPACE);
 const liveThreadRegistry = new LiveThreadRegistry(daos, harnessChoice, workspace);
 liveThreadRegistry.endInterruptedTurns();
 const agentRegistry = new AgentRegistry(daos.agentDao, liveThreadRegistry);
-const environmentRegistry = new EnvironmentRegistry(daos.environmentDao, workspace);
+const environmentRegistry = new EnvironmentRegistry(daos.environmentDao, workspace, liveThreadRegistry);
 const registries = { agentRegistry, environmentRegistry, liveThreadRegistry };
 const server = createServer(createApp({ db, ...daos, ...registries }, webRoot));
 const socketServer = createSocketServer(server, registries);

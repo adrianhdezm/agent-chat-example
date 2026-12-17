@@ -25,21 +25,21 @@ export function createClaudeHarness(home: string, privatePaths: readonly string[
   process.env.CLAUDE_CONFIG_DIR = home;
   return {
     id: 'claude',
-    start({ profile, cwd, resumeFrom }) {
+    start({ profile, place, resumeFrom }) {
       // Messages wait here while the session is looked up, then go to the SDK.
       const input = new AsyncQueue<SDKUserMessage>();
       let messages: Query | undefined;
       let isClosed = false;
 
       async function* run(): AsyncGenerator<AgentEvent, void> {
-        const resumed = resumeFrom && (await findSession(resumeFrom, cwd));
+        const resumed = resumeFrom && (await findSession(resumeFrom, place.cwd));
         if (resumeFrom && !resumed) {
           yield { type: 'session_reset' };
         }
         if (isClosed) {
           return;
         }
-        const running = query({ prompt: input, options: { ...claudeOptionsIn(cwd, privatePaths, profile), resume: resumed?.sessionId } });
+        const running = query({ prompt: input, options: { ...claudeOptionsIn(place, privatePaths, profile), resume: resumed?.sessionId } });
         messages = running;
         const read = createAgentEventReader(resumed);
         for await (const message of running) {

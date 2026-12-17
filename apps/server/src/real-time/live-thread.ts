@@ -5,7 +5,7 @@ import { toThreadAgentColumns } from '../helpers/agent-row.helper.ts';
 import { toThreadEnvironmentColumns } from '../helpers/environment-row.helper.ts';
 import { hasUnseenEnd, toThreadAgent, toThreadMessage, toThreadToolCall, toThreadTurn } from '../helpers/thread-row.helper.ts';
 import { logger } from '../logger.ts';
-import type { AgentEvent, AgentHarness, AgentSession, ResumeState } from '../models/agent.model.ts';
+import type { AgentEvent, AgentHarness, AgentSession, Place, ResumeState } from '../models/agent.model.ts';
 import type { ThreadDaos } from '../models/app-context.model.ts';
 import { AGENT_INSTRUCTIONS } from '../models/instructions.model.ts';
 import type { Workspace } from '../models/workspace.model.ts';
@@ -137,33 +137,48 @@ export class LiveThread {
     return undefined;
   }
 
-  /** Gives the thread what was chosen, as it is now, while nothing has been said in it; says why when it cannot, and changes nothing. */
-  #choose({ agentId, environmentId }: ThreadChoice): string | undefined {
+  /** Gives the thread what was chosen while nothing has been said in it; says why when it cannot, and then changes nothing. */
+  #choose(choice: ThreadChoice): string | undefined {
     const thread = this.#daos.threadDao.get({ id: this.#threadId });
     if (!thread) {
       return undefined;
     }
-    const agent = agentId === undefined || agentId === thread.agentId ? {} : this.#chooseAgent(thread, agentId);
+    if (this.#hasMessages()) {
+      return this.#refuseOther(thread, choice);
+    }
+    const agent = this.#chooseAgent(choice.agentId ?? thread.agentId, thread);
     if (typeof agent === 'string') {
       return agent;
     }
-    const environment =
-      environmentId === undefined || environmentId === thread.environmentId ? {} : this.#chooseEnvironment(thread, environmentId);
+    const environment = this.#chooseEnvironment(choice.environmentId ?? thread.environmentId);
     if (typeof environment === 'string') {
       return environment;
     }
     const chosen = { ...agent, ...environment };
     if (Object.keys(chosen).length > 0) {
-      this.#daos.threadDao.update({ id: this.#threadId, ...chosen });
-      this.#onStatusChange();
+      const updated = this.#daos.threadDao.update({ id: this.#threadId, ...chosen });
+      if (updated.agentId !== thread.agentId || updated.environmentId !== thread.environmentId) {
+        this.#onStatusChange();
+      }
     }
     return undefined;
   }
 
-  /** What the thread is to keep of the agent, or why it cannot be with it. */
-  #chooseAgent({ agentName }: ThreadRow, agentId: string): ReturnType<typeof toThreadAgentColumns> | string {
-    if (this.#hasMessages()) {
-      return `This thread is with ${agentName}, which cannot change once something has been said in it.`;
+  /** Why a message cannot choose, once something has been said: it names another agent or environment than the thread has. */
+  #refuseOther(thread: ThreadRow, { agentId, environmentId }: ThreadChoice): string | undefined {
+    if (agentId !== undefined && agentId !== thread.agentId) {
+      return `This thread is with ${thread.agentName}, which cannot change once something has been said in it.`;
+    }
+    if (environmentId !== undefined && environmentId !== thread.environmentId) {
+      return `This thread is in ${thread.environmentName ?? 'the workspace'}, which cannot change once something has been said in it.`;
+    }
+    return undefined;
+  }
+
+  /** What the thread is to keep of the agent, or why it cannot be with it. The one it has already is as it was copied. */
+  #chooseAgent(agentId: string, thread: ThreadRow): Partial<ReturnType<typeof toThreadAgentColumns>> | string {
+    if (agentId === thread.agentId) {
+      return {};
     }
     const agent = this.#daos.agentDao.get({ id: agentId });
     if (!agent) {
@@ -174,13 +189,18 @@ export class LiveThread {
       : `${HARNESS_NAME[agent.harness]} is not set up on this server.`;
   }
 
-  /** What the thread is to keep of the environment, or why it cannot be in it. */
-  #chooseEnvironment({ environmentName }: ThreadRow, environmentId: string): ReturnType<typeof toThreadEnvironmentColumns> | string {
-    if (this.#hasMessages()) {
-      return `This thread is in ${environmentName ?? 'the workspace'}, which cannot change once something has been said in it.`;
+  /** What the thread is to keep of the environment, as it is now, or why it cannot be in it. */
+  #chooseEnvironment(environmentId: string | null): Partial<ReturnType<typeof toThreadEnvironmentColumns>> | string {
+    if (environmentId === null) {
+      return {};
     }
     const environment = this.#daos.environmentDao.get({ id: environmentId });
-    return environment ? toThreadEnvironmentColumns(environment) : 'That environment is gone. Pick another one.';
+    if (!environment) {
+      return 'That environment is gone. Pick another one.';
+    }
+    return environment.archivedAt === null
+      ? toThreadEnvironmentColumns(environment)
+      : `${environment.name} is archived. Pick another environment.`;
   }
 
   #hasMessages(): boolean {
@@ -236,21 +256,25 @@ export class LiveThread {
   /** The session, on the thread's harness, started to continue the saved one when there is one of that harness. */
   #ensureSession(harness: AgentHarness, thread: ThreadRow): AgentSession {
     if (!this.#session) {
-      const profile = { model: thread.model, instructions: thread.instructions || AGENT_INSTRUCTIONS };
+      const instructions = [thread.instructions || AGENT_INSTRUCTIONS, thread.environmentText].filter((text) => text !== '').join('\n\n');
+      const profile = { model: thread.model, instructions };
       const saved = this.#daos.threadSessionDao.get({ threadId: this.#threadId });
       const resumeFrom: ResumeState | undefined =
         saved?.harness === harness.id ? { harness: saved.harness, data: saved.resumeState } : undefined;
-      this.#session = harness.start({ profile, cwd: this.#folderOf(thread), resumeFrom });
+      this.#session = harness.start({ profile, place: this.#placeOf(thread), resumeFrom });
       this.#sessionAgent = toThreadAgent(thread);
       void this.#consumeEvents(this.#session);
     }
     return this.#session;
   }
 
-  /** Where the agent of the thread works. */
-  #folderOf({ environmentId }: ThreadRow): string {
+  /** Where the agent of the thread works, with the environment's variables as they are now. */
+  #placeOf({ environmentId }: ThreadRow): Place {
     const environment = environmentId === null ? null : this.#daos.environmentDao.get({ id: environmentId });
-    return this.#runtime.workspace.open(environment?.folder ?? null);
+    return {
+      cwd: this.#runtime.workspace.open(environment?.folder ?? null),
+      variables: Object.fromEntries(environment?.variables.map(({ name, value }) => [name, value]) ?? [])
+    };
   }
 
   /** Closes the session on purpose, when it has sat idle, or another agent takes over. What continues it, if saved, is for the next message. */

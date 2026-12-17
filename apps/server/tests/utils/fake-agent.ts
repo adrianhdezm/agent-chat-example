@@ -1,14 +1,21 @@
 import type { HarnessId, TurnOutcome } from '@cortex/protocol';
 
 import { AsyncQueue } from '../../src/helpers/async-queue.helper.ts';
-import type { AgentEvent, AgentHarness, AgentProfile, AgentSession, HarnessChoice, ResumeState } from '../../src/models/agent.model.ts';
+import type {
+  AgentEvent,
+  AgentHarness,
+  AgentProfile,
+  AgentSession,
+  HarnessChoice,
+  Place,
+  ResumeState
+} from '../../src/models/agent.model.ts';
 
 /** A session the test drives: it records what it continued and was sent, and yields what the test emits. */
 export class FakeAgentSession implements AgentSession {
   readonly harness: HarnessId;
   readonly profile: AgentProfile;
-  /** The folder it was started in. */
-  readonly cwd: string;
+  readonly place: Place;
   readonly resumedFrom: ResumeState | undefined;
   readonly sent: string[] = [];
   readonly #events = new AsyncQueue<AgentEvent>();
@@ -19,10 +26,10 @@ export class FakeAgentSession implements AgentSession {
     return this.#events;
   }
 
-  constructor(harness: HarnessId, { profile, cwd, resumeFrom }: Parameters<AgentHarness['start']>[0]) {
+  constructor(harness: HarnessId, { profile, place, resumeFrom }: Parameters<AgentHarness['start']>[0]) {
     this.harness = harness;
     this.profile = profile;
-    this.cwd = cwd;
+    this.place = place;
     this.resumedFrom = resumeFrom;
   }
 

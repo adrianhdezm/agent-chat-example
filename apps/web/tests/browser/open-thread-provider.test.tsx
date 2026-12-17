@@ -13,7 +13,7 @@ import { pathOfThread } from '~/lib/thread-route';
 
 import { type FakeSocket, stubSocket } from '../utils/fake-socket';
 import { renderRoutes } from '../utils/render-routes';
-import { type PendingRequest, bothHarnesses, claude, codex, environmentOf, stubApi, threadOf } from '../utils/stub-api';
+import { type PendingRequest, bothHarnesses, claude, codex, defaultEnvironment, environmentOf, stubApi, threadOf } from '../utils/stub-api';
 
 const { id: threadId } = threadOf(1, 'Plans');
 
@@ -154,6 +154,7 @@ describe('open-thread-provider', () => {
     };
     answer('/api/agents', agents);
     answer('/api/harnesses', bothHarnesses);
+    answer('/api/environments', [defaultEnvironment, app]);
     await openThread(socket);
     socket.receive({
       type: 'subscribed',

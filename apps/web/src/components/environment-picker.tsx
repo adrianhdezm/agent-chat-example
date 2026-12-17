@@ -1,11 +1,26 @@
 import { BoxIcon } from 'lucide-react';
+import { useNavigate } from 'react-router';
 
 import { InputGroupText } from '~/components/ui/input-group';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '~/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue
+} from '~/components/ui/select';
 import { useEnvironmentList } from '~/contexts/environment-list-context';
 import { useOpenThread } from '~/contexts/open-thread-context';
 import { useThreadList } from '~/contexts/thread-list-context';
+import { openEnvironments } from '~/lib/environment-list';
+import { ENVIRONMENTS_PATH } from '~/lib/environment-route';
 import { hasMessages } from '~/lib/open-thread';
+
+/** The row that leads to the environments' page, rather than picking one. No environment has it for an id. */
+const MANAGE = 'manage';
 
 /**
  * Which environment the open thread is in, changed until the first message as the agent is. Nothing while there is only the default
@@ -14,12 +29,17 @@ import { hasMessages } from '~/lib/open-thread';
 export function EnvironmentPicker() {
   const { threads } = useThreadList();
   const { environments } = useEnvironmentList();
+  const open = openEnvironments(environments);
+  const navigate = useNavigate();
   const openThread = useOpenThread();
   const thread = threads.find(({ id }) => id === openThread.threadId);
-  if (!thread?.environment || environments.length < 2) {
+  if (!thread?.environment) {
     return null;
   }
   if (hasMessages(openThread)) {
+    if (environments.length < 2) {
+      return null;
+    }
     return (
       <InputGroupText className="h-8 min-w-0 gap-1.5 pl-[5px] font-medium">
         <BoxIcon aria-hidden="true" />
@@ -31,12 +51,17 @@ export function EnvironmentPicker() {
     );
   }
 
-  const chosen = environments.find(({ id }) => id === openThread.chosenEnvironmentId) ?? thread.environment;
+  if (open.length < 2) {
+    return null;
+  }
+  const chosen = open.find(({ id }) => id === openThread.chosenEnvironmentId) ?? thread.environment;
   return (
     <Select
       value={chosen.id}
       onValueChange={(next) => {
-        if (next !== null) {
+        if (next === MANAGE) {
+          void navigate(ENVIRONMENTS_PATH);
+        } else if (next !== null) {
           openThread.chooseEnvironment(next);
         }
       }}
@@ -53,13 +78,17 @@ export function EnvironmentPicker() {
       <SelectContent side="top" align="start" sideOffset={8} alignItemWithTrigger={false} className="w-72 rounded-xl p-1.5">
         <SelectGroup className="p-0">
           <SelectLabel className="px-2.5 pt-1.5 pb-2">Environment for this whole thread</SelectLabel>
-          {environments.map((environment) => (
+          {open.map((environment) => (
             <SelectItem key={environment.id} value={environment.id} className="rounded-lg py-2 pr-9 pl-2.5">
               <BoxIcon className="mt-0.5" />
               <span className="max-w-48 truncate font-medium">{environment.name}</span>
             </SelectItem>
           ))}
         </SelectGroup>
+        <SelectSeparator />
+        <SelectItem value={MANAGE} className="rounded-lg py-2 pl-2.5">
+          Manage environments…
+        </SelectItem>
       </SelectContent>
     </Select>
   );

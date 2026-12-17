@@ -7,6 +7,7 @@ import type { Environment, Thread } from '@cortex/protocol';
 import { EnvironmentPicker } from '~/components/environment-picker';
 import type { OpenThreadContextValue } from '~/contexts/open-thread-context';
 
+import { renderRoutes } from '../utils/render-routes';
 import { defaultEnvironment, environmentOf, threadOf } from '../utils/stub-api';
 import { StubContexts } from '../utils/stub-contexts';
 
@@ -55,6 +56,20 @@ describe('environment-picker', () => {
 
     await expect.element(page.getByText('Environment: Default')).toBeVisible();
     expect(picker().elements()).toHaveLength(0);
+  });
+
+  it('leaves out an archived one, and leads to the page where they are managed', async () => {
+    const chooseEnvironment = vi.fn();
+    const environments = [defaultEnvironment, app, { ...environmentOf(3, 'Attic'), isArchived: true }];
+    await renderRoutes([{ path: '*', element: <Screen open={{ chooseEnvironment }} environments={environments} /> }]);
+
+    await picker().click();
+    await expect.element(page.getByRole('option', { name: 'App' })).toBeVisible();
+    expect(page.getByRole('option', { name: 'Attic' }).elements()).toHaveLength(0);
+    await page.getByRole('option', { name: 'Manage environments…' }).click();
+
+    await expect.poll(() => window.location.hash).toBe('#/environments');
+    expect(chooseEnvironment).not.toHaveBeenCalled();
   });
 
   it.each([

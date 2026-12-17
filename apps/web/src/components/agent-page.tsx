@@ -6,6 +6,7 @@ import type { Agent } from '@cortex/protocol';
 
 import { AgentFields } from '~/components/agent-fields';
 import { ConfirmDelete } from '~/components/confirm-delete';
+import { FormActions } from '~/components/form-actions';
 import { HarnessIcon } from '~/components/harness-icon';
 import { NoticePage } from '~/components/notice';
 import { PageHeader } from '~/components/page-header';
@@ -32,26 +33,8 @@ function EditAgentForm({ agent }: { readonly agent: Agent }) {
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <AgentFields fields={fields} onEdit={edit} />
       <p className="text-sm text-muted-foreground">Changes apply to new threads. Threads already using this agent stay as they are.</p>
-      {error !== null && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-      <div className="flex items-center justify-end gap-2">
-        <p role="status" className="mr-auto text-sm text-muted-foreground">
-          {status === 'saved' && 'Saved'}
-        </p>
-        {isChanged && (
-          <Button type="button" variant="outline" onClick={discard}>
-            Discard changes
-          </Button>
-        )}
-        {/* `disabled:` does not match a button that can still be focused. */}
-        <Button type="submit" disabled={!isChanged || status === 'saving'} focusableWhenDisabled className="aria-disabled:opacity-50">
-          Save
-        </Button>
-      </div>
-      <UnsavedChangesGuard isChanged={isChanged} />
+      <FormActions status={status} error={error} isChanged={isChanged} discard={discard} />
+      <UnsavedChangesGuard isChanged={isChanged} what="agent" />
     </form>
   );
 }

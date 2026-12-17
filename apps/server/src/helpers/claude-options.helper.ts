@@ -2,7 +2,7 @@ import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import { realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
-import type { AgentProfile } from '../models/agent.model.ts';
+import type { AgentProfile, Place } from '../models/agent.model.ts';
 import { CREDENTIAL_VARIABLES } from '../models/credentials.model.ts';
 
 /** For an agent that names none. */
@@ -44,7 +44,11 @@ function sandboxFor(privatePaths: readonly string[]): NonNullable<Options['sandb
  * Where a session runs and what it can do: the same for a session that continues another. The sandbox is for commands only: what
  * the file tools may touch is up to the rules, which take an absolute path after one more `/`.
  */
-export function claudeOptionsIn(cwd: string, privatePaths: readonly string[], { model, instructions }: AgentProfile): Options {
+export function claudeOptionsIn(
+  { cwd, variables }: Place,
+  privatePaths: readonly string[],
+  { model, instructions }: AgentProfile
+): Options {
   return {
     cwd,
     model: model ?? MODEL,
@@ -60,7 +64,7 @@ export function claudeOptionsIn(cwd: string, privatePaths: readonly string[], { 
     permissionMode: 'dontAsk',
     sandbox: sandboxFor(privatePaths),
     // The network goes through the sandbox's proxy, which Node's own `fetch` passes by unless told.
-    env: { ...process.env, NODE_USE_ENV_PROXY: '1' },
+    env: { ...process.env, ...variables, NODE_USE_ENV_PROXY: '1' },
     // Keeps the machine's own Claude Code settings, hooks and CLAUDE.md files out of the thread.
     settingSources: [],
     // Keeps out the connectors of the Claude account too, which the sources do not cover: tens of thousands of tokens in every

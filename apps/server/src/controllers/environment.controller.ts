@@ -2,10 +2,20 @@ import type { NextFunction, Request, Response } from 'express';
 import createError from 'http-errors';
 import { z } from 'zod';
 
-import { newEnvironmentSchema } from '@cortex/protocol';
+import { environmentChangesSchema, newEnvironmentSchema } from '@cortex/protocol';
 
 import { toEnvironment } from '../helpers/environment-row.helper.ts';
 import { ConflictError } from '../models/conflict-error.model.ts';
+import { NotFoundError } from '../models/error.model.ts';
+
+const paramsSchema = z.strictObject({ id: z.uuid() });
+
+function toHttpError(err: unknown): unknown {
+  if (err instanceof NotFoundError) {
+    return createError(404, 'Environment not found', { expose: true, cause: err });
+  }
+  return err instanceof ConflictError ? createError(409, err.message, { expose: true, cause: err }) : err;
+}
 
 export async function listEnvironments(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
@@ -24,6 +34,23 @@ export async function createEnvironment(req: Request, res: Response, next: NextF
     const created = req.app.locals.context.environmentRegistry.create(body.data);
     res.status(201).json(toEnvironment(created));
   } catch (err) {
-    next(err instanceof ConflictError ? createError(409, err.message, { expose: true, cause: err }) : err);
+    next(toHttpError(err));
+  }
+}
+
+export async function updateEnvironment(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const params = paramsSchema.safeParse(req.params);
+    if (!params.success) {
+      throw createError(400, 'Invalid environment id', { expose: true, cause: z.flattenError(params.error) });
+    }
+    const body = environmentChangesSchema.safeParse(req.body);
+    if (!body.success) {
+      throw createError(400, 'Invalid environment', { expose: true, cause: z.flattenError(body.error) });
+    }
+    const updated = req.app.locals.context.environmentRegistry.update(params.data.id, body.data);
+    res.json(toEnvironment(updated));
+  } catch (err) {
+    next(toHttpError(err));
   }
 }

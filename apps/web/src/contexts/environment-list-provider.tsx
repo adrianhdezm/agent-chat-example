@@ -1,10 +1,13 @@
 import { type ReactNode, useCallback, useMemo, useReducer, useRef } from 'react';
 
+import type { EnvironmentChanges } from '@cortex/protocol';
+
 import { EnvironmentListContext } from '~/contexts/environment-list-context';
 import * as api from '~/lib/api';
+import { ApiError } from '~/lib/api-error';
 import { emptyEnvironmentList, environmentListReducer } from '~/lib/environment-list';
 
-/** Holds the environments. */
+/** Holds the environments and the requests that change them. */
 export function EnvironmentListProvider({ children }: { readonly children: ReactNode }) {
   const [state, dispatch] = useReducer(environmentListReducer, emptyEnvironmentList);
   const lastRefreshRef = useRef(0);
@@ -12,19 +15,33 @@ export function EnvironmentListProvider({ children }: { readonly children: React
   const refresh = useCallback(async () => {
     lastRefreshRef.current += 1;
     const refreshId = lastRefreshRef.current;
+    // Answers can come out of order, and only the latest request's counts.
+    const isLatest = (): boolean => refreshId === lastRefreshRef.current;
     try {
       const environments = await api.fetchEnvironments();
-      // Answers can come out of order, and only the latest request's counts.
-      if (refreshId === lastRefreshRef.current) {
+      if (isLatest()) {
         dispatch({ type: 'loaded', environments });
       }
     } catch (err) {
-      // Nothing to say on the screen: a thread starts in the default one all the same.
-      console.error('Could not load the environments', err);
+      if (isLatest()) {
+        console.error('Could not load the environments', err);
+        dispatch({ type: 'failed', error: 'Could not load the environments' });
+      }
     }
   }, []);
 
-  const value = useMemo(() => ({ ...state, refresh }), [state, refresh]);
+  const save = useCallback(async (input: EnvironmentChanges, environmentId?: string) => {
+    try {
+      const environment = await api.saveEnvironment(input, environmentId);
+      dispatch({ type: 'saved', environment });
+      return environment;
+    } catch (err) {
+      console.error('Could not save the environment', err);
+      return err instanceof ApiError && err.status < 500 ? err.message : 'Could not save the environment';
+    }
+  }, []);
+
+  const value = useMemo(() => ({ ...state, refresh, save }), [state, refresh, save]);
 
   return <EnvironmentListContext value={value}>{children}</EnvironmentListContext>;
 }

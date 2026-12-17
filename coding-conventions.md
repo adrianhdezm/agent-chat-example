@@ -308,7 +308,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `NoticePage` and stays as it is. Its picture is one of `components/pictures.tsx`, in the theme's `brain`, `signal` and `spark`: shades of one blue, with grey for what is missing. The app's icon, `public/icon.svg`,
   has the same brain; the tab and the sidebar both use that file.
 - **Deleting for good goes through `ConfirmDelete`**, which asks first, wherever the button is.
-- **A form keeps what was changed, not a copy of what it changes**, as `lib/agent-form.ts` does: the rest follows what the server
+- **A form keeps what was changed, not a copy of what it changes**, with `hooks/use-form.ts`: the rest follows what the server
   says, and `UnsavedChangesGuard` knows when leaving would lose something.
 - **The URL says which thread is open**, as `#/threads/<id>`, and only `hooks/use-routed-thread.ts` reads or changes it. Opening a
   thread adds to the history; closing one that was deleted replaces its entry, so Back does not return to it.
@@ -377,7 +377,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **An environment is a folder agents work in**, a row in `environments` made through `EnvironmentRegistry`, with a default one the
   migration added. A thread chooses it with its first message, as its agent. `Workspace` in `models/` is the only way to its folder,
   and the folder never changes: a harness finds what was said by where it worked. A thread without one is from before there were
-  any, and is in the workspace itself.
+  any, and is in the workspace itself. What agents are told of it is copied into the thread, as their instructions are; the values of
+  its variables are not.
 - **A thread copies its agent into its own row** with its first message, which can name one, and runs on the copy: an agent that is
   changed changes no thread. A harness gets the copy as an `AgentProfile`. The threads of one that is deleted go on with the
   built-in agent of the harness they run on, in a new session: the old one would stay the agent it began with.

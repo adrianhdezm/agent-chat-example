@@ -153,20 +153,16 @@ export function ThreadNotFoundPicture() {
   );
 }
 
-/** For an agent there is not: a network goes on without the robot that was in the middle of it. */
-export function AgentNotFoundPicture() {
+/** A network that goes on without what was in the middle of it, which the children draw. */
+function NetworkWithout({ title, children }: PictureProps) {
   return (
-    <Picture title="A network around the empty outline of a robot">
+    <Picture title={title}>
       <path
         d="M72 70L38 48L24 104L48 154L78 140M24 104L66 106M248 70L282 48L296 104L272 154L242 140M296 104L254 106"
         className={cn(SIGNAL, 'stroke-4')}
       />
       <path d="M80 73L104 82M76 106H100M86 138L104 132M240 73L216 82M244 106H220M234 138L216 132" className={ABSENT} />
-      <rect x="110" y="56" width="100" height="98" rx="26" className={cn(ABSENT, 'fill-muted')} />
-      <path d="M160 54V36M143 130H177" className={ABSENT} />
-      <circle cx="160" cy="26" r="9" className={ABSENT} />
-      <circle cx="139" cy="98" r="10" className={cn(ABSENT, '[stroke-dasharray:7_6]')} />
-      <circle cx="181" cy="98" r="10" className={cn(ABSENT, '[stroke-dasharray:7_6]')} />
+      {children}
       <Dots
         dots={[
           [38, 48, 9, 'signal'],
@@ -184,6 +180,29 @@ export function AgentNotFoundPicture() {
         ]}
       />
     </Picture>
+  );
+}
+
+/** For an agent there is not: the robot is gone. */
+export function AgentNotFoundPicture() {
+  return (
+    <NetworkWithout title="A network around the empty outline of a robot">
+      <rect x="110" y="56" width="100" height="98" rx="26" className={cn(ABSENT, 'fill-muted')} />
+      <path d="M160 54V36M143 130H177" className={ABSENT} />
+      <circle cx="160" cy="26" r="9" className={ABSENT} />
+      <circle cx="139" cy="98" r="10" className={cn(ABSENT, '[stroke-dasharray:7_6]')} />
+      <circle cx="181" cy="98" r="10" className={cn(ABSENT, '[stroke-dasharray:7_6]')} />
+    </NetworkWithout>
+  );
+}
+
+/** For an environment there is not: the box is gone. */
+export function EnvironmentNotFoundPicture() {
+  return (
+    <NetworkWithout title="A network around the empty outline of a box">
+      <path d="M160 50L212 78V134L160 162L108 134V78Z" className={cn(ABSENT, 'fill-muted')} />
+      <path d="M108 78L160 106L212 78M160 106V162" className={ABSENT} />
+    </NetworkWithout>
   );
 }
 

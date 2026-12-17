@@ -38,7 +38,10 @@ export function environmentOf(digit: number, name: string): Environment {
     id: `00000000-0000-4000-8000-0000000000e${String(digit)}`,
     name,
     folder: name.toLowerCase(),
+    description: '',
+    variables: [],
     isBuiltIn: name === 'Default',
+    isArchived: false,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z'
   };

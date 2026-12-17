@@ -32,8 +32,10 @@ const stubAgentList: AgentListContextValue = {
 
 const stubEnvironmentList: EnvironmentListContextValue = {
   ...emptyEnvironmentList,
+  status: 'ready',
   environments: [defaultEnvironment],
-  refresh: () => Promise.resolve()
+  refresh: () => Promise.resolve(),
+  save: () => Promise.resolve('Not in this test')
 };
 
 const stubOpenThread: OpenThreadContextValue = {

@@ -111,6 +111,13 @@ export class LiveThreadRegistry {
     }
   }
 
+  /** Has the threads of an environment go by its new name. */
+  renameEnvironment(environmentId: string, name: string): void {
+    if (this.#daos.threadDao.renameEnvironment({ environmentId, name }) > 0) {
+      this.#notify();
+    }
+  }
+
   /** Stops every agent; the threads stay saved. */
   closeAll(): void {
     for (const thread of this.#threads.values()) {
