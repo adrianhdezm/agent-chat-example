@@ -6,6 +6,7 @@ import { EnvironmentListContext } from '~/contexts/environment-list-context';
 import * as api from '~/lib/api';
 import { ApiError } from '~/lib/api-error';
 import { emptyEnvironmentList, environmentListReducer } from '~/lib/environment-list';
+import { showError } from '~/lib/error-toast';
 
 /** Holds the environments and the requests that change them. */
 export function EnvironmentListProvider({ children }: { readonly children: ReactNode }) {
@@ -26,8 +27,10 @@ export function EnvironmentListProvider({ children }: { readonly children: React
       if (isLatest()) {
         console.error('Could not load the environments', err);
         dispatch({ type: 'failed', error: 'Could not load the environments' });
+        return false;
       }
     }
+    return true;
   }, []);
 
   const save = useCallback(async (input: EnvironmentChanges, environmentId?: string) => {
@@ -47,7 +50,7 @@ export function EnvironmentListProvider({ children }: { readonly children: React
       dispatch({ type: 'saved', environment });
     } catch (err) {
       console.error('Could not set up the environment', err);
-      dispatch({ type: 'failed', error: 'Could not set up the environment' });
+      showError('Could not set up the environment');
     }
   }, []);
 

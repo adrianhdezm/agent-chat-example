@@ -1,5 +1,5 @@
 import { ArchiveIcon, ArchiveRestoreIcon, BoxIcon } from 'lucide-react';
-import { type SubmitEvent, useId, useReducer } from 'react';
+import { type SubmitEvent, useId } from 'react';
 import { Link, useParams } from 'react-router';
 
 import type { Environment } from '@cortex/protocol';
@@ -12,10 +12,10 @@ import { EnvironmentScript } from '~/components/environment-script';
 import { EnvironmentSetup } from '~/components/environment-setup';
 import { EnvironmentVariables } from '~/components/environment-variables';
 import { FormActions } from '~/components/form-actions';
+import { LoadError } from '~/components/load-error';
 import { NoticePage } from '~/components/notice';
 import { PageHeader } from '~/components/page-header';
 import { EnvironmentNotFoundPicture } from '~/components/pictures';
-import { Alert, AlertDescription } from '~/components/ui/alert';
 import { Badge } from '~/components/ui/badge';
 import { Button, buttonVariants } from '~/components/ui/button';
 import { SidebarInset } from '~/components/ui/sidebar';
@@ -24,6 +24,7 @@ import { UnsavedChangesGuard } from '~/components/unsaved-changes-guard';
 import { useEnvironmentList } from '~/contexts/environment-list-context';
 import { useEnvironmentForm } from '~/hooks/use-environment-form';
 import { ENVIRONMENTS_PATH } from '~/lib/environment-route';
+import { showError } from '~/lib/error-toast';
 import { cn } from '~/lib/utils';
 
 function EditEnvironmentForm({ environment }: { readonly environment: Environment }) {
@@ -80,13 +81,14 @@ function EditEnvironmentForm({ environment }: { readonly environment: Environmen
 /** Apart from the rest, at the end, as deleting an agent is. Bringing it back takes nothing away, so that does not ask. */
 function ArchiveSection({ environment }: { readonly environment: Environment }) {
   const { save } = useEnvironmentList();
-  const [error, setError] = useReducer((_error: string | null, next: string | null) => next, null);
   const titleId = useId();
   const { id, name, isArchived } = environment;
 
   const toggle = async (): Promise<void> => {
     const saved = await save({ isArchived: !isArchived }, id);
-    setError(typeof saved === 'string' ? saved : null);
+    if (typeof saved === 'string') {
+      showError(saved);
+    }
   };
 
   return (
@@ -106,11 +108,6 @@ function ArchiveSection({ environment }: { readonly environment: Environment }) 
             ? 'New threads cannot be in it. Those that are go on.'
             : 'New threads can no longer be in it. Those that are go on, and all files stay.'}
         </p>
-        {error !== null && (
-          <p role="alert" className="text-destructive">
-            {error}
-          </p>
-        )}
       </div>
       {isArchived ? (
         <Button variant="outline" className="self-start sm:self-auto" onClick={() => void toggle()}>
@@ -154,7 +151,7 @@ function EnvironmentDetails({ environment }: { readonly environment: Environment
 /** An environment's own page, where it is changed and archived. */
 export function EnvironmentPage() {
   const { environmentId } = useParams();
-  const { status, environments, error } = useEnvironmentList();
+  const { status, environments, error, refresh } = useEnvironmentList();
   const environment = environments.find(({ id }) => id === environmentId);
   if (!environment && status === 'ready') {
     return (
@@ -184,11 +181,7 @@ export function EnvironmentPage() {
             <Skeleton className="h-64" />
           </div>
         )}
-        {!environment && status === 'failed' && (
-          <Alert variant="destructive" className="mx-auto mt-6 max-w-2xl">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+        {!environment && error !== null && <LoadError error={error} onRetry={refresh} className="mx-auto mt-6 max-w-2xl" />}
       </div>
     </SidebarInset>
   );

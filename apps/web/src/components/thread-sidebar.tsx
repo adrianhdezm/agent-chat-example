@@ -4,9 +4,9 @@ import { useReducer, useRef } from 'react';
 import type { Thread, ThreadStatus } from '@cortex/protocol';
 
 import { ConfirmDestructive } from '~/components/confirm-destructive';
+import { LoadError } from '~/components/load-error';
 import { NEW_THREAD, SEARCH_THREADS, ThreadActions } from '~/components/thread-actions';
 import { ThreadStatusDot } from '~/components/thread-status-dot';
-import { Alert, AlertDescription } from '~/components/ui/alert';
 import {
   Sidebar,
   SidebarContent,
@@ -127,7 +127,7 @@ function NoThreads({ isSearching }: { readonly isSearching: boolean }) {
 
 /** The sidebar: the threads, with a search, and the button that starts one. On a phone it lies over the open thread until one is opened. */
 export function ThreadSidebar() {
-  const { threads, error, create } = useThreadList();
+  const { threads, error, refresh, create } = useThreadList();
   const { open } = useOpenThread();
   const { setOpenMobile } = useSidebar();
   const [query, dispatch] = useReducer(queryReducer, '');
@@ -167,11 +167,7 @@ export function ThreadSidebar() {
             setOpenMobile(false);
           }}
         />
-        {error !== null && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+        {error !== null && <LoadError error={error} onRetry={refresh} />}
       </SidebarHeader>
       <SidebarContent>
         <nav aria-label="Threads">

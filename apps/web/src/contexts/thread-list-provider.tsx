@@ -2,6 +2,7 @@ import { type ReactNode, useCallback, useMemo, useReducer, useRef } from 'react'
 
 import { ThreadListContext } from '~/contexts/thread-list-context';
 import * as api from '~/lib/api';
+import { showError } from '~/lib/error-toast';
 import { emptyThreadList, threadListReducer } from '~/lib/thread-list';
 
 /** Holds the thread list and the requests that change it. */
@@ -10,11 +11,6 @@ export function ThreadListProvider({ children }: { readonly children: ReactNode 
 
   const lastRefreshRef = useRef(0);
   const changesRef = useRef(0);
-
-  const fail = useCallback((error: string, cause: unknown) => {
-    console.error(error, cause);
-    dispatch({ type: 'failed', error });
-  }, []);
 
   const refresh = useCallback(async () => {
     lastRefreshRef.current += 1;
@@ -34,10 +30,13 @@ export function ThreadListProvider({ children }: { readonly children: ReactNode 
       }
     } catch (err) {
       if (isLatest()) {
-        fail('Could not load the threads', err);
+        console.error('Could not load the threads', err);
+        dispatch({ type: 'failed', error: 'Could not load the threads' });
+        return false;
       }
     }
-  }, [fail]);
+    return true;
+  }, []);
 
   const create = useCallback(async () => {
     try {
@@ -46,25 +45,24 @@ export function ThreadListProvider({ children }: { readonly children: ReactNode 
       dispatch({ type: 'created', thread });
       return thread;
     } catch (err) {
-      fail('Could not create a thread', err);
+      console.error('Could not create a thread', err);
+      showError('Could not create a thread');
       return undefined;
     }
-  }, [fail]);
+  }, []);
 
-  const remove = useCallback(
-    async (threadId: string) => {
-      try {
-        await api.deleteThread(threadId);
-        changesRef.current += 1;
-        dispatch({ type: 'deleted', threadId });
-        return true;
-      } catch (err) {
-        fail('Could not delete the thread', err);
-        return false;
-      }
-    },
-    [fail]
-  );
+  const remove = useCallback(async (threadId: string) => {
+    try {
+      await api.deleteThread(threadId);
+      changesRef.current += 1;
+      dispatch({ type: 'deleted', threadId });
+      return true;
+    } catch (err) {
+      console.error('Could not delete the thread', err);
+      showError('Could not delete the thread');
+      return false;
+    }
+  }, []);
 
   const value = useMemo(() => ({ ...state, refresh, create, remove }), [state, refresh, create, remove]);
 

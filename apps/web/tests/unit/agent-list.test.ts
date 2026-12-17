@@ -36,14 +36,13 @@ describe('agent-list', () => {
     expect(names(added)).toEqual(['Claude', 'Helper 1', 'Helper 2', 'Helper 3', 'Helper 10']);
   });
 
-  it('keeps the agents when a request fails, and forgets why once another succeeds', () => {
-    const failed = agentListReducer(ready, { type: 'failed', error: 'No' });
+  it('keeps the agents when they cannot be loaded again, and says why when they never were', () => {
+    expect(agentListReducer(ready, { type: 'failed', error: 'No' })).toEqual(ready);
+    expect(agentListReducer(emptyAgentList, { type: 'failed', error: 'No' })).toMatchObject({ status: 'failed', error: 'No' });
+  });
 
-    expect(failed).toMatchObject({ status: 'ready', agents: ready.agents, error: 'No' });
-    expect(agentListReducer(failed, { type: 'deleted', agentId: 'writer' })).toMatchObject({
-      agents: [agent('Claude', true)],
-      error: null
-    });
+  it('drops a deleted agent', () => {
+    expect(names(agentListReducer(ready, { type: 'deleted', agentId: 'writer' }))).toEqual(['Claude']);
   });
 
   it('knows an agent is available by its harness, and none before the server said', () => {

@@ -8,10 +8,10 @@ import { AgentFields } from '~/components/agent-fields';
 import { ConfirmDestructive } from '~/components/confirm-destructive';
 import { FormActions } from '~/components/form-actions';
 import { HarnessIcon } from '~/components/harness-icon';
+import { LoadError } from '~/components/load-error';
 import { NoticePage } from '~/components/notice';
 import { PageHeader } from '~/components/page-header';
 import { AgentNotFoundPicture } from '~/components/pictures';
-import { Alert, AlertDescription } from '~/components/ui/alert';
 import { Button, buttonVariants } from '~/components/ui/button';
 import { SidebarInset } from '~/components/ui/sidebar';
 import { Skeleton } from '~/components/ui/skeleton';
@@ -67,7 +67,6 @@ function DeleteSection({ agent }: { readonly agent: Agent }) {
 }
 
 function AgentDetails({ agent }: { readonly agent: Agent }) {
-  const { error } = useAgentList();
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-4 sm:p-6">
       <div className="flex items-center gap-3">
@@ -87,11 +86,6 @@ function AgentDetails({ agent }: { readonly agent: Agent }) {
           <DeleteSection agent={agent} />
         </>
       )}
-      {error !== null && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
     </div>
   );
 }
@@ -99,7 +93,7 @@ function AgentDetails({ agent }: { readonly agent: Agent }) {
 /** An agent's own page, where it is changed and deleted. One that is deleted while it is open leads back to the others. */
 export function AgentPage() {
   const { agentId } = useParams();
-  const { status, agents, error } = useAgentList();
+  const { status, agents, error, refresh } = useAgentList();
   const agent = agents.find(({ id }) => id === agentId);
   // Tells an agent that was here until now from one that never was.
   const [shownId, setShownId] = useReducer((_shownId: string | null, next: string) => next, null);
@@ -136,11 +130,7 @@ export function AgentPage() {
             <Skeleton className="h-64" />
           </div>
         )}
-        {!agent && status === 'failed' && (
-          <Alert variant="destructive" className="mx-auto mt-6 max-w-2xl">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+        {!agent && error !== null && <LoadError error={error} onRetry={refresh} className="mx-auto mt-6 max-w-2xl" />}
       </div>
     </SidebarInset>
   );

@@ -1,14 +1,14 @@
 import { EnvironmentCard } from '~/components/environment-card';
+import { LoadError } from '~/components/load-error';
 import { NewEnvironmentDialog } from '~/components/new-environment-dialog';
 import { PageHeader } from '~/components/page-header';
-import { Alert, AlertDescription } from '~/components/ui/alert';
 import { SidebarInset } from '~/components/ui/sidebar';
 import { Skeleton } from '~/components/ui/skeleton';
 import { useEnvironmentList } from '~/contexts/environment-list-context';
 
 /** The environments as cards, those that are archived last, and where a new one is made. */
 export function EnvironmentsPage() {
-  const { status, environments, error } = useEnvironmentList();
+  const { status, environments, error, refresh } = useEnvironmentList();
   const sorted = environments.toSorted((one, other) => Number(one.isArchived) - Number(other.isArchived));
   return (
     <SidebarInset className="min-w-0">
@@ -21,11 +21,7 @@ export function EnvironmentsPage() {
           <p className="text-sm text-muted-foreground">
             Each is a folder of its own for agents to work in, and tells them what it is for. You pick one for a new thread.
           </p>
-          {error !== null && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+          {error !== null && <LoadError error={error} onRetry={refresh} />}
           {status === 'loading' && (
             <div role="status" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <span className="sr-only">Loading environments</span>

@@ -2,6 +2,7 @@ import { Outlet } from 'react-router';
 
 import { ThreadSidebar } from '~/components/thread-sidebar';
 import { SidebarProvider } from '~/components/ui/sidebar';
+import { Toaster } from '~/components/ui/toast';
 import { AgentListProvider } from '~/contexts/agent-list-provider';
 import { EnvironmentListProvider } from '~/contexts/environment-list-provider';
 import { OpenThreadProvider } from '~/contexts/open-thread-provider';
@@ -21,6 +22,7 @@ export function App() {
               <ThreadSidebar />
               <Outlet />
             </SidebarProvider>
+            <Toaster />
           </OpenThreadProvider>
         </EnvironmentListProvider>
       </AgentListProvider>

@@ -15,11 +15,7 @@ const thread = (id: string): Thread => ({
   branch: null,
   status: 'waiting'
 });
-const failed: ThreadListState = {
-  status: 'ready',
-  threads: [thread('a'), thread('b')],
-  error: 'Could not load the threads'
-};
+const ready: ThreadListState = { status: 'ready', threads: [thread('a'), thread('b')], error: null };
 
 describe('thread-list', () => {
   it.each<[string, ThreadListAction, string[]]>([
@@ -27,17 +23,21 @@ describe('thread-list', () => {
     ['shows a new thread once, though it was loaded before', { type: 'created', thread: thread('b') }, ['b', 'a']],
     ['puts a new thread first', { type: 'created', thread: thread('c') }, ['c', 'a', 'b']],
     ['drops a deleted thread', { type: 'deleted', threadId: 'a' }, ['b']]
-  ])('%s, and clears the last error', (_case, action, ids) => {
-    const state = threadListReducer(failed, action);
+  ])('%s', (_case, action, ids) => {
+    const state = threadListReducer(ready, action);
 
     expect(state.threads.map(({ id }) => id)).toEqual(ids);
-    expect(state.error).toBeNull();
   });
 
-  it('keeps the threads when a request fails', () => {
-    const state = threadListReducer({ ...failed, error: null }, { type: 'failed', error: 'No' });
+  it('keeps the threads when they cannot be loaded again', () => {
+    expect(threadListReducer(ready, { type: 'failed', error: 'No' })).toEqual(ready);
+  });
 
-    expect(state).toEqual({ ...failed, error: 'No' });
+  it('says why they could not be loaded until they are, also with a new thread', () => {
+    const failed = threadListReducer(emptyThreadList, { type: 'failed', error: 'No' });
+
+    expect(threadListReducer(failed, { type: 'created', thread: thread('a') }).error).toBe('No');
+    expect(threadListReducer(failed, { type: 'loaded', threads: [] }).error).toBeNull();
   });
 
   it('tells a list that is still loading from one that could not be loaded and one that is empty', () => {
