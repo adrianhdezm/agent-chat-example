@@ -3,16 +3,20 @@ import { describe, expect, it } from 'vitest';
 
 import { claudeOptionsIn } from '../../../src/helpers/claude-options.helper.ts';
 
-const options = claudeOptionsIn(
-  { cwd: '/app/data/workspace', variables: { JIRA_PROJECT: 'ABC' }, websites: ['github.com'] },
-  ['/app/.env'],
-  {
-    model: null,
-    instructions: 'Be brief.'
-  }
-);
+const place = { cwd: '/app/data/workspace', variables: { JIRA_PROJECT: 'ABC' }, websites: ['github.com'] };
+const privatePaths = ['/app/.env'];
+const profile = { model: null, instructions: 'Be brief.' };
+const options = claudeOptionsIn(place, { privatePaths }, profile);
 
 describe('claude-options.helper', () => {
+  it.each([
+    ['the one the agent names', 'claude-x', 'claude-y', 'claude-x'],
+    ['the default it is given, for an agent that names none', null, 'claude-y', 'claude-y'],
+    ['its own, without either', null, undefined, 'claude-opus-5-5']
+  ])('runs on a model: %s', (_case, model, defaultModel, expected) => {
+    expect(claudeOptionsIn(place, { privatePaths, defaultModel }, { ...profile, model }).model).toBe(expected);
+  });
+
   it('runs every command in the sandbox, without the keys', () => {
     expect(options.sandbox).toMatchObject({ enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false });
     expect(options.sandbox?.credentials?.envVars).toEqual(

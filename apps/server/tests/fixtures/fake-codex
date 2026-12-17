@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Stands in for `codex exec --experimental-json` in tests: reads the prompt from stdin and answers in Codex's JSON lines, from what
-// the prompt asks for. A thread to resume whose id starts with `gone-` is not found, which Codex says on stderr, and does nothing.
+// the prompt asks for. A thread to resume whose id starts with `gone-` is not found, one that starts
+// with `moved-` is from another provider, and one with `stranded-` from a provider that is gone: Codex says so on stderr, and does nothing.
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, readFileSync } from 'node:fs';
 
@@ -21,6 +22,18 @@ appendFileSync(
 
 if (resumedId?.startsWith('gone-')) {
   process.stderr.write(`Error: thread/resume: thread/resume failed: no rollout found for thread id ${resumedId} (code -32600)\n`);
+  process.exit(1);
+}
+if (resumedId?.startsWith('moved-')) {
+  process.stderr.write(
+    "Error: thread/resume: thread/resume failed: failed to load configuration: Cannot change this thread's model provider from `openai` to `gateway` on resume. (code -32600)\n"
+  );
+  process.exit(1);
+}
+if (resumedId?.startsWith('stranded-')) {
+  process.stderr.write(
+    'Error: thread/resume: thread/resume failed: This chat uses model provider “gateway”, which is no longer configured. Restore this provider’s configuration to continue. (code -32600)\n'
+  );
   process.exit(1);
 }
 

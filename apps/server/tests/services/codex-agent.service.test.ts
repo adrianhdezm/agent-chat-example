@@ -38,6 +38,21 @@ describe('codex-agent.service', () => {
       .split('\n')
       .map((line) => JSON.parse(line) as { args: string[]; prompt: string; apiKey?: string; home: string });
 
+  /** Says something in a saved thread: what came of it, and how Codex was run last. */
+  const resume = async (threadId: string) => {
+    const tokensSoFar = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
+    const session = createCodexHarness(home, { codexPath: FAKE_CODEX }).start({
+      place: { cwd: folder, variables: {}, websites: [] },
+      profile,
+      resumeFrom: { harness: 'codex', data: { threadId, tokensSoFar } }
+    });
+    const { events, turnsEnded } = follow(session);
+    session.prompt('hi');
+    await turnsEnded(1);
+    session.close();
+    return { events, args: runs().at(-1)?.args ?? [] };
+  };
+
   beforeEach(() => {
     folder = mkdtempSync(path.join(tmpdir(), 'codex-test-'));
     home = path.join(folder, 'codex-home');
@@ -69,7 +84,7 @@ describe('codex-agent.service', () => {
     const threadId = second?.args.at(-1);
     expect(first?.args).toEqual(expect.arrayContaining(['--cd', folder, '--skip-git-repo-check', 'default_permissions="cortex"']));
     expect(first?.args).toContain('developer_instructions="Be brief."');
-    expect(first?.args).not.toContain('--model');
+    expect(first?.args).toEqual(expect.arrayContaining(['--model', 'gpt-6.1-sol']));
     expect(second?.args.slice(-2)).toEqual(['resume', threadId]);
     expect(events).toMatchObject([
       { type: 'session_resumable', state: { harness: 'codex', data: { threadId } } },
@@ -180,6 +195,20 @@ describe('codex-agent.service', () => {
     expect(runs()[0]?.args).toEqual(expect.arrayContaining(['--model', 'gpt-x', 'developer_instructions="Review code."']));
   });
 
+  it('runs an agent that names no model on the default it is given', async () => {
+    const session = createCodexHarness(home, { codexPath: FAKE_CODEX, defaultModel: 'gpt-y' }).start({
+      place: { cwd: folder, variables: {}, websites: [] },
+      profile
+    });
+    const { turnsEnded } = follow(session);
+
+    session.prompt('hi');
+    await turnsEnded(1);
+    session.close();
+
+    expect(runs()[0]?.args).toEqual(expect.arrayContaining(['--model', 'gpt-y']));
+  });
+
   it('gives Codex the key it is given as the one it reads', async () => {
     const session = createCodexHarness(home, { codexPath: FAKE_CODEX, apiKey: 'sk-test' }).start({
       place: { cwd: folder, variables: {}, websites: [] },
@@ -194,33 +223,46 @@ describe('codex-agent.service', () => {
     expect(runs()[0]?.apiKey).toBe('sk-test');
   });
 
-  it('continues a saved thread, and answers in a new one, saying so, when Codex no longer has it', async () => {
-    // Arrange
-    const harness = createCodexHarness(home, { codexPath: FAKE_CODEX });
-    const tokensSoFar = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
-    const kept = harness.start({
+  it('reaches the model through the gateway it is given, without websockets', async () => {
+    const gateway = { baseUrl: 'http://localhost:9000/openai/v1', name: 'Local proxy' };
+    const session = createCodexHarness(home, { codexPath: FAKE_CODEX, gateway }).start({
       place: { cwd: folder, variables: {}, websites: [] },
-      profile,
-      resumeFrom: { harness: 'codex', data: { threadId: 'thread-kept', tokensSoFar } }
+      profile
     });
-    const lost = harness.start({
-      place: { cwd: folder, variables: {}, websites: [] },
-      profile,
-      resumeFrom: { harness: 'codex', data: { threadId: 'gone-1', tokensSoFar } }
-    });
-    const keptEvents = follow(kept);
-    const lostEvents = follow(lost);
+    const { turnsEnded } = follow(session);
 
-    // Act
-    kept.prompt('hi');
-    lost.prompt('hi');
-    await Promise.all([keptEvents.turnsEnded(1), lostEvents.turnsEnded(1)]);
-    kept.close();
-    lost.close();
+    session.prompt('hi');
+    await turnsEnded(1);
+    session.close();
 
-    // Assert
-    expect(keptEvents.events.map(({ type }) => type)).not.toContain('session_reset');
-    expect(lostEvents.events).toMatchObject([
+    expect(runs()[0]?.args).toEqual(
+      expect.arrayContaining([
+        'model_provider="gateway"',
+        'model_providers.gateway.name="Local proxy"',
+        'model_providers.gateway.base_url="http://localhost:9000/openai/v1"',
+        'model_providers.gateway.wire_api="responses"',
+        'model_providers.gateway.requires_openai_auth=true',
+        'model_providers.gateway.supports_websockets=false'
+      ])
+    );
+  });
+
+  it('continues a saved thread', async () => {
+    const { events, args } = await resume('thread-kept');
+
+    expect(args.slice(-2)).toEqual(['resume', 'thread-kept']);
+    expect(events.map(({ type }) => type)).not.toContain('session_reset');
+  });
+
+  it.each([
+    ['Codex no longer has', 'gone-1'],
+    ['was with another provider', 'moved-1'],
+    ['was with a provider that is gone', 'stranded-1']
+  ])('answers in a new thread, saying so, when the saved one %s', async (_case, threadId) => {
+    const { events, args } = await resume(threadId);
+
+    expect(args).not.toContain('resume');
+    expect(events).toMatchObject([
       { type: 'session_reset' },
       { type: 'session_resumable' },
       { type: 'turn_started' },

@@ -2,7 +2,7 @@ import { type Query, type SDKUserMessage, getSessionInfo, query } from '@anthrop
 
 import { AsyncQueue } from '../helpers/async-queue.helper.ts';
 import { type ClaudeResumeData, claudeResumeDataSchema, createAgentEventReader } from '../helpers/claude-message.helper.ts';
-import { claudeOptionsIn } from '../helpers/claude-options.helper.ts';
+import { type ClaudeHarnessOptions, claudeOptionsIn } from '../helpers/claude-options.helper.ts';
 import type { AgentEvent, AgentHarness, ResumeState } from '../models/agent.model.ts';
 
 /**
@@ -16,11 +16,11 @@ async function findSession(resumeFrom: ResumeState | undefined, cwd: string): Pr
 }
 
 /**
- * Runs Claude agents, each in a folder that is the only one it can change besides the temporary ones. `privatePaths` are kept from them.
+ * Runs Claude agents, each in a folder that is the only one it can change besides the temporary ones.
  * A session that continues another reads what was said from the SDK's transcript, in `home` under `projects/`. That is a folder of
  * the app's own, rather than `~/.claude`.
  */
-export function createClaudeHarness(home: string, privatePaths: readonly string[]): AgentHarness {
+export function createClaudeHarness(home: string, options: ClaudeHarnessOptions): AgentHarness {
   // Not an option of the SDK: it looks for a session from this process, and runs it in one that gets the same environment.
   process.env.CLAUDE_CONFIG_DIR = home;
   return {
@@ -39,7 +39,7 @@ export function createClaudeHarness(home: string, privatePaths: readonly string[
         if (isClosed) {
           return;
         }
-        const running = query({ prompt: input, options: { ...claudeOptionsIn(place, privatePaths, profile), resume: resumed?.sessionId } });
+        const running = query({ prompt: input, options: { ...claudeOptionsIn(place, options, profile), resume: resumed?.sessionId } });
         messages = running;
         const read = createAgentEventReader(resumed);
         for await (const message of running) {

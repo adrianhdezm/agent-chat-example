@@ -22,14 +22,17 @@ To run the built app from the server alone, use `pnpm build`, then `pnpm start`,
 
 The server runs each agent it has credentials for, and needs at least one. Set them in `.env`.
 
-| For                                                     | Set                                                                                             |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Claude, through the Anthropic API                       | `ANTHROPIC_API_KEY`, a key from the [Claude Console](https://platform.claude.com/settings/keys) |
-| Claude, through a gateway or a tool that speaks its API | `ANTHROPIC_BASE_URL`, its address, and `ANTHROPIC_AUTH_TOKEN`, sent as a bearer token           |
-| Codex, through the OpenAI API                           | `OPENAI_API_KEY` or `CODEX_API_KEY`                                                             |
-| Codex, on a ChatGPT plan                                | nothing: log in once for this app, as below                                                     |
+| For                                                     | Set                                                                                                                                                                          |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude, through the Anthropic API                       | `ANTHROPIC_API_KEY`, a key from the [Claude Console](https://platform.claude.com/settings/keys)                                                                              |
+| Claude, through a gateway or a tool that speaks its API | `ANTHROPIC_BASE_URL`, its address, and `ANTHROPIC_AUTH_TOKEN`, sent as a bearer token                                                                                        |
+| Codex, through the OpenAI API                           | `OPENAI_API_KEY` or `CODEX_API_KEY`                                                                                                                                          |
+| Codex, through a gateway that speaks the Responses API  | `CODEX_BASE_URL`, its address, `OPENAI_API_KEY` or `CODEX_API_KEY` for it, and optionally `CODEX_GATEWAY_NAME`, what Codex calls it (`OpenAI-compatible gateway` by default) |
+| Codex, on a ChatGPT plan                                | nothing: log in once for this app, as below                                                                                                                                  |
 
-With both a key and a token set for Claude, the token is used. A gateway has to offer the model named in [claude-agent.service.ts](apps/server/src/services/claude-agent.service.ts).
+With both a key and a token set for Claude, the token is used. An agent that names no model runs on the one `CLAUDE_MODEL` or `CODEX_MODEL` names in `.env`, or else on the one in [claude-options.helper.ts](apps/server/src/helpers/claude-options.helper.ts) or [codex-agent.service.ts](apps/server/src/services/codex-agent.service.ts). A gateway has to offer that model.
+
+Codex cannot take a thread from OpenAI to a gateway, or back. After `CODEX_BASE_URL` is set or removed, its earlier threads go on without what was said before, and say so.
 
 Claude and Codex each keep their settings and transcripts in a folder of the app's own, `data/claude/` and `data/codex/`, so that the Claude Code and the Codex you have set up, with their settings, MCP servers and skills, stay out of the threads. `CLAUDE_CONFIG_DIR` and `CODEX_HOME` in `.env` name other folders, from the repository root. A thread can only be continued from the folder it was made in.
 
@@ -39,8 +42,6 @@ Codex keeps its login there too. To use a ChatGPT plan, log in from the reposito
 mkdir -p data/codex
 CODEX_HOME="$PWD/data/codex" codex login
 ```
-
-It runs on Codex's default model; a `data/codex/config.toml` can name another, as `model = "…"`.
 
 The agents work in their [environment](#environments)'s folder, in `data/workspace/`. `WORKSPACE_DIR` in `.env` names another folder for all environments. It used to be able to name a project of yours, for agents to work in: new threads now work in a folder of their environment inside it instead, and only threads from before go on in the project itself. Claude keeps its memory of a thread by the folder it worked in: with another `WORKSPACE_DIR`, its threads start over.
 
