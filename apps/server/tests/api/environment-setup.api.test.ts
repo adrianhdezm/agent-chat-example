@@ -120,7 +120,7 @@ describe('environment setup API', () => {
     await setUpEnds(environmentId, 'ready');
     const { id: threadId } = threadSchema.parse(await (await send('POST', '/threads')).json());
     const unsaved = async () => (await send('GET', `/threads/${threadId}/unsaved-work`)).json();
-    expect(await unsaved()).toEqual({ changedFiles: 0, unpushedCommits: 0 });
+    expect(await unsaved()).toEqual({ otherFiles: 0, changedFiles: 0, unpushedCommits: 0 });
     const client = await TestClient.connect(server.wsUrl);
     client.send({ type: 'send', threadId, content: 'hi', environmentId, branch: 'feat/one' });
     await vi.waitFor(() => {
@@ -130,7 +130,7 @@ describe('environment setup API', () => {
 
     // Act and assert
     expect(await (await send('GET', `/threads/${threadId}`)).json()).toMatchObject({ branch: 'feat/one' });
-    expect(await unsaved()).toEqual({ changedFiles: 2, unpushedCommits: 1 });
+    expect(await unsaved()).toEqual({ otherFiles: 0, changedFiles: 2, unpushedCommits: 1 });
     expect((await send('DELETE', `/threads/${threadId}`)).status).toBe(204);
     await vi.waitFor(() => {
       expect(server.places.removed).toContain(server.agents[0]?.place.cwd);

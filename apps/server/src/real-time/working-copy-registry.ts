@@ -30,7 +30,7 @@ function reasonOf(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-/** Makes the working copies of environments with repositories, knows which branch each is on, and removes them. */
+/** Makes the working copies of threads, knows which branch each is on, and removes them. */
 export class WorkingCopyRegistry {
   readonly #environmentDao: EnvironmentDao;
   readonly #workingCopyDao: WorkingCopyDao;
@@ -70,6 +70,11 @@ export class WorkingCopyRegistry {
     }
   }
 
+  /** Makes one for an environment without repositories: a folder with nothing in it, which is there once it is opened. */
+  makeEmpty(environmentId: string): string {
+    return this.#workingCopyDao.create({ id: crypto.randomUUID(), environmentId, repositories: [], branch: null }).id;
+  }
+
   /** The branch a copy is on, as last read. */
   branchOf(id: string): string | null {
     return this.#workingCopyDao.get({ id })?.branch ?? null;
@@ -77,7 +82,8 @@ export class WorkingCopyRegistry {
 
   /** The folder an agent starts in: that of the copy, with each repository in a folder of its own. */
   open(id: string): string {
-    return this.#find(id).at;
+    const { at, copy, folder } = this.#find(id);
+    return copy.repositories.length === 0 ? this.#tools.workspace.openEmptyCopy(folder, id) : at;
   }
 
   /** Reads again which branch a copy is on. Whether it is another than before; not when it cannot be read. */
@@ -99,9 +105,12 @@ export class WorkingCopyRegistry {
 
   /** What would be lost with a copy. */
   async unsavedWork(id: string): Promise<UnsavedWork> {
-    const { at, copy } = this.#find(id);
+    const { at, copy, folder } = this.#find(id);
+    const known = copy.repositories.map((repository) => repository.folder);
+    const otherFiles = await this.#tools.workspace.countOthers(folder, id, known);
     const all = await Promise.all(copy.repositories.map(({ folder }) => this.#tools.repositories.unsavedWork(path.join(at, folder))));
     return {
+      otherFiles,
       changedFiles: all.reduce((sum, { changedFiles }) => sum + changedFiles, 0),
       unpushedCommits: all.reduce((sum, { unpushedCommits }) => sum + unpushedCommits, 0)
     };

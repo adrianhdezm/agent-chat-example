@@ -1,15 +1,15 @@
 import { existsSync, mkdirSync, realpathSync, rmdirSync } from 'node:fs';
-import { rm } from 'node:fs/promises';
+import { readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { Workspace } from '../models/workspace.model.ts';
 
-/**
- * Where the agents of an environment work together. One folder down, as an agent can change all that is in the folder it works in,
- * and an environment will keep more than that.
- */
+/** Where the threads of an environment worked together, before each had a folder of its own. */
 const SHARED = 'shared';
 const COPIES = 'copies';
+
+/** What Claude's sandbox makes in the folder it starts in. */
+const LEFT_BY_AGENTS = ['.claude'];
 
 /** What a working copy's folder is called: an id, and nothing that leads elsewhere. */
 const COPY_ID = /^[0-9a-f-]{36}$/;
@@ -35,13 +35,23 @@ export function createWorkspace(root: string, bases: string): Workspace {
     remove(folder) {
       rmdirSync(path.join(root, folder));
     },
-    open(folder) {
+    openShared(folder) {
       const opened = folder === null ? root : path.join(root, folder, SHARED);
       mkdirSync(opened, { recursive: true });
       return opened;
     },
     basePath: (folder, repository) => path.join(bases, folder, repository),
     copyPath: (folder, id) => path.join(root, folder, COPIES, id),
+    openEmptyCopy(folder, id) {
+      const copy = path.join(root, folder, COPIES, id);
+      mkdirSync(copy, { recursive: true });
+      return copy;
+    },
+    async countOthers(folder, id, known) {
+      const copy = path.join(root, folder, COPIES, id);
+      const names = existsSync(copy) ? await readdir(copy) : [];
+      return names.filter((name) => !known.includes(name) && !LEFT_BY_AGENTS.includes(name)).length;
+    },
     async removeCopy(folder, id) {
       const copies = path.join(root, folder, COPIES);
       const copy = path.join(copies, id);

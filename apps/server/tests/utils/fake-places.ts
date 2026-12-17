@@ -11,6 +11,8 @@ import type { TestDb } from './test-db.ts';
 /** GitHub, git and a shell that are none: what they answer is set by the test, and what they were asked is kept. */
 export class FakePlaces {
   readonly removed: string[] = [];
+  /** How many files each working copy has outside its repositories. */
+  readonly otherFiles = { count: 0 };
   /** The copies made, each with the branch it started on. */
   readonly copied: { to: string; branch: string }[] = [];
   readonly scripts: { script: string; cwd: string; variables: Readonly<Record<string, string>> }[] = [];
@@ -23,12 +25,12 @@ export class FakePlaces {
   ]);
   gitHubStatus: GitHubStatus = { status: 'ready', account: 'me' };
   branch: string | null = 'main';
-  unsaved: UnsavedWork = { changedFiles: 0, unpushedCommits: 0 };
+  unsaved: Omit<UnsavedWork, 'otherFiles'> = { changedFiles: 0, unpushedCommits: 0 };
   scriptResult = { isOk: true, output: '' };
   /** Held back until the test lets it go, when set. */
   scriptGate: Promise<void> | undefined;
 
-  readonly workspace: Workspace = fakeWorkspace(new Set(), this.removed);
+  readonly workspace: Workspace = fakeWorkspace(new Set(), this.removed, this.otherFiles);
 
   readonly gitHub: GitHub = {
     status: () => Promise.resolve(this.gitHubStatus),

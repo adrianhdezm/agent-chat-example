@@ -207,10 +207,24 @@ describe('live-thread, its session and its agent', () => {
       before.liveThread.send('hi');
       expect(before.agents[0]?.place.cwd).toBe('/workspace');
 
-      const { agents, daos, liveThread } = setUp();
+      const { agents, daos, liveThread, threadId } = setUp();
       const { id } = daos.environmentDao.create({ name: 'App', folder: 'app' });
       expect(liveThread.send('hi', { environmentId: id })).toBeUndefined();
+      const copy = daos.threadDao.get({ id: threadId })?.workingCopyId;
+      expect(copy).toEqual(expect.any(String));
+      expect(agents[0]?.place.cwd).toBe(`/workspace/app/copies/${String(copy)}`);
+    });
+
+    it('stays the folder that threads shared for one that began there, as its agent finds what was said by it', () => {
+      const { agents, daos, liveThread, threadId } = setUp();
+      const { id: environmentId } = daos.environmentDao.create({ name: 'App', folder: 'app' });
+      daos.threadDao.update({ id: threadId, environmentId, environmentName: 'App' });
+      daos.threadMessageDao.create({ threadId, role: 'user', content: 'before' });
+
+      liveThread.send('more');
+
       expect(agents[0]?.place.cwd).toBe('/workspace/app/shared');
+      expect(daos.threadDao.get({ id: threadId })?.workingCopyId).toBeNull();
     });
 
     it('leaves the thread as it was when the agent or the environment chosen with it is gone', () => {

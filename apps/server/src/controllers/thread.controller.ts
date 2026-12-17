@@ -75,7 +75,7 @@ export async function getUnsavedWork(req: Request, res: Response, next: NextFunc
     if (!thread) {
       throw createError(404, 'Thread not found', { expose: true });
     }
-    const nothing: UnsavedWork = { changedFiles: 0, unpushedCommits: 0 };
+    const nothing: UnsavedWork = { otherFiles: 0, changedFiles: 0, unpushedCommits: 0 };
     res.json(thread.workingCopyId === null ? nothing : await workingCopyRegistry.unsavedWork(thread.workingCopyId));
   } catch (err) {
     next(err);

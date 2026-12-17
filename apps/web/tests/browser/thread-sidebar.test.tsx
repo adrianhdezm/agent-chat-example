@@ -229,7 +229,7 @@ describe('thread-sidebar', () => {
 
     await page.getByRole('button', { name: 'Delete Plans' }).click();
     expect(requests[0]?.request).toBe('GET /api/threads/a/unsaved-work');
-    requests[0]?.answer({ changedFiles: 1, unpushedCommits: 0 });
+    requests[0]?.answer({ otherFiles: 0, changedFiles: 1, unpushedCommits: 0 });
 
     await expect.element(page.getByText('Its files go too, with 1 changed file that is not committed.')).toBeVisible();
     vi.restoreAllMocks();

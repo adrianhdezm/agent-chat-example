@@ -18,5 +18,5 @@ export interface Repositories {
   /** The branch a copy is on; null when it is on none. */
   branchOf(at: string): Promise<string | null>;
   /** What would be lost with a copy. */
-  unsavedWork(at: string): Promise<UnsavedWork>;
+  unsavedWork(at: string): Promise<Omit<UnsavedWork, 'otherFiles'>>;
 }

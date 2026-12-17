@@ -27,7 +27,7 @@ export const thread = sqliteTable('threads', {
   environmentText: text('environment_text').notNull().default(''),
   // The branch its working copy starts on; null for a new one.
   startBranch: text('start_branch'),
-  // Made after its first message, in an environment with repositories.
+  // Made with its first message. Null until then, and for one from before every thread had files of its own.
   workingCopyId: text('working_copy_id'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' })
     .notNull()
