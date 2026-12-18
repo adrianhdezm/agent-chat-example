@@ -1,0 +1,30 @@
+{
+  "name": "@cortex/codex-agent",
+  "version": "0.0.0",
+  "description": "Runs Codex through its app server, with an API in the shape of the Claude Agent SDK's: streamed replies, interrupts and resumed threads.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./fake-codex": "./testing/fake-codex"
+  },
+  "scripts": {
+    "generate": "node scripts/generate-protocol.ts",
+    "postinstall": "node scripts/generate-protocol.ts",
+    "typecheck": "pnpm generate && tsc -b",
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@cortex/eslint-config": "workspace:*",
+    "@cortex/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "dependencies": {
+    "@openai/codex": "0.178.0",
+    "zod": "catalog:"
+  }
+}

@@ -244,16 +244,30 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 
 ### Layout
 
-| Package                 | Is                                                                | May import              |
-| ----------------------- | ----------------------------------------------------------------- | ----------------------- |
-| `apps/server`           | the REST API, the WebSocket server and the agents                 | `protocol`, `tooling/*` |
-| `apps/web`              | the React client                                                  | `protocol`, `tooling/*` |
-| `packages/protocol`     | the thread protocol: zod schemas and the types inferred from them | `tooling/*`             |
-| `tooling/eslint-config` | the ESLint configs the others extend                              | `tooling/tsconfig`      |
-| `tooling/tsconfig`      | the compiler options the others extend                            | nothing here            |
+| Package                 | Is                                                                 | May import                             |
+| ----------------------- | ------------------------------------------------------------------ | -------------------------------------- |
+| `apps/server`           | the REST API, the WebSocket server and the agents                  | `protocol`, `codex-agent`, `tooling/*` |
+| `apps/web`              | the React client                                                   | `protocol`, `tooling/*`                |
+| `packages/protocol`     | the thread protocol: zod schemas and the types inferred from them  | `tooling/*`                            |
+| `packages/codex-agent`  | Codex through its app server, in the shape of the Claude Agent SDK | `tooling/*`                            |
+| `tooling/eslint-config` | the ESLint configs the others extend                               | `tooling/tsconfig`                     |
+| `tooling/tsconfig`      | the compiler options the others extend                             | nothing here                           |
 
 - **A change to what travels between client and server starts in `packages/protocol`**; neither app declares its own copy.
 - **Both sides parse what they receive** with its schemas, over HTTP and over the WebSocket.
+
+### The Codex package
+
+- **`packages/codex-agent` knows nothing of the chat**: it imports nothing of the repo but `tooling/`, and yields the app server's
+  notifications as they are. Reading them into `AgentEvent`s is the server's `codex-event.helper.ts`.
+- **Its API follows the Claude Agent SDK's**: `query({ prompt, options })` is an async generator with control methods on it. What
+  Codex can do and Claude's SDK has no word for keeps Codex's own name.
+- **The app server's types are generated, never written**: `pnpm generate` runs `codex app-server generate-ts` with the installed
+  `@openai/codex` into the git-ignored `src/generated/`. `pnpm install` and `pnpm typecheck` run it, so an upgrade of
+  `@openai/codex` is how they change, and the type check says what it broke.
+- **Every request of the app server gets an answer**: one the package does not handle is refused, or the turn would wait for good.
+- **The app server reads no key from its environment**: `apiKey` logs in with it, for the process alone (`ephemeral`), so a login
+  saved in `CODEX_HOME` is neither used nor changed.
 
 ### Tooling
 
@@ -280,7 +294,7 @@ Rules beyond the house ones, for every package:
 Boundaries, enforced in the package's `eslint.config.js`:
 
 - **In `apps/server`, only `services/<harness>-agent.service.ts` and its reader in `helpers/` import that harness's SDK**: the
-  Claude Agent SDK, `@openai/codex-sdk`.
+  Claude Agent SDK, `@cortex/codex-agent`.
   `real-time/` imports nothing from `services/`. Only `db/` and `daos/` import Drizzle and SQLite, besides the health probe's
   `select 1`, and they import nothing of live threads, services or agents.
 - **In `apps/web`, nothing uses `dangerouslySetInnerHTML`** (`react/no-danger`): the agent's text is untrusted. It is shown only
@@ -365,7 +379,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Each harness is a service and a reader**: `services/<harness>-agent.service.ts` starts its sessions, and
   `helpers/<harness>-*.helper.ts` reads what its SDK says into `AgentEvent`s. Only they import its SDK. Everything else sees
   `AgentHarness` and `AgentSession`, so tests drive a `fakeHarness` and need no credentials. The Codex service is tested through its
-  SDK against `tests/fixtures/fake-codex`, which answers as `codex exec` does: check the real one before changing it.
+  package against its fake `codex app-server`, `@cortex/codex-agent/fake-codex`, which answers as the real one does: check the real one
+  before changing it.
 - **The machine's own agent settings stay out of the threads**: each harness has a home of the app's own, `data/claude/` and
   `data/codex/` unless `.env` names another. Claude loads no setting sources and no connectors, and Codex has connectors, plugins
   and skills off.

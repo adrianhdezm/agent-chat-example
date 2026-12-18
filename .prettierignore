@@ -3,3 +3,5 @@ pnpm-lock.yaml
 coding-conventions.md
 # Written by drizzle-kit, which reads its own snapshots back; formatting them would make every generate a diff.
 apps/server/db/migrations
+# Written by `codex app-server generate-ts` (packages/codex-agent's `pnpm generate`), and git-ignored.
+packages/codex-agent/src/generated

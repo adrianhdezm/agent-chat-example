@@ -1,7 +1,7 @@
 {
   "name": "cortex",
   "version": "0.0.0",
-  "description": "Cortex, an agent chat app over the Claude Agent SDK and the Codex SDK: a React client, an Express and WebSocket server, and the protocol they share.",
+  "description": "Cortex, an agent chat app over the Claude Agent SDK and Codex's app server: a React client, an Express and WebSocket server, and the protocol they share.",
   "private": true,
   "type": "module",
   "license": "MIT",
