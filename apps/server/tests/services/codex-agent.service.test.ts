@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AgentEvent, AgentProfile, AgentSession } from '../../src/models/agent.model.ts';
-import { createCodexHarness } from '../../src/services/codex-agent.service.ts';
+import { createCodexHarness, hasCodexCredentials } from '../../src/services/codex-agent.service.ts';
 
 const profile: AgentProfile = { model: null, instructions: 'Be brief.' };
 
@@ -273,6 +273,16 @@ describe('codex-agent.service', () => {
         'model_providers.gateway.supports_websockets=false'
       ])
     );
+  });
+
+  it.each([
+    ['a key', { apiKey: 'sk-test', hasLogin: false }, true],
+    ['a saved login', { hasLogin: true }, true],
+    ['neither', { hasLogin: false }, false],
+    ['a key for a gateway', { apiKey: 'sk-test', baseUrl: 'http://localhost:9000/openai/v1', hasLogin: true }, true],
+    ['only a saved login for a gateway, which would get its tokens', { baseUrl: 'http://localhost:9000/openai/v1', hasLogin: true }, false]
+  ])('can log in or not with %s', (_case, credentials, expected) => {
+    expect(hasCodexCredentials(credentials)).toBe(expected);
   });
 
   it('continues a saved thread', async () => {

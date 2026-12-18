@@ -47,6 +47,14 @@ export interface CodexHarnessOptions {
 }
 
 /**
+ * Whether Codex has what it needs to log in: a key, or what `codex login` kept in its home. That login is for OpenAI only: with a
+ * gateway, Codex would send its tokens there.
+ */
+export function hasCodexCredentials({ apiKey, baseUrl, hasLogin }: { apiKey?: string; baseUrl?: string; hasLogin: boolean }): boolean {
+  return apiKey !== undefined || (hasLogin && baseUrl === undefined);
+}
+
+/**
  * A provider of its own for the gateway. Codex's built-in one only takes another address, and tries websockets first, which many
  * gateways do not offer. Codex records the provider's id with each thread: another id could keep earlier threads from continuing.
  */
