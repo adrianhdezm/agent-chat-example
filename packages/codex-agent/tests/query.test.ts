@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -53,7 +53,7 @@ describe('query', () => {
   const requests = (method: string) => entries().filter((entry) => entry.method === method);
 
   beforeEach(() => {
-    folder = mkdtempSync(path.join(tmpdir(), 'codex-agent-test-'));
+    folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'codex-agent-test-')));
     log = path.join(folder, 'log.jsonl');
     vi.stubEnv('FAKE_CODEX_LOG', log);
   });

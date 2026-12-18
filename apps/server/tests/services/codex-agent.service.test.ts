@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -70,7 +70,7 @@ describe('codex-agent.service', () => {
   };
 
   beforeEach(() => {
-    folder = mkdtempSync(path.join(tmpdir(), 'codex-test-'));
+    folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'codex-test-')));
     home = path.join(folder, 'codex-home');
     log = path.join(folder, 'runs.jsonl');
     vi.stubEnv('FAKE_CODEX_LOG', log);
