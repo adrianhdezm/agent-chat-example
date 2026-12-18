@@ -268,6 +268,13 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 - **Every request of the app server gets an answer**: one the package does not handle is refused, or the turn would wait for good.
 - **The app server reads no key from its environment**: `apiKey` logs in with it, for the process alone (`ephemeral`), so a login
   saved in `CODEX_HOME` is neither used nor changed.
+- **What Codex says in words is read in the package, and kept true by the real Codex**: a reason a thread cannot be resumed is a
+  `ResumeFailure`, from `resume-failure.ts`, and `tests/real-codex.test.ts` runs the installed Codex, with no key and no network, so
+  that an upgrade that changes the words fails there, not in a thread.
+- **A thread is started and resumed with its `modelProvider` named**: unnamed, Codex resumes a thread on the provider it was made
+  with, whatever the configuration names now.
+- **A query ends once its process has, and so does `close()`**: until then Codex can still write to its home and the folder it works
+  in. One that does not end when asked to is killed.
 
 ### Tooling
 

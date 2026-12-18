@@ -36,12 +36,15 @@ Codex cannot take a thread from OpenAI to a gateway, or back. After `CODEX_BASE_
 
 Claude and Codex each keep their settings and transcripts in a folder of the app's own, `data/claude/` and `data/codex/`, so that the Claude Code and the Codex you have set up, with their settings, MCP servers and skills, stay out of the threads. `CLAUDE_CONFIG_DIR` and `CODEX_HOME` in `.env` name other folders, from the repository root. A thread can only be continued from the folder it was made in.
 
-Codex keeps its login there too. To use a ChatGPT plan, log in from the repository root:
+Codex keeps its login there too. To use a ChatGPT plan, log in from the repository root, after `pnpm install`:
 
 ```sh
 mkdir -p data/codex
-CODEX_HOME="$PWD/data/codex" codex login
+CODEX_HOME="$PWD/data/codex" pnpm --filter @cortex/codex-agent exec codex login
 ```
+
+This runs the `codex` that `pnpm install` brought, the version the app runs, so Codex need not be installed on the machine. With
+`CODEX_HOME` set in `.env`, log in to that folder instead.
 
 The agents work in their [environment](#environments)'s folder, in `data/workspace/`. `WORKSPACE_DIR` in `.env` names another folder for all environments. It used to be able to name a project of yours, for agents to work in: new threads now work in a folder of their environment inside it instead, and only threads from before go on in the project itself. Claude keeps its memory of a thread by the folder it worked in: with another `WORKSPACE_DIR`, its threads start over.
 

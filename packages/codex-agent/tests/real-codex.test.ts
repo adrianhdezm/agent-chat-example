@@ -1,0 +1,121 @@
+// Runs the Codex that `@openai/codex` installed, with no key and no network, to keep what this package relies on true of it: the words
+// of each reason a thread cannot be resumed, and that a thread is held to its model provider only when the resume names one.
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { AppServer } from '../src/app-server.ts';
+import { AsyncQueue } from '../src/async-queue.ts';
+import { type CodexConfigObject, type CodexEvent, type QueryOptions, findCodex, query, toConfigOverrides } from '../src/index.ts';
+
+/** A provider of the app's own, as a gateway is: its address is never reached, as no turn is run. */
+const GATEWAY: CodexConfigObject = {
+  model_provider: 'gateway',
+  model_providers: {
+    gateway: {
+      name: 'Gateway',
+      base_url: 'http://127.0.0.1:9/v1',
+      wire_api: 'responses',
+      requires_openai_auth: true,
+      supports_websockets: false
+    }
+  }
+};
+
+describe('the Codex @openai/codex installed', { timeout: 30_000 }, () => {
+  let home: string;
+  let cwd: string;
+  /** Codex with a home of its own, and nothing of this machine's settings or logins. */
+  const env = () => ({ PATH: process.env.PATH ?? '', HOME: home, CODEX_HOME: home });
+
+  beforeEach(() => {
+    home = realpathSync(mkdtempSync(path.join(tmpdir(), 'real-codex-home-')));
+    cwd = realpathSync(mkdtempSync(path.join(tmpdir(), 'real-codex-cwd-')));
+  });
+  // With no retry: each Codex has ended by then, as its query ends only once it has.
+  afterEach(() => {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true });
+  });
+
+  /** A thread Codex keeps on disk, made with these settings. Naming it writes it, with no turn and so no model. */
+  async function savedThread(config: CodexConfigObject = {}): Promise<string> {
+    const { executablePath } = findCodex();
+    const args = toConfigOverrides(config).flatMap((override) => ['-c', override]);
+    const server = new AppServer({ executablePath, args, env: env(), cwd }, { notification: () => undefined, exit: () => undefined });
+    try {
+      await server.request('initialize', { clientInfo: { name: 'test', title: null, version: '0' }, capabilities: null });
+      server.initialized();
+      const { thread } = await server.request('thread/start', { cwd });
+      await server.request('thread/name/set', { threadId: thread.id, name: 'test' });
+      return thread.id;
+    } finally {
+      await server.close();
+    }
+  }
+
+  /** The first event of a query that starts no turn: the thread it opened. */
+  async function opened(options: Partial<QueryOptions>): Promise<CodexEvent | undefined> {
+    const prompt = new AsyncQueue<string>();
+    prompt.close();
+    const running = query({ prompt, options: { cwd, env: env(), ...options } });
+    const events: CodexEvent[] = [];
+    for await (const event of running) {
+      events.push(event);
+    }
+    return events[0];
+  }
+
+  it('is the version the package pins', () => {
+    const pinned: unknown = JSON.parse(readFileSync(path.join(import.meta.dirname, '..', 'package.json'), 'utf8'));
+    const version = execFileSync(findCodex().executablePath, ['--version'], { encoding: 'utf8' });
+
+    expect(pinned).toMatchObject({ dependencies: { '@openai/codex': version.replace('codex-cli', '').trim() } });
+  });
+
+  it('resumes a thread it keeps, on the provider it was made with', async () => {
+    const threadId = await savedThread();
+
+    const started = await opened({ resume: threadId, modelProvider: 'openai' });
+
+    expect(started).toMatchObject({ params: { thread: { id: threadId, modelProvider: 'openai' }, resumeFailure: null } });
+  });
+
+  it('says it no longer has a thread', async () => {
+    const started = await opened({ resume: '00000000-0000-4000-8000-000000000000', startNewIfResumeFails: ['threadNotFound'] });
+
+    expect(started).toMatchObject({ params: { resumeFailure: 'threadNotFound' } });
+  });
+
+  it('holds a thread to its provider when the resume names another', async () => {
+    const threadId = await savedThread();
+
+    const started = await opened({
+      resume: threadId,
+      config: GATEWAY,
+      modelProvider: 'gateway',
+      startNewIfResumeFails: ['providerChanged']
+    });
+
+    expect(started).toMatchObject({ params: { resumeFailure: 'providerChanged', thread: { modelProvider: 'gateway' } } });
+  });
+
+  it('goes on with the thread’s own provider when the resume names none, whatever is configured', async () => {
+    const threadId = await savedThread();
+
+    const started = await opened({ resume: threadId, config: GATEWAY });
+
+    // Why the package names the provider: unnamed, a thread made with OpenAI goes on with OpenAI under a gateway.
+    expect(started).toMatchObject({ params: { thread: { id: threadId, modelProvider: 'openai' }, resumeFailure: null } });
+  });
+
+  it('says a thread’s provider is no longer configured', async () => {
+    const threadId = await savedThread(GATEWAY);
+
+    const started = await opened({ resume: threadId, startNewIfResumeFails: ['providerGone'] });
+
+    expect(started).toMatchObject({ params: { resumeFailure: 'providerGone' } });
+  });
+});

@@ -4,12 +4,22 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AsyncQueue } from '../src/async-queue.ts';
-import { type CodexEvent, CodexExitError, CodexRpcError, type Query, type QueryOptions, findCodex, query } from '../src/index.ts';
+import {
+  type CodexEvent,
+  CodexExitError,
+  CodexRpcError,
+  type Query,
+  type QueryOptions,
+  type ResumeFailure,
+  findCodex,
+  query
+} from '../src/index.ts';
 
 const FAKE_CODEX = path.resolve(import.meta.dirname, '../testing/fake-codex');
 
 interface LogEntry {
   kind: 'process' | 'request' | 'answer';
+  pid?: number;
   args?: string[];
   cwd?: string;
   home?: string;
@@ -180,12 +190,30 @@ describe('query', () => {
 
     expect(requests('thread/resume')[0]?.params).toMatchObject({ threadId: 'thread-kept', model: 'gpt-x', excludeTurns: true });
     expect(requests('thread/start')).toHaveLength(0);
-    expect(events[0]).toMatchObject({ method: 'query/started', params: { thread: { id: 'thread-kept' }, resumeError: null } });
+    expect(events[0]).toMatchObject({
+      method: 'query/started',
+      params: { thread: { id: 'thread-kept' }, resumeError: null, resumeFailure: null }
+    });
   });
 
-  it('starts a new thread when the one to resume cannot be and it is told to, and says why', async () => {
-    const startNewIfResumeFails = (error: CodexRpcError) => error.message.includes('no rollout found');
-    const { prompt, events, done } = start(folder, { resume: 'gone-1', startNewIfResumeFails });
+  it('names the model provider it is given to start and to resume with', async () => {
+    const started = start(folder, { modelProvider: 'gateway' });
+    started.prompt.close();
+    await started.done;
+    const resumed = start(folder, { modelProvider: 'gateway', resume: 'thread-kept' });
+    resumed.prompt.close();
+    await resumed.done;
+
+    expect(requests('thread/start')[0]?.params).toMatchObject({ modelProvider: 'gateway' });
+    expect(requests('thread/resume')[0]?.params).toMatchObject({ modelProvider: 'gateway' });
+  });
+
+  it.each<[string, string, Partial<QueryOptions>, ResumeFailure]>([
+    ['Codex no longer has', 'gone-1', {}, 'threadNotFound'],
+    ['was made with another provider', 'moved-1', { modelProvider: 'gateway' }, 'providerChanged'],
+    ['is of a provider no longer configured', 'stranded-1', {}, 'providerGone']
+  ])('starts a new thread in place of one that %s, when told to, and says why', async (_case, resume, options, failure) => {
+    const { prompt, events, done } = start(folder, { ...options, resume, startNewIfResumeFails: [failure] });
 
     prompt.push('hi');
     prompt.close();
@@ -193,13 +221,12 @@ describe('query', () => {
 
     const [started] = events;
     expect(started?.method === 'query/started' && started.params.thread.id).toMatch(/^thread-/);
-    const resumeError = started?.method === 'query/started' ? started.params.resumeError : null;
-    expect(resumeError).toBeInstanceOf(CodexRpcError);
-    expect(resumeError).toMatchObject({ method: 'thread/resume', code: -32600 });
+    expect(started).toMatchObject({ params: { resumeFailure: failure, resumeError: { method: 'thread/resume', code: -32600 } } });
+    expect(started?.method === 'query/started' && started.params.resumeError).toBeInstanceOf(CodexRpcError);
   });
 
-  it('fails with the error when the thread to resume cannot be, unless told otherwise', async () => {
-    const { done } = start(folder, { resume: 'moved-1', startNewIfResumeFails: () => false });
+  it('fails with the error when the thread to resume cannot be for a reason it was not told of', async () => {
+    const { done } = start(folder, { resume: 'moved-1', modelProvider: 'gateway', startNewIfResumeFails: ['threadNotFound'] });
 
     await expect(done).rejects.toThrow(CodexRpcError);
     await expect(done).rejects.toThrow("Cannot change this thread's model provider");
@@ -292,18 +319,57 @@ describe('query', () => {
     });
 
     // Act
-    running.close();
+    void running.close();
 
     // Assert
     await expect(done).resolves.toBeUndefined();
     expect(events.map(({ method }) => method)).not.toContain('turn/completed');
   });
 
+  it('ends only once its process has, when closed and when done', async () => {
+    // Arrange
+    const isRunning = (pid: number | undefined): boolean => {
+      try {
+        return pid !== undefined && process.kill(pid, 0);
+      } catch {
+        return false;
+      }
+    };
+    const pids = () => entries().flatMap(({ kind, pid }) => (kind === 'process' ? [pid] : []));
+    const closed = start(folder);
+    closed.prompt.push('hang');
+    await vi.waitFor(() => {
+      expect(closed.events.map(({ method }) => method)).toContain('turn/started');
+    });
+    const done = start(folder);
+    done.prompt.push('hi');
+    done.prompt.close();
+
+    // Act
+    await closed.running.close();
+    await done.done;
+
+    // Assert
+    expect(pids()).toHaveLength(2);
+    expect(pids().filter(isRunning)).toEqual([]);
+  });
+
+  it('ends without an error when closed while it starts', async () => {
+    const prompt = new AsyncQueue<string>();
+    const running = query({ prompt, options: { cwd: folder, codexPath: FAKE_CODEX } });
+
+    // Asks for the first event, which waits for the process and the thread to start, and is closed meanwhile.
+    const first = running.next();
+    void running.close();
+
+    await expect(first).resolves.toEqual({ done: true, value: undefined });
+  });
+
   it('starts nothing when closed before it is read', async () => {
     const prompt = new AsyncQueue<string>();
     const running = query({ prompt, options: { cwd: folder, codexPath: FAKE_CODEX } });
 
-    running.close();
+    await running.close();
     const first = await running.next();
 
     expect(first.done).toBe(true);

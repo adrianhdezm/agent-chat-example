@@ -10,14 +10,21 @@ import { query } from '@cortex/codex-agent';
 
 const running = query({
   prompt: messages, // AsyncIterable<string | UserInput[]>: each one is a turn, once the turn before has ended
-  options: { cwd, model: 'gpt-6.1-sol', developerInstructions: 'Be brief.', resume: threadId }
+  options: {
+    cwd,
+    model: 'gpt-6.1-sol',
+    modelProvider: 'openai',
+    developerInstructions: 'Be brief.',
+    resume: threadId,
+    startNewIfResumeFails: ['threadNotFound']
+  }
 });
 for await (const event of running) {
   // `query/started` with the thread, then the app server's notifications as they are:
   // `item/agentMessage/delta`, `item/completed`, `thread/tokenUsage/updated`, `turn/completed`, …
 }
 await running.interrupt(); // ends the turn under way as `interrupted`; the thread goes on
-running.close(); // ends the process; Codex keeps the thread for `resume`
+await running.close(); // ends the process, and settles once it has; Codex keeps the thread for `resume`
 ```
 
 | Claude Agent SDK             | Here                                                                         |
@@ -26,8 +33,16 @@ running.close(); // ends the process; Codex keeps the thread for `resume`
 | `includePartialMessages`     | always: `item/agentMessage/delta`                                            |
 | `interrupt()`                | `interrupt()`, through `turn/interrupt`                                      |
 | `resume`                     | `resume`, through `thread/resume`; `startNewIfResumeFails` for a thread lost |
-| `close()`                    | `close()`                                                                    |
+| `close()`                    | `close()`, which settles once the process has ended                          |
 | `SDKMessage`                 | `CodexEvent`: the app server's own notifications, typed as it generates them |
+
+**A thread that cannot be resumed** says why, as a `ResumeFailure`: `threadNotFound`, `providerChanged` or `providerGone`. Codex
+answers all three with the same error code, so `resumeFailureOf()` reads its words; `tests/real-codex.test.ts` runs the installed
+Codex, with no key and no network, to keep them true. Name the `modelProvider`: without it Codex resumes a thread on the provider it
+was made with, whatever the configuration names now.
+
+**The query ends once its process has**, and so does `close()`: until then Codex can still write to its home and to the folder it
+works in. One that does not end when asked to is killed after five seconds.
 
 The app server's types are generated from the installed `@openai/codex` into the git-ignored `src/generated/`, by `pnpm generate`,
 which `pnpm install` and `pnpm typecheck` run. `@cortex/codex-agent/fake-codex` is a fake `codex app-server` for tests: pass its path
