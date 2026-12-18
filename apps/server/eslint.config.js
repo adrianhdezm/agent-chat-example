@@ -8,8 +8,8 @@ const claudeSdkImport = {
   message: 'Only claude-agent.service.ts and the claude-*.helper.ts files know the SDK; use AgentHarness in models/agent.model.ts.'
 };
 const codexSdkImport = {
-  group: ['@openai/codex-sdk'],
-  message: 'Only codex-agent.service.ts and codex-event.helper.ts know the SDK; use AgentHarness in models/agent.model.ts.'
+  group: ['@cortex/codex-agent', '@openai/codex', '@openai/codex-sdk'],
+  message: 'Only codex-agent.service.ts and codex-event.helper.ts know @cortex/codex-agent; use AgentHarness in models/agent.model.ts.'
 };
 const sdkImport = [claudeSdkImport, codexSdkImport];
 

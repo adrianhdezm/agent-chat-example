@@ -1,0 +1,37 @@
+# @cortex/codex-agent
+
+Runs [Codex](https://www.npmjs.com/package/@openai/codex) through `codex app-server`, its JSON-RPC protocol on stdio, with an API in
+the shape of the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview)'s `query()`. Unlike `@openai/codex-sdk`,
+which runs `codex exec` once for each message, it keeps one process for the session, so replies stream as they are written and a
+turn can be stopped without ending the process.
+
+```ts
+import { query } from '@cortex/codex-agent';
+
+const running = query({
+  prompt: messages, // AsyncIterable<string | UserInput[]>: each one is a turn, once the turn before has ended
+  options: { cwd, model: 'gpt-6.1-sol', developerInstructions: 'Be brief.', resume: threadId }
+});
+for await (const event of running) {
+  // `query/started` with the thread, then the app server's notifications as they are:
+  // `item/agentMessage/delta`, `item/completed`, `thread/tokenUsage/updated`, `turn/completed`, …
+}
+await running.interrupt(); // ends the turn under way as `interrupted`; the thread goes on
+running.close(); // ends the process; Codex keeps the thread for `resume`
+```
+
+| Claude Agent SDK             | Here                                                                         |
+| ---------------------------- | ---------------------------------------------------------------------------- |
+| `query({ prompt, options })` | `query({ prompt, options })`, one `codex app-server` for the query           |
+| `includePartialMessages`     | always: `item/agentMessage/delta`                                            |
+| `interrupt()`                | `interrupt()`, through `turn/interrupt`                                      |
+| `resume`                     | `resume`, through `thread/resume`; `startNewIfResumeFails` for a thread lost |
+| `close()`                    | `close()`                                                                    |
+| `SDKMessage`                 | `CodexEvent`: the app server's own notifications, typed as it generates them |
+
+The app server's types are generated from the installed `@openai/codex` into the git-ignored `src/generated/`, by `pnpm generate`,
+which `pnpm install` and `pnpm typecheck` run. `@cortex/codex-agent/fake-codex` is a fake `codex app-server` for tests: pass its path
+as `codexPath`.
+
+Not yet: approvals (the app server's requests are refused, and `approvalPolicy` is `never` unless set), steering a turn under way
+(`turn/steer`), forking (`thread/fork`) and rewinding (`thread/revert`).

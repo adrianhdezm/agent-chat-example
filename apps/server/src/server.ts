@@ -80,7 +80,7 @@ const HAS_CREDENTIALS: Record<HarnessId, () => boolean> = {
 
 /** The harnesses with their credentials, and `DEFAULT_HARNESS`, which must be one of them, or else the first. */
 function chooseHarnesses(database: string): HarnessChoice {
-  // `codex exec` reads no OPENAI_API_KEY, so it is passed on as its own.
+  // Codex's app server reads no key from its environment: it is given this one to log in with.
   const codexKey = setEnv('CODEX_API_KEY') ?? setEnv('OPENAI_API_KEY');
   const codexBaseUrl = setEnv('CODEX_BASE_URL');
   const codexGatewayName = setEnv('CODEX_GATEWAY_NAME') ?? 'OpenAI-compatible gateway';

@@ -1,6 +1,7 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AgentEvent, AgentProfile, AgentSession } from '../../src/models/agent.model.ts';
@@ -8,9 +9,21 @@ import { createCodexHarness } from '../../src/services/codex-agent.service.ts';
 
 const profile: AgentProfile = { model: null, instructions: 'Be brief.' };
 
-const FAKE_CODEX = path.resolve(import.meta.dirname, '../fixtures/fake-codex');
+const FAKE_CODEX = fileURLToPath(import.meta.resolve('@cortex/codex-agent/fake-codex'));
 
-/** Drives a session through the real SDK and a fake `codex`, keeping every event it gives. */
+interface LogEntry {
+  kind: 'process' | 'request';
+  args: string[];
+  cwd: string;
+  home: string;
+  project?: string;
+  anthropicKey?: string;
+  codexKey?: string;
+  method?: string;
+  params: Record<string, unknown>;
+}
+
+/** Drives a session through `@cortex/codex-agent` and its fake `codex app-server`, keeping every event it gives. */
 function follow(session: AgentSession) {
   const events: AgentEvent[] = [];
   void (async () => {
@@ -32,13 +45,16 @@ describe('codex-agent.service', () => {
   let folder: string;
   let home: string;
   let log: string;
-  const runs = () =>
+  const entries = () =>
     readFileSync(log, 'utf8')
       .trim()
       .split('\n')
-      .map((line) => JSON.parse(line) as { args: string[]; prompt: string; apiKey?: string; home: string });
+      .map((line) => JSON.parse(line) as LogEntry);
+  /** Each `codex app-server` that was started, with what it was started with. */
+  const processes = () => entries().filter(({ kind }) => kind === 'process');
+  const requests = (method: string) => entries().filter((entry) => entry.method === method);
 
-  /** Says something in a saved thread: what came of it, and how Codex was run last. */
+  /** Says something in a saved thread: what came of it. */
   const resume = async (threadId: string) => {
     const tokensSoFar = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
     const session = createCodexHarness(home, { codexPath: FAKE_CODEX }).start({
@@ -50,11 +66,11 @@ describe('codex-agent.service', () => {
     session.prompt('hi');
     await turnsEnded(1);
     session.close();
-    return { events, args: runs().at(-1)?.args ?? [] };
+    return { events };
   };
 
   beforeEach(() => {
-    folder = mkdtempSync(path.join(tmpdir(), 'codex-test-'));
+    folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'codex-test-')));
     home = path.join(folder, 'codex-home');
     log = path.join(folder, 'runs.jsonl');
     vi.stubEnv('FAKE_CODEX_LOG', log);
@@ -80,21 +96,32 @@ describe('codex-agent.service', () => {
     session.close();
 
     // Assert
-    const [first, second] = runs();
-    const threadId = second?.args.at(-1);
-    expect(first?.args).toEqual(expect.arrayContaining(['--cd', folder, '--skip-git-repo-check', 'default_permissions="cortex"']));
-    expect(first?.args).toContain('developer_instructions="Be brief."');
-    expect(first?.args).toEqual(expect.arrayContaining(['--model', 'gpt-6.1-sol']));
-    expect(second?.args.slice(-2)).toEqual(['resume', threadId]);
+    const [launched] = processes();
+    const turns = requests('turn/start');
+    const threadId = turns[0]?.params.threadId;
+    expect(processes()).toHaveLength(1);
+    expect(launched).toMatchObject({ cwd: folder });
+    expect(launched?.args).toEqual(expect.arrayContaining(['app-server', 'default_permissions="cortex"', 'web_search="live"']));
+    expect(requests('thread/start')[0]?.params).toEqual({
+      cwd: folder,
+      model: 'gpt-6.1-sol',
+      developerInstructions: 'Be brief.',
+      approvalPolicy: 'never'
+    });
+    expect(turns.map(({ params }) => params.threadId)).toEqual([threadId, threadId]);
     expect(events).toMatchObject([
       { type: 'session_resumable', state: { harness: 'codex', data: { threadId } } },
       { type: 'turn_started' },
       { type: 'tool_started', toolName: 'bash', toolInput: { command: 'ls' } },
       { type: 'tool_finished', isError: false },
+      { type: 'text_delta', text: 'You said:' },
+      { type: 'text_delta', text: ' run ls' },
       { type: 'text', text: 'You said: run ls' },
       { type: 'session_resumable', state: { data: { threadId, tokensSoFar: { inputTokens: 100 } } } },
       { type: 'turn_ended', turn: { outcome: 'completed', inputTokens: 100, cachedInputTokens: 40, outputTokens: 5 } },
       { type: 'turn_started' },
+      { type: 'text_delta' },
+      { type: 'text_delta' },
       { type: 'text', text: 'You said: again' },
       { type: 'session_resumable', state: { data: { threadId, tokensSoFar: { inputTokens: 200 } } } },
       { type: 'turn_ended', turn: { outcome: 'completed', inputTokens: 100, cachedInputTokens: 40, outputTokens: 5 } }
@@ -116,8 +143,8 @@ describe('codex-agent.service', () => {
     session.close();
 
     // Assert
-    expect(runs()[0]?.home).toBe(home);
-    expect(runs()[0]?.args).toEqual(
+    expect(processes()[0]?.home).toBe(home);
+    expect(processes()[0]?.args).toEqual(
       expect.arrayContaining(['features.apps=false', 'features.plugins=false', 'skills.include_instructions=false'])
     );
   });
@@ -132,7 +159,7 @@ describe('codex-agent.service', () => {
       session.close();
     }
 
-    const [offline, online] = runs();
+    const [offline, online] = processes();
     expect(offline?.args).toContain('permissions.cortex.network.enabled=false');
     expect(offline?.args.find((arg) => arg.startsWith('permissions.cortex.filesystem='))).toContain('"/app/.env"="none"');
     expect(online?.args).toContain('features.network_proxy.enabled=true');
@@ -154,9 +181,9 @@ describe('codex-agent.service', () => {
     session.close();
 
     // Assert
-    expect(runs()[0]).toMatchObject({ apiKey: 'sk-test' });
-    expect(runs()[0]).not.toHaveProperty('anthropicKey');
-    expect(runs()[0]?.args).toContain(
+    expect(processes()[0]).not.toHaveProperty('anthropicKey');
+    expect(processes()[0]).not.toHaveProperty('codexKey');
+    expect(processes()[0]?.args).toContain(
       'shell_environment_policy.exclude=["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY"]'
     );
   });
@@ -177,7 +204,7 @@ describe('codex-agent.service', () => {
     session.close();
 
     // Assert
-    expect(runs()[0]).toMatchObject({ project: 'ABC', home });
+    expect(processes()[0]).toMatchObject({ project: 'ABC', home });
   });
 
   it('runs each agent on the model it names', async () => {
@@ -192,7 +219,7 @@ describe('codex-agent.service', () => {
     await turnsEnded(1);
     session.close();
 
-    expect(runs()[0]?.args).toEqual(expect.arrayContaining(['--model', 'gpt-x', 'developer_instructions="Review code."']));
+    expect(requests('thread/start')[0]?.params).toMatchObject({ model: 'gpt-x', developerInstructions: 'Review code.' });
   });
 
   it('runs an agent that names no model on the default it is given', async () => {
@@ -206,10 +233,10 @@ describe('codex-agent.service', () => {
     await turnsEnded(1);
     session.close();
 
-    expect(runs()[0]?.args).toEqual(expect.arrayContaining(['--model', 'gpt-y']));
+    expect(requests('thread/start')[0]?.params).toMatchObject({ model: 'gpt-y' });
   });
 
-  it('gives Codex the key it is given as the one it reads', async () => {
+  it('logs Codex in with the key it is given, for this process alone', async () => {
     const session = createCodexHarness(home, { codexPath: FAKE_CODEX, apiKey: 'sk-test' }).start({
       place: { cwd: folder, variables: {}, websites: [] },
       profile
@@ -220,7 +247,8 @@ describe('codex-agent.service', () => {
     await turnsEnded(1);
     session.close();
 
-    expect(runs()[0]?.apiKey).toBe('sk-test');
+    expect(requests('account/login/start')[0]?.params).toEqual({ type: 'apiKey', apiKey: 'sk-test' });
+    expect(processes()[0]?.args).toContain('cli_auth_credentials_store="ephemeral"');
   });
 
   it('reaches the model through the gateway it is given, without websockets', async () => {
@@ -235,7 +263,7 @@ describe('codex-agent.service', () => {
     await turnsEnded(1);
     session.close();
 
-    expect(runs()[0]?.args).toEqual(
+    expect(processes()[0]?.args).toEqual(
       expect.arrayContaining([
         'model_provider="gateway"',
         'model_providers.gateway.name="Local proxy"',
@@ -248,9 +276,10 @@ describe('codex-agent.service', () => {
   });
 
   it('continues a saved thread', async () => {
-    const { events, args } = await resume('thread-kept');
+    const { events } = await resume('thread-kept');
 
-    expect(args.slice(-2)).toEqual(['resume', 'thread-kept']);
+    expect(requests('thread/resume')[0]?.params).toMatchObject({ threadId: 'thread-kept' });
+    expect(requests('thread/start')).toHaveLength(0);
     expect(events.map(({ type }) => type)).not.toContain('session_reset');
   });
 
@@ -259,13 +288,15 @@ describe('codex-agent.service', () => {
     ['was with another provider', 'moved-1'],
     ['was with a provider that is gone', 'stranded-1']
   ])('answers in a new thread, saying so, when the saved one %s', async (_case, threadId) => {
-    const { events, args } = await resume(threadId);
+    const { events } = await resume(threadId);
 
-    expect(args).not.toContain('resume');
+    expect(requests('thread/start')).toHaveLength(1);
     expect(events).toMatchObject([
       { type: 'session_reset' },
       { type: 'session_resumable' },
       { type: 'turn_started' },
+      { type: 'text_delta' },
+      { type: 'text_delta' },
       { type: 'text', text: 'You said: hi' },
       { type: 'session_resumable' },
       { type: 'turn_ended', turn: { outcome: 'completed' } }
@@ -321,7 +352,7 @@ describe('codex-agent.service', () => {
     ]);
   });
 
-  // The SDK does not handle the error of writing to a process that has ended, which would end the server.
+  // The message is one line to the app server, which can still be being written as the turn is stopped.
   it('survives a stop while Codex is still given a long message', async () => {
     // Arrange
     const session = createCodexHarness(home, { codexPath: FAKE_CODEX }).start({
@@ -358,5 +389,26 @@ describe('codex-agent.service', () => {
       { turn: { outcome: 'failed' } },
       { turn: { outcome: 'completed' } }
     ]);
+  });
+
+  it('ends the session, saying why, when Codex ends unasked', async () => {
+    const session = createCodexHarness(home, { codexPath: FAKE_CODEX }).start({
+      place: { cwd: folder, variables: {}, websites: [] },
+      profile
+    });
+    const iterator = session.events[Symbol.asyncIterator]();
+
+    session.prompt('crash');
+    const drained = (async () => {
+      for (;;) {
+        const { done } = await iterator.next();
+        if (done === true) {
+          return;
+        }
+      }
+    })();
+
+    await expect(drained).rejects.toThrow('Codex ended with code 3');
+    session.close();
   });
 });

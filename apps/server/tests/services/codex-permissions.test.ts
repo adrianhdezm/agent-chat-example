@@ -1,18 +1,13 @@
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { codexPermissions } from '../../src/helpers/codex-permissions.helper.ts';
+import { findCodex } from '@cortex/codex-agent';
 
-/** The `codex` the SDK runs. */
-function installedCodex(): string {
-  const sdk = createRequire(import.meta.resolve('@openai/codex-sdk'));
-  return path.join(path.dirname(sdk.resolve('@openai/codex/package.json')), 'bin', 'codex.js');
-}
+import { codexPermissions } from '../../src/helpers/codex-permissions.helper.ts';
 
 /**
  * Commands in the sandbox of the real Codex, which needs no login for it. An update that no longer knows these settings, or takes them
@@ -41,7 +36,7 @@ describe.runIf(process.platform === 'darwin')('codex-permissions, with the real 
   /** Runs a command as an agent in `folder/work` would, and gives what it writes. */
   function run(websites: readonly string[], ...command: string[]): Promise<string> {
     const settings = codexPermissions(websites, [path.join(folder, 'private'), path.join(folder, 'not-there')]);
-    const args = [installedCodex(), 'sandbox', ...settings.flatMap((setting) => ['-c', setting]), '--', ...command];
+    const args = ['sandbox', ...settings.flatMap((setting) => ['-c', setting]), '--', ...command];
     // Without the temporary folder, which the test's own is in and commands can write in.
     const options = {
       cwd: path.join(folder, 'work'),
@@ -49,7 +44,7 @@ describe.runIf(process.platform === 'darwin')('codex-permissions, with the real 
     };
     return new Promise((resolve) => {
       // Not whether it failed: it does whenever the command does.
-      execFile(process.execPath, args, options, (_err, stdout, stderr) => {
+      execFile(findCodex().executablePath, args, options, (_err, stdout, stderr) => {
         resolve(stdout.trim() || stderr);
       });
     });
