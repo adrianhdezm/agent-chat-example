@@ -2,9 +2,9 @@ import { useReducer } from 'react';
 
 import { splitRepositoryName } from '@cortex/protocol';
 
-import { fetchGitHubRepository, fetchGitHubStatus } from '~/lib/api';
-import { ApiError } from '~/lib/api-error';
+import { HttpError } from '~/lib/http-error';
 import { type RepositoryCheckState, emptyCheck, problemOf, readAddress, repositoryCheckReducer } from '~/lib/repository-check';
+import { fetchGitHubRepository, fetchGitHubStatus } from '~/services/github.service';
 
 interface RepositoryCheck extends RepositoryCheckState {
   readonly edit: (address: string) => void;
@@ -36,7 +36,10 @@ export function useRepositoryCheck(names: readonly string[], onFound: (fullName:
       onFound(repository.fullName);
     } catch (err) {
       console.error('Could not look up the repository', err);
-      dispatch({ type: 'refused', error: err instanceof ApiError && err.status < 500 ? err.message : 'Could not look up the repository.' });
+      dispatch({
+        type: 'refused',
+        error: err instanceof HttpError && err.status < 500 ? err.message : 'Could not look up the repository.'
+      });
     }
   };
 

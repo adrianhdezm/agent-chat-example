@@ -2,9 +2,9 @@ import { type ReactNode, useCallback, useMemo, useReducer, useRef } from 'react'
 
 import type { EnvironmentChanges } from '@cortex/protocol';
 
-import * as api from '~/lib/api';
-import { ApiError } from '~/lib/api-error';
 import { showError } from '~/lib/error-toast';
+import { HttpError } from '~/lib/http-error';
+import { createEnvironment, fetchEnvironments, setUpEnvironment, updateEnvironment } from '~/services/environment.service';
 import { EnvironmentListActionsContext, EnvironmentListContext } from '~/state/environment-list/environment-list.context';
 import { emptyEnvironmentList, environmentListReducer } from '~/state/environment-list/environment-list.reducer';
 
@@ -19,7 +19,7 @@ export function EnvironmentListProvider({ children }: { readonly children: React
     // Answers can come out of order, and only the latest request's counts.
     const isLatest = (): boolean => refreshId === lastRefreshRef.current;
     try {
-      const environments = await api.fetchEnvironments();
+      const environments = await fetchEnvironments();
       if (isLatest()) {
         dispatch({ type: 'loaded', environments });
       }
@@ -35,18 +35,18 @@ export function EnvironmentListProvider({ children }: { readonly children: React
 
   const save = useCallback(async (input: EnvironmentChanges, environmentId?: string) => {
     try {
-      const environment = await api.saveEnvironment(input, environmentId);
+      const environment = await (environmentId === undefined ? createEnvironment(input) : updateEnvironment(environmentId, input));
       dispatch({ type: 'saved', environment });
       return environment;
     } catch (err) {
       console.error('Could not save the environment', err);
-      return err instanceof ApiError && err.status < 500 ? err.message : 'Could not save the environment';
+      return err instanceof HttpError && err.status < 500 ? err.message : 'Could not save the environment';
     }
   }, []);
 
   const setUp = useCallback(async (environmentId: string) => {
     try {
-      const environment = await api.setUpEnvironment(environmentId);
+      const environment = await setUpEnvironment(environmentId);
       dispatch({ type: 'saved', environment });
     } catch (err) {
       console.error('Could not set up the environment', err);

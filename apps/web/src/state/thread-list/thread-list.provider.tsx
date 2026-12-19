@@ -1,7 +1,7 @@
 import { type ReactNode, useCallback, useMemo, useReducer, useRef } from 'react';
 
-import * as api from '~/lib/api';
 import { showError } from '~/lib/error-toast';
+import { createThread, deleteThread, fetchThreads } from '~/services/thread.service';
 import { ThreadListActionsContext, ThreadListContext } from '~/state/thread-list/thread-list.context';
 import { emptyThreadList, threadListReducer } from '~/state/thread-list/thread-list.reducer';
 
@@ -22,7 +22,7 @@ export function ThreadListProvider({ children }: { readonly children: ReactNode 
       let changes;
       do {
         changes = changesRef.current;
-        threads = await api.fetchThreads();
+        threads = await fetchThreads();
         // A thread created or deleted in the meantime may be missing from the answer, or still be in it.
       } while (isLatest() && changes !== changesRef.current);
       if (isLatest()) {
@@ -40,7 +40,7 @@ export function ThreadListProvider({ children }: { readonly children: ReactNode 
 
   const create = useCallback(async () => {
     try {
-      const thread = await api.createThread();
+      const thread = await createThread();
       changesRef.current += 1;
       dispatch({ type: 'created', thread });
       return thread;
@@ -53,7 +53,7 @@ export function ThreadListProvider({ children }: { readonly children: ReactNode 
 
   const remove = useCallback(async (threadId: string) => {
     try {
-      await api.deleteThread(threadId);
+      await deleteThread(threadId);
       changesRef.current += 1;
       dispatch({ type: 'deleted', threadId });
       return true;

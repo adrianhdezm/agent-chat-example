@@ -8,6 +8,12 @@ const noUseState = {
   message: 'Use useReducer, with a context when several components need the state.'
 };
 
+const clientImport = {
+  regex: '^~/(lib/http-client|services/api-client)$',
+  message: 'Only services/ talks to the server: use the service of the resource, or add to it.'
+};
+const noFetch = { name: 'fetch', message: 'Only lib/http-client.ts sends requests: use the service of the resource.' };
+
 export default defineConfig([
   reactConfig(import.meta.dirname),
   {
@@ -19,8 +25,13 @@ export default defineConfig([
     files: ['src/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': ['error', { paths: [noUseState] }],
-      'no-restricted-properties': ['error', { object: 'React', property: 'useState', message: noUseState.message }]
+      'no-restricted-properties': ['error', { object: 'React', property: 'useState', message: noUseState.message }],
+      'no-restricted-globals': ['error', noFetch]
     }
+  },
+  {
+    files: ['src/lib/http-client.ts'],
+    rules: { 'no-restricted-globals': 'off' }
   },
   // Each folder reaches only those under it, so that the router is the one place pages and layouts meet. A later block replaces the
   // whole rule for its files, so each repeats `noUseState`.
@@ -42,18 +53,45 @@ export default defineConfig([
     rules: {
       'no-restricted-imports': [
         'error',
-        { paths: [noUseState], patterns: [{ regex: '^~/(layouts/|router$)', message: 'A page is put in its layout by the router.' }] }
+        {
+          paths: [noUseState],
+          patterns: [{ regex: '^~/(layouts/|router$)', message: 'A page is put in its layout by the router.' }, clientImport]
+        }
       ]
     }
   },
   {
-    files: ['src/components/**', 'src/hooks/**', 'src/lib/**', 'src/state/**'],
+    files: ['src/components/**', 'src/hooks/**', 'src/layouts/**'],
     rules: {
       'no-restricted-imports': [
         'error',
         {
           paths: [noUseState],
-          patterns: [{ regex: '^~/(pages/|layouts/|router$)', message: 'Only the router imports pages and layouts.' }]
+          patterns: [{ regex: '^~/(pages/|layouts/|router$)', message: 'Only the router imports pages and layouts.' }, clientImport]
+        }
+      ]
+    }
+  },
+  {
+    // What a service gives is the server's answer: what becomes of it is up to the state or the component that asked.
+    files: ['src/services/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { paths: [noUseState], patterns: [{ regex: '^~/(?!lib/|services/)', message: 'A service knows only lib/ and the protocol.' }] }
+      ]
+    }
+  },
+  {
+    files: ['src/lib/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [noUseState],
+          patterns: [
+            { regex: '^~/(pages/|layouts/|router$|state/|services/)', message: 'lib/ knows nothing of the state or of the server.' }
+          ]
         }
       ]
     }
@@ -66,7 +104,7 @@ export default defineConfig([
         'error',
         {
           paths: [noUseState],
-          patterns: [{ regex: '^~/(pages/|layouts/|router$|components/)', message: 'State knows nothing of the screen.' }]
+          patterns: [{ regex: '^~/(pages/|layouts/|router$|components/)', message: 'State knows nothing of the screen.' }, clientImport]
         }
       ]
     }

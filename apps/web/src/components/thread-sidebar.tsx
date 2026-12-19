@@ -23,9 +23,9 @@ import {
 } from '~/components/ui/sidebar';
 import { useShortcut } from '~/hooks/use-shortcut';
 import { useSidebarSearch } from '~/hooks/use-sidebar-search';
-import { fetchUnsavedWork } from '~/lib/api';
 import { warningOf } from '~/lib/unsaved-work';
 import { cn } from '~/lib/utils';
+import { fetchUnsavedWork } from '~/services/thread.service';
 import { useOpenThreadActions, useOpenThreadSummary } from '~/state/open-thread/open-thread.context';
 import { useThreadList, useThreadListActions } from '~/state/thread-list/thread-list.context';
 import { searchThreads } from '~/state/thread-list/thread-list.selectors';
