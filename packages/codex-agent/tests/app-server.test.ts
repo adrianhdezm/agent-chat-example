@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AppServer } from '../src/app-server.ts';
 
-const FAKE_CODEX = path.resolve(import.meta.dirname, '../testing/fake-codex');
+const FAKE_CODEX = path.resolve(import.meta.dirname, 'utils/fake-codex');
 
 describe('AppServer', () => {
   let cwd: string;

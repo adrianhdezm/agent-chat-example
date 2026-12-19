@@ -15,7 +15,7 @@ import {
   query
 } from '../src/index.ts';
 
-const FAKE_CODEX = path.resolve(import.meta.dirname, '../testing/fake-codex');
+const FAKE_CODEX = path.resolve(import.meta.dirname, 'utils/fake-codex');
 
 interface LogEntry {
   kind: 'process' | 'request' | 'answer';
