@@ -5,71 +5,8 @@
     {
       "idx": 0,
       "version": "6",
-      "when": 1797421327810,
-      "tag": "20261216114207_init",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "6",
-      "when": 1797422139036,
-      "tag": "20261216115539_thread-sessions",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "6",
-      "when": 1797425898582,
-      "tag": "20261216125818_thread-harness",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "6",
-      "when": 1797446650548,
-      "tag": "20261216184410_thread-tool-calls",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "6",
-      "when": 1797454371358,
-      "tag": "20261216205251_agents",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "6",
-      "when": 1797464998828,
-      "tag": "20261216234958_environments",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "6",
-      "when": 1797465530769,
-      "tag": "20261216235850_environment-details",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "6",
-      "when": 1797466302262,
-      "tag": "20261217001142_environment-repositories",
-      "breakpoints": true
-    },
-    {
-      "idx": 8,
-      "version": "6",
-      "when": 1797467926356,
-      "tag": "20261217003846_environment-websites",
-      "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "6",
-      "when": 1797708046908,
-      "tag": "20261219192046_remove-environments",
+      "when": 1797708467431,
+      "tag": "20261219192747_init",
       "breakpoints": true
     }
   ]

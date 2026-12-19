@@ -412,7 +412,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   before it handles the agent's next event. A DAO that misses a row throws `NotFoundError`.
 - **Migrations only**: `pnpm --filter server db:generate --name <name>` writes one from the schema files, and it is committed.
   The server applies what the database lacks when it starts; `db:migrate` does the same without starting it. There is no
-  `db:push`, and a merged migration is never edited.
+  `db:push`, and a merged migration is never edited. The app is experimental, so old data need not go on working: the migrations can
+  be replaced by a single new one instead, and a database from before is then deleted by hand.
 - **`DATABASE_URL` is the file's path from the repository root**, as every folder in `.env` is; `data/`, where all of them are by
   default, is git-ignored.
 - **A message and a turn have a `position` in their thread**, which orders them: two can share a millisecond.

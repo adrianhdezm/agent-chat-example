@@ -1,1 +1,0 @@
-ALTER TABLE `environments` ADD `allowed_websites` text DEFAULT '[]' NOT NULL;
