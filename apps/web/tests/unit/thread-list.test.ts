@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { Thread } from '@cortex/protocol';
 
-import { type ThreadListAction, type ThreadListState, emptyThreadList, searchThreads, threadListReducer } from '~/lib/thread-list';
+import { type ThreadListAction, type ThreadListState, emptyThreadList, threadListReducer } from '~/state/thread-list/thread-list.reducer';
+import { searchThreads } from '~/state/thread-list/thread-list.selectors';
 
 const thread = (id: string): Thread => ({
   id,

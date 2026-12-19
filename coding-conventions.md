@@ -85,7 +85,7 @@ alike. The code follows every rule here; a change that breaks one changes this f
   `components/`, in the app's words. A piece named for a resource or a flow is an app component.
 - **A new need is a new app component over the same primitive**, never a new input on the primitive.
 - **Pages use primitives for generic controls and app components for app pieces**, and repeat no primitive's markup.
-- **Imports go one way**: pages → app components → primitives.
+- **Imports go one way**: router → layouts and pages → app components → primitives.
 - **Add a primitive when the app first needs it**; a native element that needs only styling stays native.
 - **Styles come from the theme's tokens**, never raw values; no per-component stylesheets.
 - **Every screen has its empty, loading and error states.**
@@ -265,6 +265,7 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 - **The app server's types are generated, never written**: `pnpm generate` runs `codex app-server generate-ts` with the installed
   `@openai/codex` into the git-ignored `src/generated/`. `pnpm install` and `pnpm typecheck` run it, so an upgrade of
   `@openai/codex` is how they change, and the type check says what it broke.
+  The types include the experimental API, which the client asks for: Codex ends the commands of a stopped turn only through it.
 - **Every request of the app server gets an answer**: one the package does not handle is refused, or the turn would wait for good.
 - **The app server reads no key from its environment**: `apiKey` logs in with it, for the process alone (`ephemeral`), so a login
   saved in `CODEX_HOME` is neither used nor changed.
@@ -310,11 +311,22 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 ### The web client
 
+- **`src/` has a folder for each role**, with the router at its root: `router.tsx` the routes, `paths.ts` their paths, `layouts/` what is around the pages, `pages/` the
+  pages, `components/` the pieces they are built from, `state/` the state they share, `hooks/` and `lib/` the rest. Layouts and pages
+  sit side by side in their folders, as `layouts/<name>.layout.tsx` and `pages/<name>.page.tsx`, with no folder each.
+- **Only the router imports layouts and pages, and it imports nothing else of the app**: `router.tsx` reaches `layouts/`, `pages/` and
+  `paths.ts` alone. No page draws its own layout, and nothing in `state/` imports a component. `eslint.config.js` holds each of these.
 - **No `useState`: state is a `useReducer`**, with a context when several components need it. Each change is then a named
   action, and the reducer is a plain function with a unit test. Lint refuses `useState`, except in the files from shadcn.
-- **Shared state lives in `contexts/`**: `<name>-context.ts` has the context and the hook that reads it, and
-  `<name>-provider.tsx` the reducer, the effects and the requests. The reducer itself is in `lib/`. Components read what they
-  need through the hook instead of having it passed down.
+- **Shared state lives in `state/`, a folder for each slice**, as a store without Redux would have it, with no package for it:
+  `<slice>.reducer.ts` has the state, its actions and the reducer; `<slice>.selectors.ts` the plain functions that derive from it;
+  `<slice>.context.ts` the contexts and the hooks that read them; `<slice>.provider.tsx` the `useReducer`, the effects and the requests.
+  `AppStateProvider` holds every slice, in the order they depend on each other.
+- **A slice gives what it holds and what changes it in two contexts**, `useThreadList()` and `useThreadListActions()`, so that a
+  component that only acts is not drawn again when the state changes. The actions are kept with `useCallback` and `useMemo`, and
+  change only with what they depend on. What changes often, as the open thread does with each piece of a reply, also gives the
+  little that others need in a context of its own: the sidebar reads `useOpenThreadSummary()`. Components read what they need
+  through the hooks instead of having it passed down.
 - **What depends on the state when an answer arrives is decided in the reducer**: a component only knows the state from before its
   request. `status` tells loading from empty, and a late answer to an older request is dropped.
 - **State one component uses stays in it**, in a `useReducer` of its own. The message draft does: in a context, each
@@ -323,15 +335,18 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `hooks/use-reveal.ts`, not `scrollIntoView`. Its `autoScroll` follows a reply to the end until the reader scrolls up; what
   opens within the messages calls `hold` first, or the line that was clicked moves away. Its rows are only ever added to the end, so a passing state such as
   "Thinking..." goes inside the last row; a row that is replaced sends the reader to an older question.
-- **Pages are React Router routes**, in `src/routes.tsx`, beside the sidebar that `App` puts around them. They are in the URL's
-  hash, so the server has one page to serve. A path is a constant in `lib/`, which the route and the links to it share. A page
-  about something that is deleted while it is open leads away with `replace`; a URL that never had anything shows a
+- **Pages are React Router routes**, in `router.tsx`, the children of a route without a path whose `element` is
+  `MainLayout`. The layout is then mounted once and draws each page in its `Outlet`; as its element is made once, React Router hands
+  the same one back on every navigation, and only the `Outlet` is drawn again. The layout has the state, the sidebar and the
+  `SidebarInset` a page is drawn in, so a page is only its own content, and its tests put it in `tests/utils/page-frame.tsx`. Pages
+  are in the URL's hash, so the server has one page to serve. A path is a constant in `paths.ts`, which the route and the
+  links to it share. A page about something that is deleted while it is open leads away with `replace`; a URL that never had anything shows a
   `NoticePage` and stays as it is. Its picture is one of `components/pictures.tsx`, in the theme's `brain`, `signal` and `spark`: shades of one blue, with grey for what is missing. The app's icon, `public/icon.svg`,
   has the same brain; the tab and the sidebar both use that file.
 - **What deletes or archives goes through `ConfirmDestructive`**, which asks first, behind a red button, wherever that is.
 - **A form keeps what was changed, not a copy of what it changes**, with `hooks/use-form.ts`: the rest follows what the server
   says, and `UnsavedChangesGuard` knows when leaving would lose something.
-- **The URL says which thread is open**, as `#/threads/<id>`, and only `hooks/use-routed-thread.ts` reads or changes it. Opening a
+- **The URL says which thread is open**, as `#/threads/<id>`, and only `state/open-thread/use-routed-thread.ts` reads or changes it. Opening a
   thread adds to the history; closing one that was deleted replaces its entry, so Back does not return to it.
 - **Only `hooks/use-server-socket.ts` opens the WebSocket**: it connects, reconnects, and reads and sends what the protocol allows.
   Which events matter, and what to ask for after a reconnect, is up to the provider that uses it.
@@ -433,7 +448,10 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A message sent while the agent works waits in `LiveThread`**; nothing refuses it. The client shows it above the message box.
   It is saved and given to the agent, as a `message_added`, only once its turn starts, so each reply is saved after the
   message it answers; until then it is a `message_queued`. Given sooner, the SDK would answer it within the turn it is on.
-- **Stopping is not closing**: `interrupt` ends the turn and what it runs, and the agent goes on with the next message.
+- **Stopping is not closing**: `interrupt` ends the turn and what it runs, and the agent goes on with the next message. Codex leaves
+  the commands of an interrupted turn running, so `@cortex/codex-agent` ends each of them; one that an earlier turn left running stays.
+- **A command can outlive its turn**, and Codex says when it ends. That belongs to no turn: the reader leaves it out, and a
+  `tool_finished` never makes a thread `working`, as no `turn_ended` would follow.
 - **A new tool goes in `TOOLS`**, with the input that sums it up in the client's `lib/tool-summary.ts` and its icon in
   `components/tool-uses.tsx`. `TOOLS` is both what the agent has and what runs without asking. Nobody can answer a
   permission prompt, so anything else is refused (`dontAsk`).

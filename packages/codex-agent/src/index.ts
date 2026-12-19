@@ -1,4 +1,12 @@
-export { type CodexEvent, type Query, type QueryInput, type QueryOptions, type QueryStartedEvent, query } from './query.ts';
+export {
+  type CodexEvent,
+  type Interrupted,
+  type Query,
+  type QueryInput,
+  type QueryOptions,
+  type QueryStartedEvent,
+  query
+} from './query.ts';
 export { CodexExitError } from './codex-exit-error.ts';
 export { CodexRpcError } from './codex-rpc-error.ts';
 export { type ResumeFailure, resumeFailureOf } from './resume-failure.ts';

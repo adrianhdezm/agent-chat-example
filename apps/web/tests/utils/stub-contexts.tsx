@@ -1,18 +1,34 @@
 import type { ReactNode } from 'react';
 import { MemoryRouter, useInRouterContext } from 'react-router';
 
-import { AgentListContext, type AgentListContextValue } from '~/contexts/agent-list-context';
-import { EnvironmentListContext, type EnvironmentListContextValue } from '~/contexts/environment-list-context';
-import { OpenThreadContext, type OpenThreadContextValue } from '~/contexts/open-thread-context';
-import { ThreadListContext, type ThreadListContextValue } from '~/contexts/thread-list-context';
-import { emptyAgentList } from '~/lib/agent-list';
-import { emptyEnvironmentList } from '~/lib/environment-list';
-import { noOpenThread } from '~/lib/open-thread';
-import { emptyThreadList } from '~/lib/thread-list';
+import { type AgentListActions, AgentListActionsContext, AgentListContext } from '~/state/agent-list/agent-list.context';
+import { type AgentListState, emptyAgentList } from '~/state/agent-list/agent-list.reducer';
+import {
+  type EnvironmentListActions,
+  EnvironmentListActionsContext,
+  EnvironmentListContext
+} from '~/state/environment-list/environment-list.context';
+import { type EnvironmentListState, emptyEnvironmentList } from '~/state/environment-list/environment-list.reducer';
+import {
+  type OpenThreadActions,
+  OpenThreadActionsContext,
+  OpenThreadContext,
+  OpenThreadSummaryContext,
+  type OpenThreadValue
+} from '~/state/open-thread/open-thread.context';
+import { noOpenThread } from '~/state/open-thread/open-thread.reducer';
+import { type ThreadListActions, ThreadListActionsContext, ThreadListContext } from '~/state/thread-list/thread-list.context';
+import { type ThreadListState, emptyThreadList } from '~/state/thread-list/thread-list.reducer';
 
 import { bothHarnesses, claude, codex, defaultEnvironment } from './stub-api';
 
-const stubThreadList: ThreadListContextValue = {
+/** A slice as a test stubs it: what it holds and what changes it, in one. */
+export type ThreadListStub = ThreadListState & ThreadListActions;
+export type AgentListStub = AgentListState & AgentListActions;
+export type EnvironmentListStub = EnvironmentListState & EnvironmentListActions;
+export type OpenThreadStub = OpenThreadValue & OpenThreadActions;
+
+const stubThreadList: ThreadListStub = {
   ...emptyThreadList,
   status: 'ready',
   refresh: () => Promise.resolve(true),
@@ -20,7 +36,7 @@ const stubThreadList: ThreadListContextValue = {
   remove: () => Promise.resolve(false)
 };
 
-const stubAgentList: AgentListContextValue = {
+const stubAgentList: AgentListStub = {
   ...emptyAgentList,
   status: 'ready',
   agents: [claude, codex],
@@ -30,7 +46,7 @@ const stubAgentList: AgentListContextValue = {
   remove: () => Promise.resolve()
 };
 
-const stubEnvironmentList: EnvironmentListContextValue = {
+const stubEnvironmentList: EnvironmentListStub = {
   ...emptyEnvironmentList,
   status: 'ready',
   environments: [defaultEnvironment],
@@ -39,7 +55,7 @@ const stubEnvironmentList: EnvironmentListContextValue = {
   setUp: () => Promise.resolve()
 };
 
-const stubOpenThread: OpenThreadContextValue = {
+const stubOpenThread: OpenThreadStub = {
   ...noOpenThread,
   isConnected: true,
   open: () => undefined,
@@ -52,26 +68,41 @@ const stubOpenThread: OpenThreadContextValue = {
 };
 
 interface StubContextsProps {
-  readonly threads?: Partial<ThreadListContextValue>;
-  readonly open?: Partial<OpenThreadContextValue>;
-  readonly agents?: Partial<AgentListContextValue>;
-  readonly environments?: Partial<EnvironmentListContextValue>;
+  readonly threads?: Partial<ThreadListStub>;
+  readonly open?: Partial<OpenThreadStub>;
+  readonly agents?: Partial<AgentListStub>;
+  readonly environments?: Partial<EnvironmentListStub>;
   readonly children: ReactNode;
 }
 
 /**
- * The contexts the components read, without a server: connected, with the built-in agents, and empty but for what the test passes. Also
- * a router for their links, unless the test has one.
+ * The contexts the components read, without a server: connected, with the built-in agents, and empty but for what the test passes. Each
+ * slice's state and actions come from the one object, as a component would not know which context they are in. Also a router for their
+ * links, unless the test has one.
  */
 export function StubContexts({ threads, open, agents, environments, children }: StubContextsProps) {
   const isRouted = useInRouterContext();
+  const threadList: ThreadListStub = { ...stubThreadList, ...threads };
+  const agentList: AgentListStub = { ...stubAgentList, ...agents };
+  const environmentList: EnvironmentListStub = { ...stubEnvironmentList, ...environments };
+  const openThread: OpenThreadStub = { ...stubOpenThread, ...open };
   const screen = (
-    <ThreadListContext value={{ ...stubThreadList, ...threads }}>
-      <AgentListContext value={{ ...stubAgentList, ...agents }}>
-        <EnvironmentListContext value={{ ...stubEnvironmentList, ...environments }}>
-          <OpenThreadContext value={{ ...stubOpenThread, ...open }}>{children}</OpenThreadContext>
-        </EnvironmentListContext>
-      </AgentListContext>
+    <ThreadListContext value={threadList}>
+      <ThreadListActionsContext value={threadList}>
+        <AgentListContext value={agentList}>
+          <AgentListActionsContext value={agentList}>
+            <EnvironmentListContext value={environmentList}>
+              <EnvironmentListActionsContext value={environmentList}>
+                <OpenThreadContext value={openThread}>
+                  <OpenThreadSummaryContext value={openThread}>
+                    <OpenThreadActionsContext value={openThread}>{children}</OpenThreadActionsContext>
+                  </OpenThreadSummaryContext>
+                </OpenThreadContext>
+              </EnvironmentListActionsContext>
+            </EnvironmentListContext>
+          </AgentListActionsContext>
+        </AgentListContext>
+      </ThreadListActionsContext>
     </ThreadListContext>
   );
   return isRouted ? screen : <MemoryRouter>{screen}</MemoryRouter>;

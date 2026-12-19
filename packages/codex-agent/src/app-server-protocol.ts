@@ -5,6 +5,7 @@ import type { InitializeResponse } from './generated/InitializeResponse.ts';
 import type { ServerNotification } from './generated/ServerNotification.ts';
 import type { ServerRequest } from './generated/ServerRequest.ts';
 import type { LoginAccountResponse } from './generated/v2/LoginAccountResponse.ts';
+import type { ThreadBackgroundTerminalsTerminateResponse } from './generated/v2/ThreadBackgroundTerminalsTerminateResponse.ts';
 import type { ThreadResumeResponse } from './generated/v2/ThreadResumeResponse.ts';
 import type { ThreadSetNameResponse } from './generated/v2/ThreadSetNameResponse.ts';
 import type { ThreadStartResponse } from './generated/v2/ThreadStartResponse.ts';
@@ -20,6 +21,7 @@ export interface Responses {
   'thread/name/set': ThreadSetNameResponse;
   'turn/start': TurnStartResponse;
   'turn/interrupt': TurnInterruptResponse;
+  'thread/backgroundTerminals/terminate': ThreadBackgroundTerminalsTerminateResponse;
 }
 export type Method = keyof Responses;
 export type ParamsOf<M extends Method> = Extract<ClientRequest, { method: M }>['params'];

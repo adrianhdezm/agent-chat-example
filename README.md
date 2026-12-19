@@ -32,6 +32,8 @@ The server runs each agent it has credentials for, and needs at least one. Set t
 
 With both a key and a token set for Claude, the token is used. An agent that names no model runs on the one `CLAUDE_MODEL` or `CODEX_MODEL` names in `.env`, or else on the one in [claude-options.helper.ts](apps/server/src/helpers/claude-options.helper.ts) or [codex-agent.service.ts](apps/server/src/services/codex-agent.service.ts). A gateway has to offer that model.
 
+With `CODEX_BASE_URL` set and no key, the server leaves Codex out, and says so in its log: the login of a ChatGPT plan is never sent to a gateway.
+
 Codex cannot take a thread from OpenAI to a gateway, or back. After `CODEX_BASE_URL` is set or removed, its earlier threads go on without what was said before, and say so.
 
 Claude and Codex each keep their settings and transcripts in a folder of the app's own, `data/claude/` and `data/codex/`, so that the Claude Code and the Codex you have set up, with their settings, MCP servers and skills, stay out of the threads. `CLAUDE_CONFIG_DIR` and `CODEX_HOME` in `.env` name other folders, from the repository root. A thread can only be continued from the folder it was made in.

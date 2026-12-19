@@ -43,6 +43,14 @@ export interface CodexHarnessOptions {
 }
 
 /**
+ * Whether Codex has what it needs to log in: a key, or what `codex login` kept in its home. That login is for OpenAI only: with a
+ * gateway, Codex would send its tokens there.
+ */
+export function hasCodexCredentials({ apiKey, baseUrl, hasLogin }: { apiKey?: string; baseUrl?: string; hasLogin: boolean }): boolean {
+  return apiKey !== undefined || (hasLogin && baseUrl === undefined);
+}
+
+/**
  * A provider of its own for the gateway. Codex's built-in one only takes another address, and tries websockets first, which many
  * gateways do not offer. Codex records the provider's id with each thread: another id could keep earlier threads from continuing.
  */
@@ -84,10 +92,18 @@ function sessionOf(running: Query, prompts: AsyncQueue<string>, resumed: CodexRe
   let isTurnUnderWay = false;
   let stopNext = false;
 
-  /** Stops the turn under way; one that cannot be goes on, and ends as it does. */
+  /** Stops the turn under way, with its commands. One that cannot be ended runs on: the turn is over all the same. */
+  async function interrupt(): Promise<void> {
+    const { commandErrors } = await running.interrupt();
+    for (const err of commandErrors) {
+      logger.warn({ err }, 'codex command did not stop');
+    }
+  }
+
+  /** Stops the turn that has just started; one that cannot be goes on, and ends as it does. */
   async function stop(): Promise<void> {
     try {
-      await running.interrupt();
+      await interrupt();
     } catch (err) {
       logger.warn({ err }, 'codex turn did not stop');
     }
@@ -127,7 +143,7 @@ function sessionOf(running: Query, prompts: AsyncQueue<string>, resumed: CodexRe
         stopNext = true;
         return;
       }
-      await running.interrupt();
+      await interrupt();
     },
     close() {
       prompts.close();

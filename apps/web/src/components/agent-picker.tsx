@@ -13,12 +13,12 @@ import {
   SelectTrigger,
   SelectValue
 } from '~/components/ui/select';
-import { useAgentList } from '~/contexts/agent-list-context';
-import { useOpenThread } from '~/contexts/open-thread-context';
-import { useThreadList } from '~/contexts/thread-list-context';
-import { isAvailable } from '~/lib/agent-list';
-import { AGENTS_PATH } from '~/lib/agent-route';
-import { hasMessages } from '~/lib/open-thread';
+import { AGENTS_PATH } from '~/paths';
+import { useAgentList } from '~/state/agent-list/agent-list.context';
+import { isAvailable } from '~/state/agent-list/agent-list.selectors';
+import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
+import { hasMessages } from '~/state/open-thread/open-thread.selectors';
+import { useThreadList } from '~/state/thread-list/thread-list.context';
 
 /** The row that leads to the agents' page, rather than picking one. No agent has it for an id. */
 const MANAGE = 'manage';
@@ -32,6 +32,7 @@ export function AgentPicker() {
   const { agents, harnesses } = useAgentList();
   const navigate = useNavigate();
   const openThread = useOpenThread();
+  const { chooseAgent } = useOpenThreadActions();
   const thread = threads.find(({ id }) => id === openThread.threadId);
   if (!thread || agents.length === 0) {
     return null;
@@ -58,7 +59,7 @@ export function AgentPicker() {
         if (next === MANAGE) {
           void navigate(AGENTS_PATH);
         } else if (next !== null) {
-          openThread.chooseAgent(next);
+          chooseAgent(next);
         }
       }}
     >

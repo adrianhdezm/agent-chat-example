@@ -14,12 +14,12 @@ import {
   SelectTrigger,
   SelectValue
 } from '~/components/ui/select';
-import { useEnvironmentList } from '~/contexts/environment-list-context';
-import { useOpenThread } from '~/contexts/open-thread-context';
-import { useThreadList } from '~/contexts/thread-list-context';
-import { openEnvironments } from '~/lib/environment-list';
-import { ENVIRONMENTS_PATH } from '~/lib/environment-route';
-import { hasMessages } from '~/lib/open-thread';
+import { ENVIRONMENTS_PATH } from '~/paths';
+import { useEnvironmentList } from '~/state/environment-list/environment-list.context';
+import { openEnvironments } from '~/state/environment-list/environment-list.selectors';
+import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
+import { hasMessages } from '~/state/open-thread/open-thread.selectors';
+import { useThreadList } from '~/state/thread-list/thread-list.context';
 
 /** The row that leads to the environments' page, rather than picking one. No environment has it for an id. */
 const MANAGE = 'manage';
@@ -48,6 +48,7 @@ export function EnvironmentPicker() {
   const open = openEnvironments(environments);
   const navigate = useNavigate();
   const openThread = useOpenThread();
+  const { chooseEnvironment } = useOpenThreadActions();
   const thread = threads.find(({ id }) => id === openThread.threadId);
   if (!thread?.environment) {
     return null;
@@ -78,7 +79,7 @@ export function EnvironmentPicker() {
         if (next === MANAGE) {
           void navigate(ENVIRONMENTS_PATH);
         } else if (next !== null) {
-          openThread.chooseEnvironment(next);
+          chooseEnvironment(next);
         }
       }}
     >

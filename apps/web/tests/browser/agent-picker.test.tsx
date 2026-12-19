@@ -3,17 +3,17 @@ import { render } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
 
 import { AgentPicker } from '~/components/agent-picker';
-import type { AgentListContextValue } from '~/contexts/agent-list-context';
-import type { OpenThreadContextValue } from '~/contexts/open-thread-context';
 
 import { renderRoutes } from '../utils/render-routes';
 import { agentOf, bothHarnesses, claude, codex, threadOf } from '../utils/stub-api';
+import type { AgentListStub } from '../utils/stub-contexts';
+import type { OpenThreadStub } from '../utils/stub-contexts';
 import { StubContexts } from '../utils/stub-contexts';
 
 const thread = threadOf(1, 'Plans');
 const reviewer = agentOf(3, 'Reviewer', 'codex');
 
-function Screen({ open, agents }: { readonly open?: Partial<OpenThreadContextValue>; readonly agents?: Partial<AgentListContextValue> }) {
+function Screen({ open, agents }: { readonly open?: Partial<OpenThreadStub>; readonly agents?: Partial<AgentListStub> }) {
   return (
     <StubContexts
       threads={{ threads: [thread] }}

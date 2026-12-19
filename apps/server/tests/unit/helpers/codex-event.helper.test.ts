@@ -138,6 +138,31 @@ describe('codex-event.helper', () => {
     ]);
   });
 
+  it.each(['completed', 'interrupted'])(
+    'leaves out what is said of a turn that is over, as a command it left running ends: %s',
+    (status) => {
+      const sleep = { id: 'c1', type: 'commandExecution', command: 'sleep 60', status: 'inProgress' };
+      const inTurn = ([method, params]: [string, Record<string, unknown>], turnId: string): [string, Record<string, unknown>] => [
+        method,
+        { ...params, turnId }
+      ];
+      const ended = inTurn(itemCompleted({ ...sleep, status: 'failed' }), 'turn-1');
+
+      const events = read(
+        undefined,
+        turnStarted,
+        inTurn(itemStarted(sleep), 'turn-1'),
+        turnCompleted(status),
+        ended,
+        ['turn/started', { turn: { id: 'turn-2' } }],
+        ended,
+        inTurn(delta('m2', 'Hi'), 'turn-2')
+      );
+
+      expect(events.map(({ type }) => type)).toEqual(['turn_started', 'tool_started', 'turn_ended', 'turn_started', 'text_delta']);
+    }
+  );
+
   it('shows a tool of a turn whose id a stopped turn had used', () => {
     const command = (text: string) => ({ id: 'item_1', type: 'commandExecution', command: text, status: 'inProgress' });
 

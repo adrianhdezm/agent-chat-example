@@ -21,14 +21,14 @@ import {
   SidebarRail,
   useSidebar
 } from '~/components/ui/sidebar';
-import { useOpenThread } from '~/contexts/open-thread-context';
-import { useThreadList } from '~/contexts/thread-list-context';
 import { useShortcut } from '~/hooks/use-shortcut';
 import { useSidebarSearch } from '~/hooks/use-sidebar-search';
 import { fetchUnsavedWork } from '~/lib/api';
-import { searchThreads } from '~/lib/thread-list';
 import { warningOf } from '~/lib/unsaved-work';
 import { cn } from '~/lib/utils';
+import { useOpenThreadActions, useOpenThreadSummary } from '~/state/open-thread/open-thread.context';
+import { useThreadList, useThreadListActions } from '~/state/thread-list/thread-list.context';
+import { searchThreads } from '~/state/thread-list/thread-list.selectors';
 
 type QueryAction = { readonly type: 'edited'; readonly query: string } | { readonly type: 'cleared' };
 
@@ -43,8 +43,10 @@ const STATUS_TEXT: Record<ThreadStatus, string> = {
 };
 
 function ThreadListItem({ thread }: { readonly thread: Thread }) {
-  const { remove } = useThreadList();
-  const { threadId, isConnected, open, close } = useOpenThread();
+  const { remove } = useThreadListActions();
+  // Not the whole open thread, which changes with every piece of a reply: the sidebar is in the layout, and would be drawn again for each.
+  const { threadId, isConnected } = useOpenThreadSummary();
+  const { open, close } = useOpenThreadActions();
   const { setOpenMobile } = useSidebar();
   const isOpen = thread.id === threadId;
   const isUnseen = isConnected && thread.status === 'finished';
@@ -127,8 +129,9 @@ function NoThreads({ isSearching }: { readonly isSearching: boolean }) {
 
 /** The sidebar: the threads, with a search, and the button that starts one. On a phone it lies over the open thread until one is opened. */
 export function ThreadSidebar() {
-  const { threads, error, refresh, create } = useThreadList();
-  const { open } = useOpenThread();
+  const { threads, error } = useThreadList();
+  const { refresh, create } = useThreadListActions();
+  const { open } = useOpenThreadActions();
   const { setOpenMobile } = useSidebar();
   const [query, dispatch] = useReducer(queryReducer, '');
   const found = searchThreads(threads, query);

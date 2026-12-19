@@ -282,8 +282,9 @@ export class LiveThread {
 
   #handle(event: TurnEvent): void {
     const threadId = this.#threadId;
-    // Also a turn the agent started unasked; its `turn_started` normally comes first, but nothing promises it.
-    if (event.type !== 'turn_ended') {
+    // Also a turn the agent started unasked; its `turn_started` normally comes first, but nothing promises it. A tool that finishes
+    // begins none: it can have run on after its turn, and no `turn_ended` would follow.
+    if (event.type !== 'turn_ended' && event.type !== 'tool_finished') {
       this.#markWorking();
     }
     if (event.type !== 'text_delta' && event.type !== 'trouble') {

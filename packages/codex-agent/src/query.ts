@@ -1,7 +1,7 @@
 import { CodexQuery } from './codex-query.ts';
 import type { Query, QueryInput, QueryOptions } from './query-options.ts';
 
-export type { CodexEvent, Query, QueryInput, QueryOptions, QueryStartedEvent } from './query-options.ts';
+export type { CodexEvent, Interrupted, Query, QueryInput, QueryOptions, QueryStartedEvent } from './query-options.ts';
 
 /**
  * Runs Codex through its app server, as the Claude Agent SDK's `query()` runs Claude: one process for the session, each message from

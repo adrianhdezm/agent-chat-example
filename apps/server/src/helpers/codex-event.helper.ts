@@ -123,6 +123,8 @@ export function createCodexEventReader(resumed?: CodexResumeData): (event: Codex
   let latestTotal = tokensSoFar;
   let turnStartedAt = Date.now();
   let items = createItemReader();
+  /** The turns that are over. Codex still says when a command that one left running ends, which is part of no turn by then. */
+  const endedTurns = new Set<string>();
 
   const resumableFrom = (id: string): AgentEvent => ({
     type: 'session_resumable',
@@ -162,15 +164,16 @@ export function createCodexEventReader(resumed?: CodexResumeData): (event: Codex
         items = createItemReader();
         return [{ type: 'turn_started' }];
       case 'item/started':
-        return items.started(event.params.item);
+        return endedTurns.has(event.params.turnId) ? [] : items.started(event.params.item);
       case 'item/agentMessage/delta':
-        return items.delta(event.params.itemId, event.params.delta);
+        return endedTurns.has(event.params.turnId) ? [] : items.delta(event.params.itemId, event.params.delta);
       case 'item/completed':
-        return items.completed(event.params.item);
+        return endedTurns.has(event.params.turnId) ? [] : items.completed(event.params.item);
       case 'thread/tokenUsage/updated':
         latestTotal = readTokensSoFar(event.params.tokenUsage);
         return [];
       case 'turn/completed':
+        endedTurns.add(event.params.turn.id);
         return readTurnCompleted(event.params.turn);
       case 'error':
         // Codex says so each time it tries again; the last failure ends the turn, which says why.

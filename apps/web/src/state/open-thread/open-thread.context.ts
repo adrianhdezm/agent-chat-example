@@ -1,0 +1,44 @@
+import { createStateContext } from '~/state/create-state-context';
+import type { OpenThreadState } from '~/state/open-thread/open-thread.reducer';
+
+/** The open thread as the screen shows it. Changes with every piece of a reply, so only what shows the thread reads it. */
+export interface OpenThreadValue extends OpenThreadState {
+  readonly isConnected: boolean;
+}
+
+/**
+ * Which thread is open, and whether the server is there: what the layout's sidebar needs. A reply as it is written leaves it as it is,
+ * so the sidebar is not drawn again for it.
+ */
+export type OpenThreadSummary = Pick<OpenThreadValue, 'threadId' | 'isConnected'>;
+
+/** What changes the open thread. Each changes only with what it depends on: the thread, the connection or a choice. */
+export interface OpenThreadActions {
+  readonly open: (threadId: string) => void;
+  /** Closes the thread if it is the one that is open by now. */
+  readonly close: (threadId: string) => void;
+  readonly send: (content: string) => void;
+  /** Asks the agent to end its turn where it is. */
+  readonly stop: () => void;
+  /** Picks the agent the thread is to be with, which its first message sends. */
+  readonly chooseAgent: (agentId: string) => void;
+  /** Picks the environment it is to be in, in the same way. */
+  readonly chooseEnvironment: (environmentId: string) => void;
+  /** Picks the branch it is to start on there; null for a new one. */
+  readonly chooseBranch: (branch: string | null) => void;
+}
+
+/** The open thread, from the nearest `OpenThreadProvider`. */
+export const [OpenThreadContext, useOpenThread] = createStateContext<OpenThreadValue>('useOpenThread', 'OpenThreadProvider');
+
+/** Which thread is open, from the same provider. */
+export const [OpenThreadSummaryContext, useOpenThreadSummary] = createStateContext<OpenThreadSummary>(
+  'useOpenThreadSummary',
+  'OpenThreadProvider'
+);
+
+/** What changes it, from the same provider. */
+export const [OpenThreadActionsContext, useOpenThreadActions] = createStateContext<OpenThreadActions>(
+  'useOpenThreadActions',
+  'OpenThreadProvider'
+);

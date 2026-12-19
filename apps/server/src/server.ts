@@ -22,7 +22,7 @@ import { EnvironmentRegistry } from './real-time/environment-registry.ts';
 import { LiveThreadRegistry } from './real-time/live-thread-registry.ts';
 import { WorkingCopyRegistry } from './real-time/working-copy-registry.ts';
 import { createClaudeHarness } from './services/claude-agent.service.ts';
-import { createCodexHarness } from './services/codex-agent.service.ts';
+import { createCodexHarness, hasCodexCredentials } from './services/codex-agent.service.ts';
 import { createGitHub } from './services/github.service.ts';
 import { createRepositories } from './services/repositories.service.ts';
 import { createScriptRunner } from './services/script-runner.service.ts';
@@ -68,6 +68,10 @@ function requireEnv(name: string): string {
   return value;
 }
 
+/** The key Codex logs in with, and the address of its gateway. */
+const CODEX_KEY = setEnv('CODEX_API_KEY') ?? setEnv('OPENAI_API_KEY');
+const CODEX_BASE_URL = setEnv('CODEX_BASE_URL');
+
 /**
  * Whether each harness has its credentials. The SDKs read them themselves; checking here leaves out a harness that could only fail,
  * and fails at start when none can run.
@@ -75,14 +79,12 @@ function requireEnv(name: string): string {
 const HAS_CREDENTIALS: Record<HarnessId, () => boolean> = {
   claude: () => (setEnv('ANTHROPIC_API_KEY') ?? setEnv('ANTHROPIC_AUTH_TOKEN')) !== undefined,
   // Or what `codex login` keeps there, for a ChatGPT plan.
-  codex: () => (setEnv('CODEX_API_KEY') ?? setEnv('OPENAI_API_KEY')) !== undefined || existsSync(path.join(HARNESS_HOME.codex, 'auth.json'))
+  codex: () =>
+    hasCodexCredentials({ apiKey: CODEX_KEY, baseUrl: CODEX_BASE_URL, hasLogin: existsSync(path.join(HARNESS_HOME.codex, 'auth.json')) })
 };
 
 /** The harnesses with their credentials, and `DEFAULT_HARNESS`, which must be one of them, or else the first. */
 function chooseHarnesses(database: string): HarnessChoice {
-  // Codex's app server reads no key from its environment: it is given this one to log in with.
-  const codexKey = setEnv('CODEX_API_KEY') ?? setEnv('OPENAI_API_KEY');
-  const codexBaseUrl = setEnv('CODEX_BASE_URL');
   const codexGatewayName = setEnv('CODEX_GATEWAY_NAME') ?? 'OpenAI-compatible gateway';
   const kept = privatePaths(database);
   const start: Record<HarnessId, () => AgentHarness> = {
@@ -91,10 +93,14 @@ function chooseHarnesses(database: string): HarnessChoice {
       createCodexHarness(HARNESS_HOME.codex, {
         privatePaths: kept.codex,
         defaultModel: setEnv('CODEX_MODEL'),
-        ...(codexKey === undefined ? {} : { apiKey: codexKey }),
-        ...(codexBaseUrl === undefined ? {} : { gateway: { baseUrl: codexBaseUrl, name: codexGatewayName } })
+        // Codex's app server reads no key from its environment: it is given this one to log in with.
+        ...(CODEX_KEY === undefined ? {} : { apiKey: CODEX_KEY }),
+        ...(CODEX_BASE_URL === undefined ? {} : { gateway: { baseUrl: CODEX_BASE_URL, name: codexGatewayName } })
       })
   };
+  if (CODEX_BASE_URL !== undefined && CODEX_KEY === undefined) {
+    logger.warn('Codex is left out: CODEX_BASE_URL needs a key for the gateway, in OPENAI_API_KEY or CODEX_API_KEY');
+  }
   const available = harnessIdSchema.options.filter((id) => HAS_CREDENTIALS[id]());
   const [first] = available;
   if (first === undefined) {

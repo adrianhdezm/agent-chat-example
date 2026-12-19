@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { logger } from '../../src/logger.ts';
 import type { AgentEvent, AgentProfile, AgentSession } from '../../src/models/agent.model.ts';
-import { type CodexHarnessOptions, createCodexHarness } from '../../src/services/codex-agent.service.ts';
+import { type CodexHarnessOptions, createCodexHarness, hasCodexCredentials } from '../../src/services/codex-agent.service.ts';
 
 const profile: AgentProfile = { model: null, instructions: 'Be brief.' };
 
@@ -278,6 +278,16 @@ describe('codex-agent.service', () => {
     );
   });
 
+  it.each([
+    ['a key', { apiKey: 'sk-test', hasLogin: false }, true],
+    ['a saved login', { hasLogin: true }, true],
+    ['neither', { hasLogin: false }, false],
+    ['a key for a gateway', { apiKey: 'sk-test', baseUrl: 'http://localhost:9000/openai/v1', hasLogin: true }, true],
+    ['only a saved login for a gateway, which would get its tokens', { baseUrl: 'http://localhost:9000/openai/v1', hasLogin: true }, false]
+  ])('can log in or not with %s', (_case, credentials, expected) => {
+    expect(hasCodexCredentials(credentials)).toBe(expected);
+  });
+
   it('logs what Codex warns of in its configuration', async () => {
     vi.stubEnv('FAKE_CODEX_CONFIG_WARNING', 'Codex could not find bubblewrap on PATH.');
     const warn = vi.spyOn(logger, 'warn');
@@ -345,6 +355,39 @@ describe('codex-agent.service', () => {
     expect(events.filter(({ type }) => type === 'turn_ended')).toMatchObject([
       { turn: { outcome: 'stopped' } },
       { turn: { outcome: 'completed' } }
+    ]);
+  });
+
+  it.each([
+    ['ends', 'hang on sleep'],
+    ['cannot end', 'hang on stubborn sleep']
+  ])('stops a turn whose command it %s, and says nothing more of it', async (_case, message) => {
+    // Arrange
+    const session = createCodexHarness(home, { codexPath: FAKE_CODEX }).start({
+      place: { cwd: folder, variables: {}, websites: [] },
+      profile
+    });
+    const { events, turnsEnded } = follow(session);
+    session.prompt(message);
+    await vi.waitFor(() => {
+      expect(events.map(({ type }) => type)).toContain('tool_started');
+    });
+
+    // Act
+    await session.interrupt();
+    await turnsEnded(1);
+    session.prompt('next');
+    await turnsEnded(2);
+    session.close();
+
+    // Assert
+    expect(requests('thread/backgroundTerminals/terminate')).toHaveLength(1);
+    expect(events.filter(({ type }) => /^t(ool|urn)_/.test(type))).toMatchObject([
+      { type: 'turn_started' },
+      { type: 'tool_started' },
+      { type: 'turn_ended', turn: { outcome: 'stopped' } },
+      { type: 'turn_started' },
+      { type: 'turn_ended', turn: { outcome: 'completed' } }
     ]);
   });
 

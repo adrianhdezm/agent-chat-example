@@ -25,8 +25,8 @@ import {
   TraceTitle
 } from '~/components/ui/trace';
 import { useReveal } from '~/hooks/use-reveal';
-import type { ToolUse } from '~/lib/open-thread';
 import { toolCounts, toolInputText, toolLabel, toolSummary } from '~/lib/tool-summary';
+import type { ToolUse } from '~/state/open-thread/open-thread.reducer';
 
 /** By a tool's common name, or by Claude's own for `WebFetch`, which has none. */
 const TOOL_ICON: Partial<Record<string, LucideIcon>> = {

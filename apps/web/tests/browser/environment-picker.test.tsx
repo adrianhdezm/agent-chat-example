@@ -5,17 +5,17 @@ import { page } from 'vitest/browser';
 import type { Environment, Thread } from '@cortex/protocol';
 
 import { EnvironmentPicker } from '~/components/environment-picker';
-import type { OpenThreadContextValue } from '~/contexts/open-thread-context';
 
 import { renderRoutes } from '../utils/render-routes';
 import { defaultEnvironment, environmentOf, threadOf } from '../utils/stub-api';
+import type { OpenThreadStub } from '../utils/stub-contexts';
 import { StubContexts } from '../utils/stub-contexts';
 
 const app = environmentOf(2, 'App');
 const plans = threadOf(1, 'Plans');
 
 interface ScreenProps {
-  readonly open?: Partial<OpenThreadContextValue>;
+  readonly open?: Partial<OpenThreadStub>;
   readonly environments?: readonly Environment[];
   readonly thread?: Thread;
 }

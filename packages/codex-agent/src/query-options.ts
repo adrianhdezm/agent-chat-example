@@ -56,10 +56,19 @@ export interface QueryStartedEvent {
 /** What a query yields: its start, then each notification of the app server, as Codex sends it. */
 export type CodexEvent = QueryStartedEvent | ServerNotification;
 
+/** What came of an interrupt. */
+export interface Interrupted {
+  /** Why commands of the turn could not be ended, one error for each: they may still run. */
+  readonly commandErrors: readonly Error[];
+}
+
 /** A running Codex: what it does, as it does it, and ways to stop it. */
 export interface Query extends AsyncGenerator<CodexEvent, void> {
-  /** Ends the turn under way, or the one whose start waits for an answer, as `interrupted`. The thread goes on. */
-  interrupt(): Promise<void>;
+  /**
+   * Ends the turn under way, or the one whose start waits for an answer, as `interrupted`, with the commands it runs. The thread goes
+   * on, as does a command that an earlier turn left running.
+   */
+  interrupt(): Promise<Interrupted>;
   /**
    * Ends the process, mid-turn if need be, and settles once it has ended: until then Codex can still write to the folder it works in.
    * Codex keeps the thread, for a later query to resume.

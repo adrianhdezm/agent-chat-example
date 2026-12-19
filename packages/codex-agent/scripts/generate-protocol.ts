@@ -29,7 +29,8 @@ function withExtensions(file: string): void {
 
 rmSync(out, { recursive: true, force: true });
 const { executablePath } = findCodex();
-execFileSync(executablePath, ['app-server', 'generate-ts', '--out', out], { stdio: 'inherit' });
+// With the experimental ones: the request that ends a command is one of them.
+execFileSync(executablePath, ['app-server', 'generate-ts', '--experimental', '--out', out], { stdio: 'inherit' });
 const generated = filesIn(out).filter((file) => file.endsWith('.ts'));
 for (const file of generated) {
   withExtensions(file);
