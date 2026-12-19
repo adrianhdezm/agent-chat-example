@@ -3,9 +3,10 @@
 // asks for. Each process and each request it gets is a line of JSON in the file FAKE_CODEX_LOG names.
 //
 // A message with `run ls` runs a command, `edit` changes a file, `hang` waits until the turn is interrupted, `fail` fails after a
-// retry, `approve` asks the client to approve a command, and `crash` ends the process; one with `slow start` is answered late. A
-// thread to resume whose id starts with `gone-` is not found, one with `moved-` is from another provider, and one with `stranded-`
-// from a provider that is gone.
+// retry, `approve` asks the client to approve a command, and `crash` ends the process; one with `slow start` is answered late. One
+// with `sleep` starts a command that goes on after its turn until it is terminated, as with Codex, also when the turn is interrupted;
+// a `stubborn` one cannot be terminated. A thread to resume whose id starts with `gone-` is not found, one with `moved-` is from
+// another provider, and one with `stranded-` from a provider that is gone.
 import { randomUUID } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 import readline from 'node:readline';
@@ -39,6 +40,10 @@ let thread;
 const total = { totalTokens: 0, inputTokens: 0, cachedInputTokens: 0, cacheWriteInputTokens: 0, outputTokens: 0, reasoningOutputTokens: 0 };
 /** The turn that waits to be interrupted, with what ends it. */
 let hanging;
+/** The commands that run on after their turn, by the id of their process. */
+const sleeping = new Map();
+let nextProcess = 1;
+let hasExperimentalApi = false;
 /** Answers the client gave to this fake's own requests, by id. */
 const answered = new Map();
 let nextServerRequest = 0;
@@ -72,6 +77,29 @@ function item(turnId, started, completed) {
   notify('item/completed', { threadId: thread.id, turnId, item: completed, completedAtMs: Date.now() });
 }
 
+function startSleep(turnId, isStubborn) {
+  const processId = String(nextProcess++);
+  const command = { id: `s${processId}`, type: 'commandExecution', command: 'sleep 60', processId, exitCode: null, status: 'inProgress' };
+  sleeping.set(processId, { turnId, command, isStubborn });
+  notify('item/started', { threadId: thread.id, turnId, item: command, startedAtMs: Date.now() });
+}
+
+function terminate({ processId }) {
+  if (!hasExperimentalApi) {
+    return { error: { code: -32600, message: 'thread/backgroundTerminals/terminate requires experimentalApi capability' } };
+  }
+  const found = sleeping.get(processId);
+  if (found?.isStubborn) {
+    return { error: { code: -32603, message: 'the command could not be terminated' } };
+  }
+  if (found) {
+    sleeping.delete(processId);
+    // Said of the turn that started it, over as that is by now.
+    setImmediate(() => item(found.turnId, null, { ...found.command, exitCode: -1, status: 'failed' }));
+  }
+  return { result: { terminated: found !== undefined } };
+}
+
 async function ask(method, params) {
   const id = `fake-${nextServerRequest++}`;
   send({ id, method, params });
@@ -87,6 +115,9 @@ async function runTurn(turnId, text) {
   if (text.includes('crash')) {
     process.stderr.write('the fake crashed\n');
     process.exit(3);
+  }
+  if (text.includes('sleep')) {
+    startSleep(turnId, text.includes('stubborn'));
   }
   if (text.includes('hang')) {
     await new Promise((resolve) => {
@@ -139,7 +170,10 @@ function resume({ threadId }) {
 }
 
 const handlers = {
-  initialize: () => ({ result: { userAgent: 'fake-codex' } }),
+  initialize: ({ capabilities }) => {
+    hasExperimentalApi = capabilities?.experimentalApi === true;
+    return { result: { userAgent: 'fake-codex' } };
+  },
   'account/login/start': () => ({ result: { type: 'apiKey' } }),
   'thread/start': () => {
     thread = threadOf(`thread-${randomUUID()}`);
@@ -163,7 +197,8 @@ const handlers = {
       hanging = undefined;
     }
     return { result: {} };
-  }
+  },
+  'thread/backgroundTerminals/terminate': terminate
 };
 
 for await (const line of readline.createInterface({ input: process.stdin })) {

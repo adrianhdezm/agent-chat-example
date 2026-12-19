@@ -339,6 +339,39 @@ describe('codex-agent.service', () => {
     ]);
   });
 
+  it.each([
+    ['ends', 'hang on sleep'],
+    ['cannot end', 'hang on stubborn sleep']
+  ])('stops a turn whose command it %s, and says nothing more of it', async (_case, message) => {
+    // Arrange
+    const session = createCodexHarness(home, { codexPath: FAKE_CODEX }).start({
+      place: { cwd: folder, variables: {}, websites: [] },
+      profile
+    });
+    const { events, turnsEnded } = follow(session);
+    session.prompt(message);
+    await vi.waitFor(() => {
+      expect(events.map(({ type }) => type)).toContain('tool_started');
+    });
+
+    // Act
+    await session.interrupt();
+    await turnsEnded(1);
+    session.prompt('next');
+    await turnsEnded(2);
+    session.close();
+
+    // Assert
+    expect(requests('thread/backgroundTerminals/terminate')).toHaveLength(1);
+    expect(events.filter(({ type }) => /^t(ool|urn)_/.test(type))).toMatchObject([
+      { type: 'turn_started' },
+      { type: 'tool_started' },
+      { type: 'turn_ended', turn: { outcome: 'stopped' } },
+      { type: 'turn_started' },
+      { type: 'turn_ended', turn: { outcome: 'completed' } }
+    ]);
+  });
+
   it('stops a turn that was asked to stop before it began', async () => {
     // Arrange
     const session = createCodexHarness(home, { codexPath: FAKE_CODEX }).start({

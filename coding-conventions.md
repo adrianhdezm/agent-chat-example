@@ -265,6 +265,7 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 - **The app server's types are generated, never written**: `pnpm generate` runs `codex app-server generate-ts` with the installed
   `@openai/codex` into the git-ignored `src/generated/`. `pnpm install` and `pnpm typecheck` run it, so an upgrade of
   `@openai/codex` is how they change, and the type check says what it broke.
+  The types include the experimental API, which the client asks for: Codex ends the commands of a stopped turn only through it.
 - **Every request of the app server gets an answer**: one the package does not handle is refused, or the turn would wait for good.
 - **The app server reads no key from its environment**: `apiKey` logs in with it, for the process alone (`ephemeral`), so a login
   saved in `CODEX_HOME` is neither used nor changed.
@@ -440,7 +441,10 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A message sent while the agent works waits in `LiveThread`**; nothing refuses it. The client shows it above the message box.
   It is saved and given to the agent, as a `message_added`, only once its turn starts, so each reply is saved after the
   message it answers; until then it is a `message_queued`. Given sooner, the SDK would answer it within the turn it is on.
-- **Stopping is not closing**: `interrupt` ends the turn and what it runs, and the agent goes on with the next message.
+- **Stopping is not closing**: `interrupt` ends the turn and what it runs, and the agent goes on with the next message. Codex leaves
+  the commands of an interrupted turn running, so `@cortex/codex-agent` ends each of them; one that an earlier turn left running stays.
+- **A command can outlive its turn**, and Codex says when it ends. That belongs to no turn: the reader leaves it out, and a
+  `tool_finished` never makes a thread `working`, as no `turn_ended` would follow.
 - **A new tool goes in `TOOLS`**, with the input that sums it up in the client's `lib/tool-summary.ts` and its icon in
   `components/tool-uses.tsx`. `TOOLS` is both what the agent has and what runs without asking. Nobody can answer a
   permission prompt, so anything else is refused (`dontAsk`).

@@ -160,6 +160,52 @@ describe('query', () => {
     expect(events.at(-1)).toMatchObject({ method: 'turn/completed', params: { turn: { status: 'interrupted' } } });
   });
 
+  it('ends the command a stopped turn runs, and leaves one that an earlier turn left running', async () => {
+    // Arrange
+    const { prompt, running, events, done, turnsEnded } = start(folder);
+    const commandsIn = (method: 'item/started' | 'item/completed') =>
+      events.flatMap((event) => (event.method === method && event.params.item.type === 'commandExecution' ? [event.params.item.id] : []));
+    prompt.push('leave sleep');
+    await turnsEnded(1);
+    prompt.push('hang on sleep');
+    await vi.waitFor(() => {
+      expect(commandsIn('item/started')).toHaveLength(2);
+    });
+
+    // Act
+    const interrupted = await running.interrupt();
+    await vi.waitFor(() => {
+      expect(commandsIn('item/completed')).toHaveLength(1);
+    });
+    prompt.close();
+    await done;
+
+    // Assert
+    expect(interrupted).toEqual({ commandErrors: [] });
+    expect(commandsIn('item/completed')).toEqual(commandsIn('item/started').slice(1));
+    expect(requests('thread/backgroundTerminals/terminate')).toHaveLength(1);
+  });
+
+  it('says which commands of a stopped turn it could not end, and goes on', async () => {
+    // Arrange
+    const { prompt, running, events, done, turnsEnded } = start(folder);
+    prompt.push('hang on stubborn sleep');
+    await vi.waitFor(() => {
+      expect(events.map(({ method }) => method)).toContain('item/started');
+    });
+
+    // Act
+    const interrupted = await running.interrupt();
+    prompt.push('next');
+    await turnsEnded(2);
+    prompt.close();
+    await done;
+
+    // Assert
+    expect(interrupted.commandErrors).toMatchObject([{ method: 'thread/backgroundTerminals/terminate' }]);
+    expect(interrupted.commandErrors[0]).toBeInstanceOf(CodexRpcError);
+  });
+
   it('ends once its messages have, after the last turn', async () => {
     const { prompt, events, done } = start(folder);
 
