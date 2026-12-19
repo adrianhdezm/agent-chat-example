@@ -8,9 +8,14 @@ const noUseState = {
   message: 'Use useReducer, with a context when several components need the state.'
 };
 
+const screenImport = { regex: '^~/(pages/|layouts/|router$)', message: 'Only the router imports pages and layouts.' };
 const clientImport = {
   regex: '^~/lib/http-client$',
   message: 'Only services/ talks to the server: use the service of the resource, or add to it.'
+};
+const serviceImport = {
+  regex: '^~/(services/|lib/http-client$)',
+  message: 'What is on the screen asks through a hook or the state, which use the services.'
 };
 const noFetch = { name: 'fetch', message: 'Only lib/http-client.ts sends requests: use the service of the resource.' };
 
@@ -55,21 +60,21 @@ export default defineConfig([
         'error',
         {
           paths: [noUseState],
-          patterns: [{ regex: '^~/(layouts/|router$)', message: 'A page is put in its layout by the router.' }, clientImport]
+          patterns: [{ regex: '^~/(layouts/|router$)', message: 'A page is put in its layout by the router.' }, serviceImport]
         }
       ]
     }
   },
   {
-    files: ['src/components/**', 'src/hooks/**', 'src/layouts/**'],
+    files: ['src/components/**', 'src/layouts/**'],
     rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [noUseState],
-          patterns: [{ regex: '^~/(pages/|layouts/|router$)', message: 'Only the router imports pages and layouts.' }, clientImport]
-        }
-      ]
+      'no-restricted-imports': ['error', { paths: [noUseState], patterns: [screenImport, serviceImport] }]
+    }
+  },
+  {
+    files: ['src/hooks/**'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: [noUseState], patterns: [screenImport, clientImport] }]
     }
   },
   {
