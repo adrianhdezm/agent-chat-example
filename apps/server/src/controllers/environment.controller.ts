@@ -39,7 +39,7 @@ export async function createEnvironment(req: Request, res: Response, next: NextF
     if (!body.success) {
       throw createError(400, 'Invalid environment', { expose: true, cause: z.flattenError(body.error) });
     }
-    const created = await req.app.locals.context.environmentRegistry.create(body.data);
+    const created = req.app.locals.context.environmentRegistry.create(body.data);
     res.status(201).json(toEnvironment(created));
   } catch (err) {
     next(toHttpError(err));
@@ -53,38 +53,9 @@ export async function updateEnvironment(req: Request, res: Response, next: NextF
     if (!body.success) {
       throw createError(400, 'Invalid environment', { expose: true, cause: z.flattenError(body.error) });
     }
-    const updated = await req.app.locals.context.environmentRegistry.update(id, body.data);
+    const updated = req.app.locals.context.environmentRegistry.update(id, body.data);
     res.json(toEnvironment(updated));
   } catch (err) {
     next(toHttpError(err));
-  }
-}
-
-/** Tries the setup again. It goes on after this has answered. */
-export async function setUpEnvironment(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try {
-    res.status(202).json(toEnvironment(req.app.locals.context.environmentRegistry.setUp(parseId(req.params))));
-  } catch (err) {
-    next(toHttpError(err));
-  }
-}
-
-/** The branches a thread in the environment can start on, of all its repositories. */
-export async function listBranches(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try {
-    const { environmentDao, gitHub } = req.app.locals.context;
-    const environment = environmentDao.get({ id: parseId(req.params) });
-    if (!environment) {
-      throw createError(404, 'Environment not found', { expose: true });
-    }
-    const branches = await Promise.all(
-      environment.repositories.map(async ({ fullName, mainBranch }) => {
-        const names = await gitHub.branches(fullName);
-        return names.filter((name) => name !== mainBranch);
-      })
-    );
-    res.json([...new Set(branches.flat())].toSorted());
-  } catch (err) {
-    next(err);
   }
 }

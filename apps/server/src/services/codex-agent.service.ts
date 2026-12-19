@@ -3,8 +3,7 @@ import { type CodexConfigObject, type Query, type ResumeFailure, query } from '@
 import { AsyncQueue } from '../helpers/async-queue.helper.ts';
 import { type CodexResumeData, codexResumeDataSchema, createCodexEventReader } from '../helpers/codex-event.helper.ts';
 import { codexPermissions } from '../helpers/codex-permissions.helper.ts';
-import { SANDBOX_VARIABLES } from '../helpers/command-variables.helper.ts';
-import { environmentWithoutKeys } from '../helpers/run-command.helper.ts';
+import { SANDBOX_VARIABLES, environmentWithoutKeys } from '../helpers/command-variables.helper.ts';
 import { logger } from '../logger.ts';
 import type { AgentEvent, AgentHarness, AgentSession, Place } from '../models/agent.model.ts';
 import { CREDENTIAL_VARIABLES } from '../models/credentials.model.ts';

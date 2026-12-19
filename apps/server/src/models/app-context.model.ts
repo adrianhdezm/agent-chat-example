@@ -14,7 +14,6 @@ import type { EnvironmentRegistry } from '../real-time/environment-registry.ts';
 import type { LiveThreadRegistry } from '../real-time/live-thread-registry.ts';
 import type { WorkingCopyRegistry } from '../real-time/working-copy-registry.ts';
 import type { AgentHarness } from './agent.model.ts';
-import type { GitHub } from './github.model.ts';
 import type { Workspace } from './workspace.model.ts';
 
 /** The DAOs of the threads, and of the agents and environments they can have, which live threads write through and the HTTP handlers read. */
@@ -42,6 +41,4 @@ export interface AppContext extends ThreadDaos {
   readonly agentRegistry: AgentRegistry;
   readonly environmentRegistry: EnvironmentRegistry;
   readonly liveThreadRegistry: LiveThreadRegistry;
-  readonly workingCopyRegistry: WorkingCopyRegistry;
-  readonly gitHub: GitHub;
 }

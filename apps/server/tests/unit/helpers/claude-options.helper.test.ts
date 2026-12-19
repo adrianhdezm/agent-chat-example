@@ -24,7 +24,7 @@ describe('claude-options.helper', () => {
     );
   });
 
-  it('lets the commands reach only the websites, and not this server, which runs scripts in no sandbox', () => {
+  it('lets the commands reach only the websites, and not this server', () => {
     expect(options.sandbox?.network).toMatchObject({ allowedDomains: ['github.com'], strictAllowlist: true, allowLocalBinding: false });
   });
 

@@ -25,7 +25,7 @@ export const thread = sqliteTable('threads', {
   environmentName: text('environment_name'),
   // What its agent is told of the environment, as it was when the thread began.
   environmentText: text('environment_text').notNull().default(''),
-  // The branch its working copy starts on; null for a new one.
+  // Nothing reads or writes it any longer: it goes with the environments.
   startBranch: text('start_branch'),
   // Made with its first message. Null until then, and for one from before every thread had files of its own.
   workingCopyId: text('working_copy_id'),
@@ -71,7 +71,6 @@ export const updateThreadInputSchema = createUpdateSchema(thread, { title: z.str
     environmentId: true,
     environmentName: true,
     environmentText: true,
-    startBranch: true,
     workingCopyId: true,
     updatedAt: true,
     lastSeenAt: true,

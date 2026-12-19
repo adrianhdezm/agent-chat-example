@@ -434,7 +434,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   the real Codex: after an update it can ignore a setting without a word. Claude's is set in `helpers/claude-options.helper.ts`, with a
   rule for its file tools, which the sandbox does not cover. What every command needs to work in one is in `SANDBOX_VARIABLES`. A login the server gets in a new variable goes in
   `CREDENTIAL_VARIABLES`, and a file an agent must not read in `privatePaths` in `server.ts`.
-- **No command may reach this machine's ports**, so not the server either: it has no login, and runs setup scripts in no sandbox.
+- **No command may reach this machine's ports**, so not the server either: it asks for no login.
 - **What changes of an environment for a thread that is under way is its `Place`**: the variables and the websites. `LiveThread`
   starts the session again, with the next message, when that is another than before.
 - **An agent is a harness with a model and instructions of its own**, a row in `agents`. Each harness has a built-in one, which the
@@ -445,17 +445,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   any, and is in the workspace itself; one in an environment without a working copy is from before each had one, and is in
   `shared/`. What agents are told of it is copied into the thread, as their instructions are; the values of its variables are not.
 - **Each thread works in a working copy of its own**, a row in `working_copies` made through `WorkingCopyRegistry` with its first
-  message. Without repositories it is an empty folder. With them it is a clone of each repository's base clone, then the setup
-  script: `ThreadPreparation` does that for `LiveThread`, whose turn has started by then, so that it can be stopped. A message whose copy could not be made is given to the agent with the next one.
-- **The agent starts in the folder above its repositories**: Codex's sandbox lets nothing write in the `.git` of the folder it starts in.
-- **Only a service runs a program**, through `runCommand`, which takes the arguments as a list and leaves out the server's keys:
-  `github.service.ts` runs `gh`, `repositories.service.ts` runs `git`, and `script-runner.service.ts` the setup script.
-- **Ask `gh` about a host only once it has a login there**, as `hasLogin` does: it sends its requests, and the token in
-  `GH_ENTERPRISE_TOKEN`, to any host it is given. A repository's full name is as `gh` writes it, `owner/name` on github.com and
-  `host/owner/name` elsewhere; `splitRepositoryName` takes it apart.
-- **Never run `git` with a working copy's own `.git`.** An agent can write in it, and git runs the programs its settings and hooks
-  name, in no sandbox. `readCopy` looks at a copy through a git folder of the server's own. That, and the base clones, are in `git/`
-  beside the database, where no agent can write.
+  message: an empty folder, removed with the thread.
 - **A thread copies its agent into its own row** with its first message, which can name one, and runs on the copy: an agent that is
   changed changes no thread. A harness gets the copy as an `AgentProfile`. The threads of one that is deleted go on with the
   built-in agent of the harness they run on, in a new session: the old one would stay the agent it began with.

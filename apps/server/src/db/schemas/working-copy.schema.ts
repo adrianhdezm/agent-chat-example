@@ -1,34 +1,28 @@
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import { createInsertSchema, createSelectSchema, createUpdateSchema } from 'drizzle-zod';
-import { z } from 'zod';
-
-import { type EnvironmentRepository, environmentRepositorySchema } from '@cortex/protocol';
+import { createInsertSchema, createSelectSchema } from 'drizzle-zod';
+import type { z } from 'zod';
 
 import { environment } from './environment.schema.ts';
 
-/** The files a thread works on: the repositories of its environment, or an empty folder when that has none. Its id names the folder. */
+/** The folder a thread works in, in that of its environment. Its id names it. */
 export const workingCopy = sqliteTable('working_copies', {
   id: text('id').primaryKey(),
   environmentId: text('environment_id')
     .notNull()
     .references(() => environment.id),
-  // Those it was made with: the environment can have others by now.
-  repositories: text('repositories', { mode: 'json' }).$type<EnvironmentRepository[]>().notNull(),
-  // As last read: an agent can change it.
+  // Nothing reads these two any longer: they go with the table.
+  repositories: text('repositories', { mode: 'json' })
+    .$type<unknown[]>()
+    .notNull()
+    .$defaultFn(() => []),
   branch: text('branch'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' })
     .notNull()
     .$defaultFn(() => new Date())
 });
 
-const repositories = environmentRepositorySchema.array();
-
-export const selectWorkingCopySchema = createSelectSchema(workingCopy, { repositories });
-export const createWorkingCopyInputSchema = createInsertSchema(workingCopy, { repositories })
-  .pick({ id: true, environmentId: true, repositories: true, branch: true })
-  .strict();
-export const updateWorkingCopyInputSchema = createUpdateSchema(workingCopy).pick({ branch: true }).extend({ id: z.uuid() }).strict();
+export const selectWorkingCopySchema = createSelectSchema(workingCopy);
+export const createWorkingCopyInputSchema = createInsertSchema(workingCopy).pick({ id: true, environmentId: true }).strict();
 
 export type WorkingCopyRow = z.infer<typeof selectWorkingCopySchema>;
 export type CreateWorkingCopyInput = z.infer<typeof createWorkingCopyInputSchema>;
-export type UpdateWorkingCopyInput = z.infer<typeof updateWorkingCopyInputSchema>;

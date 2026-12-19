@@ -1,16 +1,11 @@
 import { eq } from 'drizzle-orm';
 
 import type { DbClient } from '../db/client.ts';
-import {
-  type CreateWorkingCopyInput,
-  type UpdateWorkingCopyInput,
-  type WorkingCopyRow,
-  workingCopy
-} from '../db/schemas/working-copy.schema.ts';
+import { type CreateWorkingCopyInput, type WorkingCopyRow, workingCopy } from '../db/schemas/working-copy.schema.ts';
 import type { Dao, IdInput } from '../models/dao.model.ts';
 import { NotFoundError } from '../models/error.model.ts';
 
-export class WorkingCopyDao implements Dao<WorkingCopyRow, CreateWorkingCopyInput, UpdateWorkingCopyInput> {
+export class WorkingCopyDao implements Omit<Dao<WorkingCopyRow, CreateWorkingCopyInput, never>, 'update'> {
   readonly #db: DbClient;
 
   constructor(db: DbClient) {
@@ -23,14 +18,6 @@ export class WorkingCopyDao implements Dao<WorkingCopyRow, CreateWorkingCopyInpu
 
   create(input: CreateWorkingCopyInput): WorkingCopyRow {
     return this.#db.insert(workingCopy).values(input).returning().get();
-  }
-
-  update({ id, ...changes }: UpdateWorkingCopyInput): WorkingCopyRow {
-    const [row] = this.#db.update(workingCopy).set(changes).where(eq(workingCopy.id, id)).returning().all();
-    if (!row) {
-      throw new NotFoundError('Working copy', id);
-    }
-    return row;
   }
 
   delete({ id }: IdInput): void {

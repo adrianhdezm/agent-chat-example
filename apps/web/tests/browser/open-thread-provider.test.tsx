@@ -162,7 +162,6 @@ describe('open-thread-provider', () => {
       turns: [],
       toolCalls: [],
       isWorking: false,
-      isPreparing: false,
       partialReply: null,
       queuedMessages: []
     });

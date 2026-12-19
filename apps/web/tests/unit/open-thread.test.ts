@@ -82,7 +82,6 @@ describe('open-thread', () => {
       turns: [],
       toolCalls: [],
       isWorking: true,
-      isPreparing: false,
       partialReply: 'Hel',
       queuedMessages: ['And?']
     });
@@ -164,7 +163,6 @@ describe('open-thread', () => {
         turns: [],
         toolCalls: [],
         isWorking: false,
-        isPreparing: false,
         partialReply: null,
         queuedMessages: []
       }
@@ -190,7 +188,6 @@ describe('open-thread', () => {
       ],
       toolCalls: [],
       isWorking: true,
-      isPreparing: false,
       partialReply: 'On',
       queuedMessages: []
     });
@@ -227,7 +224,6 @@ describe('open-thread', () => {
         { ...call, toolUseId: 't4', toolName: 'glob', lastMessageId: 'assistant-Done.', turnsBefore: 2, status: 'running' }
       ],
       isWorking: true,
-      isPreparing: false,
       partialReply: null,
       queuedMessages: []
     });
@@ -354,13 +350,6 @@ describe('open-thread', () => {
     expect(receive(queued, event).trouble).toBeNull();
   });
 
-  it('says while the files are prepared', () => {
-    const preparing = receive({ ...open, status: 'working' }, { type: 'preparing_started', threadId: 'a' });
-
-    expect(preparing).toMatchObject({ isPreparing: true, status: 'working' });
-    expect(receive(preparing, { type: 'preparing_ended', threadId: 'a' }).isPreparing).toBe(false);
-  });
-
   it('finds no thread the server does not have when it is opened, and keeps what was written in one being read', () => {
     const rejected: ServerEvent = { type: 'command_rejected', threadId: 'a', reason: 'Thread not found' };
 
@@ -404,7 +393,6 @@ describe('open-thread', () => {
         turns: [],
         toolCalls: [],
         isWorking: true,
-        isPreparing: false,
         partialReply: null,
         queuedMessages: []
       },

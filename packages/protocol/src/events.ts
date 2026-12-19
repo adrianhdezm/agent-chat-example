@@ -35,8 +35,6 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     /** The tool calls so far, in the order they started. */
     toolCalls: z.array(threadToolCallSchema),
     isWorking: z.boolean(),
-    /** Whether the agent waits for its working copy, which the first message has made. */
-    isPreparing: z.boolean(),
     /** What the agent has written so far of a reply it is still writing. */
     partialReply: z.string().nullable(),
     /** Messages that wait for the agent's turn to end, in order. */
@@ -58,9 +56,6 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('tool_finished'), threadId: z.uuid(), toolUseId: z.string(), isError: z.boolean() }),
   z.object({ type: z.literal('turn_started'), threadId: z.uuid() }),
-  /** The repositories are being copied and set up for the thread, between its `turn_started` and the agent's first word. */
-  z.object({ type: z.literal('preparing_started'), threadId: z.uuid() }),
-  z.object({ type: z.literal('preparing_ended'), threadId: z.uuid() }),
   z.object({
     type: z.literal('turn_ended'),
     threadId: z.uuid(),

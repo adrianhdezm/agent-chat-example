@@ -48,8 +48,6 @@ export interface OpenThreadState {
   readonly goneThreadId: string | null;
   /** The agent picked for the thread before its first message, which sends it; null for the one the thread has. */
   readonly chosenAgentId: string | null;
-  /** Whether its agent waits for its files. */
-  readonly isPreparing: boolean;
   /** What holds the agent up in its turn, as a connection it has lost, until it goes on; null when nothing does. */
   readonly trouble: string | null;
 }
@@ -74,7 +72,6 @@ export const noOpenThread: OpenThreadState = {
   error: null,
   goneThreadId: null,
   chosenAgentId: null,
-  isPreparing: false,
   trouble: null
 };
 
@@ -152,7 +149,7 @@ function entriesOf({ messages, turns, toolCalls, partialReply }: Extract<ServerE
 type ContentEvent = Extract<
   ServerEvent,
   {
-    type: 'message_queued' | 'message_added' | 'message_delta' | 'tool_started' | 'tool_finished' | 'preparing_started' | 'preparing_ended';
+    type: 'message_queued' | 'message_added' | 'message_delta' | 'tool_started' | 'tool_finished';
   }
 >;
 
@@ -183,9 +180,6 @@ function addContent(state: OpenThreadState, event: ContentEvent): OpenThreadStat
       return { ...state, entries: addReply(state.entries, event.message) };
     case 'message_delta':
       return { ...state, entries: addToReply(state.entries, event.text) };
-    case 'preparing_started':
-    case 'preparing_ended':
-      return { ...state, isPreparing: event.type === 'preparing_started' };
     case 'tool_started': {
       const { toolUseId, toolName, toolInput } = event;
       return { ...state, entries: [...state.entries, { role: 'tool_use', toolUseId, toolName, toolInput, status: 'running' }] };
@@ -224,13 +218,12 @@ function receive(current: OpenThreadState, event: ServerEvent): OpenThreadState 
   switch (event.type) {
     case 'subscribed': {
       // Also follows a reconnect, which may have missed the end of the turn.
-      const { isWorking, isPreparing, queuedMessages } = event;
+      const { isWorking, queuedMessages } = event;
       const received = [...event.messages.map(({ content }) => content), ...queuedMessages];
       return {
         ...state,
         entries: entriesOf(event),
         status: isWorking ? 'working' : 'idle',
-        isPreparing,
         queuedMessages,
         sentMessages: state.sentMessages.filter((content) => !received.includes(content)),
         error: null

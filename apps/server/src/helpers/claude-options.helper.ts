@@ -35,8 +35,7 @@ function sandboxFor(privatePaths: readonly string[], websites: readonly string[]
       allowedDomains: [...websites],
       // The others are refused, rather than asked about.
       strictAllowlist: true,
-      // Or they could reach this server too, which runs the setup scripts of environments in no sandbox. It also keeps an agent from
-      // starting a dev server.
+      // Or they could reach this server too, which asks for no login. It also keeps an agent from starting a dev server.
       allowLocalBinding: false,
       // Where programs written in Go, such as `gh`, have certificates checked.
       allowMachLookup: ['com.apple.trustd.agent']

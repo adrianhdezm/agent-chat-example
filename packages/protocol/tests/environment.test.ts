@@ -15,8 +15,6 @@ describe('environment', () => {
       name: 'App',
       description: '',
       variables: [],
-      repositories: [],
-      setupScript: '',
       allowedWebsites: []
     });
     expect(environmentChangesSchema.parse({ isArchived: true })).toEqual({ isArchived: true });
@@ -46,13 +44,6 @@ describe('environment', () => {
       expect(issueOf({ value })).toMatch(/^This looks like a token/);
     }
   );
-
-  it('takes a repository once, by its name or its address', () => {
-    const read = (repositories: string[]) => newEnvironmentSchema.safeParse({ name: 'App', repositories });
-
-    expect(read(['https://github.com/me/app', 'me/docs']).data?.repositories).toEqual(['me/app', 'me/docs']);
-    expect(read(['https://github.com/me/app', 'ME/app']).success).toBe(false);
-  });
 
   it('refuses a value of several lines, and two variables of one name', () => {
     expect(issueOf({ value: 'a\nb' })).toBe('A value is a single line.');

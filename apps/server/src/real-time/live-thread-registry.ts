@@ -40,8 +40,7 @@ export class LiveThreadRegistry {
   /** A thread as the clients see it, with its status, and with the agent that is on a turn when that is another by now. */
   describe(thread: ThreadRow): Thread {
     const live = this.#threads.get(thread.id);
-    const branch = thread.workingCopyId === null ? thread.startBranch : this.#places.workingCopyRegistry.branchOf(thread.workingCopyId);
-    const described = toThread(thread, live?.status ?? (hasUnseenEnd(thread) ? 'finished' : 'waiting'), branch);
+    const described = toThread(thread, live?.status ?? (hasUnseenEnd(thread) ? 'finished' : 'waiting'));
     return live?.leavingAgent ? { ...described, agent: live.leavingAgent } : described;
   }
 

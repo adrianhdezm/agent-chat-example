@@ -41,7 +41,7 @@ function toThreadEnvironment({ environmentId, environmentName }: ThreadRow): Thr
   return environmentId === null || environmentName === null ? null : { id: environmentId, name: environmentName };
 }
 
-export function toThread(row: ThreadRow, status: ThreadStatus, branch: string | null): Thread {
+export function toThread(row: ThreadRow, status: ThreadStatus): Thread {
   const { id, title, createdAt, updatedAt, inputTokens, cachedInputTokens, outputTokens } = row;
   return {
     id,
@@ -51,7 +51,6 @@ export function toThread(row: ThreadRow, status: ThreadStatus, branch: string | 
     usage: { inputTokens, cachedInputTokens, outputTokens },
     agent: toThreadAgent(row),
     environment: toThreadEnvironment(row),
-    branch,
     status
   };
 }

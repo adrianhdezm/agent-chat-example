@@ -23,9 +23,9 @@ function isAtWork(status: OpenThreadState['status']): boolean {
   return status === 'working' || status === 'stopping';
 }
 
-/** What the agent does while it says nothing: it thinks, waits for its files, or is held up. */
+/** What the agent does while it says nothing: it thinks, or is held up. */
 function Thinking() {
-  const { isPreparing, trouble } = useOpenThread();
+  const { trouble } = useOpenThread();
   return (
     <Trace className="mt-6">
       <TraceLine status="running">
@@ -34,7 +34,7 @@ function Thinking() {
         </TraceIcon>
         {/* All of it: why is at the end. */}
         <TraceTitle className={trouble === null ? undefined : 'overflow-visible wrap-anywhere whitespace-normal'}>
-          {trouble ?? (isPreparing ? 'Preparing the files...' : 'Thinking...')}
+          {trouble ?? 'Thinking...'}
         </TraceTitle>
       </TraceLine>
     </Trace>

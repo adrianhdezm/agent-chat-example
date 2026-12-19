@@ -215,16 +215,6 @@ describe('live-thread-registry', () => {
     });
   });
 
-  it('says which branch a thread was started on until its files are there to ask', () => {
-    const { registry } = startServer();
-    const { id } = registry.create();
-
-    daos.threadDao.update({ id, startBranch: 'docs/overview' });
-
-    const thread = daos.threadDao.get({ id });
-    expect(thread && registry.describe(thread).branch).toBe('docs/overview');
-  });
-
   it('leaves alone the threads that were not working when the server stopped', () => {
     const idle = seedThread(daos);
 
