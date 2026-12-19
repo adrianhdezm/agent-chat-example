@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 
 import { claudeOptionsIn } from '../../../src/helpers/claude-options.helper.ts';
 
-const place = { cwd: '/app/data/workspace', variables: { JIRA_PROJECT: 'ABC' }, websites: ['github.com'] };
+const cwd = '/app/data/workspace/a';
 const privatePaths = ['/app/.env'];
 const profile = { model: null, instructions: 'Be brief.' };
-const options = claudeOptionsIn(place, { privatePaths }, profile);
+const options = claudeOptionsIn(cwd, { privatePaths }, profile);
 
 describe('claude-options.helper', () => {
   it.each([
@@ -14,7 +14,7 @@ describe('claude-options.helper', () => {
     ['the default it is given, for an agent that names none', null, 'claude-y', 'claude-y'],
     ['its own, without either', null, undefined, 'claude-opus-5-5']
   ])('runs on a model: %s', (_case, model, defaultModel, expected) => {
-    expect(claudeOptionsIn(place, { privatePaths, defaultModel }, { ...profile, model }).model).toBe(expected);
+    expect(claudeOptionsIn(cwd, { privatePaths, defaultModel }, { ...profile, model }).model).toBe(expected);
   });
 
   it('runs every command in the sandbox, without the keys', () => {
@@ -24,18 +24,17 @@ describe('claude-options.helper', () => {
     );
   });
 
-  it('lets the commands reach only the websites, and not this server', () => {
-    expect(options.sandbox?.network).toMatchObject({ allowedDomains: ['github.com'], strictAllowlist: true, allowLocalBinding: false });
+  it('gives the commands no network, and keeps them from this server', () => {
+    expect(options.sandbox?.network).toMatchObject({ allowedDomains: [], strictAllowlist: true, allowLocalBinding: false });
   });
 
-  it('gives the commands the variables of the environment, and what npm and Node need in a sandbox', () => {
-    expect(options.env).toMatchObject({ JIRA_PROJECT: 'ABC', NODE_USE_ENV_PROXY: '1' });
+  it('gives the commands what npm needs in a sandbox', () => {
     expect(options.env?.npm_config_cache).toContain(tmpdir());
   });
 
-  it('lets the file tools write only in the workspace', () => {
+  it('lets the file tools write only in the thread’s folder', () => {
     expect(options.permissionMode).toBe('dontAsk');
-    expect(options.allowedTools?.filter((rule) => /^(Write|Edit)/.test(rule))).toEqual(['Edit(//app/data/workspace/**)']);
+    expect(options.allowedTools?.filter((rule) => /^(Write|Edit)/.test(rule))).toEqual(['Edit(//app/data/workspace/a/**)']);
   });
 
   it('keeps private files from the file tools and from commands', () => {

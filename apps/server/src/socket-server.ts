@@ -6,7 +6,6 @@ import { type ClientCommand, type ServerEvent, clientCommandSchema } from '@cort
 import { isLocalRequest } from './helpers/local-request.helper.ts';
 import { logger } from './logger.ts';
 import type { AgentRegistry } from './real-time/agent-registry.ts';
-import type { EnvironmentRegistry } from './real-time/environment-registry.ts';
 import type { LiveThreadRegistry } from './real-time/live-thread-registry.ts';
 import type { LiveThread } from './real-time/live-thread.ts';
 
@@ -95,14 +94,10 @@ function startHeartbeat(wss: WebSocketServer): NodeJS.Timeout {
 interface SocketServerContext {
   readonly liveThreadRegistry: LiveThreadRegistry;
   readonly agentRegistry: AgentRegistry;
-  readonly environmentRegistry: EnvironmentRegistry;
 }
 
 /** Serves the thread protocol at `/ws` on the HTTP server. */
-export function createSocketServer(
-  server: Server,
-  { liveThreadRegistry, agentRegistry, environmentRegistry }: SocketServerContext
-): WebSocketServer {
+export function createSocketServer(server: Server, { liveThreadRegistry, agentRegistry }: SocketServerContext): WebSocketServer {
   const wss = new WebSocketServer({
     server,
     path: '/ws',
@@ -123,9 +118,6 @@ export function createSocketServer(
   });
   agentRegistry.onAgentsChange(() => {
     sendToAll({ type: 'agents_changed' });
-  });
-  environmentRegistry.onEnvironmentsChange(() => {
-    sendToAll({ type: 'environments_changed' });
   });
   wss.on('close', () => {
     clearInterval(heartbeat);

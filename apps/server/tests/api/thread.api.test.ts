@@ -25,6 +25,7 @@ describe('thread API', () => {
 
     expect((await fetch(`${server.baseUrl}/api/threads/${thread.id}`, { method: 'DELETE' })).status).toBe(204);
     expect(await (await fetch(`${server.baseUrl}/api/threads`)).json()).toEqual([]);
+    expect(server.removedFolders).toEqual([`/workspace/${thread.id}`]);
   });
 
   it.each([

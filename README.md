@@ -2,7 +2,7 @@
 
 Cortex is an agent chat app over the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) and Codex's [app server](https://www.npmjs.com/package/@openai/codex), through [a package of its own](packages/codex-agent) with an API in the shape of the Claude Agent SDK's: a React client, and an Express and WebSocket server that runs one agent per thread, on Claude or on Codex. It does what Anthropic's [simple-chatapp](https://github.com/anthropics/claude-agent-sdk-demos/tree/main/simple-chatapp) demo does, rebuilt as a pnpm monorepo.
 
-> **The agent can run commands on your machine.** It has Bash and file tools that run without asking. Claude and Codex each run commands in a sandbox: they change files only in the thread's [environment](#environments) and the temporary folders, and do not get your API keys. They have no network but the websites the environment allows. They can still read most files on the machine, though not `.env`, the threads, or what the other agent keeps. The server only listens on localhost and refuses requests from other websites. Do not expose it to a network.
+> **The agent can run commands on your machine.** It has Bash and file tools that run without asking. Claude and Codex each run commands in a sandbox: they change files only in the thread's own folder and the temporary ones, do not get your API keys, and have no network. They can still read most files on the machine, though not `.env`, the threads, or what the other agent keeps. The server only listens on localhost and refuses requests from other websites. Do not expose it to a network.
 
 ## Getting started
 
@@ -48,7 +48,11 @@ CODEX_HOME="$PWD/data/codex" pnpm --filter @cortex/codex-agent exec codex login
 This runs the `codex` that `pnpm install` brought, the version the app runs, so Codex need not be installed on the machine. With
 `CODEX_HOME` set in `.env`, log in to that folder instead.
 
-The agents work in their [environment](#environments)'s folder, in `data/workspace/`. `WORKSPACE_DIR` in `.env` names another folder for all environments. It used to be able to name a project of yours, for agents to work in: new threads now work in a folder of their environment inside it instead, and only threads from before go on in the project itself. Claude keeps its memory of a thread by the folder it worked in: with another `WORKSPACE_DIR`, its threads start over.
+Each thread works in a folder of its own, `data/workspace/<thread id>/`, so that agents never change each other's files. `WORKSPACE_DIR` in `.env` names another folder for all of them. Claude keeps its memory of a thread by the folder it worked in: with another `WORKSPACE_DIR`, its threads start over.
+
+**Deleting a thread deletes its files.** To keep one, copy it out of the thread's folder; the agent can say where that is.
+
+Threads from before worked in other folders, such as `data/workspace/default/copies/`. They keep what was said in them, and go on in a new folder, where Claude does not remember it. Their files stay in the old one, which nothing removes.
 
 A new thread is with Claude or Codex, whichever `DEFAULT_HARNESS` names, or else the first of them with credentials. Until its first message, the picker beside the message box can put it with another agent.
 
@@ -71,57 +75,43 @@ data/                 what the app keeps: the threads in SQLite, Claude's and Co
 
 The instructions every agent has are in [instructions.model.ts](apps/server/src/models/instructions.model.ts); Claude's model and tools in [claude-agent.service.ts](apps/server/src/services/claude-agent.service.ts), and Codex's sandbox in [codex-agent.service.ts](apps/server/src/services/codex-agent.service.ts). [coding-conventions.md](coding-conventions.md) says how the code is written.
 
-## Environments
-
-Environments are being removed: they came before the idea behind them was ready. Their GitHub repositories and setup scripts are gone, the client no longer shows them, and every new thread is in the built-in one, "Default". The server still has the rest, so the API below does too, until it is removed there.
-
-Each thread has a folder of its own, `data/workspace/default/copies/<id>/`, so that agents never change each other's files. Agents' commands have no network, unless websites were allowed for "Default"; their own web search and page reading work without.
-
-**Deleting a thread deletes its files.** To keep one, copy it out of the thread's folder; the agent can say where that is.
-
-Threads from before each had a folder go on where they were: in `data/workspace/default/shared/`, which they share, or in `data/workspace/` itself.
-
 ## Protocol
 
-| REST                            |                                                                                                     |
-| ------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `GET /api/harnesses`            | the harnesses an agent can run on, which this server can run, and the default                       |
-| `GET /api/agents`               | list the agents a thread can be with, the built-in ones first                                       |
-| `POST /api/agents`              | create an agent, with a `name`, `harness`, `model` and `instructions`                               |
-| `PATCH /api/agents/:id`         | change some of these, for new threads                                                               |
-| `DELETE /api/agents/:id`        | delete an agent; its threads go on with the built-in one                                            |
-| `GET /api/environments`         | list the environments a thread can be in, the default one first                                     |
-| `POST /api/environments`        | create an environment, with a `name`, and a `description`, `variables` and `allowedWebsites` if any |
-| `PATCH /api/environments/:id`   | change some of these, for new threads, or archive it with `isArchived`                              |
-| `GET /api/threads`              | list threads, the most recently active first, with the status of each                               |
-| `POST /api/threads`             | create a thread, with an optional `title`                                                           |
-| `GET /api/threads/:id`          | read a thread                                                                                       |
-| `DELETE /api/threads/:id`       | delete a thread and stop its agent                                                                  |
-| `GET /api/threads/:id/messages` | read what was said in it                                                                            |
-| `GET /health`                   | check the server and its database are up                                                            |
+| REST                            |                                                                               |
+| ------------------------------- | ----------------------------------------------------------------------------- |
+| `GET /api/harnesses`            | the harnesses an agent can run on, which this server can run, and the default |
+| `GET /api/agents`               | list the agents a thread can be with, the built-in ones first                 |
+| `POST /api/agents`              | create an agent, with a `name`, `harness`, `model` and `instructions`         |
+| `PATCH /api/agents/:id`         | change some of these, for new threads                                         |
+| `DELETE /api/agents/:id`        | delete an agent; its threads go on with the built-in one                      |
+| `GET /api/threads`              | list threads, the most recently active first, with the status of each         |
+| `POST /api/threads`             | create a thread, with an optional `title`                                     |
+| `GET /api/threads/:id`          | read a thread                                                                 |
+| `DELETE /api/threads/:id`       | delete a thread and stop its agent                                            |
+| `GET /api/threads/:id/messages` | read what was said in it                                                      |
+| `GET /health`                   | check the server and its database are up                                      |
 
-| WebSocket, at `/ws`            |                                                                                                                                      |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| client: `subscribe`            | follow a thread, leaving the one before; answered with `subscribed`                                                                  |
-| client: `send`                 | send a message to a thread's agent; the first can name the agent the thread is with, and its environment                             |
-| client: `stop`                 | end the turn the agent is on                                                                                                         |
-| server: `connected`            | the connection is ready                                                                                                              |
-| server: `subscribed`           | what was said so far, the tool calls, what each turn took, whether the agent is working, its reply so far and the messages that wait |
-| server: `message_queued`       | a message was sent while the agent works, and waits for its turn                                                                     |
-| server: `message_added`        | a message was said, by someone or by the agent, whole                                                                                |
-| server: `message_delta`        | a piece of the reply the agent is writing                                                                                            |
-| server: `tool_started`         | the agent started using a tool, with its input                                                                                       |
-| server: `tool_finished`        | the tool finished, or failed                                                                                                         |
-| server: `turn_started`         | the agent started a turn                                                                                                             |
-| server: `turn_ended`           | the turn ended, completed, stopped or failed, with how long it took and the tokens it used                                           |
-| server: `threads_changed`      | to every client: a thread was created or deleted, or its status changed                                                              |
-| server: `agents_changed`       | to every client: an agent was created, changed or deleted                                                                            |
-| server: `environments_changed` | to every client: an environment was created or changed                                                                               |
-| server: `thread_deleted`       | the thread was deleted, here or elsewhere                                                                                            |
-| server: `command_rejected`     | a command could not be read, its thread was not found, or it named another agent than the thread's                                   |
-| server: `agent_trouble`        | something holds the agent up, as a connection it has lost; it goes on once it can                                                    |
-| server: `agent_failed`         | the agent could not start or stop, or stopped unexpectedly                                                                           |
-| server: `agent_reset`          | the agent could not pick up the thread where it left off, and goes on without what was said                                          |
+| WebSocket, at `/ws`        |                                                                                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| client: `subscribe`        | follow a thread, leaving the one before; answered with `subscribed`                                                                  |
+| client: `send`             | send a message to a thread's agent; the first can name the agent the thread is with                                                  |
+| client: `stop`             | end the turn the agent is on                                                                                                         |
+| server: `connected`        | the connection is ready                                                                                                              |
+| server: `subscribed`       | what was said so far, the tool calls, what each turn took, whether the agent is working, its reply so far and the messages that wait |
+| server: `message_queued`   | a message was sent while the agent works, and waits for its turn                                                                     |
+| server: `message_added`    | a message was said, by someone or by the agent, whole                                                                                |
+| server: `message_delta`    | a piece of the reply the agent is writing                                                                                            |
+| server: `tool_started`     | the agent started using a tool, with its input                                                                                       |
+| server: `tool_finished`    | the tool finished, or failed                                                                                                         |
+| server: `turn_started`     | the agent started a turn                                                                                                             |
+| server: `turn_ended`       | the turn ended, completed, stopped or failed, with how long it took and the tokens it used                                           |
+| server: `threads_changed`  | to every client: a thread was created or deleted, or its status changed                                                              |
+| server: `agents_changed`   | to every client: an agent was created, changed or deleted                                                                            |
+| server: `thread_deleted`   | the thread was deleted, here or elsewhere                                                                                            |
+| server: `command_rejected` | a command could not be read, its thread was not found, or it named another agent than the thread's                                   |
+| server: `agent_trouble`    | something holds the agent up, as a connection it has lost; it goes on once it can                                                    |
+| server: `agent_failed`     | the agent could not start or stop, or stopped unexpectedly                                                                           |
+| server: `agent_reset`      | the agent could not pick up the thread where it left off, and goes on without what was said                                          |
 
 The schemas are in [packages/protocol/src](packages/protocol/src).
 
@@ -140,8 +130,7 @@ The schemas are in [packages/protocol/src](packages/protocol/src).
 
 - Threads are kept in SQLite, at `DATABASE_URL`, and a thread's agent picks up where it left off after a restart, from the SDK's own transcripts: Claude's under `data/claude/projects/`, Codex's under `data/codex/sessions/`. A turn under way when the server stops ends as interrupted, and what the agent had written by then is kept. Deleting a thread leaves its transcript there.
 - Claude's commands cannot clone or create a git repository, change its settings, or use SSH: its sandbox prevents it. Claude cannot run on a machine without a sandbox; on Linux it needs `bubblewrap` and `socat`.
-- Agents' commands cannot open a port, so an agent cannot start a dev server. They could reach this app's own server otherwise, which asks for no login.
-- Codex's commands cannot reach a website on a private address, also when it is listed: its sandbox prevents it. Both agents refuse a name that leads to this machine.
+- Agents' commands have no network, so they cannot install packages or push to a repository. The agents' own web search and page reading work. Nor can commands open a port, so an agent cannot start a dev server: they could reach this app's own server otherwise, which asks for no login.
 - A thread's agent is chosen before its first message, and stays: what was said belongs to one agent.
 - Codex takes no message during a turn: one sent then waits for it to end, as with Claude.
 - Tool calls are kept with what the agent gave the tool and whether it failed, not with what the tool answered, which the page never shows.

@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 import { threadAgentSchema } from './agent.ts';
-import { threadEnvironmentSchema } from './environment.ts';
 import { tokenUsageSchema } from './turn.ts';
 
 /**
@@ -20,8 +19,6 @@ export const threadSchema = z.object({
   usage: tokenUsageSchema,
   /** Who it is with: the default until its first message, which can choose another, and fixed from then on. */
   agent: threadAgentSchema,
-  /** Where it is, chosen as its agent is; null for one from before there were environments, which is in the workspace itself. */
-  environment: threadEnvironmentSchema.nullable(),
   status: threadStatusSchema
 });
 export type Thread = z.infer<typeof threadSchema>;

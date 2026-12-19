@@ -1,16 +1,12 @@
-import { isDeepStrictEqual } from 'node:util';
-
 import type { ServerEvent, ThreadAgent, ThreadMessage, ThreadStatus } from '@cortex/protocol';
 
-import type { EnvironmentRow } from '../db/schemas/environment.schema.ts';
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
 import { hasUnseenEnd, titleFrom, toAgentProfile, toThreadAgent, toThreadMessage } from '../helpers/thread-row.helper.ts';
 import { logger } from '../logger.ts';
-import type { AgentEvent, AgentHarness, AgentSession, Place, ResumeState } from '../models/agent.model.ts';
+import type { AgentEvent, AgentHarness, AgentSession, ResumeState } from '../models/agent.model.ts';
 import type { ThreadDaos, ThreadRuntime } from '../models/app-context.model.ts';
 import { HARNESS_NAME, type ThreadChoice, chooseFor, refuseOther } from './thread-choice.ts';
 import { historyOf } from './thread-history.ts';
-import { placeOf } from './thread-place.ts';
 
 /**
  * How long a session may sit between turns before it is closed; the next message continues it. Closing it ends what it left running,
@@ -46,8 +42,6 @@ export class LiveThread {
   #isStopping = false;
   /** The agent the session was started for. */
   #sessionAgent: ThreadAgent | undefined;
-  /** Where it was started. */
-  #sessionPlace: Place | undefined;
   /** Set while that agent ends its last turn: the thread is with another one by now, and the session closes after the turn. */
   #leavingAgent: ThreadAgent | undefined;
   /** What the agent has written so far of the reply it is writing, empty between replies. */
@@ -102,8 +96,7 @@ export class LiveThread {
 
   /**
    * Passes a message to the agent, or keeps it until the turn the agent is on has ended. `choice` is the agent the thread is to be
-   * with and the environment it is to be in: taken with its first message, and the message refused after if it names others. Says why when
-   * it refuses the message.
+   * with: taken with its first message, and the message refused after if it names another. Says why when it refuses the message.
    */
   send(content: string, choice: ThreadChoice = {}): string | undefined {
     const refusal = this.#choose(choice);
@@ -133,14 +126,8 @@ export class LiveThread {
       return chosen;
     }
     if (Object.keys(chosen).length > 0) {
-      const updated = this.#daos.threadDao.update({ id: this.#threadId, ...chosen });
-      if (updated.environmentId !== null) {
-        const workingCopyId = this.#runtime.workingCopyRegistry.make(updated.environmentId);
-        this.#daos.threadDao.update({ id: this.#threadId, workingCopyId });
-      }
-      if (updated.agentId !== thread.agentId || updated.environmentId !== thread.environmentId) {
-        this.#onStatusChange();
-      }
+      this.#daos.threadDao.update({ id: this.#threadId, ...chosen });
+      this.#onStatusChange();
     }
     return undefined;
   }
@@ -195,29 +182,18 @@ export class LiveThread {
     this.#subscribers.clear();
   }
 
-  /**
-   * The session, on the thread's harness, started to continue the saved one when there is one of that harness. Started again when its
-   * environment has other variables or websites by now.
-   */
+  /** The session, on the thread's harness, started to continue the saved one when there is one of that harness. */
   #ensureSession(harness: AgentHarness, thread: ThreadRow): AgentSession {
-    const place = placeOf(thread, this.#environmentOf(thread), this.#runtime);
-    if (!isDeepStrictEqual(place, this.#sessionPlace)) {
-      this.#closeSession();
-    }
     if (!this.#session) {
       const saved = this.#daos.threadSessionDao.get({ threadId: this.#threadId });
       const resumeFrom: ResumeState | undefined =
         saved?.harness === harness.id ? { harness: saved.harness, data: saved.resumeState } : undefined;
-      this.#session = harness.start({ profile: toAgentProfile(thread, place.websites), place, resumeFrom });
-      this.#sessionPlace = place;
+      const cwd = this.#runtime.workspace.open(this.#threadId);
+      this.#session = harness.start({ profile: toAgentProfile(thread), cwd, resumeFrom });
       this.#sessionAgent = toThreadAgent(thread);
       void this.#consumeEvents(this.#session);
     }
     return this.#session;
-  }
-
-  #environmentOf({ environmentId }: ThreadRow): EnvironmentRow | null {
-    return environmentId === null ? null : this.#daos.environmentDao.get({ id: environmentId });
   }
 
   /** Closes the session on purpose, when it has sat idle, or another agent takes over. What continues it, if saved, is for the next message. */

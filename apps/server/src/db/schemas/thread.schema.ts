@@ -20,15 +20,6 @@ export const thread = sqliteTable('threads', {
     .default('claude'),
   model: text('model'),
   instructions: text('instructions').notNull().default(''),
-  // Null for one that began before there were environments.
-  environmentId: text('environment_id'),
-  environmentName: text('environment_name'),
-  // What its agent is told of the environment, as it was when the thread began.
-  environmentText: text('environment_text').notNull().default(''),
-  // Nothing reads or writes it any longer: it goes with the environments.
-  startBranch: text('start_branch'),
-  // Made with its first message. Null until then, and for one from before every thread had files of its own.
-  workingCopyId: text('working_copy_id'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' })
     .notNull()
     .$defaultFn(() => new Date()),
@@ -53,10 +44,7 @@ export const createThreadInputSchema = createInsertSchema(thread, { title: z.str
     agentName: true,
     harness: true,
     model: true,
-    instructions: true,
-    environmentId: true,
-    environmentName: true,
-    environmentText: true
+    instructions: true
   })
   .strict();
 export const updateThreadInputSchema = createUpdateSchema(thread, { title: z.string().min(1).max(200).optional() })
@@ -68,10 +56,6 @@ export const updateThreadInputSchema = createUpdateSchema(thread, { title: z.str
     harness: true,
     model: true,
     instructions: true,
-    environmentId: true,
-    environmentName: true,
-    environmentText: true,
-    workingCopyId: true,
     updatedAt: true,
     lastSeenAt: true,
     lastFinishedAt: true,

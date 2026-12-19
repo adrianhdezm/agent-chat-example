@@ -11,9 +11,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     threadId: z.uuid(),
     content: z.string().trim().min(1).max(MAX_MESSAGE_LENGTH),
     /** The agent the thread is to be with; it can change only with the first message, and is refused if it differs later. */
-    agentId: z.uuid().optional(),
-    /** The environment the thread is to be in, by the same rule. */
-    environmentId: z.uuid().optional()
+    agentId: z.uuid().optional()
   }),
   z.strictObject({ type: z.literal('stop'), threadId: z.uuid() })
 ]);
