@@ -467,6 +467,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   message it answers; until then it is a `message_queued`. Given sooner, the SDK would answer it within the turn it is on.
 - **Stopping is not closing**: `interrupt` ends the turn and what it runs, and the agent goes on with the next message. Codex leaves
   the commands of an interrupted turn running, so `@cortex/codex-agent` ends each of them; one that an earlier turn left running stays.
+  The package also holds an interrupt back until Codex takes it, which is from the turn's `turn/started` on: the server only asks.
 - **A command can outlive its turn**, and Codex says when it ends. That belongs to no turn: the reader leaves it out, and a
   `tool_finished` never makes a thread `working`, as no `turn_ended` would follow.
 - **A new tool goes in `TOOLS`**, with the input that sums it up in the client's `helpers/tool-call.helper.ts` and its icon in

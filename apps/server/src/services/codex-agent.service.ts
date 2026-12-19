@@ -81,33 +81,8 @@ function configFor(gateway: CodexGateway | undefined): CodexConfigObject {
   };
 }
 
-/**
- * The session of a query: its events as the thread shows them, and its messages, which wait in the query while a turn is under way.
- * Codex starts a message's turn only once it has it, so one asked to stop before that is stopped as soon as it starts.
- */
+/** The session of a query: its events as the thread shows them, and its messages, which wait in the query while a turn is under way. */
 function sessionOf(running: Query, prompts: AsyncQueue<string>, resumed: CodexResumeData | undefined): AgentSession {
-  /** Messages given to Codex whose turn has not started yet, and whether the next to start is to be stopped. */
-  let waiting = 0;
-  let isTurnUnderWay = false;
-  let stopNext = false;
-
-  /** Stops the turn under way, with its commands. One that cannot be ended runs on: the turn is over all the same. */
-  async function interrupt(): Promise<void> {
-    const { commandErrors } = await running.interrupt();
-    for (const err of commandErrors) {
-      logger.warn({ err }, 'codex command did not stop');
-    }
-  }
-
-  /** Stops the turn that has just started; one that cannot be goes on, and ends as it does. */
-  async function stop(): Promise<void> {
-    try {
-      await interrupt();
-    } catch (err) {
-      logger.warn({ err }, 'codex turn did not stop');
-    }
-  }
-
   async function* run(): AsyncGenerator<AgentEvent, void> {
     const read = createCodexEventReader(resumed);
     for await (const event of running) {
@@ -115,34 +90,20 @@ function sessionOf(running: Query, prompts: AsyncQueue<string>, resumed: CodexRe
       if (event.method === 'configWarning') {
         logger.warn({ summary: event.params.summary, details: event.params.details }, 'codex config warning');
       }
-      if (event.method === 'turn/started') {
-        waiting = Math.max(0, waiting - 1);
-        isTurnUnderWay = true;
-        if (stopNext) {
-          stopNext = false;
-          await stop();
-        }
-      } else if (event.method === 'turn/completed') {
-        isTurnUnderWay = false;
-      }
       yield* read(event);
     }
   }
 
   return {
     events: run(),
-    // Codex takes no message during a turn; the query keeps them until the turn before has ended.
     prompt(content) {
-      waiting += 1;
       prompts.push(content);
     },
     async interrupt() {
-      // A message Codex has not started on yet is stopped as soon as it starts.
-      if (!isTurnUnderWay && waiting > 0) {
-        stopNext = true;
-        return;
+      const { commandErrors } = await running.interrupt();
+      for (const err of commandErrors) {
+        logger.warn({ err }, 'codex command did not stop');
       }
-      await interrupt();
     },
     close() {
       prompts.close();
