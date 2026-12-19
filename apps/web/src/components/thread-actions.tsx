@@ -4,9 +4,9 @@ import { Link, useMatch } from 'react-router';
 
 import { SidebarInput, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '~/components/ui/sidebar';
 import { type Shortcut, ariaShortcut, shortcutLabel } from '~/hooks/use-shortcut';
-import { AGENTS_PATH } from '~/lib/agent-route';
-import { ENVIRONMENTS_PATH } from '~/lib/environment-route';
 import { cn } from '~/lib/utils';
+import { AGENTS_PATH } from '~/router/paths';
+import { ENVIRONMENTS_PATH } from '~/router/paths';
 
 export const NEW_THREAD: Shortcut = { key: 'O', withShift: true };
 export const SEARCH_THREADS: Shortcut = { key: 'K', withShift: false };

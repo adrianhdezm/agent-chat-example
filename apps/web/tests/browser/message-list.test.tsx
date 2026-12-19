@@ -3,7 +3,7 @@ import { render } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
 
 import { MessageList } from '~/components/message-list';
-import { type OpenThreadState, type SpokenMessage, type ToolUse, noOpenThread } from '~/lib/open-thread';
+import { type OpenThreadState, type SpokenMessage, type ToolUse, noOpenThread } from '~/state/open-thread/open-thread.reducer';
 
 import { threadOf as listedThread } from '../utils/stub-api';
 import { StubContexts } from '../utils/stub-contexts';

@@ -1,25 +1,25 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
-import { AgentsPage } from '~/components/agents-page';
-import { SidebarProvider } from '~/components/ui/sidebar';
-import type { AgentListContextValue } from '~/contexts/agent-list-context';
+import { AgentsPage } from '~/pages/agents/agents.page';
 
+import { PageFrame } from '../utils/page-frame';
 import { renderRoutes } from '../utils/render-routes';
 import { agentOf, claude, codex } from '../utils/stub-api';
+import type { AgentListStub } from '../utils/stub-contexts';
 import { StubContexts } from '../utils/stub-contexts';
 
 const writer = { ...agentOf(3, 'Writer', 'codex'), model: 'gpt-x', instructions: 'Write.' };
 
-const show = (agents: Partial<AgentListContextValue> = {}) =>
+const show = (agents: Partial<AgentListStub> = {}) =>
   renderRoutes([
     {
       path: '*',
       element: (
         <StubContexts agents={{ agents: [claude, codex, writer], ...agents }}>
-          <SidebarProvider>
+          <PageFrame>
             <AgentsPage />
-          </SidebarProvider>
+          </PageFrame>
         </StubContexts>
       )
     }

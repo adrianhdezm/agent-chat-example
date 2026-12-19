@@ -22,6 +22,55 @@ export default defineConfig([
       'no-restricted-properties': ['error', { object: 'React', property: 'useState', message: noUseState.message }]
     }
   },
+  // Each folder reaches only those under it, so that the router is the one place pages and layouts meet. A later block replaces the
+  // whole rule for its files, so each repeats `noUseState`.
+  {
+    files: ['src/router/routes.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [noUseState],
+          patterns: [{ regex: '^~/(?!pages/|layouts/|router/)', message: 'The router imports only pages and layouts.' }]
+        }
+      ]
+    }
+  },
+  {
+    // A page that drew its layout itself would mount it again on every navigation: the router puts it around the page.
+    files: ['src/pages/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { paths: [noUseState], patterns: [{ regex: '^~/(layouts|router/routes)', message: 'A page is put in its layout by the router.' }] }
+      ]
+    }
+  },
+  {
+    files: ['src/components/**', 'src/hooks/**', 'src/lib/**', 'src/state/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [noUseState],
+          patterns: [{ regex: '^~/(pages|layouts|router/routes)', message: 'Only the router imports pages and layouts.' }]
+        }
+      ]
+    }
+  },
+  {
+    // State knows nothing of how it is shown: a provider says what went wrong through `lib/`.
+    files: ['src/state/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [noUseState],
+          patterns: [{ regex: '^~/(pages|layouts|router/routes|components)/', message: 'State knows nothing of the screen.' }]
+        }
+      ]
+    }
+  },
   {
     // Written by the shadcn CLI in its own style; rewriting it would turn every registry update into a conflict.
     files: ['src/components/ui/**', 'src/hooks/use-highlighted-code.ts', 'src/hooks/use-mobile.ts', 'src/lib/highlighter.tsx'],

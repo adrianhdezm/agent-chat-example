@@ -4,11 +4,11 @@ import type { Environment } from '@cortex/protocol';
 
 import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert';
 import { Button } from '~/components/ui/button';
-import { useEnvironmentList } from '~/contexts/environment-list-context';
+import { useEnvironmentListActions } from '~/state/environment-list/environment-list.context';
 
 /** How the setup of an environment goes; nothing once it is ready. */
 export function EnvironmentSetup({ environment: { id, setupStatus, setupError } }: { readonly environment: Environment }) {
-  const { setUp } = useEnvironmentList();
+  const { setUp } = useEnvironmentListActions();
   if (setupStatus === 'setting_up') {
     return (
       <Alert role="status">

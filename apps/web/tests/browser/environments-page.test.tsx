@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
-import { EnvironmentsPage } from '~/components/environments-page';
-import { SidebarProvider } from '~/components/ui/sidebar';
-import type { EnvironmentListContextValue } from '~/contexts/environment-list-context';
+import { EnvironmentsPage } from '~/pages/environments/environments.page';
 
+import { PageFrame } from '../utils/page-frame';
 import { renderRoutes } from '../utils/render-routes';
 import { defaultEnvironment, environmentOf } from '../utils/stub-api';
+import type { EnvironmentListStub } from '../utils/stub-contexts';
 import { StubContexts } from '../utils/stub-contexts';
 
 const variable = { name: 'JIRA_PROJECT', value: 'ABC', description: '' };
@@ -20,15 +20,15 @@ const shop = {
   setupStatus: 'failed' as const
 };
 
-const show = (environments: Partial<EnvironmentListContextValue> = {}) =>
+const show = (environments: Partial<EnvironmentListStub> = {}) =>
   renderRoutes([
     {
       path: '*',
       element: (
         <StubContexts environments={{ environments: [defaultEnvironment, old, shop], ...environments }}>
-          <SidebarProvider>
+          <PageFrame>
             <EnvironmentsPage />
-          </SidebarProvider>
+          </PageFrame>
         </StubContexts>
       )
     }

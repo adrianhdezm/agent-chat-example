@@ -13,10 +13,11 @@ import {
   MessageScrollerViewport
 } from '~/components/ui/message-scroller';
 import { Trace, TraceDescription, TraceIcon, TraceLine, TraceTitle } from '~/components/ui/trace';
-import { useOpenThread } from '~/contexts/open-thread-context';
-import { useThreadList } from '~/contexts/thread-list-context';
-import { type OpenThreadState, type TurnEnd, groupToolUses } from '~/lib/open-thread';
 import { formatTurnStats } from '~/lib/turn-stats';
+import { useOpenThread } from '~/state/open-thread/open-thread.context';
+import { type OpenThreadState, type TurnEnd } from '~/state/open-thread/open-thread.reducer';
+import { groupToolUses } from '~/state/open-thread/open-thread.selectors';
+import { useThreadList } from '~/state/thread-list/thread-list.context';
 
 function isAtWork(status: OpenThreadState['status']): boolean {
   return status === 'working' || status === 'stopping';
