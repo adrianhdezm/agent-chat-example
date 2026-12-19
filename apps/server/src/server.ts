@@ -14,6 +14,7 @@ import { ThreadTurnDao } from './daos/thread-turn.dao.ts';
 import { ThreadDao } from './daos/thread.dao.ts';
 import { WorkingCopyDao } from './daos/working-copy.dao.ts';
 import { applyMigrations, createDbClient } from './db/client.ts';
+import { closeServer } from './helpers/close-server.helper.ts';
 import { resolveFolder } from './helpers/folder.helper.ts';
 import { logger } from './logger.ts';
 import type { AgentHarness, HarnessChoice } from './models/agent.model.ts';
@@ -174,17 +175,16 @@ server.listen(port, HOST, () => {
   logger.info(`Server running at http://localhost:${String(port)}`);
 });
 
-function shutDown(): void {
+async function shutDown(): Promise<void> {
   environmentRegistry.closeAll();
   liveThreadRegistry.closeAll();
   for (const client of socketServer.clients) {
     client.terminate();
   }
   socketServer.close();
-  server.close(() => {
-    sqlite.close();
-  });
+  await closeServer(server);
+  sqlite.close();
 }
 
-process.once('SIGINT', shutDown);
-process.once('SIGTERM', shutDown);
+process.once('SIGINT', () => void shutDown());
+process.once('SIGTERM', () => void shutDown());
