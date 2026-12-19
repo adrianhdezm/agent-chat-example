@@ -1,12 +1,13 @@
-import { type CodexConfigObject, type Query, type ResumeFailure, query } from '@cortex/codex-agent';
+import { type CodexConfigObject, type Query, type QueryOptions, type ResumeFailure, query } from '@cortex/codex-agent';
 
 import { AsyncQueue } from '../helpers/async-queue.helper.ts';
 import { type CodexResumeData, codexResumeDataSchema, createCodexEventReader } from '../helpers/codex-event.helper.ts';
-import { codexPermissions } from '../helpers/codex-permissions.helper.ts';
 import { SANDBOX_VARIABLES, environmentWithoutKeys } from '../helpers/command-variables.helper.ts';
 import { logger } from '../logger.ts';
 import type { AgentEvent, AgentHarness, AgentSession } from '../models/agent.model.ts';
 import { CREDENTIAL_VARIABLES } from '../models/credentials.model.ts';
+
+export { type CodexGateway, hasCredentials as hasCodexCredentials } from '@cortex/codex-agent';
 
 /** For an agent that names none, when `.env` does not either. */
 const MODEL = 'gpt-6.1-sol';
@@ -17,49 +18,12 @@ const MODEL = 'gpt-6.1-sol';
  */
 const START_NEW_IF_RESUME_FAILS: readonly ResumeFailure[] = ['threadNotFound', 'providerChanged', 'providerGone'];
 
-/** The id of the provider of the gateway, as Codex records it with each thread. */
-const GATEWAY_PROVIDER = 'gateway';
-
-/** A server other than OpenAI's that speaks its Responses API, such as a local LLM proxy. */
-export interface CodexGateway {
-  /** Its address. */
-  readonly baseUrl: string;
-  /** What Codex calls it, as in its errors. */
-  readonly name: string;
-}
-
-export interface CodexHarnessOptions {
-  /** An OpenAI key; without one, Codex uses what `codex login` kept in its home. */
-  readonly apiKey?: string;
-  /** Where Codex reaches the model, with the same key; without one, at OpenAI. */
-  readonly gateway?: CodexGateway;
+/** What Codex logs in with and where, and the `codex` to run in place of the one `@openai/codex` installed, as tests do. */
+export interface CodexHarnessOptions extends Pick<QueryOptions, 'apiKey' | 'gateway' | 'codexPath'> {
   /** The model of an agent that names none. */
   readonly defaultModel?: string | undefined;
   /** What commands cannot read. */
   readonly privatePaths?: readonly string[];
-  /** The `codex` to run in place of the one `@openai/codex` installed, as tests do. */
-  readonly codexPath?: string;
-}
-
-/**
- * Whether Codex has what it needs to log in: a key, or what `codex login` kept in its home. That login is for OpenAI only: with a
- * gateway, Codex would send its tokens there.
- */
-export function hasCodexCredentials({ apiKey, baseUrl, hasLogin }: { apiKey?: string; baseUrl?: string; hasLogin: boolean }): boolean {
-  return apiKey !== undefined || (hasLogin && baseUrl === undefined);
-}
-
-/**
- * A provider of its own for the gateway. Codex's built-in one only takes another address, and tries websockets first, which many
- * gateways do not offer. Codex records the provider's id with each thread: another id could keep earlier threads from continuing.
- */
-export function gatewayProvider({ baseUrl, name }: CodexGateway): CodexConfigObject {
-  return {
-    model_provider: GATEWAY_PROVIDER,
-    model_providers: {
-      [GATEWAY_PROVIDER]: { name, base_url: baseUrl, wire_api: 'responses', requires_openai_auth: true, supports_websockets: false }
-    }
-  };
 }
 
 /** What Codex runs with: what the server has without its keys, and `home` as the folder Codex keeps everything in. */
@@ -68,18 +32,15 @@ function environmentWith(home: string): Record<string, string> {
 }
 
 /** Settings the app gives every thread, on top of those of its sandbox. */
-function configFor(gateway: CodexGateway | undefined): CodexConfigObject {
-  return {
-    // Through Codex itself, not its sandbox.
-    web_search: 'live',
-    // Codex has its own key in its environment when it is given one there, which its commands would get too.
-    shell_environment_policy: { exclude: [...CREDENTIAL_VARIABLES] },
-    // What `home` does not cover: the connectors and plugins of a ChatGPT account, and the skills in `~/.agents`.
-    features: { apps: false, plugins: false },
-    skills: { include_instructions: false },
-    ...(gateway === undefined ? {} : gatewayProvider(gateway))
-  };
-}
+const CONFIG: CodexConfigObject = {
+  // Through Codex itself, not its sandbox.
+  web_search: 'live',
+  // Codex has its own key in its environment when it is given one there, which its commands would get too.
+  shell_environment_policy: { exclude: [...CREDENTIAL_VARIABLES] },
+  // What `home` does not cover: the connectors and plugins of a ChatGPT account, and the skills in `~/.agents`.
+  features: { apps: false, plugins: false },
+  skills: { include_instructions: false }
+};
 
 /** The session of a query: its events as the thread shows them, and its messages, which wait in the query while a turn is under way. */
 function sessionOf(running: Query, prompts: AsyncQueue<string>, resumed: CodexResumeData | undefined): AgentSession {
@@ -133,16 +94,15 @@ export function createCodexHarness(
         options: {
           cwd,
           model: profile.model ?? defaultModel,
-          // Named, so that a thread of the other provider starts anew rather than going on with the one it was made with.
-          modelProvider: gateway === undefined ? 'openai' : GATEWAY_PROVIDER,
           developerInstructions: profile.instructions,
           // Nobody can answer a question about a command, as with Claude's `dontAsk`.
           approvalPolicy: 'never',
           resume: resumed?.threadId,
           startNewIfResumeFails: START_NEW_IF_RESUME_FAILS,
           apiKey,
-          config: configFor(gateway),
-          configOverrides: codexPermissions(privatePaths),
+          gateway,
+          permissions: { privatePaths },
+          config: CONFIG,
           env: environmentWith(home),
           codexPath
         }

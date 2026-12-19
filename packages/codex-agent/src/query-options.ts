@@ -1,10 +1,12 @@
 import type { CodexRpcError } from './codex-rpc-error.ts';
 import type { CodexConfigObject } from './config.ts';
+import type { CodexGateway } from './gateway.ts';
 import type { ServerNotification } from './generated/ServerNotification.ts';
 import type { AskForApproval } from './generated/v2/AskForApproval.ts';
 import type { SandboxMode } from './generated/v2/SandboxMode.ts';
 import type { Thread } from './generated/v2/Thread.ts';
 import type { UserInput } from './generated/v2/UserInput.ts';
+import type { CodexPermissions } from './permissions.ts';
 import type { ResumeFailure } from './resume-failure.ts';
 
 /** A message for Codex: text, or the app server's own inputs, such as images. */
@@ -14,16 +16,16 @@ export interface QueryOptions {
   /** The folder Codex works in. */
   readonly cwd: string;
   readonly model?: string;
-  /**
-   * The model provider the thread is to run on, by its id in `config`, such as `openai`. Given to start and resume: without it Codex
-   * resumes a thread on the provider it was made with, whatever `config` names now.
-   */
-  readonly modelProvider?: string;
+  /** Where Codex reaches the model, with `apiKey`, which it needs then; without one, at OpenAI. */
+  readonly gateway?: CodexGateway;
   /** Instructions on top of Codex's own, as the developer's. */
   readonly developerInstructions?: string;
   /** `never` unless set: this client answers no approval request, and refuses any that comes. */
   readonly approvalPolicy?: AskForApproval;
+  /** One of Codex's own sandboxes, when `permissions` says nothing. */
   readonly sandbox?: SandboxMode;
+  /** What commands can do: they write in `cwd` and the temporary folders only, and have no network. */
+  readonly permissions?: CodexPermissions;
   /** The id of a thread to continue rather than start one. */
   readonly resume?: string;
   /** Why a thread to `resume` that cannot be is replaced by a new one; for any other reason, the query fails with the error. */
@@ -35,8 +37,6 @@ export interface QueryOptions {
   readonly apiKey?: string;
   /** Settings as in `config.toml`, given as `-c` overrides. */
   readonly config?: CodexConfigObject;
-  /** Overrides in `-c` form, `key=value` with a TOML value, given after `config`. */
-  readonly configOverrides?: readonly string[];
   /** The whole environment of the process, which then has none of this one's. */
   readonly env?: Readonly<Record<string, string>>;
   /** A `codex` to run in place of the one `@openai/codex` installed, as tests do. */

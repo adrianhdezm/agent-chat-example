@@ -1,4 +1,5 @@
 import { CodexQuery } from './codex-query.ts';
+import { requireGatewayKey } from './credentials.ts';
 import type { Query, QueryInput, QueryOptions } from './query-options.ts';
 
 export type { CodexEvent, Interrupted, Query, QueryInput, QueryOptions, QueryStartedEvent } from './query-options.ts';
@@ -9,6 +10,7 @@ export type { CodexEvent, Interrupted, Query, QueryInput, QueryOptions, QuerySta
  * before it has ended. The query ends once `prompt` has, and the last turn with it; the process ends with the query, before it does.
  */
 export function query({ prompt, options }: { prompt: AsyncIterable<QueryInput>; options: QueryOptions }): Query {
+  requireGatewayKey(options);
   const running = new CodexQuery(prompt, options);
   return Object.assign(running.events(), {
     interrupt: () => running.interrupt(),

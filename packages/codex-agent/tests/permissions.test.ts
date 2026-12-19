@@ -5,15 +5,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { findCodex } from '@cortex/codex-agent';
-
-import { codexPermissions } from '../../src/helpers/codex-permissions.helper.ts';
+import { findCodex } from '../src/index.ts';
+import { permissionOverrides } from '../src/permissions.ts';
 
 /**
  * Commands in the sandbox of the real Codex, which needs no login for it. An update that no longer knows these settings, or takes them
  * otherwise, must fail here, before an agent gets to use them. Nothing here leaves the machine.
  */
-describe.runIf(process.platform === 'darwin')('codex-permissions, with the real Codex', () => {
+describe.runIf(process.platform === 'darwin')('permissions, with the real Codex', () => {
   let folder: string;
   let address: string;
   const server = createServer((_request, response) => response.end('reached'));
@@ -35,7 +34,7 @@ describe.runIf(process.platform === 'darwin')('codex-permissions, with the real 
 
   /** Runs a command as an agent in `folder/work` would, and gives what it writes. */
   function run(...command: string[]): Promise<string> {
-    const settings = codexPermissions([path.join(folder, 'private'), path.join(folder, 'not-there')]);
+    const settings = permissionOverrides({ privatePaths: [path.join(folder, 'private'), path.join(folder, 'not-there')] });
     const args = ['sandbox', ...settings.flatMap((setting) => ['-c', setting]), '--', ...command];
     // Without the temporary folder, which the test's own is in and commands can write in.
     const options = {

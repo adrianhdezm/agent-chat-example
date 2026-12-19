@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { logger } from '../../src/logger.ts';
 import type { AgentEvent, AgentProfile, AgentSession } from '../../src/models/agent.model.ts';
-import { type CodexHarnessOptions, createCodexHarness, hasCodexCredentials } from '../../src/services/codex-agent.service.ts';
+import { type CodexHarnessOptions, createCodexHarness } from '../../src/services/codex-agent.service.ts';
 
 const profile: AgentProfile = { model: null, instructions: 'Be brief.' };
 
@@ -230,9 +230,9 @@ describe('codex-agent.service', () => {
     expect(processes()[0]?.args).toContain('cli_auth_credentials_store="ephemeral"');
   });
 
-  it('reaches the model through the gateway it is given, without websockets', async () => {
+  it('reaches the model through the gateway it is given', async () => {
     const gateway = { baseUrl: 'http://localhost:9000/openai/v1', name: 'Local proxy' };
-    const session = createCodexHarness(home, { codexPath: FAKE_CODEX, gateway }).start({
+    const session = createCodexHarness(home, { codexPath: FAKE_CODEX, apiKey: 'sk-test', gateway }).start({
       cwd: folder,
       profile
     });
@@ -243,26 +243,7 @@ describe('codex-agent.service', () => {
     session.close();
 
     expect(requests('thread/start')[0]?.params).toMatchObject({ modelProvider: 'gateway' });
-    expect(processes()[0]?.args).toEqual(
-      expect.arrayContaining([
-        'model_provider="gateway"',
-        'model_providers.gateway.name="Local proxy"',
-        'model_providers.gateway.base_url="http://localhost:9000/openai/v1"',
-        'model_providers.gateway.wire_api="responses"',
-        'model_providers.gateway.requires_openai_auth=true',
-        'model_providers.gateway.supports_websockets=false'
-      ])
-    );
-  });
-
-  it.each([
-    ['a key', { apiKey: 'sk-test', hasLogin: false }, true],
-    ['a saved login', { hasLogin: true }, true],
-    ['neither', { hasLogin: false }, false],
-    ['a key for a gateway', { apiKey: 'sk-test', baseUrl: 'http://localhost:9000/openai/v1', hasLogin: true }, true],
-    ['only a saved login for a gateway, which would get its tokens', { baseUrl: 'http://localhost:9000/openai/v1', hasLogin: true }, false]
-  ])('can log in or not with %s', (_case, credentials, expected) => {
-    expect(hasCodexCredentials(credentials)).toBe(expected);
+    expect(processes()[0]?.args).toContain('model_providers.gateway.base_url="http://localhost:9000/openai/v1"');
   });
 
   it('logs what Codex warns of in its configuration', async () => {
@@ -291,7 +272,11 @@ describe('codex-agent.service', () => {
 
   it.each<[string, string, Omit<CodexHarnessOptions, 'codexPath'>]>([
     ['Codex no longer has', 'gone-1', {}],
-    ['was made with OpenAI, and a gateway is set now', 'moved-1', { gateway: { baseUrl: 'http://localhost:9000/v1', name: 'Proxy' } }],
+    [
+      'was made with OpenAI, and a gateway is set now',
+      'moved-1',
+      { apiKey: 'sk-test', gateway: { baseUrl: 'http://localhost:9000/v1', name: 'Proxy' } }
+    ],
     ['was with a provider that is gone', 'stranded-1', {}]
   ])('answers in a new thread, saying so, when the saved one %s', async (_case, threadId, options) => {
     const { events } = await resume(threadId, options);
