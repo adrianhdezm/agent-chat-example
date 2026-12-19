@@ -7,12 +7,10 @@ function toToml(entries: readonly (readonly [string, string])[]): string {
 
 /**
  * What Codex's commands can do, as settings of its own sandbox. They write in the folder they start in and the temporary ones, and read
- * all but `privatePaths`. They reach these websites through its proxy, and nothing else: not this machine, so not this server either.
- *
- * The proxy is an experimental feature of Codex, and without it the list is ignored and everything can be reached. So a test tries all
- * this with the Codex that is installed.
+ * all but `privatePaths`. They have no network: not this machine's either, so not this server. A test tries all this with the Codex that is
+ * installed.
  */
-export function codexPermissions(websites: readonly string[], privatePaths: readonly string[]): string[] {
+export function codexPermissions(privatePaths: readonly string[]): string[] {
   const files = toToml([
     [':root', '"read"'],
     [':tmpdir', '"write"'],
@@ -20,13 +18,5 @@ export function codexPermissions(websites: readonly string[], privatePaths: read
     [':project_roots', toToml([['.', '"write"']])],
     ...privatePaths.map((path) => [path, '"none"'] as const)
   ]);
-  const network =
-    websites.length === 0
-      ? [`permissions.${PROFILE}.network.enabled=false`]
-      : [
-          'features.network_proxy.enabled=true',
-          `permissions.${PROFILE}.network.enabled=true`,
-          `permissions.${PROFILE}.network.domains=${toToml(websites.map((website) => [website, '"allow"']))}`
-        ];
-  return [`default_permissions="${PROFILE}"`, `permissions.${PROFILE}.filesystem=${files}`, ...network];
+  return [`default_permissions="${PROFILE}"`, `permissions.${PROFILE}.filesystem=${files}`, `permissions.${PROFILE}.network.enabled=false`];
 }

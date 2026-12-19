@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createWorkspace } from '../../src/services/workspace.service.ts';
 
+const [threadId, linkedId] = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];
+
 describe('workspace.service', () => {
   let root: string;
   beforeEach(() => {
@@ -14,43 +16,30 @@ describe('workspace.service', () => {
     rmSync(path.dirname(root), { recursive: true, force: true });
   });
 
-  it('makes a folder for an environment, and refuses one that is there already', () => {
+  it('makes the folder of a thread when it is first opened, and removes it with what is in it', async () => {
     const workspace = createWorkspace(root);
 
-    expect(workspace.create('app')).toBe(true);
-    expect(workspace.create('app')).toBe(false);
-    mkdirSync(path.join(root, 'my-project'));
-    expect(workspace.create('my-project')).toBe(false);
-    workspace.remove('app');
-    expect(workspace.create('app')).toBe(true);
+    const folder = workspace.open(threadId);
+    expect(folder).toBe(path.join(root, threadId));
+    mkdirSync(path.join(folder, 'deep'));
+    expect(workspace.open(threadId)).toBe(folder);
+    expect(existsSync(path.join(folder, 'deep'))).toBe(true);
+
+    await workspace.remove(threadId);
+    expect(existsSync(folder)).toBe(false);
+    await workspace.remove(threadId);
   });
 
-  it('opens where the agents of an environment work, apart from the rest of its folder, and makes it when it is not there', () => {
+  it('removes nothing but the folder of a thread, also when a link leads elsewhere', async () => {
     const workspace = createWorkspace(root);
-
-    expect(workspace.openShared('default')).toBe(path.join(root, 'default', 'shared'));
-    expect(existsSync(path.join(root, 'default', 'shared'))).toBe(true);
-    expect(workspace.openShared(null)).toBe(root);
-  });
-
-  it('makes a working copy, and removes it with what is in it, and nothing a link leads to', async () => {
-    const workspace = createWorkspace(root);
-    const [copy, linked] = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];
     const elsewhere = path.join(root, 'elsewhere');
     mkdirSync(elsewhere, { recursive: true });
+    symlinkSync(elsewhere, path.join(root, linkedId));
 
-    const folder = workspace.openCopy('app', copy);
-    expect(folder).toBe(path.join(root, 'app', 'copies', copy));
-    mkdirSync(path.join(folder, 'deep'));
-    expect(workspace.openCopy('app', copy)).toBe(folder);
-    symlinkSync(elsewhere, path.join(root, 'app', 'copies', linked));
+    await expect(workspace.remove(linkedId)).rejects.toThrow("is no thread's folder");
+    await expect(workspace.remove('elsewhere')).rejects.toThrow("is no thread's folder");
+    await expect(workspace.remove('..')).rejects.toThrow("is no thread's folder");
 
-    await workspace.removeCopy('app', copy);
-    await workspace.removeCopy('app', copy);
-
-    expect(existsSync(folder)).toBe(false);
-    await expect(workspace.removeCopy('app', linked)).rejects.toThrow('is no working copy');
-    await expect(workspace.removeCopy('app', '..')).rejects.toThrow('is no working copy');
     expect(existsSync(elsewhere)).toBe(true);
   });
 });

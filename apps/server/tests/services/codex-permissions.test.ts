@@ -34,8 +34,8 @@ describe.runIf(process.platform === 'darwin')('codex-permissions, with the real 
   });
 
   /** Runs a command as an agent in `folder/work` would, and gives what it writes. */
-  function run(websites: readonly string[], ...command: string[]): Promise<string> {
-    const settings = codexPermissions(websites, [path.join(folder, 'private'), path.join(folder, 'not-there')]);
+  function run(...command: string[]): Promise<string> {
+    const settings = codexPermissions([path.join(folder, 'private'), path.join(folder, 'not-there')]);
     const args = ['sandbox', ...settings.flatMap((setting) => ['-c', setting]), '--', ...command];
     // Without the temporary folder, which the test's own is in and commands can write in.
     const options = {
@@ -50,31 +50,19 @@ describe.runIf(process.platform === 'darwin')('codex-permissions, with the real 
     });
   }
 
-  /** What curl says of an address: the answer of the proxy, if it went through one, and of the website. */
-  const reach = (websites: readonly string[], ...curl: string[]) =>
-    run(websites, 'curl', '-s', '-m', '5', '-o', '/dev/null', '-w', '%{http_connect} %{http_code}', ...curl);
+  /** What curl says of an address: the status of its answer, `000` without one. */
+  const reach = (...curl: string[]) => run('curl', '-s', '-m', '5', '-o', '/dev/null', '-w', '%{http_code}', ...curl);
 
-  it('refuses a website that is not allowed', async () => {
-    expect(await reach(['example.com', '*.example.com'], 'https://example.org')).toBe('403 000');
-    expect(await reach(['*.example.com'], 'https://example.com')).toBe('403 000');
-    expect(await reach(['example.com'], 'https://notexample.com')).toBe('403 000');
-  }, 30_000);
-
-  it('reaches nothing on this machine, through the proxy or past it, nor anything past it', async () => {
-    expect(await reach(['example.com'], address)).toBe('000 403');
-    expect(await reach(['example.com'], '--noproxy', '*', address)).toBe('000 000');
-    expect(await reach(['example.com'], '--noproxy', '*', 'https://example.com')).toBe('000 000');
-  }, 30_000);
-
-  it('has no network without websites', async () => {
-    expect(await reach([], address)).toBe('000 000');
-    expect(await reach([], 'https://example.com')).toBe('000 000');
+  it('has no network, and reaches nothing on this machine either', async () => {
+    expect((await fetch(address)).status).toBe(200);
+    expect(await reach(address)).toBe('000');
+    expect(await reach('https://example.com')).toBe('000');
   }, 30_000);
 
   it('writes only in its own folder, and reads all but what is private', async () => {
-    expect(await run([], 'cat', '../other')).toBe('something else');
-    expect(await run([], 'cat', '../private/key')).toContain('Operation not permitted');
-    await run(['example.com'], 'touch', 'mine', '../theirs');
+    expect(await run('cat', '../other')).toBe('something else');
+    expect(await run('cat', '../private/key')).toContain('Operation not permitted');
+    await run('touch', 'mine', '../theirs');
     expect(existsSync(path.join(folder, 'work', 'mine'))).toBe(true);
     expect(existsSync(path.join(folder, 'theirs'))).toBe(false);
   }, 30_000);

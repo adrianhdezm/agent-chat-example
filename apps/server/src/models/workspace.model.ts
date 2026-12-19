@@ -1,16 +1,7 @@
-/** The folder all environments are in, each in one of its own. */
+/** The folder all threads work in, each in one of its own, named for its id. */
 export interface Workspace {
-  /** Makes the folder of a new environment. False when there is something by that name already. */
-  create(folder: string): boolean;
-  /** Takes back a folder that `create` made, while nothing is in it. */
-  remove(folder: string): void;
-  /**
-   * Where threads work that have no working copy, as they are from before each had one: in a folder that those of the environment share,
-   * or, from before there were environments, in the workspace itself.
-   */
-  openShared(folder: string | null): string;
-  /** A working copy: a folder of one thread's own, made when it is not there yet. */
-  openCopy(folder: string, id: string): string;
-  /** Removes a working copy, if it is there. */
-  removeCopy(folder: string, id: string): Promise<void>;
+  /** The folder of a thread, made when it is not there yet. It never changes: an agent is kept by where it worked. */
+  open(threadId: string): string;
+  /** Removes the folder of a thread with all that is in it, if it is there. */
+  remove(threadId: string): Promise<void>;
 }

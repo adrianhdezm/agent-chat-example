@@ -1,14 +1,14 @@
 import { type HarnessId, type Thread, harnessIdSchema } from '@cortex/protocol';
 
 import { type AgentRow, BUILT_IN_AGENT_ID } from '../db/schemas/agent.schema.ts';
-import { DEFAULT_ENVIRONMENT_ID, type EnvironmentRow } from '../db/schemas/environment.schema.ts';
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
 import { toThreadAgentColumns } from '../helpers/agent-row.helper.ts';
-import { toThreadEnvironmentColumns } from '../helpers/environment-row.helper.ts';
 import { hasUnseenEnd, toThread } from '../helpers/thread-row.helper.ts';
+import { logger } from '../logger.ts';
 import type { HarnessChoice } from '../models/agent.model.ts';
-import type { ThreadDaos, ThreadRuntime } from '../models/app-context.model.ts';
+import type { ThreadDaos } from '../models/app-context.model.ts';
 import { NotFoundError } from '../models/error.model.ts';
+import type { Workspace } from '../models/workspace.model.ts';
 import { LiveThread } from './live-thread.ts';
 
 const DEFAULT_TITLE = 'New Thread';
@@ -18,13 +18,13 @@ export class LiveThreadRegistry {
   readonly #threads = new Map<string, LiveThread>();
   readonly #daos: ThreadDaos;
   readonly #choice: HarnessChoice;
-  readonly #places: Pick<ThreadRuntime, 'workspace' | 'workingCopyRegistry'>;
+  readonly #workspace: Workspace;
   readonly #listeners = new Set<() => void>();
 
-  constructor(daos: ThreadDaos, choice: HarnessChoice, places: Pick<ThreadRuntime, 'workspace' | 'workingCopyRegistry'>) {
+  constructor(daos: ThreadDaos, choice: HarnessChoice, workspace: Workspace) {
     this.#daos = daos;
     this.#choice = choice;
-    this.#places = places;
+    this.#workspace = workspace;
   }
 
   /** The harnesses this server can run, and the one whose built-in agent a new thread is with. */
@@ -46,12 +46,10 @@ export class LiveThreadRegistry {
 
   create(title?: string): Thread {
     const agent = this.#builtInAgent(this.#choice.defaultHarness);
-    const environment = this.#defaultEnvironment();
     const input = {
       title: title ?? DEFAULT_TITLE,
       hasOwnTitle: title !== undefined,
-      ...toThreadAgentColumns(agent),
-      ...toThreadEnvironmentColumns(environment)
+      ...toThreadAgentColumns(agent)
     };
     const thread = this.describe(this.#daos.threadDao.create(input));
     this.#notify();
@@ -76,23 +74,20 @@ export class LiveThreadRegistry {
     if (existing || !this.#daos.threadDao.get({ id: threadId })) {
       return existing;
     }
-    const thread = new LiveThread(threadId, this.#daos, { harnesses: this.#choice.harnesses, ...this.#places }, () => {
+    const thread = new LiveThread(threadId, this.#daos, { harnesses: this.#choice.harnesses, workspace: this.#workspace }, () => {
       this.#notify();
     });
     this.#threads.set(threadId, thread);
     return thread;
   }
 
-  /** Deletes the thread for good, with its working copy, and stops its agent. Whether there was one to delete. */
+  /** Deletes the thread for good, with its files, and stops its agent. Whether there was one to delete. */
   delete(threadId: string): boolean {
-    const workingCopyId = this.#daos.threadDao.get({ id: threadId })?.workingCopyId ?? null;
     const isDeleted = this.#deleteSaved(threadId);
     this.#threads.get(threadId)?.closeAsDeleted();
     this.#threads.delete(threadId);
-    if (workingCopyId !== null) {
-      void this.#places.workingCopyRegistry.remove(workingCopyId);
-    }
     if (isDeleted) {
+      void this.#removeFiles(threadId);
       this.#notify();
     }
     return isDeleted;
@@ -114,13 +109,6 @@ export class LiveThreadRegistry {
     }
   }
 
-  /** Has the threads of an environment go by its new name. */
-  renameEnvironment(environmentId: string, name: string): void {
-    if (this.#daos.threadDao.renameEnvironment({ environmentId, name }) > 0) {
-      this.#notify();
-    }
-  }
-
   /** Stops every agent; the threads stay saved. */
   closeAll(): void {
     for (const thread of this.#threads.values()) {
@@ -138,12 +126,12 @@ export class LiveThreadRegistry {
     return agent;
   }
 
-  #defaultEnvironment(): EnvironmentRow {
-    const environment = this.#daos.environmentDao.get({ id: DEFAULT_ENVIRONMENT_ID });
-    if (!environment) {
-      throw new NotFoundError('Environment', DEFAULT_ENVIRONMENT_ID);
+  async #removeFiles(threadId: string): Promise<void> {
+    try {
+      await this.#workspace.remove(threadId);
+    } catch (err) {
+      logger.error({ err, threadId }, 'files not removed');
     }
-    return environment;
   }
 
   #deleteSaved(threadId: string): boolean {

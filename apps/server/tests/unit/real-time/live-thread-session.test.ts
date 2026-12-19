@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { BUILT_IN_AGENT_ID } from '../../../src/db/schemas/agent.schema.ts';
-import { DEFAULT_ENVIRONMENT_ID } from '../../../src/db/schemas/environment.schema.ts';
 import { AGENT_INSTRUCTIONS } from '../../../src/models/instructions.model.ts';
 import { IDLE_SESSION_MS } from '../../../src/real-time/live-thread.ts';
 import { sessionResumable, turnEnded } from '../../utils/fake-agent.ts';
@@ -201,95 +200,35 @@ describe('live-thread, its session and its agent', () => {
     });
   });
 
-  describe('its environment', () => {
-    it('is the workspace itself for a thread from before there were any, which can still take one until something is said', () => {
-      const before = setUp();
-      before.liveThread.send('hi');
-      expect(before.agents[0]?.place.cwd).toBe('/workspace');
-
-      const { agents, daos, liveThread, threadId } = setUp();
-      const { id } = daos.environmentDao.create({ name: 'App', folder: 'app' });
-      expect(liveThread.send('hi', { environmentId: id })).toBeUndefined();
-      const copy = daos.threadDao.get({ id: threadId })?.workingCopyId;
-      expect(copy).toEqual(expect.any(String));
-      expect(agents[0]?.place.cwd).toBe(`/workspace/app/copies/${String(copy)}`);
-    });
-
-    it('stays the folder that threads shared for one that began there, as its agent finds what was said by it', () => {
-      const { agents, daos, liveThread, threadId } = setUp();
-      const { id: environmentId } = daos.environmentDao.create({ name: 'App', folder: 'app' });
-      daos.threadDao.update({ id: threadId, environmentId, environmentName: 'App' });
-      daos.threadMessageDao.create({ threadId, role: 'user', content: 'before' });
+  describe('where it works', () => {
+    it('is a folder of its own, the same for each session', async () => {
+      const { agents, lastEventIs, liveThread, threadId } = setUp();
+      liveThread.send('hi');
+      agents[0]?.close();
+      await lastEventIs('agent_failed');
 
       liveThread.send('more');
 
-      expect(agents[0]?.place.cwd).toBe('/workspace/app/shared');
-      expect(daos.threadDao.get({ id: threadId })?.workingCopyId).toBeNull();
+      expect(agents.map(({ cwd }) => cwd)).toEqual([`/workspace/${threadId}`, `/workspace/${threadId}`]);
     });
 
-    it('leaves the thread as it was when the agent or the environment chosen with it is gone', () => {
-      const { agents, daos, liveThread, threadId } = setUp();
-      const gone = '7d8f7a52-5f0e-4d5e-9a3b-0c5f2d1e8a11';
-
-      const { id: agentId } = daos.agentDao.create({ name: 'Reviewer', harness: 'claude', model: null, instructions: '' });
-
-      expect(liveThread.send('hi', { agentId, environmentId: gone })).toBe('That environment is gone. Pick another one.');
-      expect(liveThread.send('hi', { agentId: gone, environmentId: DEFAULT_ENVIRONMENT_ID })).toBe('That agent is gone. Pick another one.');
-      expect(agents).toHaveLength(0);
-      expect(daos.threadDao.get({ id: threadId })).toMatchObject({ agentId: BUILT_IN_AGENT_ID.claude, environmentId: null });
-    });
-
-    it('is told to its agent as it was with the first message, with the variables and websites as they are with each message', async () => {
-      // Arrange
-      const { agents, daos, events, lastEventIs, liveThread } = setUp();
-      const variable = { name: 'JIRA_PROJECT', value: 'ABC', description: 'Where our tickets are' };
-      const plain = { name: 'STAGE', value: 'test', description: '' };
-      const environment = { name: 'Shop', folder: 'shop', description: 'The web shop.', variables: [variable, plain] };
-      const { id } = daos.environmentDao.create(environment);
-      liveThread.send('hi', { environmentId: id });
-      agents[0]?.emit(sessionResumable('s1'), turnEnded());
-      await lastEventIs('turn_ended');
-
-      // Act
-      const variables = [{ ...variable, value: 'XYZ' }];
-      daos.environmentDao.update({ id, description: 'Something else.', variables, allowedWebsites: ['github.com', '*.github.com'] });
-      liveThread.send('more');
-      agents[1]?.emit(turnEnded());
-      await lastEventIs('turn_ended');
-      liveThread.send('and more');
-
-      // Assert
-      const instructions = [
-        AGENT_INSTRUCTIONS,
-        'You work in the environment "Shop".',
-        'The web shop.',
-        'Variables your commands have:\n- JIRA_PROJECT: Where our tickets are\n- STAGE'
-      ].join('\n\n');
-      const network = [
-        'Your commands have no network. They cannot open a port either',
-        'Your commands reach only these websites: github.com, *.github.com. They cannot open a port either'
-      ];
-      expect(agents).toHaveLength(2);
-      expect(agents[1]?.place.cwd).toBe(agents[0]?.place.cwd);
-      expect(agents[0]).toMatchObject({ isClosed: true, sent: ['hi'] });
-      expect(agents[1]).toMatchObject({ resumedFrom: { data: { sessionId: 's1' } }, sent: ['more', 'and more'] });
-      for (const [index, { profile }] of agents.entries()) {
-        expect(profile.instructions).toContain(`${instructions}\n\n${network[index] ?? ''}`);
-      }
-      expect(agents.map(({ place }) => place.websites)).toEqual([[], ['github.com', '*.github.com']]);
-      expect(events.map(({ type }) => type)).not.toContain('agent_failed');
-      expect(agents.map(({ place }) => place.variables)).toEqual([{ JIRA_PROJECT: 'ABC', STAGE: 'test' }, { JIRA_PROJECT: 'XYZ' }]);
-    });
-
-    it('is told as it is by the first message, also when it changed since the thread was made', () => {
-      const { agents, daos, liveThread, threadId } = setUp();
-      const { id } = daos.environmentDao.create({ name: 'Shop', folder: 'shop' });
-      daos.threadDao.update({ id: threadId, environmentId: id, environmentName: 'Shop' });
-      daos.environmentDao.update({ id, description: 'The web shop.' });
+    it('is said to its agent to have no network, after its own instructions', () => {
+      const { agents, liveThread } = setUp();
 
       liveThread.send('hi');
 
-      expect(agents[0]?.profile.instructions).toContain('The web shop.');
+      expect(agents[0]?.profile.instructions).toBe(
+        `${AGENT_INSTRUCTIONS}\n\nYour commands have no network. They cannot open a port either, so do not start a server. Your own web tools are not limited by this.`
+      );
     });
+  });
+
+  it('leaves the thread as it was when the agent chosen with it is gone', () => {
+    const { agents, daos, liveThread, threadId } = setUp();
+
+    expect(liveThread.send('hi', { agentId: '7d8f7a52-5f0e-4d5e-9a3b-0c5f2d1e8a11' })).toBe('That agent is gone. Pick another one.');
+
+    expect(agents).toHaveLength(0);
+    expect(daos.threadDao.get({ id: threadId })).toMatchObject({ agentId: BUILT_IN_AGENT_ID.claude });
   });
 });

@@ -17,7 +17,6 @@ interface LogEntry {
   args: string[];
   cwd: string;
   home: string;
-  project?: string;
   anthropicKey?: string;
   codexKey?: string;
   method?: string;
@@ -59,7 +58,7 @@ describe('codex-agent.service', () => {
   const resume = async (threadId: string, options: Omit<CodexHarnessOptions, 'codexPath'> = {}) => {
     const tokensSoFar = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
     const session = createCodexHarness(home, { ...options, codexPath: FAKE_CODEX }).start({
-      place: { cwd: folder, variables: {}, websites: [] },
+      cwd: folder,
       profile,
       resumeFrom: { harness: 'codex', data: { threadId, tokensSoFar } }
     });
@@ -84,7 +83,7 @@ describe('codex-agent.service', () => {
   it('runs each message as a turn of one Codex thread, in the workspace, sandboxed, with the app’s instructions', async () => {
     // Arrange
     const session = createCodexHarness(home, { codexPath: FAKE_CODEX }).start({
-      place: { cwd: folder, variables: {}, websites: [] },
+      cwd: folder,
       profile
     });
     const { events, turnsEnded } = follow(session);
@@ -134,7 +133,7 @@ describe('codex-agent.service', () => {
     // Arrange
     vi.stubEnv('CODEX_HOME', '/the/users/own');
     const session = createCodexHarness(home, { codexPath: FAKE_CODEX }).start({
-      place: { cwd: folder, variables: {}, websites: [] },
+      cwd: folder,
       profile
     });
     const { turnsEnded } = follow(session);
@@ -151,28 +150,25 @@ describe('codex-agent.service', () => {
     );
   });
 
-  it('gives the commands the websites they may reach, and no network without any, and keeps private files from them', async () => {
+  it('gives the commands no network, and keeps private files from them', async () => {
     const harness = createCodexHarness(home, { codexPath: FAKE_CODEX, privatePaths: ['/app/.env'] });
-    for (const websites of [[], ['github.com', '*.github.com']]) {
-      const session = harness.start({ place: { cwd: folder, variables: {}, websites }, profile });
-      const { turnsEnded } = follow(session);
-      session.prompt('hi');
-      await turnsEnded(1);
-      session.close();
-    }
+    const session = harness.start({ cwd: folder, profile });
+    const { turnsEnded } = follow(session);
 
-    const [offline, online] = processes();
-    expect(offline?.args).toContain('permissions.cortex.network.enabled=false');
-    expect(offline?.args.find((arg) => arg.startsWith('permissions.cortex.filesystem='))).toContain('"/app/.env"="none"');
-    expect(online?.args).toContain('features.network_proxy.enabled=true');
-    expect(online?.args).toContain('permissions.cortex.network.domains={"github.com"="allow","*.github.com"="allow"}');
+    session.prompt('hi');
+    await turnsEnded(1);
+    session.close();
+
+    const args = processes()[0]?.args;
+    expect(args).toContain('permissions.cortex.network.enabled=false');
+    expect(args?.find((arg) => arg.startsWith('permissions.cortex.filesystem='))).toContain('"/app/.env"="none"');
   });
 
   it('keeps every key from the commands, and Claude’s from Codex itself', async () => {
     // Arrange
     vi.stubEnv('ANTHROPIC_API_KEY', 'not-for-codex');
     const session = createCodexHarness(home, { codexPath: FAKE_CODEX, apiKey: 'sk-test' }).start({
-      place: { cwd: folder, variables: {}, websites: [] },
+      cwd: folder,
       profile
     });
     const { turnsEnded } = follow(session);
@@ -190,29 +186,10 @@ describe('codex-agent.service', () => {
     );
   });
 
-  it('gives Codex the variables of the environment, which replace the machine’s and not its home', async () => {
-    // Arrange
-    vi.stubEnv('FAKE_CODEX_PROJECT', 'the machine’s');
-    const variables = { FAKE_CODEX_PROJECT: 'ABC', CODEX_HOME: '/elsewhere' };
-    const session = createCodexHarness(home, { codexPath: FAKE_CODEX }).start({
-      place: { cwd: folder, variables, websites: [] },
-      profile
-    });
-    const { turnsEnded } = follow(session);
-
-    // Act
-    session.prompt('hi');
-    await turnsEnded(1);
-    session.close();
-
-    // Assert
-    expect(processes()[0]).toMatchObject({ project: 'ABC', home });
-  });
-
   it('runs each agent on the model it names', async () => {
     const harness = createCodexHarness(home, { codexPath: FAKE_CODEX });
     const session = harness.start({
-      place: { cwd: folder, variables: {}, websites: [] },
+      cwd: folder,
       profile: { model: 'gpt-x', instructions: 'Review code.' }
     });
     const { turnsEnded } = follow(session);
@@ -226,7 +203,7 @@ describe('codex-agent.service', () => {
 
   it('runs an agent that names no model on the default it is given', async () => {
     const session = createCodexHarness(home, { codexPath: FAKE_CODEX, defaultModel: 'gpt-y' }).start({
-      place: { cwd: folder, variables: {}, websites: [] },
+      cwd: folder,
       profile
     });
     const { turnsEnded } = follow(session);
@@ -240,7 +217,7 @@ describe('codex-agent.service', () => {
 
   it('logs Codex in with the key it is given, for this process alone', async () => {
     const session = createCodexHarness(home, { codexPath: FAKE_CODEX, apiKey: 'sk-test' }).start({
-      place: { cwd: folder, variables: {}, websites: [] },
+      cwd: folder,
       profile
     });
     const { turnsEnded } = follow(session);
@@ -256,7 +233,7 @@ describe('codex-agent.service', () => {
   it('reaches the model through the gateway it is given, without websockets', async () => {
     const gateway = { baseUrl: 'http://localhost:9000/openai/v1', name: 'Local proxy' };
     const session = createCodexHarness(home, { codexPath: FAKE_CODEX, gateway }).start({
-      place: { cwd: folder, variables: {}, websites: [] },
+      cwd: folder,
       profile
     });
     const { turnsEnded } = follow(session);
@@ -292,7 +269,7 @@ describe('codex-agent.service', () => {
     vi.stubEnv('FAKE_CODEX_CONFIG_WARNING', 'Codex could not find bubblewrap on PATH.');
     const warn = vi.spyOn(logger, 'warn');
     const session = createCodexHarness(home, { codexPath: FAKE_CODEX }).start({
-      place: { cwd: folder, variables: {}, websites: [] },
+      cwd: folder,
       profile
     });
     const { turnsEnded } = follow(session);
@@ -335,7 +312,7 @@ describe('codex-agent.service', () => {
   it('ends a stopped turn as stopped, and goes on with the next message', async () => {
     // Arrange
     const session = createCodexHarness(home, { codexPath: FAKE_CODEX }).start({
-      place: { cwd: folder, variables: {}, websites: [] },
+      cwd: folder,
       profile
     });
     const { events, turnsEnded } = follow(session);
@@ -364,7 +341,7 @@ describe('codex-agent.service', () => {
   ])('stops a turn whose command it %s, and says nothing more of it', async (_case, message) => {
     // Arrange
     const session = createCodexHarness(home, { codexPath: FAKE_CODEX }).start({
-      place: { cwd: folder, variables: {}, websites: [] },
+      cwd: folder,
       profile
     });
     const { events, turnsEnded } = follow(session);
@@ -394,7 +371,7 @@ describe('codex-agent.service', () => {
   it('stops a turn that was asked to stop before it began', async () => {
     // Arrange
     const session = createCodexHarness(home, { codexPath: FAKE_CODEX }).start({
-      place: { cwd: folder, variables: {}, websites: [] },
+      cwd: folder,
       profile
     });
     const { events, turnsEnded } = follow(session);
@@ -418,7 +395,7 @@ describe('codex-agent.service', () => {
   it('survives a stop while Codex is still given a long message', async () => {
     // Arrange
     const session = createCodexHarness(home, { codexPath: FAKE_CODEX }).start({
-      place: { cwd: folder, variables: {}, websites: [] },
+      cwd: folder,
       profile
     });
     const { events, turnsEnded } = follow(session);
@@ -436,7 +413,7 @@ describe('codex-agent.service', () => {
 
   it('ends a failed turn once, and the session lives on', async () => {
     const session = createCodexHarness(home, { codexPath: FAKE_CODEX }).start({
-      place: { cwd: folder, variables: {}, websites: [] },
+      cwd: folder,
       profile
     });
     const { events, turnsEnded } = follow(session);
@@ -455,7 +432,7 @@ describe('codex-agent.service', () => {
 
   it('ends the session, saying why, when Codex ends unasked', async () => {
     const session = createCodexHarness(home, { codexPath: FAKE_CODEX }).start({
-      place: { cwd: folder, variables: {}, websites: [] },
+      cwd: folder,
       profile
     });
     const iterator = session.events[Symbol.asyncIterator]();

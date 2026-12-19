@@ -5,7 +5,7 @@ import { type CodexResumeData, codexResumeDataSchema, createCodexEventReader } f
 import { codexPermissions } from '../helpers/codex-permissions.helper.ts';
 import { SANDBOX_VARIABLES, environmentWithoutKeys } from '../helpers/command-variables.helper.ts';
 import { logger } from '../logger.ts';
-import type { AgentEvent, AgentHarness, AgentSession, Place } from '../models/agent.model.ts';
+import type { AgentEvent, AgentHarness, AgentSession } from '../models/agent.model.ts';
 import { CREDENTIAL_VARIABLES } from '../models/credentials.model.ts';
 
 /** For an agent that names none, when `.env` does not either. */
@@ -62,9 +62,9 @@ export function gatewayProvider({ baseUrl, name }: CodexGateway): CodexConfigObj
   };
 }
 
-/** What Codex runs with: what the server has without its keys, the variables, and `home` as the folder Codex keeps everything in. */
-function environmentWith(home: string, variables: Place['variables']): Record<string, string> {
-  return { ...environmentWithoutKeys(), ...variables, ...SANDBOX_VARIABLES, CODEX_HOME: home };
+/** What Codex runs with: what the server has without its keys, and `home` as the folder Codex keeps everything in. */
+function environmentWith(home: string): Record<string, string> {
+  return { ...environmentWithoutKeys(), ...SANDBOX_VARIABLES, CODEX_HOME: home };
 }
 
 /** Settings the app gives every thread, on top of those of its sandbox. */
@@ -164,13 +164,13 @@ export function createCodexHarness(
 ): AgentHarness {
   return {
     id: 'codex',
-    start({ profile, place, resumeFrom }) {
+    start({ profile, cwd, resumeFrom }) {
       const resumed = codexResumeDataSchema.safeParse(resumeFrom?.data).data;
       const prompts = new AsyncQueue<string>();
       const running = query({
         prompt: prompts,
         options: {
-          cwd: place.cwd,
+          cwd,
           model: profile.model ?? defaultModel,
           // Named, so that a thread of the other provider starts anew rather than going on with the one it was made with.
           modelProvider: gateway === undefined ? 'openai' : GATEWAY_PROVIDER,
@@ -181,8 +181,8 @@ export function createCodexHarness(
           startNewIfResumeFails: START_NEW_IF_RESUME_FAILS,
           apiKey,
           config: configFor(gateway),
-          configOverrides: codexPermissions(place.websites, privatePaths),
-          env: environmentWith(home, place.variables),
+          configOverrides: codexPermissions(privatePaths),
+          env: environmentWith(home),
           codexPath
         }
       });

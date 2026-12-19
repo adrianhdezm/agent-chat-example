@@ -1,21 +1,12 @@
 import type { Workspace } from '../../src/models/workspace.model.ts';
 
-/** A workspace without a disk. `taken` are the folders there are, and `removed` the copies it was told to remove. */
-export function fakeWorkspace(taken = new Set<string>(), removed: string[] = []): Workspace {
-  const copyPath = (folder: string, id: string): string => `/workspace/${folder}/copies/${id}`;
+/** A workspace without a disk. `removed` are the folders it was told to remove. */
+export function fakeWorkspace(removed: string[] = []): Workspace {
+  const folderOf = (threadId: string): string => `/workspace/${threadId}`;
   return {
-    create(folder) {
-      const isFree = !taken.has(folder);
-      taken.add(folder);
-      return isFree;
-    },
-    remove(folder) {
-      taken.delete(folder);
-    },
-    openShared: (folder) => (folder === null ? '/workspace' : `/workspace/${folder}/shared`),
-    openCopy: copyPath,
-    removeCopy(folder, id) {
-      removed.push(copyPath(folder, id));
+    open: folderOf,
+    remove(threadId) {
+      removed.push(folderOf(threadId));
       return Promise.resolve();
     }
   };

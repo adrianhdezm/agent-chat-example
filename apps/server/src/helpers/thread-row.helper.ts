@@ -1,4 +1,4 @@
-import type { Thread, ThreadAgent, ThreadEnvironment, ThreadMessage, ThreadStatus, ThreadToolCall, ThreadTurn } from '@cortex/protocol';
+import type { Thread, ThreadAgent, ThreadMessage, ThreadStatus, ThreadToolCall, ThreadTurn } from '@cortex/protocol';
 
 import type { ThreadMessageRow } from '../db/schemas/thread-message.schema.ts';
 import type { ThreadToolCallRow } from '../db/schemas/thread-tool-call.schema.ts';
@@ -15,16 +15,12 @@ export function titleFrom(content: string): string {
 }
 
 /** What an agent is told of the network, which it would otherwise find out by trying. */
-function networkText(websites: readonly string[]): string {
-  const reached =
-    websites.length === 0 ? 'Your commands have no network' : `Your commands reach only these websites: ${websites.join(', ')}`;
-  return `${reached}. They cannot open a port either, so do not start a server. Your own web tools are not limited by this.`;
-}
+const NETWORK_TEXT =
+  'Your commands have no network. They cannot open a port either, so do not start a server. Your own web tools are not limited by this.';
 
-/** The agent of a thread for its harness: told what it is, then where it is, and what its commands can reach now. */
-export function toAgentProfile({ model, instructions, environmentText }: ThreadRow, websites: readonly string[]): AgentProfile {
-  const told = [instructions || AGENT_INSTRUCTIONS, environmentText, networkText(websites)].filter((text) => text !== '');
-  return { model, instructions: told.join('\n\n') };
+/** The agent of a thread for its harness: told what it is, then what its commands cannot reach. */
+export function toAgentProfile({ model, instructions }: ThreadRow): AgentProfile {
+  return { model, instructions: `${instructions || AGENT_INSTRUCTIONS}\n\n${NETWORK_TEXT}` };
 }
 
 /** Whether the agent ended a turn that nobody has seen, since the thread was last open. */
@@ -37,10 +33,6 @@ export function toThreadAgent({ agentId, agentName, harness }: Pick<ThreadRow, '
   return { id: agentId, name: agentName, harness };
 }
 
-function toThreadEnvironment({ environmentId, environmentName }: ThreadRow): ThreadEnvironment | null {
-  return environmentId === null || environmentName === null ? null : { id: environmentId, name: environmentName };
-}
-
 export function toThread(row: ThreadRow, status: ThreadStatus): Thread {
   const { id, title, createdAt, updatedAt, inputTokens, cachedInputTokens, outputTokens } = row;
   return {
@@ -50,7 +42,6 @@ export function toThread(row: ThreadRow, status: ThreadStatus): Thread {
     updatedAt: updatedAt.toISOString(),
     usage: { inputTokens, cachedInputTokens, outputTokens },
     agent: toThreadAgent(row),
-    environment: toThreadEnvironment(row),
     status
   };
 }

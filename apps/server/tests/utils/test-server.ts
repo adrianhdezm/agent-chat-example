@@ -3,11 +3,10 @@ import type { AddressInfo } from 'node:net';
 
 import { createApp } from '../../src/app.ts';
 import { AgentRegistry } from '../../src/real-time/agent-registry.ts';
-import { EnvironmentRegistry } from '../../src/real-time/environment-registry.ts';
 import { LiveThreadRegistry } from '../../src/real-time/live-thread-registry.ts';
 import { createSocketServer } from '../../src/socket-server.ts';
 import { type FakeAgentSession, fakeChoice } from './fake-agent.ts';
-import { FakePlaces } from './fake-places.ts';
+import { fakeWorkspace } from './fake-workspace.ts';
 import { type TestDb, createTestDb } from './test-db.ts';
 
 export interface TestServer {
@@ -15,7 +14,8 @@ export interface TestServer {
   readonly wsUrl: string;
   readonly daos: TestDb;
   readonly agents: FakeAgentSession[];
-  readonly places: FakePlaces;
+  /** The folders of threads that were removed. */
+  readonly removedFolders: string[];
   readonly close: () => Promise<void>;
 }
 
@@ -23,11 +23,10 @@ export interface TestServer {
 export async function startTestServer(): Promise<TestServer> {
   const { agents, choice } = fakeChoice();
   const daos = createTestDb();
-  const places = new FakePlaces();
-  const liveThreadRegistry = new LiveThreadRegistry(daos, choice, places.for(daos));
+  const removedFolders: string[] = [];
+  const liveThreadRegistry = new LiveThreadRegistry(daos, choice, fakeWorkspace(removedFolders));
   const agentRegistry = new AgentRegistry(daos.agentDao, liveThreadRegistry);
-  const environmentRegistry = new EnvironmentRegistry(daos.environmentDao, { workspace: places.workspace, liveThreadRegistry });
-  const registries = { agentRegistry, environmentRegistry, liveThreadRegistry };
+  const registries = { agentRegistry, liveThreadRegistry };
   const server = createServer(createApp({ ...daos, ...registries }));
   const wss = createSocketServer(server, registries);
   await new Promise<void>((resolve) => {
@@ -39,7 +38,7 @@ export async function startTestServer(): Promise<TestServer> {
     wsUrl: `ws://${host}/ws`,
     daos,
     agents,
-    places,
+    removedFolders,
     close: async () => {
       liveThreadRegistry.closeAll();
       for (const client of wss.clients) {

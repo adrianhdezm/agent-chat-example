@@ -5,7 +5,7 @@ import type { ServerEvent } from '@cortex/protocol';
 import type { AgentEvent } from '../../../src/models/agent.model.ts';
 import { LiveThread } from '../../../src/real-time/live-thread.ts';
 import { fakeHarness, turnEnded } from '../../utils/fake-agent.ts';
-import { FakePlaces } from '../../utils/fake-places.ts';
+import { fakeWorkspace } from '../../utils/fake-workspace.ts';
 import { closeTestDbs, opened, setUp, testDb } from '../../utils/live-thread-setup.ts';
 import { seedThread } from '../../utils/test-db.ts';
 
@@ -204,7 +204,7 @@ describe('live-thread', () => {
     const liveThread = new LiveThread(
       thread.id,
       daos,
-      { harnesses: new Map([[harness.id, harness]]), ...new FakePlaces().for(daos) },
+      { harnesses: new Map([[harness.id, harness]]), workspace: fakeWorkspace() },
       () => undefined
     );
 
@@ -233,7 +233,7 @@ describe('live-thread', () => {
       const liveThread = new LiveThread(
         seedThread(daos).id,
         daos,
-        { harnesses: new Map([[harness.id, harness]]), ...new FakePlaces().for(daos) },
+        { harnesses: new Map([[harness.id, harness]]), workspace: fakeWorkspace() },
         () => statuses.push(liveThread.status)
       );
       const statusIs = (status: string) =>

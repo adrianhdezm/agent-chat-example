@@ -94,7 +94,7 @@ export class RunningApp {
 
   /** What a command wrote to a file in the folder of its thread, wherever that is; nothing while there is no such file. */
   readFromThread(fileName: string): string {
-    const [file] = globSync(path.join(this.#folder, 'workspace/*/copies/*', fileName));
+    const [file] = globSync(path.join(this.#folder, 'workspace/*', fileName));
     return file === undefined ? '' : readFileSync(file, 'utf8');
   }
 

@@ -434,18 +434,19 @@ Boundaries, enforced in the package's `eslint.config.js`:
   the real Codex: after an update it can ignore a setting without a word. Claude's is set in `helpers/claude-options.helper.ts`, with a
   rule for its file tools, which the sandbox does not cover. What every command needs to work in one is in `SANDBOX_VARIABLES`. A login the server gets in a new variable goes in
   `CREDENTIAL_VARIABLES`, and a file an agent must not read in `privatePaths` in `server.ts`.
-- **No command may reach this machine's ports**, so not the server either: it asks for no login.
-- **What changes of an environment for a thread that is under way is its `Place`**: the variables and the websites. `LiveThread`
-  starts the session again, with the next message, when that is another than before.
+- **Commands have no network**, and cannot open a port or reach this machine's: the server asks for no login. The agents' own web
+  tools are not commands, and work.
+- **What both sandboxes were found to do**, on macOS, for when commands are to reach more:
+  - Claude's never lets a command write a git repository's settings and hooks, so it can commit and cannot clone or create one.
+  - Codex's lets nothing write in the `.git` of the folder it starts in, nor commit in a git worktree: start it one folder above, in a clone.
+  - Git over SSH works in neither once the network is limited, and Codex's list of websites is an experimental feature.
+  - `gh`, and other programs written in Go, need `com.apple.trustd.agent` in Claude's `allowMachLookup` to check certificates.
+  - The server must not run `git` with the `.git` of a folder an agent can write in: its settings and hooks name programs to run.
 - **An agent is a harness with a model and instructions of its own**, a row in `agents`. Each harness has a built-in one, which the
   migration added with the ids in `BUILT_IN_AGENT_ID`. In the code of the harnesses, `Agent…` still means the runtime.
-- **An environment is a folder agents work in**, a row in `environments` made through `EnvironmentRegistry`, with a default one the
-  migration added. A thread chooses it with its first message, as its agent. `Workspace` in `models/` is the only way to its folder,
-  and the folder never changes: a harness finds what was said by where it worked. A thread without one is from before there were
-  any, and is in the workspace itself; one in an environment without a working copy is from before each had one, and is in
-  `shared/`. What agents are told of it is copied into the thread, as their instructions are; the values of its variables are not.
-- **Each thread works in a working copy of its own**, a row in `working_copies` made through `WorkingCopyRegistry` with its first
-  message: an empty folder, removed with the thread.
+- **Each thread works in a folder of its own**, named for its id, in `data/workspace/`. `Workspace` in `models/` is the only way to
+  it: it is made when the thread's first session starts, and removed with the thread. It never changes, as Claude finds what was said
+  by where it worked.
 - **A thread copies its agent into its own row** with its first message, which can name one, and runs on the copy: an agent that is
   changed changes no thread. A harness gets the copy as an `AgentProfile`. The threads of one that is deleted go on with the
   built-in agent of the harness they run on, in a new session: the old one would stay the agent it began with.

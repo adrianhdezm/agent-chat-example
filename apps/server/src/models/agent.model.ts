@@ -61,19 +61,12 @@ export interface AgentProfile {
   readonly instructions: string;
 }
 
-/** Where a session works. */
-export interface Place {
-  /** The only folder it can change, besides the temporary ones. */
-  readonly cwd: string;
-  /** What its commands have in their environment, besides what they get from the machine. */
-  readonly variables: Readonly<Record<string, string>>;
-  /** What its commands can reach, as `example.com` or `*.example.com`; nothing when there are none, and never this machine. */
-  readonly websites: readonly string[];
-}
-
 /** An agent runtime, such as Claude through its Agent SDK, that runs the sessions of threads. */
 export interface AgentHarness {
   readonly id: HarnessId;
-  /** Starts a session of the agent that `profile` makes, which continues `resumeFrom` when the harness still has it. */
-  start(options: { readonly profile: AgentProfile; readonly place: Place; readonly resumeFrom?: ResumeState }): AgentSession;
+  /**
+   * Starts a session of the agent that `profile` makes, which continues `resumeFrom` when the harness still has it. `cwd` is the only
+   * folder it can change, besides the temporary ones.
+   */
+  start(options: { readonly profile: AgentProfile; readonly cwd: string; readonly resumeFrom?: ResumeState }): AgentSession;
 }

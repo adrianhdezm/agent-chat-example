@@ -6,7 +6,7 @@ import { BUILT_IN_AGENT_ID } from '../../../src/db/schemas/agent.schema.ts';
 import { AgentRegistry } from '../../../src/real-time/agent-registry.ts';
 import { LiveThreadRegistry } from '../../../src/real-time/live-thread-registry.ts';
 import { fakeChoice, sessionResumable, turnEnded } from '../../utils/fake-agent.ts';
-import { FakePlaces } from '../../utils/fake-places.ts';
+import { fakeWorkspace } from '../../utils/fake-workspace.ts';
 import { type TestDb, createTestDb, seedThread } from '../../utils/test-db.ts';
 
 describe('live-thread-registry', () => {
@@ -21,7 +21,7 @@ describe('live-thread-registry', () => {
   /** A server that starts on the database the last one left. */
   function startServer() {
     const { agents, choice } = fakeChoice();
-    const registry = new LiveThreadRegistry(daos, choice, new FakePlaces().for(daos));
+    const registry = new LiveThreadRegistry(daos, choice, fakeWorkspace());
     registry.endInterruptedTurns();
     const statusOf = (id: string) => {
       const thread = daos.threadDao.get({ id });
