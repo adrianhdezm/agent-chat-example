@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { type FormState, formReducer, hasChanges, untouchedForm } from '~/lib/form';
+import { type FormState, formReducer, hasChanges, untouchedForm } from '~/hooks/use-form';
 
 const fields = { name: 'Writer', harness: 'codex', model: '', instructions: 'Write.' };
 
-describe('form', () => {
+describe('use-form', () => {
   it('has changes only while a field differs from the agent', () => {
     expect(hasChanges(fields, {})).toBe(false);
     expect(hasChanges(fields, { name: 'Writer' })).toBe(false);

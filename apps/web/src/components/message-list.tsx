@@ -13,7 +13,7 @@ import {
   MessageScrollerViewport
 } from '~/components/ui/message-scroller';
 import { Trace, TraceDescription, TraceIcon, TraceLine, TraceTitle } from '~/components/ui/trace';
-import { formatTurnStats } from '~/lib/turn-stats';
+import { formatTurnStats } from '~/helpers/turn.helper';
 import { useOpenThread } from '~/state/open-thread/open-thread.context';
 import { type OpenThreadState, type TurnEnd } from '~/state/open-thread/open-thread.reducer';
 import { groupToolUses } from '~/state/open-thread/open-thread.selectors';

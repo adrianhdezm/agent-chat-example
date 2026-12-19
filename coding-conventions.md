@@ -325,7 +325,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 ### The web client
 
 - **`src/` has a folder for each role**, with the router at its root: `router.tsx` the routes, `paths.ts` their paths, `layouts/` what is around the pages, `pages/` the
-  pages, `components/` the pieces they are built from, `state/` the state they share, `services/` the requests to the server, `hooks/` and `lib/` the rest. Layouts and pages
+  pages, `components/` the pieces they are built from, `state/` the state they share, `services/` the requests to the server, `hooks/` the hooks, `helpers/` and `lib/` the plain functions. Layouts and pages
   sit side by side in their folders, as `layouts/<name>.layout.tsx` and `pages/<name>.page.tsx`, with no folder each.
 - **Only the router imports layouts and pages, and it imports nothing else of the app**: `router.tsx` reaches `layouts/`, `pages/` and
   `paths.ts` alone. No page draws its own layout, and nothing in `state/` imports a component. `eslint.config.js` holds each of these.
@@ -342,12 +342,18 @@ Boundaries, enforced in the package's `eslint.config.js`:
   through the hooks instead of having it passed down.
 - **Requests go through `services/`, a file for each resource**, named as the server's controllers: `services/thread.service.ts` has a
   function for each thing that can be asked about threads, which gives the answer with its type. A service holds no state and shows
-  nothing: the provider or component that asks says what went wrong. They ask through `lib/http-client.ts`, the only
+  nothing: the provider or hook that asks says what went wrong. They ask through `lib/http-client.ts`, the only
   file that calls `fetch`, which knows nothing of the app. It checks each answer with the schema it is given, the protocol's, and fails with an `HttpError` that
   says why the server refused. `eslint.config.js` holds this. The WebSocket is not a service: it is `hooks/use-server-socket.ts`.
+- **`helpers/` is for what knows the app, `lib/` for what does not.** A helper is a plain function about a thread, an agent or another
+  thing of the protocol: what a form reads, what an address stands for, how a tool call is put in words. It is named as the server's,
+  `<name>.helper.ts`, and knows no React, state or server. What is in `lib/` could be taken to another app as it is, such as the HTTP
+  client. The types of the app are in `packages/protocol`, and one that only the client has stays beside the functions that make
+  it: there is no `models/`.
 - **What depends on the state when an answer arrives is decided in the reducer**: a component only knows the state from before its
   request. `status` tells loading from empty, and a late answer to an older request is dropped.
-- **State one component uses stays in it**, in a `useReducer` of its own. The message draft does: in a context, each
+- **State one component uses stays in it**, in a `useReducer` of its own, or in the hook it uses, with the reducer in the same file
+  as in `hooks/use-form.ts`. The message draft does: in a context, each
   keystroke would render the messages again.
 - **The messages only scroll through their `MessageScroller`**, or it puts the last question back at the top: use
   `hooks/use-reveal.ts`, not `scrollIntoView`. Its `autoScroll` follows a reply to the end until the reader scrolls up; what
@@ -470,7 +476,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   the commands of an interrupted turn running, so `@cortex/codex-agent` ends each of them; one that an earlier turn left running stays.
 - **A command can outlive its turn**, and Codex says when it ends. That belongs to no turn: the reader leaves it out, and a
   `tool_finished` never makes a thread `working`, as no `turn_ended` would follow.
-- **A new tool goes in `TOOLS`**, with the input that sums it up in the client's `lib/tool-summary.ts` and its icon in
+- **A new tool goes in `TOOLS`**, with the input that sums it up in the client's `helpers/tool-call.helper.ts` and its icon in
   `components/tool-uses.tsx`. `TOOLS` is both what the agent has and what runs without asking. Nobody can answer a
   permission prompt, so anything else is refused (`dontAsk`).
 - **Tools go by their common name** (`CommonToolName` in the protocol) wherever one fits, and by the harness's own otherwise; each

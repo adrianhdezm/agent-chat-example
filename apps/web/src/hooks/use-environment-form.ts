@@ -1,7 +1,7 @@
 import type { Environment } from '@cortex/protocol';
 
+import { type EnvironmentFieldValues, fieldsOf, readFields } from '~/helpers/environment-form.helper';
 import { type Form, useForm } from '~/hooks/use-form';
-import { type EnvironmentFieldValues, fieldsOf, readFields } from '~/lib/environment-form';
 import { useEnvironmentListActions } from '~/state/environment-list/environment-list.context';
 
 /** The form that makes an environment, or changes the one given. `onCreated` is told of a new one. */

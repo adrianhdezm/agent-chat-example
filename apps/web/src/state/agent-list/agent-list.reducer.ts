@@ -1,6 +1,6 @@
 import type { Agent, Harnesses } from '@cortex/protocol';
 
-import { byName } from '~/lib/by-name';
+import { byName } from '~/state/by-name';
 
 /** The agents a thread can be with. */
 export interface AgentListState {

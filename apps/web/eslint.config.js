@@ -83,6 +83,20 @@ export default defineConfig([
     }
   },
   {
+    // Plain functions, which can be read and tested without the screen, the state or a server.
+    files: ['src/helpers/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [noUseState],
+          patterns: [{ regex: '^(react|~/(?!helpers/|lib/(?!http-client$)))', message: 'A helper knows only lib/ and the protocol.' }]
+        }
+      ]
+    }
+  },
+  {
+    // Nothing here is about this app: it could be taken to another one as it is. A toast is shown by a primitive, which knows no more.
     files: ['src/lib/**'],
     rules: {
       'no-restricted-imports': [
@@ -90,7 +104,7 @@ export default defineConfig([
         {
           paths: [noUseState],
           patterns: [
-            { regex: '^~/(pages/|layouts/|router$|state/|services/)', message: 'lib/ knows nothing of the state or of the server.' }
+            { regex: '^(@cortex/|~/(?!lib/|components/ui/))', message: 'lib/ knows nothing of this app: helpers/ is for what does.' }
           ]
         }
       ]

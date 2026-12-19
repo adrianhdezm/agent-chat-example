@@ -5,7 +5,7 @@ import { RemovableList } from '~/components/removable-list';
 import { SettingRow } from '~/components/setting-row';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
-import { WEBSITE_GROUPS, addWebsites, gitHubsOf, hasWebsites, readWebsite } from '~/lib/websites';
+import { WEBSITE_GROUPS, addWebsites, gitHubsOf, hasWebsites, readWebsite } from '~/helpers/website.helper';
 
 interface EnvironmentNetworkProps {
   readonly websites: readonly string[];

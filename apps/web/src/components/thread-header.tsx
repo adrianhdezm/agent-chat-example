@@ -1,5 +1,5 @@
 import { PageHeader } from '~/components/page-header';
-import { formatTokens } from '~/lib/turn-stats';
+import { formatTokens } from '~/helpers/turn.helper';
 import { cn } from '~/lib/utils';
 import { useOpenThreadSummary } from '~/state/open-thread/open-thread.context';
 import { useThreadList } from '~/state/thread-list/thread-list.context';
