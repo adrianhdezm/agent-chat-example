@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 
 import { AgentListProvider } from '~/state/agent-list/agent-list.provider';
-import { EnvironmentListProvider } from '~/state/environment-list/environment-list.provider';
 import { OpenThreadProvider } from '~/state/open-thread/open-thread.provider';
 import { ThreadListProvider } from '~/state/thread-list/thread-list.provider';
 
@@ -13,9 +12,7 @@ export function AppStateProvider({ children }: { readonly children: ReactNode })
   return (
     <ThreadListProvider>
       <AgentListProvider>
-        <EnvironmentListProvider>
-          <OpenThreadProvider>{children}</OpenThreadProvider>
-        </EnvironmentListProvider>
+        <OpenThreadProvider>{children}</OpenThreadProvider>
       </AgentListProvider>
     </ThreadListProvider>
   );

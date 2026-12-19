@@ -74,23 +74,13 @@ The instructions every agent has are in [instructions.model.ts](apps/server/src/
 
 ## Environments
 
-An environment is a place agents work in, with a folder of its own, `data/workspace/<name>/`. Each thread gets a folder of its own in there, under `copies/`, so that agents never change each other's files. Environments are made and changed under "Environments" in the sidebar. A thread picks one beside its message box before its first message, and is in "Default" otherwise; the choice shows once there is a second one.
+Environments, with their GitHub repositories, are being removed: they came before the idea behind them was ready. The client no longer shows them, and every new thread is in the built-in one, "Default". The server still has them, so the API below does too, until they are removed there.
 
-- **Its repositories** are on GitHub, and need [`gh`](https://cli.github.com), logged in with `gh auth login`. Those on a GitHub Enterprise server are added by their address, once `gh auth login --hostname github.example.com` has run. The page says when it is not, or when the login cannot read a repository. Each thread gets a copy of its own.
-- **Its setup script** runs with Bash in each new copy, before the agent starts, as `cd my-app` and `pnpm install`. It is tried out when the environment is saved, and threads can start once that has worked. **It runs in no sandbox**, as if you typed it, though without the server's API keys: use only commands and repositories you trust.
+Each thread has a folder of its own, `data/workspace/default/copies/<id>/`, so that agents never change each other's files. Agents' commands have no network, unless websites were allowed for "Default"; their own web search and page reading work without.
 
-- **Its network access** is off until you list websites, as `example.com`, or `*.example.com` for all that is under it. GitHub, npm and PyPI can be added at once; agents need GitHub to push and to open pull requests. It holds for the agents' commands, which never reach this machine's own ports. It does not hold for the setup script, or for the agents' own web search and page reading. An agent can send what it reads to any website you allow.
-- **Its description** is told to the agents in it, after their own instructions.
-- **Its variables** are references to your tools, such as `JIRA_PROJECT`. Agents are told their names and descriptions, and their commands have the values. They are not for passwords or tokens: an agent can print any of them.
-- **Archiving** keeps new threads out of it. Those in it go on, and its files stay.
+**Deleting a thread deletes its files.** To keep one, copy it out of the thread's folder; the agent can say where that is.
 
-Changes are for new threads. Threads in an environment keep what they were told; the network access and the values of variables count for them too, from their next message. The folder keeps the name it was made with.
-
-With repositories, a thread also picks its **branch**: a new one, which the agent makes and names, or one that is on GitHub. The message box then shows the branch its agent is on. With GitHub among the websites, the agent can push it and open a pull request.
-
-**Deleting a thread deletes its files.** The question says so first when that would lose something: files that are nowhere else, changes that are not committed, or commits that are not pushed. To keep a file, copy it out of the thread's folder; the agent can say where that is.
-
-Threads from before each had a folder go on where they were: in `data/workspace/<name>/shared/`, which they share. Threads from before there were environments go on in `data/workspace/` itself, where their agents remember them, and their commands have no network. The plan for what comes next is in [docs/design/environments.md](docs/design/environments.md).
+Threads from before each had a folder go on where they were: in `data/workspace/default/shared/`, which they share, or in `data/workspace/` itself.
 
 ## Protocol
 

@@ -7,14 +7,13 @@ import type { ServerEvent } from '@cortex/protocol';
 
 import { pathOfThread } from '~/paths';
 import { AgentListProvider } from '~/state/agent-list/agent-list.provider';
-import { EnvironmentListProvider } from '~/state/environment-list/environment-list.provider';
 import { useOpenThread, useOpenThreadActions, useOpenThreadSummary } from '~/state/open-thread/open-thread.context';
 import { OpenThreadProvider } from '~/state/open-thread/open-thread.provider';
 import { ThreadListProvider } from '~/state/thread-list/thread-list.provider';
 
 import { type FakeSocket, stubSocket } from '../utils/fake-socket';
 import { renderRoutes } from '../utils/render-routes';
-import { type PendingRequest, bothHarnesses, claude, codex, defaultEnvironment, environmentOf, stubApi, threadOf } from '../utils/stub-api';
+import { type PendingRequest, bothHarnesses, claude, codex, stubApi, threadOf } from '../utils/stub-api';
 
 const { id: threadId } = threadOf(1, 'Plans');
 
@@ -30,11 +29,9 @@ const reply: ServerEvent = {
   }
 };
 
-const app = environmentOf(2, 'App');
-
 function Screen() {
   const { entries, isConnected } = useOpenThread();
-  const { open, send, stop, chooseAgent, chooseEnvironment } = useOpenThreadActions();
+  const { open, send, stop, chooseAgent } = useOpenThreadActions();
   return (
     <>
       <button
@@ -43,13 +40,6 @@ function Screen() {
         }}
       >
         Codex
-      </button>
-      <button
-        onClick={() => {
-          chooseEnvironment(app.id);
-        }}
-      >
-        App
       </button>
       <button
         onClick={() => {
@@ -91,12 +81,10 @@ const routes = [
     element: (
       <ThreadListProvider>
         <AgentListProvider>
-          <EnvironmentListProvider>
-            <OpenThreadProvider>
-              <Layout />
-              <Screen />
-            </OpenThreadProvider>
-          </EnvironmentListProvider>
+          <OpenThreadProvider>
+            <Layout />
+            <Screen />
+          </OpenThreadProvider>
         </AgentListProvider>
       </ThreadListProvider>
     )
@@ -155,12 +143,8 @@ describe('open-thread-provider', () => {
   });
 
   it.each([
-    [
-      'sends the agent and the environment chosen with the first message only',
-      [claude, codex],
-      { agentId: codex.id, environmentId: app.id }
-    ],
-    ['does not send an agent that was deleted since it was chosen', [claude], { environmentId: app.id }]
+    ['sends the agent chosen with the first message only', [claude, codex], { agentId: codex.id }],
+    ['does not send an agent that was deleted since it was chosen', [claude], {}]
   ])('%s', async (_case, agents, chosen) => {
     // Arrange
     const socket = await socketAt(0);
@@ -170,7 +154,6 @@ describe('open-thread-provider', () => {
     };
     answer('/api/agents', agents);
     answer('/api/harnesses', bothHarnesses);
-    answer('/api/environments', [defaultEnvironment, app]);
     await openThread(socket);
     socket.receive({
       type: 'subscribed',
@@ -186,7 +169,6 @@ describe('open-thread-provider', () => {
 
     // Act
     await click('Codex');
-    await click('App');
     await click('Send');
     socket.receive({ ...reply, message: { ...reply.message, role: 'user', content: 'hi' } });
     await expect.element(page.getByRole('status')).toHaveTextContent('hi');

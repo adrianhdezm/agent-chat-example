@@ -3,30 +3,18 @@ import { cleanup } from 'vitest-browser-react';
 import { page, userEvent } from 'vitest/browser';
 
 import { AGENTS_PATH, pathOfAgent } from '~/paths';
-import { pathOfEnvironment } from '~/paths';
 import { routes } from '~/router';
 
 import { type FakeSocket, stubSocket } from '../utils/fake-socket';
 import { renderRoutes } from '../utils/render-routes';
-import {
-  type PendingRequest,
-  agentOf,
-  bothHarnesses,
-  claude,
-  defaultEnvironment,
-  environmentOf,
-  stubApi,
-  threadOf
-} from '../utils/stub-api';
+import { type PendingRequest, agentOf, bothHarnesses, claude, stubApi, threadOf } from '../utils/stub-api';
 
 const plans = threadOf(1, 'Plans');
 const writer = agentOf(3, 'Writer');
-const shop = { ...environmentOf(2, 'Shop'), setupStatus: 'failed' as const, setupError: 'npm is not there' };
 const LISTS = {
   'GET /api/threads': [plans],
   'GET /api/agents': [claude, writer],
-  'GET /api/harnesses': bothHarnesses,
-  'GET /api/environments': [defaultEnvironment, shop]
+  'GET /api/harnesses': bothHarnesses
 };
 
 const modifier = navigator.userAgent.includes('Mac') ? 'Meta' : 'Control';
@@ -86,17 +74,6 @@ describe('error-toast', () => {
     await page.viewport(1280, 720);
   });
 
-  it('says that a setup could not be tried again, on the page where it was asked for', async () => {
-    await start(pathOfEnvironment(shop.id));
-    await answerLists();
-
-    await button('Try again').click();
-    await fail(`POST /api/environments/${shop.id}/setup`);
-
-    await expect.poll(() => toasts().length).toBe(1);
-    expect(toasts()[0]).toHaveTextContent('Could not set up the environment');
-  });
-
   it('says that a thread could not be created, also on a phone, where the sidebar is closed', async () => {
     await page.viewport(390, 844);
     await start('/');
@@ -136,18 +113,6 @@ describe('error-toast', () => {
     expect(page.getByRole('main').getByText('Could not delete the agent').elements()).toHaveLength(0);
   });
 
-  it('says why an environment could not be archived', async () => {
-    await start(pathOfEnvironment(shop.id));
-    await answerLists();
-
-    await button('Archive environment').click();
-    await button('Archive').click();
-    await answer(`PATCH /api/environments/${shop.id}`, { status: 'error', message: 'It is gone' }, 404);
-
-    await expect.poll(() => toasts().length).toBe(1);
-    expect(toasts()[0]).toHaveTextContent('It is gone');
-  });
-
   it('says once that the lists could not be refreshed, however many, and tries again', async () => {
     // Arrange
     await start('/');
@@ -164,7 +129,6 @@ describe('error-toast', () => {
     await answer('GET /api/threads', [threadOf(2, 'Notes')]);
     await answer('GET /api/agents', [claude]);
     await answer('GET /api/harnesses', bothHarnesses);
-    await answer('GET /api/environments', [defaultEnvironment]);
     await expect.element(button('Notes')).toBeVisible();
     await expect.poll(() => toasts().length).toBe(0);
   });

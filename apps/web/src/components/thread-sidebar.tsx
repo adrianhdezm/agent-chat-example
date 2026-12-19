@@ -23,7 +23,6 @@ import {
 } from '~/components/ui/sidebar';
 import { useShortcut } from '~/hooks/use-shortcut';
 import { useSidebarSearch } from '~/hooks/use-sidebar-search';
-import { useUnsavedWork } from '~/hooks/use-unsaved-work';
 import { cn } from '~/lib/utils';
 import { useOpenThreadActions, useOpenThreadSummary } from '~/state/open-thread/open-thread.context';
 import { useThreadList, useThreadListActions } from '~/state/thread-list/thread-list.context';
@@ -50,7 +49,6 @@ function ThreadListItem({ thread }: { readonly thread: Thread }) {
   const isOpen = thread.id === threadId;
   const isUnseen = isConnected && thread.status === 'finished';
   const itemRef = useRef<HTMLLIElement>(null);
-  const { warning, check } = useUnsavedWork(thread.id);
 
   const handleDelete = async (): Promise<void> => {
     // Found while the row is still there.
@@ -82,13 +80,7 @@ function ThreadListItem({ thread }: { readonly thread: Thread }) {
       <ConfirmDestructive
         trigger={<SidebarMenuAction type="button" showOnHover aria-label={`Delete ${thread.title}`} />}
         title="Delete this thread?"
-        description={
-          <>
-            “{thread.title}” and all that was said in it will be gone for good.
-            {warning !== undefined && <strong className="mt-2 block font-medium text-destructive">{warning}</strong>}
-          </>
-        }
-        onAsk={() => void check()}
+        description={`“${thread.title}”, all that was said in it and the files its agent made will be gone for good.`}
         onConfirm={() => void handleDelete()}
       >
         <Trash2Icon />

@@ -11,8 +11,8 @@ test.describe('threads', () => {
       await say(page, message);
       await expect(main(page)).toContainText('word3 ');
 
-      await page.getByRole('link', { name: 'Environments' }).click();
-      await expect(page.getByRole('heading', { name: 'Environments' })).toBeVisible();
+      await page.getByRole('link', { name: 'Agents' }).click();
+      await expect(page.getByRole('heading', { name: 'Agents' })).toBeVisible();
       await expect(page.getByRole('button', { name: message, exact: true })).toHaveAttribute('title', 'The agent is working');
       await page.goBack();
 

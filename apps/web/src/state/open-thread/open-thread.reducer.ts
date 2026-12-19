@@ -48,11 +48,7 @@ export interface OpenThreadState {
   readonly goneThreadId: string | null;
   /** The agent picked for the thread before its first message, which sends it; null for the one the thread has. */
   readonly chosenAgentId: string | null;
-  /** The environment picked for it, in the same way. */
-  readonly chosenEnvironmentId: string | null;
-  /** The branch that exists it is to start on there; null for a new one. */
-  readonly chosenBranch: string | null;
-  /** Whether its agent waits for the files of its environment. */
+  /** Whether its agent waits for its files. */
   readonly isPreparing: boolean;
   /** What holds the agent up in its turn, as a connection it has lost, until it goes on; null when nothing does. */
   readonly trouble: string | null;
@@ -66,8 +62,6 @@ export type OpenThreadAction =
   | { readonly type: 'sent'; readonly content: string }
   | { readonly type: 'stop_requested' }
   | { readonly type: 'agent_chosen'; readonly agentId: string }
-  | { readonly type: 'environment_chosen'; readonly environmentId: string }
-  | { readonly type: 'branch_chosen'; readonly branch: string | null }
   | { readonly type: 'received'; readonly event: ServerEvent };
 
 export const noOpenThread: OpenThreadState = {
@@ -80,8 +74,6 @@ export const noOpenThread: OpenThreadState = {
   error: null,
   goneThreadId: null,
   chosenAgentId: null,
-  chosenEnvironmentId: null,
-  chosenBranch: null,
   isPreparing: false,
   trouble: null
 };
@@ -293,11 +285,6 @@ export function openThreadReducer(state: OpenThreadState, action: OpenThreadActi
       return { ...state, status: 'stopping' };
     case 'agent_chosen':
       return { ...state, chosenAgentId: action.agentId };
-    case 'environment_chosen':
-      // Its branches are others.
-      return { ...state, chosenEnvironmentId: action.environmentId, chosenBranch: null };
-    case 'branch_chosen':
-      return { ...state, chosenBranch: action.branch };
     case 'received':
       return receive(state, action.event);
   }

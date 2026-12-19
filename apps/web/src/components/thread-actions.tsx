@@ -1,4 +1,4 @@
-import { BotIcon, BoxIcon, PlusIcon, SearchIcon } from 'lucide-react';
+import { BotIcon, PlusIcon, SearchIcon } from 'lucide-react';
 import type { ReactNode, Ref } from 'react';
 import { Link, useMatch } from 'react-router';
 
@@ -6,7 +6,6 @@ import { SidebarInput, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '~
 import { type Shortcut, ariaShortcut, shortcutLabel } from '~/hooks/use-shortcut';
 import { cn } from '~/lib/utils';
 import { AGENTS_PATH } from '~/paths';
-import { ENVIRONMENTS_PATH } from '~/paths';
 
 export const NEW_THREAD: Shortcut = { key: 'O', withShift: true };
 export const SEARCH_THREADS: Shortcut = { key: 'K', withShift: false };
@@ -53,7 +52,7 @@ interface ThreadActionsProps {
   readonly onLeave: () => void;
 }
 
-/** What can be done from the sidebar: start a thread, search them by title, or go to the agents and environments they can have. */
+/** What can be done from the sidebar: start a thread, search them by title, or go to the agents they can be with. */
 export function ThreadActions({ query, searchRef, onSearch, onCreate, onLeave }: ThreadActionsProps) {
   return (
     <SidebarMenu className="gap-0.5">
@@ -86,10 +85,6 @@ export function ThreadActions({ query, searchRef, onSearch, onCreate, onLeave }:
       <PageLink path={AGENTS_PATH} onLeave={onLeave}>
         <BotIcon />
         <span>Agents</span>
-      </PageLink>
-      <PageLink path={ENVIRONMENTS_PATH} onLeave={onLeave}>
-        <BoxIcon />
-        <span>Environments</span>
       </PageLink>
     </SidebarMenu>
   );

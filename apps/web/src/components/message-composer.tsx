@@ -4,8 +4,6 @@ import { type KeyboardEvent, type MouseEvent, type SubmitEvent, useEffect, useId
 import { MAX_MESSAGE_LENGTH } from '@cortex/protocol';
 
 import { AgentPicker } from '~/components/agent-picker';
-import { BranchPicker } from '~/components/branch-picker';
-import { EnvironmentPicker } from '~/components/environment-picker';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupText, InputGroupTextarea } from '~/components/ui/input-group';
 import { useDraft } from '~/hooks/use-draft';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
@@ -66,17 +64,6 @@ function ComposerButtons({ hasDraft, canSend }: ComposerButtonsProps) {
         {isStop ? <SquareIcon className="size-3 fill-current" /> : <ArrowUpIcon />}
       </InputGroupButton>
     </div>
-  );
-}
-
-/** What a thread is started with, and cannot change after its first message. */
-function ThreadChoices() {
-  return (
-    <>
-      <AgentPicker />
-      <EnvironmentPicker />
-      <BranchPicker />
-    </>
   );
 }
 
@@ -144,9 +131,9 @@ export function MessageComposer() {
           className="max-h-[min(15rem,35dvh)] min-h-12 px-3.5 pt-3"
         />
         <InputGroupAddon align="block-end">
-          {/* On a phone there is no room for all of them in one line, and cut short they say too little. */}
+          {/* On a phone there is no room for both in one line, and cut short they say too little. */}
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
-            <ThreadChoices />
+            <AgentPicker />
             {isTooLong && (
               <InputGroupText id={tooLongId} role="alert" className="text-destructive">
                 Too long to send. The limit is {MAX_MESSAGE_LENGTH.toLocaleString('en')} characters.
