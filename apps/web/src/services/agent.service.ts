@@ -1,19 +1,19 @@
 import { type Agent, type NewAgent, agentSchema } from '@cortex/protocol';
 
-import { api } from '~/services/api-client';
+import { httpClient } from '~/lib/http-client';
 
 export function fetchAgents(): Promise<Agent[]> {
-  return api.get('/agents', agentSchema.array());
+  return httpClient.get('/api/agents', agentSchema.array());
 }
 
 export function createAgent(input: NewAgent): Promise<Agent> {
-  return api.post('/agents', agentSchema, input);
+  return httpClient.post('/api/agents', agentSchema, input);
 }
 
 export function updateAgent(agentId: string, input: NewAgent): Promise<Agent> {
-  return api.patch(`/agents/${agentId}`, agentSchema, input);
+  return httpClient.patch(`/api/agents/${agentId}`, agentSchema, input);
 }
 
 export function deleteAgent(agentId: string): Promise<void> {
-  return api.delete(`/agents/${agentId}`);
+  return httpClient.delete(`/api/agents/${agentId}`);
 }

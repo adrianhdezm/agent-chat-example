@@ -9,7 +9,7 @@ const noUseState = {
 };
 
 const clientImport = {
-  regex: '^~/(lib/http-client|services/api-client)$',
+  regex: '^~/lib/http-client$',
   message: 'Only services/ talks to the server: use the service of the resource, or add to it.'
 };
 const noFetch = { name: 'fetch', message: 'Only lib/http-client.ts sends requests: use the service of the resource.' };
@@ -78,7 +78,7 @@ export default defineConfig([
     rules: {
       'no-restricted-imports': [
         'error',
-        { paths: [noUseState], patterns: [{ regex: '^~/(?!lib/|services/)', message: 'A service knows only lib/ and the protocol.' }] }
+        { paths: [noUseState], patterns: [{ regex: '^~/(?!lib/)', message: 'A service knows only lib/ and the protocol.' }] }
       ]
     }
   },
