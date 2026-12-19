@@ -164,4 +164,8 @@ vite.config.ts.timestamp-*
 .vitest-attachments/
 __screenshots__/
 
+# Playwright
+test-results/
+playwright-report/
+
 .DS_Store

@@ -133,6 +133,31 @@ describe('app', () => {
     await heading('Notes');
   });
 
+  it('adds nothing to the history when the open thread is opened again', async () => {
+    const requests = stubApi();
+    await renderRoutes(routes);
+    await page.getByRole('button', { name: 'New Thread', exact: true }).click();
+    requests[0]?.answer(threadOf(1, 'Plans'));
+    await expect.element(page.getByRole('heading', { name: 'Plans' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Plans', exact: true }).click();
+    window.history.back();
+
+    await expect.element(page.getByRole('heading', { name: 'Welcome to Cortex' })).toBeVisible();
+  });
+
+  it('starts with the sidebar closed when it was left so', async () => {
+    document.cookie = 'sidebar_state=false';
+    try {
+      await renderRoutes(routes);
+
+      await expect.element(page.getByRole('heading', { name: 'Welcome to Cortex' })).toBeVisible();
+      await expect.element(page.getByRole('button', { name: 'New Thread' })).not.toBeInViewport();
+    } finally {
+      document.cookie = 'sidebar_state=; max-age=0';
+    }
+  });
+
   it('goes from a thread to the agents and back', async () => {
     const requests = stubApi();
     await renderRoutes(routes);
