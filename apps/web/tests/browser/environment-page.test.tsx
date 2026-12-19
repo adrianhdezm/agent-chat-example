@@ -1,29 +1,29 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
-import { EnvironmentPage } from '~/components/environment-page';
-import { SidebarProvider } from '~/components/ui/sidebar';
-import type { EnvironmentListContextValue } from '~/contexts/environment-list-context';
-import { ENVIRONMENT_PATH, pathOfEnvironment } from '~/lib/environment-route';
+import { EnvironmentPage } from '~/pages/environment.page';
+import { ENVIRONMENT_PATH, pathOfEnvironment } from '~/paths';
 
+import { PageFrame } from '../utils/page-frame';
 import { renderRoutes } from '../utils/render-routes';
 import { defaultEnvironment, environmentOf, stubApi } from '../utils/stub-api';
+import type { EnvironmentListStub } from '../utils/stub-contexts';
 import { StubContexts } from '../utils/stub-contexts';
 
 const jira = { name: 'JIRA_PROJECT', value: 'ABC', description: 'Where our tickets are' };
 const shop = { ...environmentOf(2, 'Shop'), description: 'The web shop.', variables: [jira] };
 const old = { ...environmentOf(3, 'Attic'), isArchived: true };
 
-const show = (environmentId: string, stubs: Partial<EnvironmentListContextValue> = {}) => {
+const show = (environmentId: string, stubs: Partial<EnvironmentListStub> = {}) => {
   window.history.replaceState(null, '', `#${pathOfEnvironment(environmentId)}`);
   return renderRoutes([
     {
       path: ENVIRONMENT_PATH,
       element: (
         <StubContexts environments={{ environments: [defaultEnvironment, shop, old], ...stubs }}>
-          <SidebarProvider>
+          <PageFrame>
             <EnvironmentPage />
-          </SidebarProvider>
+          </PageFrame>
         </StubContexts>
       )
     },

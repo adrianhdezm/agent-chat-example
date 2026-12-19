@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 
 import { PageHeader } from '~/components/page-header';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '~/components/ui/empty';
-import { SidebarInset } from '~/components/ui/sidebar';
 
 interface NoticeProps {
   /** One of `pictures.tsx`. */
@@ -29,12 +28,12 @@ export function Notice({ picture, title, description, children }: NoticeProps) {
   );
 }
 
-/** A notice beside the sidebar. The URL stays as it was, so that a mistake in it can be seen. */
+/** A notice as the whole of a page, in the layout beside the sidebar. The URL stays as it was, so that a mistake in it can be seen. */
 export function NoticePage(props: NoticeProps) {
   return (
-    <SidebarInset className="min-w-0">
+    <>
       <PageHeader>{null}</PageHeader>
       <Notice {...props} />
-    </SidebarInset>
+    </>
   );
 }

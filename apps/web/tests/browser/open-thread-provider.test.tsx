@@ -1,15 +1,16 @@
+import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
 
 import type { ServerEvent } from '@cortex/protocol';
 
-import { AgentListProvider } from '~/contexts/agent-list-provider';
-import { EnvironmentListProvider } from '~/contexts/environment-list-provider';
-import { useOpenThread } from '~/contexts/open-thread-context';
-import { OpenThreadProvider } from '~/contexts/open-thread-provider';
-import { ThreadListProvider } from '~/contexts/thread-list-provider';
-import { pathOfThread } from '~/lib/thread-route';
+import { pathOfThread } from '~/paths';
+import { AgentListProvider } from '~/state/agent-list/agent-list.provider';
+import { EnvironmentListProvider } from '~/state/environment-list/environment-list.provider';
+import { useOpenThread, useOpenThreadActions, useOpenThreadSummary } from '~/state/open-thread/open-thread.context';
+import { OpenThreadProvider } from '~/state/open-thread/open-thread.provider';
+import { ThreadListProvider } from '~/state/thread-list/thread-list.provider';
 
 import { type FakeSocket, stubSocket } from '../utils/fake-socket';
 import { renderRoutes } from '../utils/render-routes';
@@ -32,7 +33,8 @@ const reply: ServerEvent = {
 const app = environmentOf(2, 'App');
 
 function Screen() {
-  const { entries, isConnected, open, send, stop, chooseAgent, chooseEnvironment } = useOpenThread();
+  const { entries, isConnected } = useOpenThread();
+  const { open, send, stop, chooseAgent, chooseEnvironment } = useOpenThreadActions();
   return (
     <>
       <button
@@ -70,6 +72,19 @@ function Screen() {
   );
 }
 
+let layoutRenders = 0;
+
+/** Reads what the layout's sidebar does, and counts how often it is drawn. */
+function Layout() {
+  const { threadId } = useOpenThreadSummary();
+  useOpenThreadActions();
+  // After every render, and only then: counting in the render itself would be a side effect React may repeat.
+  useEffect(() => {
+    layoutRenders += 1;
+  });
+  return <p>Open: {threadId ?? 'none'}</p>;
+}
+
 const routes = [
   {
     path: '*',
@@ -78,6 +93,7 @@ const routes = [
         <AgentListProvider>
           <EnvironmentListProvider>
             <OpenThreadProvider>
+              <Layout />
               <Screen />
             </OpenThreadProvider>
           </EnvironmentListProvider>
@@ -213,6 +229,26 @@ describe('open-thread-provider', () => {
     // Assert
     await expect.element(page.getByText('Online')).toBeVisible();
     expect(socket.commands).toEqual([{ type: 'subscribe', threadId }]);
+  });
+
+  it('draws what reads only which thread is open, and the actions, no more while a reply is written', async () => {
+    // Arrange
+    const socket = await socketAt(0);
+    socket.accept();
+    await openThread(socket);
+    // The first piece of a reply makes it a thread with messages, which changes what `send` sends.
+    socket.receive({ type: 'message_delta', threadId, text: 'Once' });
+    await expect.element(page.getByRole('status')).toHaveTextContent('Once');
+    const before = layoutRenders;
+
+    // Act
+    socket.receive({ type: 'message_delta', threadId, text: ' upon' });
+    socket.receive({ type: 'message_delta', threadId, text: ' a time' });
+
+    // Assert
+    await expect.element(page.getByRole('status')).toHaveTextContent('Once upon a time');
+    await expect.element(page.getByText(`Open: ${threadId}`)).toBeVisible();
+    expect(layoutRenders).toBe(before);
   });
 
   it('ignores an event it cannot read, and shows the next', async () => {

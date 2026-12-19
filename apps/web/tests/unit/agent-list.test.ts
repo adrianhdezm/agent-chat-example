@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { type AgentListState, agentListReducer, emptyAgentList, isAvailable } from '~/lib/agent-list';
+import { type AgentListState, agentListReducer, emptyAgentList } from '~/state/agent-list/agent-list.reducer';
+import { isAvailable } from '~/state/agent-list/agent-list.selectors';
 
 const agent = (name: string, isBuiltIn = false) => ({
   id: name.toLowerCase(),

@@ -7,8 +7,8 @@ import { AgentPicker } from '~/components/agent-picker';
 import { BranchPicker } from '~/components/branch-picker';
 import { EnvironmentPicker } from '~/components/environment-picker';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupText, InputGroupTextarea } from '~/components/ui/input-group';
-import { useOpenThread } from '~/contexts/open-thread-context';
 import { useDraft } from '~/hooks/use-draft';
+import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 
 const BUTTON_CLASS = 'rounded-full aria-disabled:pointer-events-none aria-disabled:opacity-50';
 
@@ -22,7 +22,8 @@ interface ComposerButtonsProps {
  * end: a turn that ends under the pointer then leaves nothing there, rather than a Send.
  */
 function ComposerButtons({ hasDraft, canSend }: ComposerButtonsProps) {
-  const { status, isConnected, stop } = useOpenThread();
+  const { status, isConnected } = useOpenThread();
+  const { stop } = useOpenThreadActions();
   const isBusy = status === 'sending' || status === 'working' || status === 'stopping';
   const canStop = isConnected && status !== 'stopping';
   const isStop = isBusy && !hasDraft;
@@ -84,7 +85,8 @@ function ThreadChoices() {
  * for its turn, and one the server refuses comes back. Without a connection only sending has to wait: a disabled box would lose the cursor, and what is typed. The draft stays in here, so that typing does not render the messages again.
  */
 export function MessageComposer() {
-  const { status, isConnected, refusedMessages, send, stop } = useOpenThread();
+  const { status, isConnected, refusedMessages } = useOpenThread();
+  const { send, stop } = useOpenThreadActions();
   const { draft, edit, clear } = useDraft(refusedMessages);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const tooLongId = useId();

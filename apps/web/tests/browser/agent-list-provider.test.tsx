@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
 
-import { useAgentList } from '~/contexts/agent-list-context';
-import { AgentListProvider } from '~/contexts/agent-list-provider';
+import { useAgentList, useAgentListActions } from '~/state/agent-list/agent-list.context';
+import { AgentListProvider } from '~/state/agent-list/agent-list.provider';
 
 import { agentOf, bothHarnesses, claude, stubApi } from '../utils/stub-api';
 
@@ -12,7 +12,8 @@ const input = { name: 'Writer', harness: 'claude', model: null, instructions: ''
 const onSaved = vi.fn();
 
 function Screen() {
-  const { agents, refresh, save } = useAgentList();
+  const { agents } = useAgentList();
+  const { refresh, save } = useAgentListActions();
   return (
     <>
       <button onClick={() => void refresh()}>Refresh</button>

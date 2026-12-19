@@ -4,13 +4,13 @@ import { page } from 'vitest/browser';
 
 import type { Agent } from '@cortex/protocol';
 
-import { AgentPage } from '~/components/agent-page';
-import { SidebarProvider } from '~/components/ui/sidebar';
-import type { AgentListContextValue } from '~/contexts/agent-list-context';
-import { AGENT_PATH, pathOfAgent } from '~/lib/agent-route';
+import { AgentPage } from '~/pages/agent.page';
+import { AGENT_PATH, pathOfAgent } from '~/paths';
 
+import { PageFrame } from '../utils/page-frame';
 import { renderRoutes } from '../utils/render-routes';
 import { agentOf, claude, codex } from '../utils/stub-api';
+import type { AgentListStub } from '../utils/stub-contexts';
 import { StubContexts } from '../utils/stub-contexts';
 
 const writer = { ...agentOf(3, 'Writer', 'codex'), model: 'gpt-x', instructions: 'Write.' };
@@ -18,21 +18,21 @@ const writer = { ...agentOf(3, 'Writer', 'codex'), model: 'gpt-x', instructions:
 /** The agents, as the server tells of them. */
 let tell: (agents: readonly Agent[]) => void;
 
-function Screen(stubs: Partial<AgentListContextValue>) {
+function Screen(stubs: Partial<AgentListStub>) {
   const [agents, setAgents] = useReducer((_agents: readonly Agent[], next: readonly Agent[]) => next, [claude, codex, writer]);
   useEffect(() => {
     tell = setAgents;
   }, []);
   return (
     <StubContexts agents={{ agents, ...stubs }}>
-      <SidebarProvider>
+      <PageFrame>
         <AgentPage />
-      </SidebarProvider>
+      </PageFrame>
     </StubContexts>
   );
 }
 
-const show = (agentId: string, stubs: Partial<AgentListContextValue> = {}) => {
+const show = (agentId: string, stubs: Partial<AgentListStub> = {}) => {
   window.history.replaceState(null, '', `#${pathOfAgent(agentId)}`);
   return renderRoutes([
     { path: AGENT_PATH, element: <Screen {...stubs} /> },

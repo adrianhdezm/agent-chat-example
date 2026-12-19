@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
 
-import { useThreadList } from '~/contexts/thread-list-context';
-import { ThreadListProvider } from '~/contexts/thread-list-provider';
+import { useThreadList, useThreadListActions } from '~/state/thread-list/thread-list.context';
+import { ThreadListProvider } from '~/state/thread-list/thread-list.provider';
 
 import { stubApi, threadOf } from '../utils/stub-api';
 
@@ -11,7 +11,8 @@ const plans = threadOf(1, 'Plans');
 const notes = threadOf(2, 'Notes');
 
 function Screen() {
-  const { threads, refresh, create, remove } = useThreadList();
+  const { threads } = useThreadList();
+  const { refresh, create, remove } = useThreadListActions();
   return (
     <>
       <button onClick={() => void refresh()}>Refresh</button>
