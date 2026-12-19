@@ -1,6 +1,6 @@
 import { showError } from '~/lib/error-toast';
 
-/** A list of the server's, as its provider holds it. */
+/** A list that is read from a server, and can be read again. */
 export interface RefreshableList {
   readonly status: 'loading' | 'ready' | 'failed';
   /** Whether it could be read. */
