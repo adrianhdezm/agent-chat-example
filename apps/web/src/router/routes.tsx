@@ -1,13 +1,13 @@
 import type { RouteObject } from 'react-router';
 
 import { MainLayout } from '~/layouts/main/main.layout';
-import { AgentPage } from '~/pages/agent/agent.page';
-import { AgentsPage } from '~/pages/agents/agents.page';
-import { EnvironmentPage } from '~/pages/environment/environment.page';
-import { EnvironmentsPage } from '~/pages/environments/environments.page';
-import { ErrorPage } from '~/pages/error/error.page';
-import { NotFoundPage } from '~/pages/not-found/not-found.page';
-import { ThreadPage } from '~/pages/thread/thread.page';
+import { AgentPage } from '~/pages/agent.page';
+import { AgentsPage } from '~/pages/agents.page';
+import { EnvironmentPage } from '~/pages/environment.page';
+import { EnvironmentsPage } from '~/pages/environments.page';
+import { ErrorPage } from '~/pages/error.page';
+import { NotFoundPage } from '~/pages/not-found.page';
+import { ThreadPage } from '~/pages/thread.page';
 import { AGENTS_PATH, AGENT_PATH, ENVIRONMENTS_PATH, ENVIRONMENT_PATH, THREAD_PATH } from '~/router/paths';
 
 /**

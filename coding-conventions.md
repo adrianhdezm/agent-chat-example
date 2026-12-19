@@ -304,8 +304,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
 ### The web client
 
 - **`src/` has a folder for each role**: `router/` the routes and their paths, `layouts/` what is around the pages, `pages/` the
-  pages, `components/` the pieces they are built from, `state/` the state they share, `hooks/` and `lib/` the rest. A layout or a page
-  has a folder of its own, `layouts/<name>/<name>.layout.tsx` and `pages/<name>/<name>.page.tsx`, where what only it uses can go too.
+  pages, `components/` the pieces they are built from, `state/` the state they share, `hooks/` and `lib/` the rest. A layout has a
+  folder of its own, `layouts/<name>/<name>.layout.tsx`; pages sit side by side in `pages/`, as `pages/<name>.page.tsx`, with no
+  folder of their own.
 - **Only the router imports layouts and pages, and it imports nothing else of the app**: `router/routes.tsx` reaches `layouts/`, `pages/` and
   `router/` alone. No page draws its own layout, and nothing in `state/` imports a component. `eslint.config.js` holds each of these.
 - **No `useState`: state is a `useReducer`**, with a context when several components need it. Each change is then a named

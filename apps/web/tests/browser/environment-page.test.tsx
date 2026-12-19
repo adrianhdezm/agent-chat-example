@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
-import { EnvironmentPage } from '~/pages/environment/environment.page';
+import { EnvironmentPage } from '~/pages/environment.page';
 import { ENVIRONMENT_PATH, pathOfEnvironment } from '~/router/paths';
 
 import { PageFrame } from '../utils/page-frame';

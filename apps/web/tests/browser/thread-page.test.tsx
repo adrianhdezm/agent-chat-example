@@ -5,7 +5,7 @@ import { page, userEvent } from 'vitest/browser';
 
 import { MAX_MESSAGE_LENGTH } from '@cortex/protocol';
 
-import { ThreadPage } from '~/pages/thread/thread.page';
+import { ThreadPage } from '~/pages/thread.page';
 import { type OpenThreadState, noOpenThread } from '~/state/open-thread/open-thread.reducer';
 
 import { PageFrame } from '../utils/page-frame';

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
-import { EnvironmentsPage } from '~/pages/environments/environments.page';
+import { EnvironmentsPage } from '~/pages/environments.page';
 
 import { PageFrame } from '../utils/page-frame';
 import { renderRoutes } from '../utils/render-routes';

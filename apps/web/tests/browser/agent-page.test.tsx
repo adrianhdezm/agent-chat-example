@@ -4,7 +4,7 @@ import { page } from 'vitest/browser';
 
 import type { Agent } from '@cortex/protocol';
 
-import { AgentPage } from '~/pages/agent/agent.page';
+import { AgentPage } from '~/pages/agent.page';
 import { AGENT_PATH, pathOfAgent } from '~/router/paths';
 
 import { PageFrame } from '../utils/page-frame';
