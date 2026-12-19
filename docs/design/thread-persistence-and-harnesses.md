@@ -180,7 +180,7 @@ Where it differs from the AI SDK's contract, and why:
 
 - `session_resumable { state }`: the state to save, when the harness first knows it.
 - `tool_started` names the tool by its common name where there is one, with the harness's own beside it:
-  `{ toolUseId, toolName, nativeToolName, toolInput }`. The input keeps the harness's own shape. The client's `lib/tool-summary.ts`
+  `{ toolUseId, toolName, nativeToolName, toolInput }`. The input keeps the harness's own shape. The client's `helpers/tool-call.helper.ts`
   reads the common name and falls back to the native one.
 - Files a harness changes with no tool of its own, as Codex does, come as a tool too: `fileChange`, started and finished like any
   other, with an input every harness shares, `{ changes: [{ path, kind }] }`. The AI SDK shows them the same way, as a tool part

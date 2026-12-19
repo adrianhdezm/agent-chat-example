@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fieldsOf, readFields } from '~/lib/environment-form';
+import { fieldsOf, readFields } from '~/helpers/environment-form.helper';
 
 const variable = { name: 'JIRA_PROJECT', value: 'ABC', description: 'Where our tickets are' };
 const fields = {
@@ -12,7 +12,7 @@ const fields = {
   allowedWebsites: []
 };
 
-describe('environment-form', () => {
+describe('environment-form.helper', () => {
   it('reads the environment, trimmed', () => {
     expect(readFields(fields)).toEqual({
       name: 'Web shop',

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { toolCounts, toolInputText, toolLabel, toolSummary } from '~/lib/tool-summary';
+import { toolCounts, toolInputText, toolLabel, toolSummary } from '~/helpers/tool-call.helper';
 
-describe('tool-summary', () => {
+describe('tool-call.helper', () => {
   it.each([
     ['a file tool by its path', 'read', { file_path: '/a/notes.txt' }, '/a/notes.txt'],
     ['a long path by its end', 'read', { file_path: '/home/me/app/src/notes.txt' }, '…/src/notes.txt'],

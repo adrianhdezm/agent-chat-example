@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { warningOf } from '~/lib/unsaved-work';
+import { warningOf } from '~/helpers/unsaved-work.helper';
 
-describe('unsaved-work', () => {
+describe('unsaved-work.helper', () => {
   it.each([
     [0, 0, 0, undefined],
     [1, 0, 0, 'Its files go too, with 1 file or folder that is nowhere else.'],

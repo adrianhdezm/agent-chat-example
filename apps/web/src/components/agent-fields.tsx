@@ -7,8 +7,8 @@ import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/components/ui/select';
 import { Textarea } from '~/components/ui/textarea';
-import type { AgentFieldValues } from '~/lib/agent-form';
-import { HARNESS_NAME } from '~/lib/harness-name';
+import type { AgentFieldValues } from '~/helpers/agent-form.helper';
+import { HARNESS_NAME } from '~/helpers/harness.helper';
 import { useAgentList } from '~/state/agent-list/agent-list.context';
 import { isAvailable } from '~/state/agent-list/agent-list.selectors';
 

@@ -3,7 +3,7 @@ import { useId } from 'react';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { Textarea } from '~/components/ui/textarea';
-import type { EnvironmentFieldValues } from '~/lib/environment-form';
+import type { EnvironmentFieldValues } from '~/helpers/environment-form.helper';
 
 interface EnvironmentFieldsProps {
   readonly fields: EnvironmentFieldValues;

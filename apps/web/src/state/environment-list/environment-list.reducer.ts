@@ -1,6 +1,6 @@
 import type { Environment } from '@cortex/protocol';
 
-import { byName } from '~/lib/by-name';
+import { byName } from '~/state/by-name';
 
 /** The environments a thread can be in. */
 export interface EnvironmentListState {

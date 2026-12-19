@@ -1,5 +1,4 @@
 import { GitBranchIcon } from 'lucide-react';
-import { useReducer } from 'react';
 
 import { InputGroupText } from '~/components/ui/input-group';
 import {
@@ -12,8 +11,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '~/components/ui/select';
-import { branchListReducer, emptyBranchList } from '~/lib/branch-list';
-import { fetchBranches } from '~/services/environment.service';
+import { useBranchList } from '~/hooks/use-branch-list';
 import { useEnvironmentList } from '~/state/environment-list/environment-list.context';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 import { hasMessages } from '~/state/open-thread/open-thread.selectors';
@@ -26,18 +24,7 @@ const NEW = 'new branch';
 function BranchSelect({ environmentId }: { readonly environmentId: string }) {
   const { chosenBranch } = useOpenThread();
   const { chooseBranch } = useOpenThreadActions();
-  const [{ status, branches }, dispatch] = useReducer(branchListReducer, emptyBranchList);
-
-  const load = async (): Promise<void> => {
-    dispatch({ type: 'asked' });
-    try {
-      const loaded = await fetchBranches(environmentId);
-      dispatch({ type: 'loaded', branches: loaded });
-    } catch (err) {
-      console.error('Could not load the branches', err);
-      dispatch({ type: 'failed' });
-    }
-  };
+  const { status, branches, load } = useBranchList(environmentId);
 
   return (
     <Select

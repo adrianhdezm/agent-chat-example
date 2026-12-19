@@ -1,6 +1,6 @@
 import type { Agent, Harnesses } from '@cortex/protocol';
 
-import { HARNESS_NAME } from '~/lib/harness-name';
+import { HARNESS_NAME } from '~/helpers/harness.helper';
 
 /** What an agent runs on, and with which model. */
 export function describeAgent({ harness, model }: Pick<Agent, 'harness' | 'model'>): string {

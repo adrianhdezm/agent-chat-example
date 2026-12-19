@@ -24,8 +24,8 @@ import {
   TraceLine,
   TraceTitle
 } from '~/components/ui/trace';
+import { toolCounts, toolInputText, toolLabel, toolSummary } from '~/helpers/tool-call.helper';
 import { useReveal } from '~/hooks/use-reveal';
-import { toolCounts, toolInputText, toolLabel, toolSummary } from '~/lib/tool-summary';
 import type { ToolUse } from '~/state/open-thread/open-thread.reducer';
 
 /** By a tool's common name, or by Claude's own for `WebFetch`, which has none. */

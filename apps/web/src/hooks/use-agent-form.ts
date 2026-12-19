@@ -1,7 +1,7 @@
 import type { Agent } from '@cortex/protocol';
 
+import { type AgentFieldValues, fieldsOf, readFields } from '~/helpers/agent-form.helper';
 import { type Form, useForm } from '~/hooks/use-form';
-import { type AgentFieldValues, fieldsOf, readFields } from '~/lib/agent-form';
 import { useAgentList, useAgentListActions } from '~/state/agent-list/agent-list.context';
 
 /** The form that makes an agent, or changes the one given. */

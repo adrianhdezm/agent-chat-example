@@ -21,9 +21,9 @@ import {
   SidebarRail,
   useSidebar
 } from '~/components/ui/sidebar';
+import { warningOf } from '~/helpers/unsaved-work.helper';
 import { useShortcut } from '~/hooks/use-shortcut';
 import { useSidebarSearch } from '~/hooks/use-sidebar-search';
-import { warningOf } from '~/lib/unsaved-work';
 import { cn } from '~/lib/utils';
 import { fetchUnsavedWork } from '~/services/thread.service';
 import { useOpenThreadActions, useOpenThreadSummary } from '~/state/open-thread/open-thread.context';

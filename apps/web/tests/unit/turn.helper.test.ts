@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatTurnStats } from '~/lib/turn-stats';
+import { formatTurnStats } from '~/helpers/turn.helper';
 
-describe('turn-stats', () => {
+describe('turn.helper', () => {
   it.each([
     [
       { durationMs: 4210, inputTokens: 52_700, cachedInputTokens: 9_678, outputTokens: 161 },
