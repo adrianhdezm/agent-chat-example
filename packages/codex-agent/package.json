@@ -6,7 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./fake-codex": "./testing/fake-codex"
+    "./fake-codex": "./tests/utils/fake-codex"
   },
   "scripts": {
     "generate": "node scripts/generate-protocol.ts",
