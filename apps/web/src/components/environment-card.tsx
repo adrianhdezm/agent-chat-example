@@ -5,7 +5,7 @@ import type { Environment } from '@cortex/protocol';
 
 import { Badge } from '~/components/ui/badge';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
-import { pathOfEnvironment } from '~/router/paths';
+import { pathOfEnvironment } from '~/paths';
 
 function countOf(count: number, one: string, many: string): string[] {
   return count === 0 ? [] : [`${String(count)} ${count === 1 ? one : many}`];

@@ -13,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '~/components/ui/select';
-import { AGENTS_PATH } from '~/router/paths';
+import { AGENTS_PATH } from '~/paths';
 import { useAgentList } from '~/state/agent-list/agent-list.context';
 import { isAvailable } from '~/state/agent-list/agent-list.selectors';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';

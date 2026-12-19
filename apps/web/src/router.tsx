@@ -8,7 +8,7 @@ import { EnvironmentsPage } from '~/pages/environments.page';
 import { ErrorPage } from '~/pages/error.page';
 import { NotFoundPage } from '~/pages/not-found.page';
 import { ThreadPage } from '~/pages/thread.page';
-import { AGENTS_PATH, AGENT_PATH, ENVIRONMENTS_PATH, ENVIRONMENT_PATH, THREAD_PATH } from '~/router/paths';
+import { AGENTS_PATH, AGENT_PATH, ENVIRONMENTS_PATH, ENVIRONMENT_PATH, THREAD_PATH } from '~/paths';
 
 /**
  * The app's pages, each in the main layout. The layout is a route without a path, the parent of the pages, so it is mounted once and

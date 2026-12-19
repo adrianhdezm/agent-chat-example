@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup } from 'vitest-browser-react';
 import { page, userEvent } from 'vitest/browser';
 
-import { AGENTS_PATH, pathOfAgent } from '~/router/paths';
-import { pathOfEnvironment } from '~/router/paths';
-import { routes } from '~/router/routes';
+import { AGENTS_PATH, pathOfAgent } from '~/paths';
+import { pathOfEnvironment } from '~/paths';
+import { routes } from '~/router';
 
 import { type FakeSocket, stubSocket } from '../utils/fake-socket';
 import { renderRoutes } from '../utils/render-routes';

@@ -4,7 +4,7 @@ import { NoticePage } from '~/components/notice';
 import { PageNotFoundPicture } from '~/components/pictures';
 import { buttonVariants } from '~/components/ui/button';
 import { cn } from '~/lib/utils';
-import { AGENTS_PATH } from '~/router/paths';
+import { AGENTS_PATH } from '~/paths';
 
 /** Where a URL leads that names no page of the app. */
 export function NotFoundPage() {

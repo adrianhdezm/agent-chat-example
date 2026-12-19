@@ -303,11 +303,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 ### The web client
 
-- **`src/` has a folder for each role**: `router/` the routes and their paths, `layouts/` what is around the pages, `pages/` the
+- **`src/` has a folder for each role**, with the router at its root: `router.tsx` the routes, `paths.ts` their paths, `layouts/` what is around the pages, `pages/` the
   pages, `components/` the pieces they are built from, `state/` the state they share, `hooks/` and `lib/` the rest. Layouts and pages
   sit side by side in their folders, as `layouts/<name>.layout.tsx` and `pages/<name>.page.tsx`, with no folder each.
-- **Only the router imports layouts and pages, and it imports nothing else of the app**: `router/routes.tsx` reaches `layouts/`, `pages/` and
-  `router/` alone. No page draws its own layout, and nothing in `state/` imports a component. `eslint.config.js` holds each of these.
+- **Only the router imports layouts and pages, and it imports nothing else of the app**: `router.tsx` reaches `layouts/`, `pages/` and
+  `paths.ts` alone. No page draws its own layout, and nothing in `state/` imports a component. `eslint.config.js` holds each of these.
 - **No `useState`: state is a `useReducer`**, with a context when several components need it. Each change is then a named
   action, and the reducer is a plain function with a unit test. Lint refuses `useState`, except in the files from shadcn.
 - **Shared state lives in `state/`, a folder for each slice**, as a store without Redux would have it, with no package for it:
@@ -327,11 +327,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `hooks/use-reveal.ts`, not `scrollIntoView`. Its `autoScroll` follows a reply to the end until the reader scrolls up; what
   opens within the messages calls `hold` first, or the line that was clicked moves away. Its rows are only ever added to the end, so a passing state such as
   "Thinking..." goes inside the last row; a row that is replaced sends the reader to an older question.
-- **Pages are React Router routes**, in `router/routes.tsx`, the children of a route without a path whose `element` is
+- **Pages are React Router routes**, in `router.tsx`, the children of a route without a path whose `element` is
   `MainLayout`. The layout is then mounted once and draws each page in its `Outlet`; as its element is made once, React Router hands
   the same one back on every navigation, and only the `Outlet` is drawn again. The layout has the state, the sidebar and the
   `SidebarInset` a page is drawn in, so a page is only its own content, and its tests put it in `tests/utils/page-frame.tsx`. Pages
-  are in the URL's hash, so the server has one page to serve. A path is a constant in `router/paths.ts`, which the route and the
+  are in the URL's hash, so the server has one page to serve. A path is a constant in `paths.ts`, which the route and the
   links to it share. A page about something that is deleted while it is open leads away with `replace`; a URL that never had anything shows a
   `NoticePage` and stays as it is. Its picture is one of `components/pictures.tsx`, in the theme's `brain`, `signal` and `spark`: shades of one blue, with grey for what is missing. The app's icon, `public/icon.svg`,
   has the same brain; the tab and the sidebar both use that file.

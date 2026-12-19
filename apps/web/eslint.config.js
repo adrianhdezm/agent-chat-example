@@ -25,13 +25,13 @@ export default defineConfig([
   // Each folder reaches only those under it, so that the router is the one place pages and layouts meet. A later block replaces the
   // whole rule for its files, so each repeats `noUseState`.
   {
-    files: ['src/router/routes.tsx'],
+    files: ['src/router.tsx'],
     rules: {
       'no-restricted-imports': [
         'error',
         {
           paths: [noUseState],
-          patterns: [{ regex: '^~/(?!pages/|layouts/|router/)', message: 'The router imports only pages and layouts.' }]
+          patterns: [{ regex: '^~/(?!pages/|layouts/|paths$)', message: 'The router imports only pages, layouts and the paths.' }]
         }
       ]
     }
@@ -42,7 +42,7 @@ export default defineConfig([
     rules: {
       'no-restricted-imports': [
         'error',
-        { paths: [noUseState], patterns: [{ regex: '^~/(layouts|router/routes)', message: 'A page is put in its layout by the router.' }] }
+        { paths: [noUseState], patterns: [{ regex: '^~/(layouts/|router$)', message: 'A page is put in its layout by the router.' }] }
       ]
     }
   },
@@ -53,7 +53,7 @@ export default defineConfig([
         'error',
         {
           paths: [noUseState],
-          patterns: [{ regex: '^~/(pages|layouts|router/routes)', message: 'Only the router imports pages and layouts.' }]
+          patterns: [{ regex: '^~/(pages/|layouts/|router$)', message: 'Only the router imports pages and layouts.' }]
         }
       ]
     }
@@ -66,7 +66,7 @@ export default defineConfig([
         'error',
         {
           paths: [noUseState],
-          patterns: [{ regex: '^~/(pages|layouts|router/routes|components)/', message: 'State knows nothing of the screen.' }]
+          patterns: [{ regex: '^~/(pages/|layouts/|router$|components/)', message: 'State knows nothing of the screen.' }]
         }
       ]
     }

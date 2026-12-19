@@ -7,7 +7,7 @@ import { Alert, AlertDescription } from '~/components/ui/alert';
 import { Button } from '~/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '~/components/ui/dialog';
 import { useEnvironmentForm } from '~/hooks/use-environment-form';
-import { pathOfEnvironment } from '~/router/paths';
+import { pathOfEnvironment } from '~/paths';
 
 function NewEnvironmentForm() {
   const navigate = useNavigate();

@@ -23,7 +23,7 @@ import { UnsavedChangesGuard } from '~/components/unsaved-changes-guard';
 import { useEnvironmentForm } from '~/hooks/use-environment-form';
 import { showError } from '~/lib/error-toast';
 import { cn } from '~/lib/utils';
-import { ENVIRONMENTS_PATH } from '~/router/paths';
+import { ENVIRONMENTS_PATH } from '~/paths';
 import { useEnvironmentList, useEnvironmentListActions } from '~/state/environment-list/environment-list.context';
 
 function EditEnvironmentForm({ environment }: { readonly environment: Environment }) {

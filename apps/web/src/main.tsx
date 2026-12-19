@@ -4,7 +4,7 @@ import { createHashRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 
 import '~/app.css';
-import { routes } from '~/router/routes';
+import { routes } from '~/router';
 
 const root = document.getElementById('root');
 if (!root) {

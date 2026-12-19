@@ -1,7 +1,7 @@
 import { matchPath } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
-import { THREAD_PATH, pathOfThread, readThreadId } from '~/router/paths';
+import { THREAD_PATH, pathOfThread, readThreadId } from '~/paths';
 
 const threadId = '6f1c2a4e-3b5d-4c7e-9f80-1a2b3c4d5e6f';
 

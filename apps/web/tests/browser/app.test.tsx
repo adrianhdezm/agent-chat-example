@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup } from 'vitest-browser-react';
 import { page, userEvent } from 'vitest/browser';
 
-import { pathOfThread } from '~/router/paths';
-import { routes } from '~/router/routes';
+import { pathOfThread } from '~/paths';
+import { routes } from '~/router';
 
 import { stubSocket } from '../utils/fake-socket';
 import { renderRoutes } from '../utils/render-routes';

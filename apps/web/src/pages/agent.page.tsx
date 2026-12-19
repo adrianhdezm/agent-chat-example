@@ -16,7 +16,7 @@ import { Button, buttonVariants } from '~/components/ui/button';
 import { Skeleton } from '~/components/ui/skeleton';
 import { UnsavedChangesGuard } from '~/components/unsaved-changes-guard';
 import { useAgentForm } from '~/hooks/use-agent-form';
-import { AGENTS_PATH } from '~/router/paths';
+import { AGENTS_PATH } from '~/paths';
 import { useAgentList, useAgentListActions } from '~/state/agent-list/agent-list.context';
 import { describeAgent } from '~/state/agent-list/agent-list.selectors';
 

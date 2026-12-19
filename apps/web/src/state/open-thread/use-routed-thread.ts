@@ -1,7 +1,7 @@
 import { type Dispatch, useCallback, useEffect } from 'react';
 import { useMatch, useNavigate } from 'react-router';
 
-import { THREAD_PATH, pathOfThread, readThreadId } from '~/router/paths';
+import { THREAD_PATH, pathOfThread, readThreadId } from '~/paths';
 import type { OpenThreadAction } from '~/state/open-thread/open-thread.reducer';
 
 interface RoutedThread {

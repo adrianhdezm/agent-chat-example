@@ -14,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '~/components/ui/select';
-import { ENVIRONMENTS_PATH } from '~/router/paths';
+import { ENVIRONMENTS_PATH } from '~/paths';
 import { useEnvironmentList } from '~/state/environment-list/environment-list.context';
 import { openEnvironments } from '~/state/environment-list/environment-list.selectors';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
