@@ -16,7 +16,7 @@ for await (const event of running) {
   // `query/started` with the thread, then the app server's notifications as they are:
   // `item/agentMessage/delta`, `item/completed`, `thread/tokenUsage/updated`, `turn/completed`, …
 }
-await running.interrupt(); // ends the turn under way as `interrupted`; the thread goes on
+await running.interrupt(); // ends the turn under way as `interrupted`, with its commands; the thread goes on
 running.close(); // ends the process; Codex keeps the thread for `resume`
 ```
 
@@ -24,7 +24,7 @@ running.close(); // ends the process; Codex keeps the thread for `resume`
 | ---------------------------- | ---------------------------------------------------------------------------- |
 | `query({ prompt, options })` | `query({ prompt, options })`, one `codex app-server` for the query           |
 | `includePartialMessages`     | always: `item/agentMessage/delta`                                            |
-| `interrupt()`                | `interrupt()`, through `turn/interrupt`                                      |
+| `interrupt()`                | `interrupt()`, through `turn/interrupt`, and it ends the turn's commands     |
 | `resume`                     | `resume`, through `thread/resume`; `startNewIfResumeFails` for a thread lost |
 | `close()`                    | `close()`                                                                    |
 | `SDKMessage`                 | `CodexEvent`: the app server's own notifications, typed as it generates them |
@@ -32,6 +32,11 @@ running.close(); // ends the process; Codex keeps the thread for `resume`
 The app server's types are generated from the installed `@openai/codex` into the git-ignored `src/generated/`, by `pnpm generate`,
 which `pnpm install` and `pnpm typecheck` run. `@cortex/codex-agent/fake-codex` is a fake `codex app-server` for tests: pass its path
 as `codexPath`.
+
+Codex leaves the commands of an interrupted turn running. `interrupt()` ends them one by one, with
+`thread/backgroundTerminals/terminate`, which is experimental: the types are generated with the experimental ones, and the client asks
+for them. It spares what an earlier turn left running, and gives the errors of those it could not end. Such a command's
+`item/completed` still comes, after its turn's `turn/completed` and with that turn's id.
 
 Not yet: approvals (the app server's requests are refused, and `approvalPolicy` is `never` unless set), steering a turn under way
 (`turn/steer`), forking (`thread/fork`) and rewinding (`thread/revert`).

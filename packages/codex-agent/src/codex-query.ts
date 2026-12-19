@@ -1,8 +1,9 @@
 import { AppServer } from './app-server.ts';
 import { AsyncQueue } from './async-queue.ts';
 import type { ServerNotification } from './generated/ServerNotification.ts';
-import type { CodexEvent, QueryInput, QueryOptions } from './query-options.ts';
+import type { CodexEvent, Interrupted, QueryInput, QueryOptions } from './query-options.ts';
 import { open, processFor, toUserInput } from './query-setup.ts';
+import { RunningCommands } from './running-commands.ts';
 import { TurnTracker } from './turn-tracker.ts';
 
 type Item =
@@ -10,12 +11,15 @@ type Item =
   | { readonly type: 'error'; readonly error: unknown }
   | { readonly type: 'end' };
 
+const NOTHING_LEFT: Interrupted = { commandErrors: [] };
+
 /** One query: its app server, the thread it runs, and the turn under way. `query()` gives it the shape of an async generator. */
 export class CodexQuery {
   readonly #prompt: AsyncIterable<QueryInput>;
   readonly #options: QueryOptions;
   readonly #items = new AsyncQueue<Item>();
   readonly #turns = new TurnTracker();
+  readonly #commands = new RunningCommands();
   #server: AppServer | undefined;
   #threadId: string | undefined;
   #isClosed = false;
@@ -34,6 +38,7 @@ export class CodexQuery {
     const server = new AppServer(processFor(this.#options), {
       notification: (event) => {
         this.#turns.observe(event);
+        this.#commands.observe(event);
         this.#items.push({ type: 'event', event });
       },
       exit: (error) => {
@@ -53,12 +58,12 @@ export class CodexQuery {
     }
   }
 
-  async interrupt(): Promise<void> {
+  async interrupt(): Promise<Interrupted> {
     if (this.#turns.isStarting) {
       this.#stopOnceStarted = true;
-      return;
+      return NOTHING_LEFT;
     }
-    await this.#interruptActive();
+    return this.#interruptActive();
   }
 
   close(): void {
@@ -79,12 +84,12 @@ export class CodexQuery {
     }
   }
 
-  async #interruptActive(): Promise<void> {
+  async #interruptActive(): Promise<Interrupted> {
     const turnId = this.#turns.active;
     const server = this.#server;
     const threadId = this.#threadId;
     if (server === undefined || threadId === undefined || turnId === undefined) {
-      return;
+      return NOTHING_LEFT;
     }
     try {
       await server.request('turn/interrupt', { threadId, turnId });
@@ -93,7 +98,19 @@ export class CodexQuery {
       if (this.#turns.active === turnId) {
         throw err;
       }
+      return NOTHING_LEFT;
     }
+    return this.#endCommands(server, { threadId, turnId });
+  }
+
+  /** Ends the commands of a turn that was interrupted, which Codex leaves running. Not with `clean`, which ends those of every turn. */
+  async #endCommands(server: AppServer, { threadId, turnId }: { threadId: string; turnId: string }): Promise<Interrupted> {
+    const processes = this.#commands.processesOf(turnId);
+    const outcomes = await Promise.allSettled(
+      processes.map((processId) => server.request('thread/backgroundTerminals/terminate', { threadId, processId }))
+    );
+    const reasons = outcomes.flatMap((outcome): unknown[] => (outcome.status === 'rejected' ? [outcome.reason] : []));
+    return { commandErrors: reasons.map((reason) => (reason instanceof Error ? reason : new Error(String(reason)))) };
   }
 
   async #startTurn(server: AppServer, threadId: string, input: QueryInput): Promise<void> {

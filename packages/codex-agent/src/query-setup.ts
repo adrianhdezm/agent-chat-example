@@ -53,7 +53,8 @@ async function openThread(server: AppServer, options: QueryOptions): Promise<Que
 
 /** Says who the client is, then logs in with the key, if there is one, and opens the thread. */
 export async function open(server: AppServer, options: QueryOptions): Promise<QueryStartedEvent['params']> {
-  await server.request('initialize', { clientInfo: CLIENT_INFO, capabilities: { experimentalApi: false, requestAttestation: false } });
+  // Codex refuses `thread/backgroundTerminals/terminate` without the experimental API.
+  await server.request('initialize', { clientInfo: CLIENT_INFO, capabilities: { experimentalApi: true, requestAttestation: false } });
   server.initialized();
   if (options.apiKey !== undefined) {
     await server.request('account/login/start', { type: 'apiKey', apiKey: options.apiKey });

@@ -404,6 +404,24 @@ describe('live-thread', () => {
     ]);
   });
 
+  it('does not take a tool that finishes after its turn for a new turn, which nothing would end', async () => {
+    // Arrange
+    const { agents, lastEventIs, liveThread } = setUp();
+    liveThread.send('one');
+    agents[0]?.emit(turnEnded());
+    await lastEventIs('turn_ended');
+
+    // Act
+    agents[0]?.emit({ type: 'tool_finished', toolUseId: 't1', isError: false });
+    await lastEventIs('tool_finished');
+    const status = liveThread.status;
+    liveThread.send('two');
+
+    // Assert
+    expect(status).toBe('waiting');
+    expect(agents[0]?.sent).toEqual(['one', 'two']);
+  });
+
   it('says so when the agent cannot be stopped', async () => {
     // Arrange
     const { agents, threadId, events, liveThread } = setUp();
