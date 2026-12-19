@@ -2,7 +2,9 @@ import type { AppServer, AppServerProcess } from './app-server.ts';
 import { findCodex } from './codex-path.ts';
 import { CodexRpcError } from './codex-rpc-error.ts';
 import { toConfigOverrides } from './config.ts';
+import { gatewayConfig, providerOf } from './gateway.ts';
 import type { UserInput } from './generated/v2/UserInput.ts';
+import { permissionOverrides } from './permissions.ts';
 import type { QueryInput, QueryOptions, QueryStartedEvent } from './query-options.ts';
 import { resumeFailureOf } from './resume-failure.ts';
 
@@ -21,7 +23,8 @@ export function processFor(options: QueryOptions): AppServerProcess {
   }
   const overrides = [
     ...toConfigOverrides(options.config ?? {}),
-    ...(options.configOverrides ?? []),
+    ...(options.gateway === undefined ? [] : toConfigOverrides(gatewayConfig(options.gateway))),
+    ...(options.permissions === undefined ? [] : permissionOverrides(options.permissions)),
     // The key given at login stays in the process: a saved login is neither used nor changed.
     ...(options.apiKey === undefined ? [] : ['cli_auth_credentials_store="ephemeral"'])
   ];
@@ -34,7 +37,8 @@ export function toUserInput(input: QueryInput): UserInput[] {
 
 /** Starts the thread, or resumes it; a new one in its place when it cannot be resumed and the options say so. */
 async function openThread(server: AppServer, options: QueryOptions): Promise<QueryStartedEvent['params']> {
-  const { cwd, model, modelProvider, developerInstructions, sandbox, resume } = options;
+  const { cwd, model, developerInstructions, sandbox, resume } = options;
+  const modelProvider = providerOf(options.gateway);
   const settings = { cwd, model, modelProvider, developerInstructions, sandbox, approvalPolicy: options.approvalPolicy ?? 'never' };
   if (resume === undefined) {
     const { thread } = await server.request('thread/start', settings);

@@ -7,6 +7,8 @@ import { AsyncQueue } from '../src/async-queue.ts';
 import { CodexExitError, CodexRpcError, type QueryOptions, type ResumeFailure, findCodex, query } from '../src/index.ts';
 import { FAKE_CODEX, readLog, start } from './utils/fake-query.ts';
 
+const WITH_GATEWAY = { apiKey: 'sk-test', gateway: { baseUrl: 'http://localhost:9000/openai/v1', name: 'Local proxy' } };
+
 describe('query', () => {
   let folder: string;
   let log: string;
@@ -38,6 +40,7 @@ describe('query', () => {
       cwd: folder,
       model: 'gpt-x',
       developerInstructions: 'Be brief.',
+      modelProvider: 'openai',
       approvalPolicy: 'never'
     });
     const threadId = events[0]?.method === 'query/started' ? events[0].params.thread.id : undefined;
@@ -109,21 +112,42 @@ describe('query', () => {
     });
   });
 
-  it('names the model provider it is given to start and to resume with', async () => {
-    const started = start(folder, { modelProvider: 'gateway' });
+  it.each<[string, Partial<QueryOptions>, string]>([
+    ['OpenAI', {}, 'openai'],
+    ['its gateway', WITH_GATEWAY, 'gateway']
+  ])('names %s as the provider to start and to resume with', async (_case, options, modelProvider) => {
+    const started = start(folder, options);
     started.prompt.close();
     await started.done;
-    const resumed = start(folder, { modelProvider: 'gateway', resume: 'thread-kept' });
+    const resumed = start(folder, { ...options, resume: 'thread-kept' });
     resumed.prompt.close();
     await resumed.done;
 
-    expect(requests('thread/start')[0]?.params).toMatchObject({ modelProvider: 'gateway' });
-    expect(requests('thread/resume')[0]?.params).toMatchObject({ modelProvider: 'gateway' });
+    expect(requests('thread/start')[0]?.params).toMatchObject({ modelProvider });
+    expect(requests('thread/resume')[0]?.params).toMatchObject({ modelProvider });
+  });
+
+  it('reaches the model through the gateway it is given, without websockets', async () => {
+    const { prompt, done } = start(folder, WITH_GATEWAY);
+
+    prompt.close();
+    await done;
+
+    expect(entries()[0]?.args).toEqual(
+      expect.arrayContaining([
+        'model_provider="gateway"',
+        'model_providers.gateway.name="Local proxy"',
+        'model_providers.gateway.base_url="http://localhost:9000/openai/v1"',
+        'model_providers.gateway.wire_api="responses"',
+        'model_providers.gateway.requires_openai_auth=true',
+        'model_providers.gateway.supports_websockets=false'
+      ])
+    );
   });
 
   it.each<[string, string, Partial<QueryOptions>, ResumeFailure]>([
     ['Codex no longer has', 'gone-1', {}, 'threadNotFound'],
-    ['was made with another provider', 'moved-1', { modelProvider: 'gateway' }, 'providerChanged'],
+    ['was made with another provider', 'moved-1', WITH_GATEWAY, 'providerChanged'],
     ['is of a provider no longer configured', 'stranded-1', {}, 'providerGone']
   ])('starts a new thread in place of one that %s, when told to, and says why', async (_case, resume, options, failure) => {
     const { prompt, events, done } = start(folder, { ...options, resume, startNewIfResumeFails: [failure] });
@@ -139,7 +163,7 @@ describe('query', () => {
   });
 
   it('fails with the error when the thread to resume cannot be for a reason it was not told of', async () => {
-    const { done } = start(folder, { resume: 'moved-1', modelProvider: 'gateway', startNewIfResumeFails: ['threadNotFound'] });
+    const { done } = start(folder, { ...WITH_GATEWAY, resume: 'moved-1', startNewIfResumeFails: ['threadNotFound'] });
 
     await expect(done).rejects.toThrow(CodexRpcError);
     await expect(done).rejects.toThrow("Cannot change this thread's model provider");
@@ -161,30 +185,25 @@ describe('query', () => {
     expect(entries().map(({ method }) => method)).toEqual([undefined, 'initialize', 'initialized', 'account/login/start', 'thread/start']);
   });
 
-  it('gives Codex the settings as overrides, the raw ones after, and only the environment it is given', async () => {
+  it('gives Codex the settings as overrides, the permissions after, and only the environment it is given', async () => {
     vi.stubEnv('FAKE_CODEX_PROJECT', 'the machine’s');
-    const config = { model_providers: { gateway: { name: 'Local proxy', supports_websockets: false } }, features: { apps: false } };
+    const config = { web_search: 'live', features: { apps: false } };
     const { prompt, done } = start(folder, {
       config,
-      configOverrides: ['web_search="live"'],
+      permissions: { privatePaths: ['/app/.env'] },
       env: { PATH: process.env.PATH ?? '', FAKE_CODEX_LOG: log, FAKE_CODEX_PROJECT: 'ABC', CODEX_HOME: '/codex/home' }
     });
 
     prompt.close();
     await done;
 
+    const overrides = entries()[0]
+      ?.args?.filter((arg) => arg !== '-c')
+      .slice(1);
+    expect(overrides?.slice(0, 3)).toEqual(['web_search="live"', 'features.apps=false', 'default_permissions="cortex"']);
+    expect(overrides?.[3]).toContain('"/app/.env"="none"');
+    expect(overrides?.slice(4)).toEqual(['permissions.cortex.network.enabled=false']);
     expect(entries()[0]).toMatchObject({
-      args: [
-        'app-server',
-        '-c',
-        'model_providers.gateway.name="Local proxy"',
-        '-c',
-        'model_providers.gateway.supports_websockets=false',
-        '-c',
-        'features.apps=false',
-        '-c',
-        'web_search="live"'
-      ],
       cwd: folder,
       home: '/codex/home',
       project: 'ABC'

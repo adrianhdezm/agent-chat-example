@@ -9,21 +9,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AppServer } from '../src/app-server.ts';
 import { AsyncQueue } from '../src/async-queue.ts';
+import { gatewayConfig } from '../src/gateway.ts';
 import { type CodexConfigObject, type CodexEvent, type QueryOptions, findCodex, query, toConfigOverrides } from '../src/index.ts';
 
-/** A provider of the app's own, as a gateway is. Nothing answers at its address. */
-const GATEWAY: CodexConfigObject = {
-  model_provider: 'gateway',
-  model_providers: {
-    gateway: {
-      name: 'Gateway',
-      base_url: 'http://127.0.0.1:9/v1',
-      wire_api: 'responses',
-      requires_openai_auth: true,
-      supports_websockets: false
-    }
-  }
-};
+/** Nothing answers at its address. */
+const gateway = { baseUrl: 'http://127.0.0.1:9/v1', name: 'Gateway' };
+const WITH_GATEWAY = { apiKey: 'none', gateway };
 
 describe('the Codex @openai/codex installed', { timeout: 30_000 }, () => {
   let home: string;
@@ -41,20 +32,27 @@ describe('the Codex @openai/codex installed', { timeout: 30_000 }, () => {
     rmSync(cwd, { recursive: true, force: true });
   });
 
-  /** A thread Codex keeps on disk, made with these settings. Naming it writes it, with no turn and so no model. */
-  async function savedThread(config: CodexConfigObject = {}): Promise<string> {
+  /** The app server itself, with these settings, for what a query does not let happen. */
+  async function withServer<T>(config: CodexConfigObject, use: (server: AppServer) => Promise<T>): Promise<T> {
     const { executablePath } = findCodex();
     const args = toConfigOverrides(config).flatMap((override) => ['-c', override]);
     const server = new AppServer({ executablePath, args, env: env(), cwd }, { notification: () => undefined, exit: () => undefined });
     try {
       await server.request('initialize', { clientInfo: { name: 'test', title: null, version: '0' }, capabilities: null });
       server.initialized();
-      const { thread } = await server.request('thread/start', { cwd });
-      await server.request('thread/name/set', { threadId: thread.id, name: 'test' });
-      return thread.id;
+      return await use(server);
     } finally {
       await server.close();
     }
+  }
+
+  /** A thread Codex keeps on disk, made with these settings. Naming it writes it, with no turn and so no model. */
+  function savedThread(config: CodexConfigObject = {}): Promise<string> {
+    return withServer(config, async (server) => {
+      const { thread } = await server.request('thread/start', { cwd });
+      await server.request('thread/name/set', { threadId: thread.id, name: 'test' });
+      return thread.id;
+    });
   }
 
   /** The first event of a query that starts no turn: the thread it opened. */
@@ -79,7 +77,7 @@ describe('the Codex @openai/codex installed', { timeout: 30_000 }, () => {
   it('resumes a thread it keeps, on the provider it was made with', async () => {
     const threadId = await savedThread();
 
-    const started = await opened({ resume: threadId, modelProvider: 'openai' });
+    const started = await opened({ resume: threadId });
 
     expect(started).toMatchObject({ params: { thread: { id: threadId, modelProvider: 'openai' }, resumeFailure: null } });
   });
@@ -93,12 +91,7 @@ describe('the Codex @openai/codex installed', { timeout: 30_000 }, () => {
   it('holds a thread to its provider when the resume names another', async () => {
     const threadId = await savedThread();
 
-    const started = await opened({
-      resume: threadId,
-      config: GATEWAY,
-      modelProvider: 'gateway',
-      startNewIfResumeFails: ['providerChanged']
-    });
+    const started = await opened({ ...WITH_GATEWAY, resume: threadId, startNewIfResumeFails: ['providerChanged'] });
 
     expect(started).toMatchObject({ params: { resumeFailure: 'providerChanged', thread: { modelProvider: 'gateway' } } });
   });
@@ -106,16 +99,16 @@ describe('the Codex @openai/codex installed', { timeout: 30_000 }, () => {
   it('goes on with the thread’s own provider when the resume names none, whatever is configured', async () => {
     const threadId = await savedThread();
 
-    const started = await opened({ resume: threadId, config: GATEWAY });
+    const { thread } = await withServer(gatewayConfig(gateway), (server) => server.request('thread/resume', { threadId }));
 
     // Why the package names the provider: unnamed, a thread made with OpenAI goes on with OpenAI under a gateway.
-    expect(started).toMatchObject({ params: { thread: { id: threadId, modelProvider: 'openai' }, resumeFailure: null } });
+    expect(thread).toMatchObject({ id: threadId, modelProvider: 'openai' });
   });
 
   // Codex refuses to interrupt a turn between the answer to its start and its `turn/started`.
   it('stops a turn that was asked to stop before it began, each time', async () => {
     const prompt = new AsyncQueue<string>();
-    const running = query({ prompt, options: { cwd, env: env(), apiKey: 'none', config: GATEWAY, modelProvider: 'gateway' } });
+    const running = query({ prompt, options: { cwd, env: env(), ...WITH_GATEWAY } });
     const statuses: string[] = [];
     const say = () => {
       prompt.push('hi');
@@ -139,7 +132,7 @@ describe('the Codex @openai/codex installed', { timeout: 30_000 }, () => {
   });
 
   it('says a thread’s provider is no longer configured', async () => {
-    const threadId = await savedThread(GATEWAY);
+    const threadId = await savedThread(gatewayConfig(gateway));
 
     const started = await opened({ resume: threadId, startNewIfResumeFails: ['providerGone'] });
 

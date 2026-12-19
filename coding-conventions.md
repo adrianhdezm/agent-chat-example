@@ -273,8 +273,10 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 - **What Codex says in words is read in the package, and kept true by the real Codex**: a reason a thread cannot be resumed is a
   `ResumeFailure`, from `resume-failure.ts`, and `tests/real-codex.test.ts` runs the installed Codex, with no key and no network, so
   that an upgrade that changes the words fails there, not in a thread.
-- **A thread is started and resumed with its `modelProvider` named**: unnamed, Codex resumes a thread on the provider it was made
+- **A thread is started and resumed with its provider named**, which the package does itself: unnamed, Codex resumes a thread on the provider it was made
   with, whatever the configuration names now.
+- **What is true for any app on Codex is the package's, what is this app's choice is the server's**: the package knows how a gateway,
+  a login and a sandbox are set up, and the server says which, and which files are private.
 - **A query ends once its process has, and so does `close()`**: until then Codex can still write to its home and the folder it works
   in. One that does not end when asked to is killed.
 
@@ -432,7 +434,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **The machine's own agent settings stay out of the threads**: each harness has a home of the app's own, `data/claude/` and
   `data/codex/` unless `.env` names another. Claude loads no setting sources and no connectors, and Codex has connectors, plugins
   and skills off.
-- **Commands run in a sandbox, without the keys.** Codex's is set in `helpers/codex-permissions.helper.ts`, which a test tries with
+- **Commands run in a sandbox, without the keys.** Codex's is set in `permissions.ts` of `@cortex/codex-agent`, which a test tries with
   the real Codex: after an update it can ignore a setting without a word. Claude's is set in `helpers/claude-options.helper.ts`, with a
   rule for its file tools, which the sandbox does not cover. What every command needs to work in one is in `SANDBOX_VARIABLES`. A login the server gets in a new variable goes in
   `CREDENTIAL_VARIABLES`, and a file an agent must not read in `privatePaths` in `server.ts`.

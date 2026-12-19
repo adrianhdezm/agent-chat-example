@@ -71,7 +71,7 @@ data/                 what the app keeps: the threads in SQLite, Claude's and Co
                       and workspace/, where the agents work (git-ignored)
 ```
 
-The instructions every agent has are in [instructions.model.ts](apps/server/src/models/instructions.model.ts); Claude's model and tools in [claude-agent.service.ts](apps/server/src/services/claude-agent.service.ts), and Codex's sandbox in [codex-agent.service.ts](apps/server/src/services/codex-agent.service.ts). [coding-conventions.md](coding-conventions.md) says how the code is written.
+The instructions every agent has are in [instructions.model.ts](apps/server/src/models/instructions.model.ts); Claude's model and tools in [claude-agent.service.ts](apps/server/src/services/claude-agent.service.ts), Codex's model and settings in [codex-agent.service.ts](apps/server/src/services/codex-agent.service.ts), and its sandbox in [permissions.ts](packages/codex-agent/src/permissions.ts). [coding-conventions.md](coding-conventions.md) says how the code is written.
 
 ## Protocol
 

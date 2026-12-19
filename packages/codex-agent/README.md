@@ -13,7 +13,9 @@ const running = query({
   options: {
     cwd,
     model: 'gpt-6.1-sol',
-    modelProvider: 'openai',
+    apiKey,
+    gateway: { baseUrl: 'http://localhost:9000/openai/v1', name: 'Local proxy' }, // without one, OpenAI
+    permissions: { privatePaths: ['/app/.env'] }, // writes in cwd and the temporary folders, no network
     developerInstructions: 'Be brief.',
     resume: threadId,
     startNewIfResumeFails: ['threadNotFound']
@@ -38,7 +40,7 @@ await running.close(); // ends the process, and settles once it has; Codex keeps
 
 **A thread that cannot be resumed** says why, as a `ResumeFailure`: `threadNotFound`, `providerChanged` or `providerGone`. Codex
 answers all three with the same error code, so `resumeFailureOf()` reads its words; `tests/real-codex.test.ts` runs the installed
-Codex, with no key and no network, to keep them true. Name the `modelProvider`: without it Codex resumes a thread on the provider it
+Codex, with no key and no network, to keep them true. The query names the provider each time: without that Codex resumes a thread on the provider it
 was made with, whatever the configuration names now.
 
 **`interrupt()` can come at any time.** Codex refuses to interrupt a turn before its `turn/started`, also once its `turn/start` was
@@ -48,6 +50,12 @@ query knows of those that wait.
 
 **The query ends once its process has**, and so does `close()`: until then Codex can still write to its home and to the folder it
 works in. One that does not end when asked to is killed after five seconds.
+
+**A gateway needs a key.** Without one Codex would send it the login saved in `CODEX_HOME`, so `query()` throws. `hasCredentials(home,
+{ apiKey, gateway })` says beforehand whether there is a key or a login that will do.
+
+**`permissions` is a profile of Codex's own sandbox.** After an update Codex can ignore a setting without a word, so
+`tests/permissions.test.ts` tries it with the installed one.
 
 The app server's types are generated from the installed `@openai/codex` into the git-ignored `src/generated/`, by `pnpm generate`,
 which `pnpm install` and `pnpm typecheck` run. `@cortex/codex-agent/fake-codex` is a fake `codex app-server` for tests: pass its path
