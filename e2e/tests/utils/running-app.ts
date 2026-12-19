@@ -1,0 +1,109 @@
+import { type ChildProcess, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { existsSync, globSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import type { AddressInfo } from 'node:net';
+import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+const ROOT = path.resolve(import.meta.dirname, '../../..');
+
+/** All the server gets of this process's environment: no key, and nothing of a Claude Code or Codex that runs the tests. */
+const INHERITED = ['PATH', 'HOME', 'USER', 'SHELL', 'TMPDIR', 'LANG'];
+
+const START_MS = 15_000;
+
+async function freePort(): Promise<number> {
+  const server = createServer().listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address() as AddressInfo;
+  server.close();
+  await once(server, 'close');
+  return port;
+}
+
+/** The built app, run by its own server as in production, with everything it keeps in `folder`. */
+export class RunningApp {
+  readonly url: string;
+  readonly #folder: string;
+  readonly #env: Record<string, string>;
+  #server: ChildProcess | undefined;
+  #log = '';
+
+  private constructor(folder: string, modelsUrl: string, port: number) {
+    this.url = `http://localhost:${String(port)}`;
+    this.#folder = folder;
+    const inherited = INHERITED.flatMap((name) => (process.env[name] === undefined ? [] : [[name, process.env[name]] as const]));
+    this.#env = {
+      ...Object.fromEntries(inherited),
+      NODE_ENV: 'production',
+      PORT: String(port),
+      DATABASE_URL: path.join(folder, 'cortex.db'),
+      WORKSPACE_DIR: path.join(folder, 'workspace'),
+      CLAUDE_CONFIG_DIR: path.join(folder, 'claude'),
+      CODEX_HOME: path.join(folder, 'codex'),
+      ANTHROPIC_API_KEY: 'not-a-key',
+      ANTHROPIC_BASE_URL: modelsUrl,
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+      OPENAI_API_KEY: 'not-a-key',
+      CODEX_BASE_URL: `${modelsUrl}/v1`
+    };
+  }
+
+  static async create(folder: string, modelsUrl: string): Promise<RunningApp> {
+    if (!existsSync(path.join(ROOT, 'apps/web/dist/index.html'))) {
+      throw new Error('The web client is not built: run the tests with pnpm test:e2e from the root, which builds it');
+    }
+    const port = await freePort();
+    const app = new RunningApp(folder, modelsUrl, port);
+    await app.start();
+    return app;
+  }
+
+  /** What the server has logged, for a test that fails. */
+  get log(): string {
+    return this.#log;
+  }
+
+  async start(): Promise<void> {
+    const server = spawn(process.execPath, ['src/server.ts'], { cwd: path.join(ROOT, 'apps/server'), env: this.#env });
+    this.#server = server;
+    for (const output of [server.stdout, server.stderr]) {
+      output.on('data', (chunk: Buffer) => {
+        this.#log += chunk.toString('utf8');
+      });
+    }
+    const deadline = Date.now() + START_MS;
+    while (!(await this.#isUp())) {
+      if (server.exitCode !== null || Date.now() > deadline) {
+        server.kill();
+        throw new Error(`The server did not start:\n${this.#log}`);
+      }
+      await sleep(50);
+    }
+  }
+
+  async stop(): Promise<void> {
+    const server = this.#server;
+    if (server?.exitCode === null && server.signalCode === null) {
+      const exited = once(server, 'exit');
+      server.kill();
+      await exited;
+    }
+  }
+
+  /** What a command wrote to a file in the folder of its thread, wherever that is; nothing while there is no such file. */
+  readFromThread(fileName: string): string {
+    const [file] = globSync(path.join(this.#folder, 'workspace/*/copies/*', fileName));
+    return file === undefined ? '' : readFileSync(file, 'utf8');
+  }
+
+  async #isUp(): Promise<boolean> {
+    try {
+      const { ok } = await fetch(`${this.url}/health`);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+}

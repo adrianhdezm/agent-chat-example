@@ -1,0 +1,20 @@
+{
+  "name": "e2e",
+  "version": "0.0.0",
+  "description": "End-to-end tests: the built client and the real server, Claude Agent SDK and Codex, with stand-ins for the models.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -b",
+    "lint": "eslint . --max-warnings 0",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@cortex/eslint-config": "workspace:*",
+    "@cortex/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "playwright": "catalog:",
+    "typescript": "catalog:"
+  }
+}

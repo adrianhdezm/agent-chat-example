@@ -252,6 +252,7 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 | `packages/codex-agent`  | Codex through its app server, in the shape of the Claude Agent SDK | `tooling/*`                            |
 | `tooling/eslint-config` | the ESLint configs the others extend                               | `tooling/tsconfig`                     |
 | `tooling/tsconfig`      | the compiler options the others extend                             | nothing here                           |
+| `e2e`                   | the end-to-end tests of the built app                              | `tooling/*`                            |
 
 - **A change to what travels between client and server starts in `packages/protocol`**; neither app declares its own copy.
 - **Both sides parse what they receive** with its schemas, over HTTP and over the WebSocket.
@@ -276,6 +277,18 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
   with, whatever the configuration names now.
 - **A query ends once its process has, and so does `close()`**: until then Codex can still write to its home and the folder it works
   in. One that does not end when asked to is killed.
+
+### End-to-end tests
+
+- **`e2e/` runs everything but the models**: the built client, its server, the Claude Agent SDK and Codex are the real ones, and only
+  Anthropic's and OpenAI's APIs are stood in for, by `tests/utils/fake-models.ts`. What they answer follows from the message, as
+  `model-script.ts` says.
+- **A test goes there only when it takes the whole app to see it**: a reply as it streams, a command that has to end, two tabs, a
+  server that starts again. What the client does on its own is a component test in `apps/web`.
+- **Each worker has an app of its own**, with its port and its data in a temporary folder, and the server gets none of the
+  environment's keys. The tests of a worker share it, so what they look up by name is `unique`.
+- **The test runner is `playwright/test`**, from the package the component tests run in, and not `@playwright/test`: one version,
+  and one Chromium to download.
 
 ### Tooling
 

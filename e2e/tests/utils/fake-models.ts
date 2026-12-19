@@ -1,0 +1,157 @@
+import { randomUUID } from 'node:crypto';
+import { type IncomingMessage, type ServerResponse, createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+import { type Answer, answerTo } from './model-script.ts';
+
+/** The parts of a request to Anthropic's Messages API that are read here. */
+interface ClaudeRequest {
+  readonly model: string;
+  readonly messages: readonly { readonly role: string; readonly content: string | readonly { type: string; text?: string }[] }[];
+}
+
+/** The same for OpenAI's Responses API. */
+interface CodexRequest {
+  readonly input: readonly { type: string; role?: string; content?: readonly { text?: string }[] }[];
+}
+
+type Send = (type: string, data: object) => void;
+
+const USAGE = { input_tokens: 100, output_tokens: 5 };
+
+async function readJson(req: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) {
+    chunks.push(chunk as Buffer);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+
+/** Writes the pieces of a text, until whoever asked has gone, as when its turn is stopped. */
+async function write(res: ServerResponse, { pieces, pauseMs }: Extract<Answer, { type: 'text' }>, piece: (text: string) => void) {
+  for (const text of pieces) {
+    if (res.destroyed) {
+      return;
+    }
+    piece(text);
+    await sleep(pauseMs);
+  }
+}
+
+/** What was said and done in a thread so far, as either API gives it: what the user wrote, and that a command ran. */
+type Step = { readonly type: 'said'; readonly text: string } | { readonly type: 'ran' };
+
+/** The answer to what the user said last, or to the end of the command it had the agent run. */
+function answerToSteps(steps: readonly Step[]): Answer {
+  const messages = steps.flatMap((step) => (step.type === 'said' ? [step.text] : []));
+  const lastSaid = steps.findLastIndex(({ type }) => type === 'said');
+  return answerTo(messages, lastSaid < steps.length - 1);
+}
+
+/** Without what the Agent SDK adds to what the user said, which is in tags of its own. */
+function claudeSteps({ messages }: ClaudeRequest): Step[] {
+  return messages
+    .filter(({ role }) => role === 'user')
+    .flatMap(({ content }) => (typeof content === 'string' ? [{ type: 'text', text: content }] : content))
+    .flatMap(({ type, text = '' }): Step[] => {
+      const said = text.replaceAll(/<system-reminder>.*?<\/system-reminder>/gs, '').trim();
+      if (type === 'tool_result') {
+        return [{ type: 'ran' }];
+      }
+      return said === '' ? [] : [{ type: 'said', text: said }];
+    });
+}
+
+async function answerClaude(request: ClaudeRequest, res: ServerResponse, send: Send): Promise<void> {
+  const answer = answerToSteps(claudeSteps(request));
+  // The SDK takes two with the same id for parts of one message.
+  const message = {
+    id: `msg_${randomUUID()}`,
+    type: 'message',
+    role: 'assistant',
+    model: request.model,
+    content: [],
+    stop_reason: null,
+    usage: USAGE
+  };
+  send('message_start', { message });
+  if (answer.type === 'text') {
+    send('content_block_start', { index: 0, content_block: { type: 'text', text: '' } });
+    await write(res, answer, (text) => {
+      send('content_block_delta', { index: 0, delta: { type: 'text_delta', text } });
+    });
+  } else {
+    const input = { command: answer.command, description: 'Run the command' };
+    send('content_block_start', {
+      index: 0,
+      content_block: { type: 'tool_use', id: `toolu_${randomUUID()}`, name: 'Bash', input: {} }
+    });
+    send('content_block_delta', { index: 0, delta: { type: 'input_json_delta', partial_json: JSON.stringify(input) } });
+  }
+  send('content_block_stop', { index: 0 });
+  send('message_delta', { delta: { stop_reason: answer.type === 'text' ? 'end_turn' : 'tool_use' }, usage: USAGE });
+  send('message_stop', {});
+}
+
+/** Without what Codex says in the user's name, which is in tags. */
+function codexSteps({ input }: CodexRequest): Step[] {
+  return input.flatMap(({ type, role, content = [] }): Step[] => {
+    if (type === 'custom_tool_call_output') {
+      return [{ type: 'ran' }];
+    }
+    const text = content.map((part) => part.text ?? '').join('');
+    return type === 'message' && role === 'user' && !text.startsWith('<') ? [{ type: 'said', text }] : [];
+  });
+}
+
+async function answerCodex(request: CodexRequest, res: ServerResponse, send: Send): Promise<void> {
+  const answer = answerToSteps(codexSteps(request));
+  const id = randomUUID();
+  send('response.created', { response: { id: `resp_${id}` } });
+  if (answer.type === 'text') {
+    const item = { type: 'message', role: 'assistant', id: `msg_${id}` };
+    send('response.output_item.added', { item: { ...item, content: [] } });
+    await write(res, answer, (delta) => {
+      send('response.output_text.delta', { item_id: item.id, delta });
+    });
+    send('response.output_item.done', { item: { ...item, content: [{ type: 'output_text', text: answer.pieces.join('') }] } });
+  } else {
+    // Codex gives its model one tool, which runs JavaScript that calls the others. It waits for a command as long as it is told to.
+    const args = { cmd: answer.command, yield_time_ms: answer.isLeftRunning ? 250 : 30_000 };
+    const input = `text(await tools.exec_command(${JSON.stringify(args)}));\n`;
+    send('response.output_item.done', { item: { type: 'custom_tool_call', id: `ctc_${id}`, call_id: `call_${id}`, name: 'exec', input } });
+  }
+  send('response.completed', { response: { id: `resp_${id}`, usage: { ...USAGE, total_tokens: 105 } } });
+}
+
+async function answer(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const { pathname } = new URL(req.url ?? '/', 'http://localhost');
+  const isClaude = pathname === '/v1/messages';
+  if (req.method !== 'POST' || (!isClaude && pathname !== '/v1/responses')) {
+    res.writeHead(404).end('{}');
+    return;
+  }
+  const request = await readJson(req);
+  const send: Send = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+  res.writeHead(200, { 'content-type': 'text/event-stream' });
+  await (isClaude ? answerClaude(request as ClaudeRequest, res, send) : answerCodex(request as CodexRequest, res, send));
+  res.end();
+}
+
+/** Stands in for Anthropic's and OpenAI's APIs, so that the real agents run with no key, no cost and the same answers each time. */
+export async function startFakeModels(): Promise<{ url: string; close: () => void }> {
+  const server = createServer((req, res) => {
+    answer(req, res).catch((err: unknown) => {
+      res.destroy(err instanceof Error ? err : undefined);
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return {
+    url: `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`,
+    close: () => {
+      server.close();
+      server.closeAllConnections();
+    }
+  };
+}

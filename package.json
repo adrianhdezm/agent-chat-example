@@ -17,6 +17,7 @@
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",
     "test:browser": "pnpm --filter web test:browser",
+    "test:e2e": "pnpm build && pnpm --filter e2e test:e2e",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

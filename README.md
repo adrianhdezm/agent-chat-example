@@ -63,6 +63,7 @@ apps/server           Express REST API, WebSocket server, Claude and Codex agent
 apps/web              React, Vite and Tailwind client
 packages/protocol     the protocol: zod schemas and types both apps use
 packages/codex-agent  Codex through `codex app-server`, in the shape of the Claude Agent SDK's query()
+e2e                   end-to-end tests of the whole app
 tooling/              the ESLint and TypeScript configs every package extends
 data/                 what the app keeps: the threads in SQLite, Claude's and Codex's own folders,
                       git/, the clones the threads' copies are made from,
@@ -144,13 +145,14 @@ The schemas are in [packages/protocol/src](packages/protocol/src).
 
 ## Commands
 
-| Command                                     |                                                                                                                |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`                                  | run the server and the client, reloading on change                                                             |
-| `pnpm typecheck`, `pnpm lint`, `pnpm test`  | check every package; needs no credentials                                                                      |
-| `pnpm test:browser`                         | component tests in Chromium; first run `pnpm --filter web exec playwright install chromium`                    |
-| `pnpm format`, `pnpm format:check`          | format, or check the formatting                                                                                |
-| `pnpm --filter server db:generate --name …` | write a migration after changing a table in `apps/server/src/db/schemas`; the server applies it when it starts |
+| Command                                     |                                                                                                                                   |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                                  | run the server and the client, reloading on change                                                                                |
+| `pnpm typecheck`, `pnpm lint`, `pnpm test`  | check every package; needs no credentials                                                                                         |
+| `pnpm test:browser`                         | component tests in Chromium; first run `pnpm --filter web exec playwright install chromium`                                       |
+| `pnpm test:e2e`                             | end-to-end tests of the built app in the same Chromium, with the real agents and stand-ins for their models; needs no credentials |
+| `pnpm format`, `pnpm format:check`          | format, or check the formatting                                                                                                   |
+| `pnpm --filter server db:generate --name …` | write a migration after changing a table in `apps/server/src/db/schemas`; the server applies it when it starts                    |
 
 ## Limits
 
