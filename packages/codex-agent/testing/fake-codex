@@ -5,8 +5,8 @@
 // A message with `run ls` runs a command, `edit` changes a file, `hang` waits until the turn is interrupted, `fail` fails after a
 // retry, `approve` asks the client to approve a command, and `crash` ends the process; one with `slow start` is answered late. One
 // with `sleep` starts a command that goes on after its turn until it is terminated, as with Codex, also when the turn is interrupted;
-// a `stubborn` one cannot be terminated. A thread to resume whose id starts with `gone-` is not found, one with `moved-` is from
-// another provider, and one with `stranded-` from a provider that is gone.
+// a `stubborn` one cannot be terminated. A thread to resume whose id starts with `gone-` is not found, one with `moved-` was made
+// with OpenAI, and is refused when resumed for another provider, and one with `stranded-` is from a provider that is gone.
 import { randomUUID } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 import readline from 'node:readline';
@@ -18,6 +18,7 @@ const log = (entry) => {
 };
 log({
   kind: 'process',
+  pid: process.pid,
   args: process.argv.slice(2),
   cwd: process.cwd(),
   home: process.env.CODEX_HOME,
@@ -26,11 +27,24 @@ log({
   codexKey: process.env.CODEX_API_KEY
 });
 
+// As a Codex that warns of its configuration once it has started, as of a sandbox it runs without what it needs.
+const configWarning = process.env.FAKE_CODEX_CONFIG_WARNING;
+
+// As a Codex that does not end when asked to, for the kill that follows.
+if (process.env.FAKE_CODEX_IGNORE_TERM) {
+  process.on('SIGTERM', () => undefined);
+}
+
 const send = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
 const notify = (method, params) => send({ method, params });
+/** Why a thread cannot be resumed, as Codex 0.178 says it; nothing for one that can. */
 const RESUME_ERRORS = {
   'gone-': (id) => `no rollout found for thread id ${id}`,
-  'moved-': () => "failed to load configuration: Cannot change this thread's model provider from `openai` to `gateway` on resume.",
+  // As Codex, it holds a thread to the provider it was made with only when the resume names one.
+  'moved-': (_id, provider) =>
+    provider === undefined || provider === null || provider === 'openai'
+      ? undefined
+      : `failed to load configuration: Cannot change this thread's model provider from \`openai\` to \`${provider}\` on resume.`,
   'stranded-': () =>
     'This chat uses model provider “gateway”, which is no longer configured. Restore this provider’s configuration to continue.'
 };
@@ -160,10 +174,11 @@ async function runTurn(turnId, text) {
   complete(turnId, 'completed', null);
 }
 
-function resume({ threadId }) {
+function resume({ threadId, modelProvider }) {
   const prefix = Object.keys(RESUME_ERRORS).find((start) => threadId.startsWith(start));
-  if (prefix) {
-    return { error: { code: -32600, message: RESUME_ERRORS[prefix](threadId) } };
+  const message = prefix && RESUME_ERRORS[prefix](threadId, modelProvider);
+  if (message) {
+    return { error: { code: -32600, message } };
   }
   thread = threadOf(threadId);
   return { result: { thread } };
@@ -172,6 +187,9 @@ function resume({ threadId }) {
 const handlers = {
   initialize: ({ capabilities }) => {
     hasExperimentalApi = capabilities?.experimentalApi === true;
+    if (configWarning) {
+      setImmediate(() => notify('configWarning', { summary: configWarning, details: null }));
+    }
     return { result: { userAgent: 'fake-codex' } };
   },
   'account/login/start': () => ({ result: { type: 'apiKey' } }),

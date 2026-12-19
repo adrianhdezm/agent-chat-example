@@ -22,6 +22,9 @@ const STDERR_KEPT = 8192;
 /** JSON-RPC's code for a method the receiver does not handle. */
 const METHOD_NOT_FOUND = -32601;
 
+/** How long the process has to end once asked to, before it is killed. */
+const KILL_AFTER_MS = 5000;
+
 interface Pending {
   readonly method: string;
   readonly resolve: (result: unknown) => void;
@@ -33,6 +36,11 @@ export interface AppServerProcess {
   readonly args: readonly string[];
   readonly env: Readonly<Record<string, string>>;
   readonly cwd: string;
+}
+
+export interface AppServerOptions {
+  /** How long the process has to end once closed, before it is killed; tests make it short. */
+  readonly killAfterMs?: number;
 }
 
 export interface AppServerHandlers {
@@ -57,13 +65,21 @@ export class AppServer {
   readonly #child: ChildProcessWithoutNullStreams;
   readonly #handlers: AppServerHandlers;
   readonly #pending = new Map<string | number, Pending>();
+  readonly #killAfterMs: number;
+  /** Settles once the process has ended. */
+  readonly #ended: Promise<void>;
+  #markEnded: () => void = () => undefined;
   #nextId = 1;
   #stderr = '';
   #isClosed = false;
   #hasExited = false;
 
-  constructor({ executablePath, args, env, cwd }: AppServerProcess, handlers: AppServerHandlers) {
+  constructor({ executablePath, args, env, cwd }: AppServerProcess, handlers: AppServerHandlers, options: AppServerOptions = {}) {
     this.#handlers = handlers;
+    this.#killAfterMs = options.killAfterMs ?? KILL_AFTER_MS;
+    this.#ended = new Promise((resolve) => {
+      this.#markEnded = resolve;
+    });
     this.#child = spawn(executablePath, ['app-server', ...args], { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
     this.#child.on('error', (err) => {
       this.#exited(new CodexExitError(err.message, this.#stderr));
@@ -106,12 +122,21 @@ export class AppServer {
     this.#write({ method: 'initialized' });
   }
 
-  /** Ends the process; what waits for an answer gets none. */
-  close(): void {
+  /**
+   * Ends the process, and settles once it has: until then it can still write, such as to its home or the folder it works in. One that
+   * does not end when asked is killed. What waits for an answer gets none.
+   */
+  close(): Promise<void> {
     this.#isClosed = true;
     if (!this.#hasExited) {
       this.#child.kill();
+      const kill = setTimeout(() => this.#child.kill('SIGKILL'), this.#killAfterMs);
+      kill.unref();
+      void this.#ended.then(() => {
+        clearTimeout(kill);
+      });
     }
+    return this.#ended;
   }
 
   #write(message: object): void {
@@ -155,6 +180,7 @@ export class AppServer {
       return;
     }
     this.#hasExited = true;
+    this.#markEnded();
     for (const { reject } of this.#pending.values()) {
       reject(error);
     }

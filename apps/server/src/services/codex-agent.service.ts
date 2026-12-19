@@ -1,4 +1,4 @@
-import { type CodexConfigObject, type CodexRpcError, type Query, query } from '@cortex/codex-agent';
+import { type CodexConfigObject, type Query, type ResumeFailure, query } from '@cortex/codex-agent';
 
 import { AsyncQueue } from '../helpers/async-queue.helper.ts';
 import { type CodexResumeData, codexResumeDataSchema, createCodexEventReader } from '../helpers/codex-event.helper.ts';
@@ -13,17 +13,13 @@ import { CREDENTIAL_VARIABLES } from '../models/credentials.model.ts';
 const MODEL = 'gpt-6.1-sol';
 
 /**
- * What Codex says of a thread it cannot resume: one it no longer has, one from before the gateway was set, and one of a gateway that is
- * set no longer. Each of these goes on in a new thread; anything else ends the session.
+ * Why a thread cannot be resumed and goes on in a new one: Codex no longer has it, it is from before the gateway was set or after it
+ * was removed, or its gateway is set no longer. Anything else ends the session.
  */
-const CANNOT_RESUME = [
-  'no rollout found for thread id',
-  "Cannot change this thread's model provider",
-  // The last part of its message: the quotes around the provider's name are not plain ones.
-  'which is no longer configured'
-];
+const START_NEW_IF_RESUME_FAILS: readonly ResumeFailure[] = ['threadNotFound', 'providerChanged', 'providerGone'];
 
-const cannotResume = (error: CodexRpcError): boolean => CANNOT_RESUME.some((reason) => error.message.includes(reason));
+/** The id of the provider of the gateway, as Codex records it with each thread. */
+const GATEWAY_PROVIDER = 'gateway';
 
 /** A server other than OpenAI's that speaks its Responses API, such as a local LLM proxy. */
 export interface CodexGateway {
@@ -60,9 +56,9 @@ export function hasCodexCredentials({ apiKey, baseUrl, hasLogin }: { apiKey?: st
  */
 export function gatewayProvider({ baseUrl, name }: CodexGateway): CodexConfigObject {
   return {
-    model_provider: 'gateway',
+    model_provider: GATEWAY_PROVIDER,
     model_providers: {
-      gateway: { name, base_url: baseUrl, wire_api: 'responses', requires_openai_auth: true, supports_websockets: false }
+      [GATEWAY_PROVIDER]: { name, base_url: baseUrl, wire_api: 'responses', requires_openai_auth: true, supports_websockets: false }
     }
   };
 }
@@ -116,6 +112,10 @@ function sessionOf(running: Query, prompts: AsyncQueue<string>, resumed: CodexRe
   async function* run(): AsyncGenerator<AgentEvent, void> {
     const read = createCodexEventReader(resumed);
     for await (const event of running) {
+      // Such as a sandbox it runs without what it needs, which would otherwise go unsaid.
+      if (event.method === 'configWarning') {
+        logger.warn({ summary: event.params.summary, details: event.params.details }, 'codex config warning');
+      }
       if (event.method === 'turn/started') {
         waiting = Math.max(0, waiting - 1);
         isTurnUnderWay = true;
@@ -147,7 +147,8 @@ function sessionOf(running: Query, prompts: AsyncQueue<string>, resumed: CodexRe
     },
     close() {
       prompts.close();
-      running.close();
+      // It settles once Codex has ended; the session ends at once, as Claude's does.
+      void running.close();
     }
   };
 }
@@ -172,11 +173,13 @@ export function createCodexHarness(
         options: {
           cwd: place.cwd,
           model: profile.model ?? defaultModel,
+          // Named, so that a thread of the other provider starts anew rather than going on with the one it was made with.
+          modelProvider: gateway === undefined ? 'openai' : GATEWAY_PROVIDER,
           developerInstructions: profile.instructions,
           // Nobody can answer a question about a command, as with Claude's `dontAsk`.
           approvalPolicy: 'never',
           resume: resumed?.threadId,
-          startNewIfResumeFails: cannotResume,
+          startNewIfResumeFails: START_NEW_IF_RESUME_FAILS,
           apiKey,
           config: configFor(gateway),
           configOverrides: codexPermissions(place.websites, privatePaths),

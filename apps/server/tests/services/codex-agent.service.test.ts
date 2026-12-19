@@ -4,8 +4,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { logger } from '../../src/logger.ts';
 import type { AgentEvent, AgentProfile, AgentSession } from '../../src/models/agent.model.ts';
-import { createCodexHarness, hasCodexCredentials } from '../../src/services/codex-agent.service.ts';
+import { type CodexHarnessOptions, createCodexHarness, hasCodexCredentials } from '../../src/services/codex-agent.service.ts';
 
 const profile: AgentProfile = { model: null, instructions: 'Be brief.' };
 
@@ -55,9 +56,9 @@ describe('codex-agent.service', () => {
   const requests = (method: string) => entries().filter((entry) => entry.method === method);
 
   /** Says something in a saved thread: what came of it. */
-  const resume = async (threadId: string) => {
+  const resume = async (threadId: string, options: Omit<CodexHarnessOptions, 'codexPath'> = {}) => {
     const tokensSoFar = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
-    const session = createCodexHarness(home, { codexPath: FAKE_CODEX }).start({
+    const session = createCodexHarness(home, { ...options, codexPath: FAKE_CODEX }).start({
       place: { cwd: folder, variables: {}, websites: [] },
       profile,
       resumeFrom: { harness: 'codex', data: { threadId, tokensSoFar } }
@@ -105,6 +106,7 @@ describe('codex-agent.service', () => {
     expect(requests('thread/start')[0]?.params).toEqual({
       cwd: folder,
       model: 'gpt-6.1-sol',
+      modelProvider: 'openai',
       developerInstructions: 'Be brief.',
       approvalPolicy: 'never'
     });
@@ -263,6 +265,7 @@ describe('codex-agent.service', () => {
     await turnsEnded(1);
     session.close();
 
+    expect(requests('thread/start')[0]?.params).toMatchObject({ modelProvider: 'gateway' });
     expect(processes()[0]?.args).toEqual(
       expect.arrayContaining([
         'model_provider="gateway"',
@@ -285,20 +288,36 @@ describe('codex-agent.service', () => {
     expect(hasCodexCredentials(credentials)).toBe(expected);
   });
 
-  it('continues a saved thread', async () => {
+  it('logs what Codex warns of in its configuration', async () => {
+    vi.stubEnv('FAKE_CODEX_CONFIG_WARNING', 'Codex could not find bubblewrap on PATH.');
+    const warn = vi.spyOn(logger, 'warn');
+    const session = createCodexHarness(home, { codexPath: FAKE_CODEX }).start({
+      place: { cwd: folder, variables: {}, websites: [] },
+      profile
+    });
+    const { turnsEnded } = follow(session);
+
+    session.prompt('hi');
+    await turnsEnded(1);
+    session.close();
+
+    expect(warn).toHaveBeenCalledWith({ summary: 'Codex could not find bubblewrap on PATH.', details: null }, 'codex config warning');
+  });
+
+  it('continues a saved thread, on the provider it was made with', async () => {
     const { events } = await resume('thread-kept');
 
-    expect(requests('thread/resume')[0]?.params).toMatchObject({ threadId: 'thread-kept' });
+    expect(requests('thread/resume')[0]?.params).toMatchObject({ threadId: 'thread-kept', modelProvider: 'openai' });
     expect(requests('thread/start')).toHaveLength(0);
     expect(events.map(({ type }) => type)).not.toContain('session_reset');
   });
 
-  it.each([
-    ['Codex no longer has', 'gone-1'],
-    ['was with another provider', 'moved-1'],
-    ['was with a provider that is gone', 'stranded-1']
-  ])('answers in a new thread, saying so, when the saved one %s', async (_case, threadId) => {
-    const { events } = await resume(threadId);
+  it.each<[string, string, Omit<CodexHarnessOptions, 'codexPath'>]>([
+    ['Codex no longer has', 'gone-1', {}],
+    ['was made with OpenAI, and a gateway is set now', 'moved-1', { gateway: { baseUrl: 'http://localhost:9000/v1', name: 'Proxy' } }],
+    ['was with a provider that is gone', 'stranded-1', {}]
+  ])('answers in a new thread, saying so, when the saved one %s', async (_case, threadId, options) => {
+    const { events } = await resume(threadId, options);
 
     expect(requests('thread/start')).toHaveLength(1);
     expect(events).toMatchObject([

@@ -52,10 +52,22 @@ export class CodexQuery {
       yield { method: 'query/started', params: started };
       void this.#pump(server, started.thread.id);
       yield* this.#notifications();
+    } catch (err) {
+      // Closed while it started: the requests it waited on end without an answer, which nobody needs now.
+      if (this.#wasClosed()) {
+        return;
+      }
+      throw err;
     } finally {
       this.#isClosed = true;
-      server.close();
+      // The query ends once the process has, so that nothing of it writes after.
+      await server.close();
     }
+  }
+
+  /** Read through a call: `close()` can set it while the query waits, which TypeScript's narrowing of the field cannot see. */
+  #wasClosed(): boolean {
+    return this.#isClosed;
   }
 
   async interrupt(): Promise<Interrupted> {
@@ -66,10 +78,10 @@ export class CodexQuery {
     return this.#interruptActive();
   }
 
-  close(): void {
+  close(): Promise<void> {
     this.#isClosed = true;
-    this.#server?.close();
     this.#items.push({ type: 'end' });
+    return this.#server?.close() ?? Promise.resolve();
   }
 
   async *#notifications(): AsyncGenerator<ServerNotification, void> {

@@ -5,6 +5,7 @@ import type { AskForApproval } from './generated/v2/AskForApproval.ts';
 import type { SandboxMode } from './generated/v2/SandboxMode.ts';
 import type { Thread } from './generated/v2/Thread.ts';
 import type { UserInput } from './generated/v2/UserInput.ts';
+import type { ResumeFailure } from './resume-failure.ts';
 
 /** A message for Codex: text, or the app server's own inputs, such as images. */
 export type QueryInput = string | readonly UserInput[];
@@ -13,6 +14,11 @@ export interface QueryOptions {
   /** The folder Codex works in. */
   readonly cwd: string;
   readonly model?: string;
+  /**
+   * The model provider the thread is to run on, by its id in `config`, such as `openai`. Given to start and resume: without it Codex
+   * resumes a thread on the provider it was made with, whatever `config` names now.
+   */
+  readonly modelProvider?: string;
   /** Instructions on top of Codex's own, as the developer's. */
   readonly developerInstructions?: string;
   /** `never` unless set: this client answers no approval request, and refuses any that comes. */
@@ -20,8 +26,8 @@ export interface QueryOptions {
   readonly sandbox?: SandboxMode;
   /** The id of a thread to continue rather than start one. */
   readonly resume?: string;
-  /** Whether to start a new thread when the one to `resume` cannot be: otherwise the query fails with the error. */
-  readonly startNewIfResumeFails?: (error: CodexRpcError) => boolean;
+  /** Why a thread to `resume` that cannot be is replaced by a new one; for any other reason, the query fails with the error. */
+  readonly startNewIfResumeFails?: readonly ResumeFailure[];
   /**
    * An OpenAI key. The app server reads none from its environment, unlike `codex exec`: it is given to the process alone, and
    * kept nowhere on disk, so a login saved in `CODEX_HOME` stays as it is.
@@ -40,7 +46,11 @@ export interface QueryOptions {
 /** The first event of a query: the thread it runs, and why it is a new one when the one to resume could not be. */
 export interface QueryStartedEvent {
   readonly method: 'query/started';
-  readonly params: { readonly thread: Thread; readonly resumeError: CodexRpcError | null };
+  readonly params: {
+    readonly thread: Thread;
+    readonly resumeError: CodexRpcError | null;
+    readonly resumeFailure: ResumeFailure | null;
+  };
 }
 
 /** What a query yields: its start, then each notification of the app server, as Codex sends it. */
@@ -59,6 +69,9 @@ export interface Query extends AsyncGenerator<CodexEvent, void> {
    * on, as does a command that an earlier turn left running.
    */
   interrupt(): Promise<Interrupted>;
-  /** Ends the process, mid-turn if need be. Codex keeps the thread, for a later query to resume. */
-  close(): void;
+  /**
+   * Ends the process, mid-turn if need be, and settles once it has ended: until then Codex can still write to the folder it works in.
+   * Codex keeps the thread, for a later query to resume.
+   */
+  close(): Promise<void>;
 }

@@ -4,6 +4,7 @@ import { CodexRpcError } from './codex-rpc-error.ts';
 import { toConfigOverrides } from './config.ts';
 import type { UserInput } from './generated/v2/UserInput.ts';
 import type { QueryInput, QueryOptions, QueryStartedEvent } from './query-options.ts';
+import { resumeFailureOf } from './resume-failure.ts';
 
 const CLIENT_INFO = { name: 'cortex_codex_agent', title: null, version: '0.0.0' };
 
@@ -33,21 +34,22 @@ export function toUserInput(input: QueryInput): UserInput[] {
 
 /** Starts the thread, or resumes it; a new one in its place when it cannot be resumed and the options say so. */
 async function openThread(server: AppServer, options: QueryOptions): Promise<QueryStartedEvent['params']> {
-  const { cwd, model, developerInstructions, sandbox, resume } = options;
-  const settings = { cwd, model, developerInstructions, sandbox, approvalPolicy: options.approvalPolicy ?? 'never' };
+  const { cwd, model, modelProvider, developerInstructions, sandbox, resume } = options;
+  const settings = { cwd, model, modelProvider, developerInstructions, sandbox, approvalPolicy: options.approvalPolicy ?? 'never' };
   if (resume === undefined) {
     const { thread } = await server.request('thread/start', settings);
-    return { thread, resumeError: null };
+    return { thread, resumeError: null, resumeFailure: null };
   }
   try {
     const { thread } = await server.request('thread/resume', { ...settings, threadId: resume, excludeTurns: true });
-    return { thread, resumeError: null };
+    return { thread, resumeError: null, resumeFailure: null };
   } catch (err) {
-    if (!(err instanceof CodexRpcError && options.startNewIfResumeFails?.(err) === true)) {
+    const failure = err instanceof CodexRpcError ? resumeFailureOf(err) : undefined;
+    if (!(err instanceof CodexRpcError) || failure === undefined || !(options.startNewIfResumeFails ?? []).includes(failure)) {
       throw err;
     }
     const { thread } = await server.request('thread/start', settings);
-    return { thread, resumeError: err };
+    return { thread, resumeError: err, resumeFailure: failure };
   }
 }
 

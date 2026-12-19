@@ -7,16 +7,18 @@ import type { ServerRequest } from './generated/ServerRequest.ts';
 import type { LoginAccountResponse } from './generated/v2/LoginAccountResponse.ts';
 import type { ThreadBackgroundTerminalsTerminateResponse } from './generated/v2/ThreadBackgroundTerminalsTerminateResponse.ts';
 import type { ThreadResumeResponse } from './generated/v2/ThreadResumeResponse.ts';
+import type { ThreadSetNameResponse } from './generated/v2/ThreadSetNameResponse.ts';
 import type { ThreadStartResponse } from './generated/v2/ThreadStartResponse.ts';
 import type { TurnInterruptResponse } from './generated/v2/TurnInterruptResponse.ts';
 import type { TurnStartResponse } from './generated/v2/TurnStartResponse.ts';
 
-/** What the app server answers each request this package sends with. */
+/** What the app server answers each request this package sends with, and its tests. */
 export interface Responses {
   initialize: InitializeResponse;
   'account/login/start': LoginAccountResponse;
   'thread/start': ThreadStartResponse;
   'thread/resume': ThreadResumeResponse;
+  'thread/name/set': ThreadSetNameResponse;
   'turn/start': TurnStartResponse;
   'turn/interrupt': TurnInterruptResponse;
   'thread/backgroundTerminals/terminate': ThreadBackgroundTerminalsTerminateResponse;
