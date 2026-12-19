@@ -1,6 +1,7 @@
 # Environments
 
-**Status:** being removed, as it came before the idea was ready: the client no longer has environments, and the server will follow. The tag
+**Status:** being removed, as it came before the idea was ready: the client no longer has environments, and the server no longer has their
+repositories and setup scripts. The rest of the server will follow. The tag
 `before-environments-removal` has all of it. What follows describes it as it was.
 
 It was built. An agent can create code and another can review it, each in its own copy. What was planned beyond that is under

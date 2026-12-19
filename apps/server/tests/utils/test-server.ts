@@ -24,12 +24,10 @@ export async function startTestServer(): Promise<TestServer> {
   const { agents, choice } = fakeChoice();
   const daos = createTestDb();
   const places = new FakePlaces();
-  const threadPlaces = places.for(daos);
-  const liveThreadRegistry = new LiveThreadRegistry(daos, choice, threadPlaces);
+  const liveThreadRegistry = new LiveThreadRegistry(daos, choice, places.for(daos));
   const agentRegistry = new AgentRegistry(daos.agentDao, liveThreadRegistry);
-  const environmentRegistry = new EnvironmentRegistry(daos.environmentDao, { ...threadPlaces, gitHub: places.gitHub, liveThreadRegistry });
-  const { workingCopyRegistry } = threadPlaces;
-  const registries = { agentRegistry, environmentRegistry, liveThreadRegistry, workingCopyRegistry, gitHub: places.gitHub };
+  const environmentRegistry = new EnvironmentRegistry(daos.environmentDao, { workspace: places.workspace, liveThreadRegistry });
+  const registries = { agentRegistry, environmentRegistry, liveThreadRegistry };
   const server = createServer(createApp({ ...daos, ...registries }));
   const wss = createSocketServer(server, registries);
   await new Promise<void>((resolve) => {

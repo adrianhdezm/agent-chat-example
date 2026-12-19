@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, realpathSync, rmdirSync } from 'node:fs';
-import { readdir, rm } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { Workspace } from '../models/workspace.model.ts';
@@ -8,17 +8,11 @@ import type { Workspace } from '../models/workspace.model.ts';
 const SHARED = 'shared';
 const COPIES = 'copies';
 
-/** What Claude's sandbox makes in the folder it starts in. */
-const LEFT_BY_AGENTS = ['.claude'];
-
 /** What a working copy's folder is called: an id, and nothing that leads elsewhere. */
 const COPY_ID = /^[0-9a-f-]{36}$/;
 
-/**
- * The environments' folders on this machine, in `root`. Their base clones are in `bases`, which no agent can write in: the server runs
- * git there, in no sandbox, and threads from before there were environments work in `root` itself.
- */
-export function createWorkspace(root: string, bases: string): Workspace {
+/** The environments' folders on this machine, in `root`. Threads from before there were environments work in `root` itself. */
+export function createWorkspace(root: string): Workspace {
   return {
     create(folder) {
       mkdirSync(root, { recursive: true });
@@ -40,17 +34,10 @@ export function createWorkspace(root: string, bases: string): Workspace {
       mkdirSync(opened, { recursive: true });
       return opened;
     },
-    basePath: (folder, repository) => path.join(bases, folder, repository),
-    copyPath: (folder, id) => path.join(root, folder, COPIES, id),
-    openEmptyCopy(folder, id) {
+    openCopy(folder, id) {
       const copy = path.join(root, folder, COPIES, id);
       mkdirSync(copy, { recursive: true });
       return copy;
-    },
-    async countOthers(folder, id, known) {
-      const copy = path.join(root, folder, COPIES, id);
-      const names = existsSync(copy) ? await readdir(copy) : [];
-      return names.filter((name) => !known.includes(name) && !LEFT_BY_AGENTS.includes(name)).length;
     },
     async removeCopy(folder, id) {
       const copies = path.join(root, folder, COPIES);

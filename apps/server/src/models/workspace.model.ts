@@ -9,14 +9,8 @@ export interface Workspace {
    * or, from before there were environments, in the workspace itself.
    */
   openShared(folder: string | null): string;
-  /** The base clone of a repository, out of reach of every agent. */
-  basePath(folder: string, repository: string): string;
-  /** A working copy: a folder of one thread's own, in which each repository has a folder. */
-  copyPath(folder: string, id: string): string;
-  /** One without repositories, made when it is not there yet. */
-  openEmptyCopy(folder: string, id: string): string;
-  /** How many files and folders are in a working copy besides these, and what the agents' own programs leave there. */
-  countOthers(folder: string, id: string, known: readonly string[]): Promise<number>;
+  /** A working copy: a folder of one thread's own, made when it is not there yet. */
+  openCopy(folder: string, id: string): string;
   /** Removes a working copy, if it is there. */
   removeCopy(folder: string, id: string): Promise<void>;
 }

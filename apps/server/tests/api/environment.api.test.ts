@@ -88,9 +88,6 @@ describe('environment API', () => {
     expect(one).toMatch(/^\/workspace\/app\/copies\/[0-9a-f-]{36}$/);
     expect(two).toMatch(/^\/workspace\/app\/copies\/[0-9a-f-]{36}$/);
     expect(one).not.toBe(two);
-    server.places.otherFiles.count = 3;
-    const unsaved = await fetch(`${server.baseUrl}/api/threads/${thread.id}/unsaved-work`);
-    expect(await unsaved.json()).toEqual({ otherFiles: 3, changedFiles: 0, unpushedCommits: 0 });
     await fetch(`${server.baseUrl}/api/threads/${thread.id}`, { method: 'DELETE' });
     expect(server.places.removed).toEqual([one]);
   });
@@ -141,7 +138,7 @@ describe('environment API', () => {
     const refused = await send('PATCH', `/${DEFAULT_ENVIRONMENT_ID}`, changes);
 
     expect(refused.status).toBe(409);
-    expect(await refused.json()).toMatchObject({ message: 'Default is built in, and cannot be renamed, archived or given repositories' });
+    expect(await refused.json()).toMatchObject({ message: 'Default is built in, and cannot be renamed or archived' });
     expect((await send('PATCH', `/${DEFAULT_ENVIRONMENT_ID}`, { name: 'Default', description: 'For odd jobs.' })).status).toBe(200);
   });
 

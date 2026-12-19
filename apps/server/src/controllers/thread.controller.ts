@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import createError from 'http-errors';
 import { z } from 'zod';
 
-import { type UnsavedWork, newThreadSchema } from '@cortex/protocol';
+import { newThreadSchema } from '@cortex/protocol';
 
 import { toThreadMessage } from '../helpers/thread-row.helper.ts';
 
@@ -58,25 +58,6 @@ export async function listThreadMessages(req: Request, res: Response, next: Next
       throw createError(404, 'Thread not found', { expose: true });
     }
     res.json(threadMessageDao.listByThread({ threadId: params.data.id }).map(toThreadMessage));
-  } catch (err) {
-    next(err);
-  }
-}
-
-/** What is lost when the thread is deleted. */
-export async function getUnsavedWork(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try {
-    const params = paramsSchema.safeParse(req.params);
-    if (!params.success) {
-      throw createError(400, 'Invalid thread id', { expose: true, cause: z.flattenError(params.error) });
-    }
-    const { threadDao, workingCopyRegistry } = req.app.locals.context;
-    const thread = threadDao.get(params.data);
-    if (!thread) {
-      throw createError(404, 'Thread not found', { expose: true });
-    }
-    const nothing: UnsavedWork = { otherFiles: 0, changedFiles: 0, unpushedCommits: 0 };
-    res.json(thread.workingCopyId === null ? nothing : await workingCopyRegistry.unsavedWork(thread.workingCopyId));
   } catch (err) {
     next(err);
   }

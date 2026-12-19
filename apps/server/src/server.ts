@@ -24,9 +24,6 @@ import { LiveThreadRegistry } from './real-time/live-thread-registry.ts';
 import { WorkingCopyRegistry } from './real-time/working-copy-registry.ts';
 import { createClaudeHarness } from './services/claude-agent.service.ts';
 import { createCodexHarness, hasCodexCredentials } from './services/codex-agent.service.ts';
-import { createGitHub } from './services/github.service.ts';
-import { createRepositories } from './services/repositories.service.ts';
-import { createScriptRunner } from './services/script-runner.service.ts';
 import { createWorkspace } from './services/workspace.service.ts';
 import { createSocketServer } from './socket-server.ts';
 
@@ -153,21 +150,13 @@ const harnessChoice = chooseHarnesses(databaseFile);
 logger.info(`Harnesses: ${[...harnessChoice.harnesses.keys()].join(', ')}; new threads run on ${harnessChoice.defaultHarness}`);
 logger.info(`Environments are in ${WORKSPACE}`);
 logger.info(`Claude keeps its files in ${HARNESS_HOME.claude}, Codex in ${HARNESS_HOME.codex}`);
-// Where the server runs git, beside the threads and away from the agents.
-const gitFolder = path.join(path.dirname(databaseFile), 'git');
-const workspace = createWorkspace(WORKSPACE, gitFolder);
-const gitHub = createGitHub();
-const workingCopyRegistry = new WorkingCopyRegistry(daos, {
-  workspace,
-  repositories: createRepositories(gitFolder),
-  scriptRunner: createScriptRunner()
-});
+const workspace = createWorkspace(WORKSPACE);
+const workingCopyRegistry = new WorkingCopyRegistry(daos, workspace);
 const liveThreadRegistry = new LiveThreadRegistry(daos, harnessChoice, { workspace, workingCopyRegistry });
 liveThreadRegistry.endInterruptedTurns();
 const agentRegistry = new AgentRegistry(daos.agentDao, liveThreadRegistry);
-const environmentRegistry = new EnvironmentRegistry(daos.environmentDao, { workspace, gitHub, workingCopyRegistry, liveThreadRegistry });
-environmentRegistry.endInterruptedSetups();
-const registries = { agentRegistry, environmentRegistry, liveThreadRegistry, workingCopyRegistry, gitHub };
+const environmentRegistry = new EnvironmentRegistry(daos.environmentDao, { workspace, liveThreadRegistry });
+const registries = { agentRegistry, environmentRegistry, liveThreadRegistry };
 const server = createServer(createApp({ db, ...daos, ...registries }, webRoot));
 const socketServer = createSocketServer(server, registries);
 
@@ -176,7 +165,6 @@ server.listen(port, HOST, () => {
 });
 
 async function shutDown(): Promise<void> {
-  environmentRegistry.closeAll();
   liveThreadRegistry.closeAll();
   for (const client of socketServer.clients) {
     client.terminate();

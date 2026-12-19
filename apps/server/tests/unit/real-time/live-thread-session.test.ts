@@ -270,6 +270,7 @@ describe('live-thread, its session and its agent', () => {
         'Your commands reach only these websites: github.com, *.github.com. They cannot open a port either'
       ];
       expect(agents).toHaveLength(2);
+      expect(agents[1]?.place.cwd).toBe(agents[0]?.place.cwd);
       expect(agents[0]).toMatchObject({ isClosed: true, sent: ['hi'] });
       expect(agents[1]).toMatchObject({ resumedFrom: { data: { sessionId: 's1' } }, sent: ['more', 'and more'] });
       for (const [index, { profile }] of agents.entries()) {

@@ -13,8 +13,6 @@ export const HARNESS_NAME: Record<HarnessId, string> = { claude: 'Claude', codex
 export interface ThreadChoice {
   readonly agentId?: string | undefined;
   readonly environmentId?: string | undefined;
-  /** A branch that exists, to start on. */
-  readonly branch?: string | undefined;
 }
 
 /** What there is to choose from. */
@@ -26,7 +24,7 @@ interface Choices {
 
 type AgentColumns = Partial<ReturnType<typeof toThreadAgentColumns>>;
 type EnvironmentColumns = Partial<ReturnType<typeof toThreadEnvironmentColumns>>;
-type ChosenColumns = AgentColumns & EnvironmentColumns & { readonly startBranch?: string };
+type ChosenColumns = AgentColumns & EnvironmentColumns;
 
 /** The one the thread has already stays as it was copied. */
 function chooseAgent(agentId: string, thread: ThreadRow, { agentDao, harnesses }: Choices): AgentColumns | string {
@@ -49,15 +47,9 @@ function chooseEnvironment(environmentId: string | null, { environmentDao }: Cho
   if (!environment) {
     return 'That environment is gone. Pick another one.';
   }
-  if (environment.archivedAt !== null) {
-    return `${environment.name} is archived. Pick another environment.`;
-  }
-  if (environment.setupStatus === 'setting_up') {
-    return `${environment.name} is still being set up.`;
-  }
-  return environment.setupStatus === 'failed'
-    ? `${environment.name} could not be set up. Its page says why.`
-    : toThreadEnvironmentColumns(environment);
+  return environment.archivedAt === null
+    ? toThreadEnvironmentColumns(environment)
+    : `${environment.name} is archived. Pick another environment.`;
 }
 
 /** What a thread that nothing has been said in is to keep of what was chosen, as it is now; or why that cannot be. */
@@ -70,18 +62,16 @@ export function chooseFor(thread: ThreadRow, choice: ThreadChoice, choices: Choi
   if (typeof environment === 'string') {
     return environment;
   }
-  return { ...agent, ...environment, ...(choice.branch === undefined ? {} : { startBranch: choice.branch }) };
+  return { ...agent, ...environment };
 }
 
 /** Why a later message cannot choose: it names something else than the thread has. */
-export function refuseOther(thread: ThreadRow, { agentId, environmentId, branch }: ThreadChoice): string | undefined {
+export function refuseOther(thread: ThreadRow, { agentId, environmentId }: ThreadChoice): string | undefined {
   if (agentId !== undefined && agentId !== thread.agentId) {
     return `This thread is with ${thread.agentName}, which cannot change once something has been said in it.`;
   }
   if (environmentId !== undefined && environmentId !== thread.environmentId) {
     return `This thread is in ${thread.environmentName ?? 'the workspace'}, which cannot change once something has been said in it.`;
   }
-  return branch !== undefined && branch !== thread.startBranch
-    ? 'This thread has its branch already. Ask its agent to change it.'
-    : undefined;
+  return undefined;
 }

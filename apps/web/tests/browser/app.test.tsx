@@ -229,7 +229,6 @@ describe('app', () => {
       turns: [],
       toolCalls: [],
       isWorking: false,
-      isPreparing: false,
       partialReply: null,
       queuedMessages: []
     });
