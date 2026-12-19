@@ -1,13 +1,13 @@
 import { PageHeader } from '~/components/page-header';
-import { useOpenThread } from '~/contexts/open-thread-context';
-import { useThreadList } from '~/contexts/thread-list-context';
 import { formatTokens } from '~/lib/turn-stats';
 import { cn } from '~/lib/utils';
+import { useOpenThreadSummary } from '~/state/open-thread/open-thread.context';
+import { useThreadList } from '~/state/thread-list/thread-list.context';
 
 /** The bar over the messages: the sidebar's toggle and, with a thread open, its title, its tokens and whether the server is reachable. */
 export function ThreadHeader() {
   const { threads } = useThreadList();
-  const { threadId, isConnected } = useOpenThread();
+  const { threadId, isConnected } = useOpenThreadSummary();
   const thread = threads.find(({ id }) => id === threadId);
   const tokens = thread && formatTokens(thread.usage);
 

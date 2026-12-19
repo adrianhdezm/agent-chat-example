@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup } from 'vitest-browser-react';
 import { page, userEvent } from 'vitest/browser';
 
-import { pathOfThread } from '~/lib/thread-route';
-import { routes } from '~/routes';
+import { pathOfThread } from '~/router/paths';
+import { routes } from '~/router/routes';
 
 import { stubSocket } from '../utils/fake-socket';
 import { renderRoutes } from '../utils/render-routes';
@@ -147,6 +147,21 @@ describe('app', () => {
     window.history.back();
 
     await expect.element(page.getByRole('heading', { name: 'Plans' })).toBeVisible();
+  });
+
+  it('keeps the layout from one page to the next, with what was typed in it', async () => {
+    stubApi();
+    await renderRoutes(routes);
+    const search = page.getByRole('searchbox', { name: 'Search threads' });
+    await search.fill('plans');
+
+    await page.getByRole('link', { name: 'Agents' }).click();
+    await expect.element(page.getByRole('heading', { name: 'Agents' })).toBeVisible();
+    await page.getByRole('link', { name: 'Environments' }).click();
+    await expect.element(page.getByRole('heading', { name: 'Environments' })).toBeVisible();
+
+    // Mounted again, the sidebar would have lost it.
+    await expect.element(search).toHaveValue('plans');
   });
 
   it('leaves the thread opened while another was being deleted', async () => {

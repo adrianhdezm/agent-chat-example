@@ -12,19 +12,20 @@ import {
   SelectTrigger,
   SelectValue
 } from '~/components/ui/select';
-import { useEnvironmentList } from '~/contexts/environment-list-context';
-import { useOpenThread } from '~/contexts/open-thread-context';
-import { useThreadList } from '~/contexts/thread-list-context';
 import * as api from '~/lib/api';
 import { branchListReducer, emptyBranchList } from '~/lib/branch-list';
-import { hasMessages } from '~/lib/open-thread';
+import { useEnvironmentList } from '~/state/environment-list/environment-list.context';
+import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
+import { hasMessages } from '~/state/open-thread/open-thread.selectors';
+import { useThreadList } from '~/state/thread-list/thread-list.context';
 
 /** The row for a new branch. No branch has it for a name: git allows no space in one. */
 const NEW = 'new branch';
 
 /** The branches of one environment. Keyed by it, so that those of another are never shown. */
 function BranchSelect({ environmentId }: { readonly environmentId: string }) {
-  const { chosenBranch, chooseBranch } = useOpenThread();
+  const { chosenBranch } = useOpenThread();
+  const { chooseBranch } = useOpenThreadActions();
   const [{ status, branches }, dispatch] = useReducer(branchListReducer, emptyBranchList);
 
   const load = async (): Promise<void> => {

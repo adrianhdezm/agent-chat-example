@@ -7,10 +7,10 @@ import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/components/ui/select';
 import { Textarea } from '~/components/ui/textarea';
-import { useAgentList } from '~/contexts/agent-list-context';
 import type { AgentFieldValues } from '~/lib/agent-form';
-import { isAvailable } from '~/lib/agent-list';
 import { HARNESS_NAME } from '~/lib/harness-name';
+import { useAgentList } from '~/state/agent-list/agent-list.context';
+import { isAvailable } from '~/state/agent-list/agent-list.selectors';
 
 interface FieldsProps {
   readonly fields: AgentFieldValues;

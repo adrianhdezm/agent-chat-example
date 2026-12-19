@@ -5,9 +5,9 @@ import type { Agent } from '@cortex/protocol';
 import { HarnessIcon } from '~/components/harness-icon';
 import { Badge } from '~/components/ui/badge';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
-import { useAgentList } from '~/contexts/agent-list-context';
-import { describeAgent, isAvailable } from '~/lib/agent-list';
-import { pathOfAgent } from '~/lib/agent-route';
+import { pathOfAgent } from '~/router/paths';
+import { useAgentList } from '~/state/agent-list/agent-list.context';
+import { describeAgent, isAvailable } from '~/state/agent-list/agent-list.selectors';
 
 /** An agent at a glance. All of it leads to the agent's own page. */
 export function AgentCard({ agent }: { readonly agent: Agent }) {

@@ -85,7 +85,7 @@ alike. The code follows every rule here; a change that breaks one changes this f
   `components/`, in the app's words. A piece named for a resource or a flow is an app component.
 - **A new need is a new app component over the same primitive**, never a new input on the primitive.
 - **Pages use primitives for generic controls and app components for app pieces**, and repeat no primitive's markup.
-- **Imports go one way**: pages → app components → primitives.
+- **Imports go one way**: router → layouts and pages → app components → primitives.
 - **Add a primitive when the app first needs it**; a native element that needs only styling stays native.
 - **Styles come from the theme's tokens**, never raw values; no per-component stylesheets.
 - **Every screen has its empty, loading and error states.**
@@ -303,11 +303,22 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 ### The web client
 
+- **`src/` has a folder for each role**: `router/` the routes and their paths, `layouts/` what is around the pages, `pages/` the
+  pages, `components/` the pieces they are built from, `state/` the state they share, `hooks/` and `lib/` the rest. A layout or a page
+  has a folder of its own, `layouts/<name>/<name>.layout.tsx` and `pages/<name>/<name>.page.tsx`, where what only it uses can go too.
+- **Only the router imports layouts and pages, and it imports nothing else of the app**: `router/routes.tsx` reaches `layouts/`, `pages/` and
+  `router/` alone. No page draws its own layout, and nothing in `state/` imports a component. `eslint.config.js` holds each of these.
 - **No `useState`: state is a `useReducer`**, with a context when several components need it. Each change is then a named
   action, and the reducer is a plain function with a unit test. Lint refuses `useState`, except in the files from shadcn.
-- **Shared state lives in `contexts/`**: `<name>-context.ts` has the context and the hook that reads it, and
-  `<name>-provider.tsx` the reducer, the effects and the requests. The reducer itself is in `lib/`. Components read what they
-  need through the hook instead of having it passed down.
+- **Shared state lives in `state/`, a folder for each slice**, as a store without Redux would have it, with no package for it:
+  `<slice>.reducer.ts` has the state, its actions and the reducer; `<slice>.selectors.ts` the plain functions that derive from it;
+  `<slice>.context.ts` the contexts and the hooks that read them; `<slice>.provider.tsx` the `useReducer`, the effects and the requests.
+  `AppStateProvider` holds every slice, in the order they depend on each other.
+- **A slice gives what it holds and what changes it in two contexts**, `useThreadList()` and `useThreadListActions()`, so that a
+  component that only acts is not drawn again when the state changes. The actions are kept with `useCallback` and `useMemo`, and
+  change only with what they depend on. What changes often, as the open thread does with each piece of a reply, also gives the
+  little that others need in a context of its own: the sidebar reads `useOpenThreadSummary()`. Components read what they need
+  through the hooks instead of having it passed down.
 - **What depends on the state when an answer arrives is decided in the reducer**: a component only knows the state from before its
   request. `status` tells loading from empty, and a late answer to an older request is dropped.
 - **State one component uses stays in it**, in a `useReducer` of its own. The message draft does: in a context, each
@@ -316,15 +327,18 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `hooks/use-reveal.ts`, not `scrollIntoView`. Its `autoScroll` follows a reply to the end until the reader scrolls up; what
   opens within the messages calls `hold` first, or the line that was clicked moves away. Its rows are only ever added to the end, so a passing state such as
   "Thinking..." goes inside the last row; a row that is replaced sends the reader to an older question.
-- **Pages are React Router routes**, in `src/routes.tsx`, beside the sidebar that `App` puts around them. They are in the URL's
-  hash, so the server has one page to serve. A path is a constant in `lib/`, which the route and the links to it share. A page
-  about something that is deleted while it is open leads away with `replace`; a URL that never had anything shows a
+- **Pages are React Router routes**, in `router/routes.tsx`, the children of a route without a path whose `element` is
+  `MainLayout`. The layout is then mounted once and draws each page in its `Outlet`; as its element is made once, React Router hands
+  the same one back on every navigation, and only the `Outlet` is drawn again. The layout has the state, the sidebar and the
+  `SidebarInset` a page is drawn in, so a page is only its own content, and its tests put it in `tests/utils/page-frame.tsx`. Pages
+  are in the URL's hash, so the server has one page to serve. A path is a constant in `router/paths.ts`, which the route and the
+  links to it share. A page about something that is deleted while it is open leads away with `replace`; a URL that never had anything shows a
   `NoticePage` and stays as it is. Its picture is one of `components/pictures.tsx`, in the theme's `brain`, `signal` and `spark`: shades of one blue, with grey for what is missing. The app's icon, `public/icon.svg`,
   has the same brain; the tab and the sidebar both use that file.
 - **What deletes or archives goes through `ConfirmDestructive`**, which asks first, behind a red button, wherever that is.
 - **A form keeps what was changed, not a copy of what it changes**, with `hooks/use-form.ts`: the rest follows what the server
   says, and `UnsavedChangesGuard` knows when leaving would lose something.
-- **The URL says which thread is open**, as `#/threads/<id>`, and only `hooks/use-routed-thread.ts` reads or changes it. Opening a
+- **The URL says which thread is open**, as `#/threads/<id>`, and only `state/open-thread/use-routed-thread.ts` reads or changes it. Opening a
   thread adds to the history; closing one that was deleted replaces its entry, so Back does not return to it.
 - **Only `hooks/use-server-socket.ts` opens the WebSocket**: it connects, reconnects, and reads and sends what the protocol allows.
   Which events matter, and what to ask for after a reconnect, is up to the provider that uses it.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { emptyEnvironmentList, environmentListReducer, openEnvironments } from '~/lib/environment-list';
+import { emptyEnvironmentList, environmentListReducer } from '~/state/environment-list/environment-list.reducer';
+import { openEnvironments } from '~/state/environment-list/environment-list.selectors';
 
 const environment = (name: string, isArchived = false) => ({
   id: name,

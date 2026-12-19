@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import type { ServerEvent, ThreadMessage } from '@cortex/protocol';
 
-import { type OpenThreadState, type SpokenMessage, type ToolUse, groupToolUses, noOpenThread, openThreadReducer } from '~/lib/open-thread';
+import {
+  type OpenThreadState,
+  type SpokenMessage,
+  type ToolUse,
+  noOpenThread,
+  openThreadReducer
+} from '~/state/open-thread/open-thread.reducer';
+import { groupToolUses } from '~/state/open-thread/open-thread.selectors';
 
 const message: SpokenMessage = { role: 'assistant', content: 'hi' };
 const open: OpenThreadState = { ...noOpenThread, threadId: 'a' };

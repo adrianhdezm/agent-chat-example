@@ -6,15 +6,15 @@ import type { Thread } from '@cortex/protocol';
 
 import { BranchPicker } from '~/components/branch-picker';
 import { MessageComposer } from '~/components/message-composer';
-import type { OpenThreadContextValue } from '~/contexts/open-thread-context';
 
 import { defaultEnvironment, environmentOf, stubApi, threadOf } from '../utils/stub-api';
+import type { OpenThreadStub } from '../utils/stub-contexts';
 import { StubContexts } from '../utils/stub-contexts';
 
 const shop = { ...environmentOf(2, 'Shop'), repositories: [{ fullName: 'me/app', folder: 'app', mainBranch: 'main' }] };
 const plans = threadOf(1, 'Plans');
 
-function Screen({ open, thread = plans }: { readonly open?: Partial<OpenThreadContextValue>; readonly thread?: Thread }) {
+function Screen({ open, thread = plans }: { readonly open?: Partial<OpenThreadStub>; readonly thread?: Thread }) {
   return (
     <StubContexts
       threads={{ threads: [thread] }}
