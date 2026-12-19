@@ -1,6 +1,6 @@
 import type { RouteObject } from 'react-router';
 
-import { MainLayout } from '~/layouts/main/main.layout';
+import { MainLayout } from '~/layouts/main.layout';
 import { AgentPage } from '~/pages/agent.page';
 import { AgentsPage } from '~/pages/agents.page';
 import { EnvironmentPage } from '~/pages/environment.page';
