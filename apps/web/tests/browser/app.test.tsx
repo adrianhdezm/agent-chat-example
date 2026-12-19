@@ -182,8 +182,8 @@ describe('app', () => {
 
     await page.getByRole('link', { name: 'Agents' }).click();
     await expect.element(page.getByRole('heading', { name: 'Agents' })).toBeVisible();
-    await page.getByRole('link', { name: 'Environments' }).click();
-    await expect.element(page.getByRole('heading', { name: 'Environments' })).toBeVisible();
+    window.history.back();
+    await expect.element(page.getByRole('heading', { name: 'Welcome to Cortex' })).toBeVisible();
 
     // Mounted again, the sidebar would have lost it.
     await expect.element(search).toHaveValue('plans');
@@ -234,7 +234,7 @@ describe('app', () => {
       queuedMessages: []
     });
     const input = page.getByRole('textbox', { name: 'Message' });
-    const refuse = () => socket?.receive({ type: 'command_rejected', threadId: plans.id, reason: 'Shop is archived.' });
+    const refuse = () => socket?.receive({ type: 'command_rejected', threadId: plans.id, reason: 'That agent is gone.' });
 
     // Act and assert
     await input.fill('list files');
@@ -242,7 +242,7 @@ describe('app', () => {
     await expect.element(input).toHaveValue('');
     refuse();
     await expect.element(input).toHaveValue('list files');
-    await expect.element(page.getByRole('alert')).toHaveTextContent('Shop is archived.');
+    await expect.element(page.getByRole('alert')).toHaveTextContent('That agent is gone.');
     await userEvent.keyboard('{Enter}');
     await expect.element(input).toHaveValue('');
     await input.fill('and sort them');

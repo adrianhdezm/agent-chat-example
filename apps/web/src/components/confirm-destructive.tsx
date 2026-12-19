@@ -20,30 +20,14 @@ interface ConfirmDestructiveProps {
   /** What the button that confirms it says. */
   readonly action?: string;
   readonly onConfirm: () => void;
-  /** Called when it is asked for, to find out more to say. */
-  readonly onAsk?: () => void;
   /** What the button shows. */
   readonly children: ReactNode;
 }
 
 /** A button that takes something away, as deleting does, once that is confirmed. */
-export function ConfirmDestructive({
-  trigger,
-  title,
-  description,
-  action = 'Delete',
-  onConfirm,
-  onAsk,
-  children
-}: ConfirmDestructiveProps) {
+export function ConfirmDestructive({ trigger, title, description, action = 'Delete', onConfirm, children }: ConfirmDestructiveProps) {
   return (
-    <AlertDialog
-      onOpenChange={(isOpen) => {
-        if (isOpen) {
-          onAsk?.();
-        }
-      }}
-    >
+    <AlertDialog>
       <AlertDialogTrigger render={trigger}>{children}</AlertDialogTrigger>
       {/* What it names may be one long word, such as a link: it wraps, rather than push the buttons out. */}
       <AlertDialogContent className="wrap-anywhere">

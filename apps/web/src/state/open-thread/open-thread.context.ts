@@ -22,10 +22,6 @@ export interface OpenThreadActions {
   readonly stop: () => void;
   /** Picks the agent the thread is to be with, which its first message sends. */
   readonly chooseAgent: (agentId: string) => void;
-  /** Picks the environment it is to be in, in the same way. */
-  readonly chooseEnvironment: (environmentId: string) => void;
-  /** Picks the branch it is to start on there; null for a new one. */
-  readonly chooseBranch: (branch: string | null) => void;
 }
 
 /** The open thread, from the nearest `OpenThreadProvider`. */

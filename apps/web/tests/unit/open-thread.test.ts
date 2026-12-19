@@ -354,17 +354,11 @@ describe('open-thread', () => {
     expect(receive(queued, event).trouble).toBeNull();
   });
 
-  it('says while the files are prepared, and starts over with the branch when another environment is picked', () => {
+  it('says while the files are prepared', () => {
     const preparing = receive({ ...open, status: 'working' }, { type: 'preparing_started', threadId: 'a' });
-    const onBranch = openThreadReducer(open, { type: 'branch_chosen', branch: 'feat/one' });
 
     expect(preparing).toMatchObject({ isPreparing: true, status: 'working' });
     expect(receive(preparing, { type: 'preparing_ended', threadId: 'a' }).isPreparing).toBe(false);
-    expect(onBranch.chosenBranch).toBe('feat/one');
-    expect(openThreadReducer(onBranch, { type: 'environment_chosen', environmentId: 'e' })).toMatchObject({
-      chosenEnvironmentId: 'e',
-      chosenBranch: null
-    });
   });
 
   it('finds no thread the server does not have when it is opened, and keeps what was written in one being read', () => {

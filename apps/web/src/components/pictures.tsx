@@ -196,16 +196,6 @@ export function AgentNotFoundPicture() {
   );
 }
 
-/** For an environment there is not: the box is gone. */
-export function EnvironmentNotFoundPicture() {
-  return (
-    <NetworkWithout title="A network around the empty outline of a box">
-      <path d="M160 50L212 78V134L160 162L108 134V78Z" className={cn(ABSENT, 'fill-muted')} />
-      <path d="M108 78L160 106L212 78M160 106V162" className={ABSENT} />
-    </NetworkWithout>
-  );
-}
-
 /** For an error: a dizzy brain with a connection torn. */
 export function ErrorPicture() {
   return (

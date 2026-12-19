@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 
-import type { Agent, Environment, HarnessId, Harnesses, Thread } from '@cortex/protocol';
+import type { Agent, HarnessId, Harnesses, Thread } from '@cortex/protocol';
 
 /** A request the test answers when it wants to, so that it decides what is late. */
 export interface PendingRequest {
@@ -33,27 +33,6 @@ export const bothHarnesses: Harnesses = {
   defaultHarness: 'claude'
 };
 
-export function environmentOf(digit: number, name: string): Environment {
-  return {
-    id: `00000000-0000-4000-8000-0000000000e${String(digit)}`,
-    name,
-    folder: name.toLowerCase(),
-    description: '',
-    variables: [],
-    repositories: [],
-    setupScript: '',
-    allowedWebsites: [],
-    setupStatus: 'ready',
-    setupError: '',
-    isBuiltIn: name === 'Default',
-    isArchived: false,
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-01-01T00:00:00Z'
-  };
-}
-
-export const defaultEnvironment = environmentOf(1, 'Default');
-
 export function threadOf(digit: number, title: string): Thread {
   const id = `00000000-0000-4000-8000-00000000000${String(digit)}`;
   return {
@@ -63,7 +42,7 @@ export function threadOf(digit: number, title: string): Thread {
     updatedAt: '2026-01-01T00:00:00Z',
     usage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },
     agent: { id: claude.id, name: 'Claude', harness: 'claude' },
-    environment: { id: defaultEnvironment.id, name: 'Default' },
+    environment: null,
     branch: null,
     status: 'waiting'
   };

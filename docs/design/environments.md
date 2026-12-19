@@ -1,6 +1,9 @@
 # Environments
 
-**Status:** built. An agent can create code and another can review it, each in its own copy. What was planned beyond that is under
+**Status:** being removed, as it came before the idea was ready: the client no longer has environments, and the server will follow. The tag
+`before-environments-removal` has all of it. What follows describes it as it was.
+
+It was built. An agent can create code and another can review it, each in its own copy. What was planned beyond that is under
 [Later](#later).
 
 An environment is a place agents work in: one or more GitHub repositories, how to set them up, what the agent should know about
