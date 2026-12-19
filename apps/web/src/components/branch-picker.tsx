@@ -12,8 +12,8 @@ import {
   SelectTrigger,
   SelectValue
 } from '~/components/ui/select';
-import * as api from '~/lib/api';
 import { branchListReducer, emptyBranchList } from '~/lib/branch-list';
+import { fetchBranches } from '~/services/environment.service';
 import { useEnvironmentList } from '~/state/environment-list/environment-list.context';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 import { hasMessages } from '~/state/open-thread/open-thread.selectors';
@@ -31,7 +31,7 @@ function BranchSelect({ environmentId }: { readonly environmentId: string }) {
   const load = async (): Promise<void> => {
     dispatch({ type: 'asked' });
     try {
-      const loaded = await api.fetchBranches(environmentId);
+      const loaded = await fetchBranches(environmentId);
       dispatch({ type: 'loaded', branches: loaded });
     } catch (err) {
       console.error('Could not load the branches', err);

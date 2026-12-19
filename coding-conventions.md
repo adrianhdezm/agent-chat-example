@@ -325,7 +325,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 ### The web client
 
 - **`src/` has a folder for each role**, with the router at its root: `router.tsx` the routes, `paths.ts` their paths, `layouts/` what is around the pages, `pages/` the
-  pages, `components/` the pieces they are built from, `state/` the state they share, `hooks/` and `lib/` the rest. Layouts and pages
+  pages, `components/` the pieces they are built from, `state/` the state they share, `services/` the requests to the server, `hooks/` and `lib/` the rest. Layouts and pages
   sit side by side in their folders, as `layouts/<name>.layout.tsx` and `pages/<name>.page.tsx`, with no folder each.
 - **Only the router imports layouts and pages, and it imports nothing else of the app**: `router.tsx` reaches `layouts/`, `pages/` and
   `paths.ts` alone. No page draws its own layout, and nothing in `state/` imports a component. `eslint.config.js` holds each of these.
@@ -340,6 +340,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
   change only with what they depend on. What changes often, as the open thread does with each piece of a reply, also gives the
   little that others need in a context of its own: the sidebar reads `useOpenThreadSummary()`. Components read what they need
   through the hooks instead of having it passed down.
+- **Requests go through `services/`, a file for each resource**, named as the server's controllers: `services/thread.service.ts` has a
+  function for each thing that can be asked about threads, which gives the answer with its type. A service holds no state and shows
+  nothing: the provider or component that asks says what went wrong. They ask through `lib/http-client.ts`, the only
+  file that calls `fetch`, which knows nothing of the app. It checks each answer with the schema it is given, the protocol's, and fails with an `HttpError` that
+  says why the server refused. `eslint.config.js` holds this. The WebSocket is not a service: it is `hooks/use-server-socket.ts`.
 - **What depends on the state when an answer arrives is decided in the reducer**: a component only knows the state from before its
   request. `status` tells loading from empty, and a late answer to an older request is dropped.
 - **State one component uses stays in it**, in a `useReducer` of its own. The message draft does: in a context, each
