@@ -21,11 +21,10 @@ import {
   SidebarRail,
   useSidebar
 } from '~/components/ui/sidebar';
-import { warningOf } from '~/helpers/unsaved-work.helper';
 import { useShortcut } from '~/hooks/use-shortcut';
 import { useSidebarSearch } from '~/hooks/use-sidebar-search';
+import { useUnsavedWork } from '~/hooks/use-unsaved-work';
 import { cn } from '~/lib/utils';
-import { fetchUnsavedWork } from '~/services/thread.service';
 import { useOpenThreadActions, useOpenThreadSummary } from '~/state/open-thread/open-thread.context';
 import { useThreadList, useThreadListActions } from '~/state/thread-list/thread-list.context';
 import { searchThreads } from '~/state/thread-list/thread-list.selectors';
@@ -51,17 +50,7 @@ function ThreadListItem({ thread }: { readonly thread: Thread }) {
   const isOpen = thread.id === threadId;
   const isUnseen = isConnected && thread.status === 'finished';
   const itemRef = useRef<HTMLLIElement>(null);
-  const [warning, setWarning] = useReducer((_warning: string | undefined, next: string | undefined) => next, undefined);
-
-  const findUnsavedWork = async (): Promise<void> => {
-    try {
-      const work = await fetchUnsavedWork(thread.id);
-      setWarning(warningOf(work));
-    } catch (err) {
-      console.error('Could not look for unsaved work', err);
-      setWarning('It could not be checked whether its files have work that is nowhere else.');
-    }
-  };
+  const { warning, check } = useUnsavedWork(thread.id);
 
   const handleDelete = async (): Promise<void> => {
     // Found while the row is still there.
@@ -99,7 +88,7 @@ function ThreadListItem({ thread }: { readonly thread: Thread }) {
             {warning !== undefined && <strong className="mt-2 block font-medium text-destructive">{warning}</strong>}
           </>
         }
-        onAsk={() => void findUnsavedWork()}
+        onAsk={() => void check()}
         onConfirm={() => void handleDelete()}
       >
         <Trash2Icon />
