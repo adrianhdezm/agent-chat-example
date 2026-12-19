@@ -342,7 +342,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   through the hooks instead of having it passed down.
 - **Requests go through `services/`, a file for each resource**, named as the server's controllers: `services/thread.service.ts` has a
   function for each thing that can be asked about threads, which gives the answer with its type. A service holds no state and shows
-  nothing: the provider or hook that asks says what went wrong. They ask through `lib/http-client.ts`, the only
+  nothing: the provider or hook that asks says what went wrong. No component, page or layout asks itself: it uses one of those. They ask through `lib/http-client.ts`, the only
   file that calls `fetch`, which knows nothing of the app. It checks each answer with the schema it is given, the protocol's, and fails with an `HttpError` that
   says why the server refused. `eslint.config.js` holds this. The WebSocket is not a service: it is `hooks/use-server-socket.ts`.
 - **`helpers/` is for what knows the app, `lib/` for what does not.** A helper is a plain function about a thread, an agent or another
