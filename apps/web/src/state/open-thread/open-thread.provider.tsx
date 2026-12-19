@@ -3,12 +3,12 @@ import { type ReactNode, useCallback, useEffect, useMemo, useReducer } from 'rea
 import type { ServerEvent } from '@cortex/protocol';
 
 import { useServerSocket } from '~/hooks/use-server-socket';
+import { refreshLists } from '~/lib/refresh-lists';
 import { useAgentList, useAgentListActions } from '~/state/agent-list/agent-list.context';
 import { OpenThreadActionsContext, OpenThreadContext, OpenThreadSummaryContext } from '~/state/open-thread/open-thread.context';
 import { noOpenThread, openThreadReducer } from '~/state/open-thread/open-thread.reducer';
 import { useRoutedThread } from '~/state/open-thread/use-routed-thread';
 import { useThreadChoice } from '~/state/open-thread/use-thread-choice';
-import { refreshLists } from '~/state/refresh-lists';
 import { useThreadList, useThreadListActions } from '~/state/thread-list/thread-list.context';
 
 /**

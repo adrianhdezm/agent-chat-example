@@ -1,7 +1,5 @@
 import type { Agent, Harnesses } from '@cortex/protocol';
 
-import { byName } from '~/state/by-name';
-
 /** The agents a thread can be with. */
 export interface AgentListState {
   /** Whether the server's agents are in. */
@@ -21,6 +19,14 @@ export type AgentListAction =
   | { readonly type: 'failed'; readonly error: string };
 
 export const emptyAgentList: AgentListState = { status: 'loading', agents: [], harnesses: null, error: null };
+
+/** Compares names as people do, which the server's database cannot: "Helper 2" comes before "Helper 10". */
+const collator = new Intl.Collator(undefined, { numeric: true });
+
+/** Puts what is built in first, then the rest by name. */
+function byName(one: Agent, other: Agent): number {
+  return Number(other.isBuiltIn) - Number(one.isBuiltIn) || collator.compare(one.name, other.name);
+}
 
 /** Once the agents are in, they stay as they are when they cannot be read again. */
 export function agentListReducer(state: AgentListState, action: AgentListAction): AgentListState {

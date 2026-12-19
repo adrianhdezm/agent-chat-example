@@ -334,7 +334,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Shared state lives in `state/`, a folder for each slice**, as a store without Redux would have it, with no package for it:
   `<slice>.reducer.ts` has the state, its actions and the reducer; `<slice>.selectors.ts` the plain functions that derive from it;
   `<slice>.context.ts` the contexts and the hooks that read them; `<slice>.provider.tsx` the `useReducer`, the effects and the requests.
-  `AppStateProvider` holds every slice, in the order they depend on each other.
+  `AppStateProvider` holds every slice, in the order they depend on each other. Beside the slices
+  there is only what they are built with, `create-state-context.ts`: a plain function goes in `helpers/` or `lib/`, also when only state uses it.
 - **A slice gives what it holds and what changes it in two contexts**, `useThreadList()` and `useThreadListActions()`, so that a
   component that only acts is not drawn again when the state changes. The actions are kept with `useCallback` and `useMemo`, and
   change only with what they depend on. What changes often, as the open thread does with each piece of a reply, also gives the
