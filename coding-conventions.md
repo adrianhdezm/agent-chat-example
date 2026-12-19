@@ -426,8 +426,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 ### The agent
 
-- **Each harness is a service and a reader**: `services/<harness>-agent.service.ts` starts its sessions, and
-  `helpers/<harness>-*.helper.ts` reads what its SDK says into `AgentEvent`s. Only they import its SDK. Everything else sees
+- **Each harness is a service, its options and a reader**, laid out alike: `services/<harness>-agent.service.ts` has a `sessionOf` that
+  turns a query of its SDK into an `AgentSession`, and the harness that starts one. `helpers/<harness>-options.helper.ts` says what a
+  session runs with, and another helper reads what the SDK says into `AgentEvent`s. Only these import its SDK. Everything else sees
   `AgentHarness` and `AgentSession`, so tests drive a `fakeHarness` and need no credentials. The Codex service is tested through its
   package against its fake `codex app-server`, `@cortex/codex-agent/fake-codex`, which answers as the real one does: check the real one
   before changing it.
@@ -470,7 +471,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Stopping is not closing**: `interrupt` ends the turn and what it runs, and the agent goes on with the next message. Codex leaves
   the commands of an interrupted turn running, so `@cortex/codex-agent` ends each of them; one that an earlier turn left running stays.
   The package also holds an interrupt back until Codex takes it, which is from the turn's `turn/started` on: the server only asks.
-  Claude's SDK drops an interrupt that comes before its turn's `init`, so `TurnStopper` in `claude-agent.service.ts` holds it back.
+  Claude's SDK drops an interrupt that comes before its turn's `init`, so `TurnStopper` in `claude-turn-stopper.helper.ts` holds it back.
 - **A command can outlive its turn**, and Codex says when it ends. That belongs to no turn: the reader leaves it out, and a
   `tool_finished` never makes a thread `working`, as no `turn_ended` would follow.
 - **A new tool goes in `TOOLS`**, with the input that sums it up in the client's `helpers/tool-call.helper.ts` and its icon in

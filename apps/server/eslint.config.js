@@ -9,7 +9,8 @@ const claudeSdkImport = {
 };
 const codexSdkImport = {
   group: ['@cortex/codex-agent', '@openai/codex', '@openai/codex-sdk'],
-  message: 'Only codex-agent.service.ts and codex-event.helper.ts know @cortex/codex-agent; use AgentHarness in models/agent.model.ts.'
+  message:
+    'Only codex-agent.service.ts and the codex-*.helper.ts files know @cortex/codex-agent; use AgentHarness in models/agent.model.ts.'
 };
 const sdkImport = [claudeSdkImport, codexSdkImport];
 
@@ -42,7 +43,7 @@ export default defineConfig([
     rules: restrict(codexSdkImport, dbImport)
   },
   {
-    files: ['src/services/codex-agent.service.ts', 'src/helpers/codex-event.helper.ts'],
+    files: ['src/services/codex-agent.service.ts', 'src/helpers/codex-*.helper.ts'],
     rules: restrict(claudeSdkImport, dbImport)
   },
   {
