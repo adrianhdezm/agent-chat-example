@@ -1,5 +1,6 @@
 // Runs the Codex that `@openai/codex` installed, with no key and no network, to keep what this package relies on true of it: the words
-// of each reason a thread cannot be resumed, and that a thread is held to its model provider only when the resume names one.
+// of each reason a thread cannot be resumed, that a thread is held to its model provider only when the resume names one, and when a turn
+// can be stopped.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,7 +11,7 @@ import { AppServer } from '../src/app-server.ts';
 import { AsyncQueue } from '../src/async-queue.ts';
 import { type CodexConfigObject, type CodexEvent, type QueryOptions, findCodex, query, toConfigOverrides } from '../src/index.ts';
 
-/** A provider of the app's own, as a gateway is: its address is never reached, as no turn is run. */
+/** A provider of the app's own, as a gateway is. Nothing answers at its address. */
 const GATEWAY: CodexConfigObject = {
   model_provider: 'gateway',
   model_providers: {
@@ -109,6 +110,32 @@ describe('the Codex @openai/codex installed', { timeout: 30_000 }, () => {
 
     // Why the package names the provider: unnamed, a thread made with OpenAI goes on with OpenAI under a gateway.
     expect(started).toMatchObject({ params: { thread: { id: threadId, modelProvider: 'openai' }, resumeFailure: null } });
+  });
+
+  // Codex refuses to interrupt a turn between the answer to its start and its `turn/started`.
+  it('stops a turn that was asked to stop before it began, each time', async () => {
+    const prompt = new AsyncQueue<string>();
+    const running = query({ prompt, options: { cwd, env: env(), apiKey: 'none', config: GATEWAY, modelProvider: 'gateway' } });
+    const statuses: string[] = [];
+    const say = () => {
+      prompt.push('hi');
+      return running.interrupt();
+    };
+
+    let stopped = say();
+    for await (const event of running) {
+      if (event.method === 'turn/completed') {
+        statuses.push(event.params.turn.status);
+        await stopped;
+        if (statuses.length === 3) {
+          prompt.close();
+        } else {
+          stopped = say();
+        }
+      }
+    }
+
+    expect(statuses).toEqual(['interrupted', 'interrupted', 'interrupted']);
   });
 
   it('says a thread’s provider is no longer configured', async () => {

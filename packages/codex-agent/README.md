@@ -41,6 +41,11 @@ answers all three with the same error code, so `resumeFailureOf()` reads its wor
 Codex, with no key and no network, to keep them true. Name the `modelProvider`: without it Codex resumes a thread on the provider it
 was made with, whatever the configuration names now.
 
+**`interrupt()` can come at any time.** Codex refuses to interrupt a turn before its `turn/started`, also once its `turn/start` was
+answered. So the turn of a message that was given and has not begun is ended as soon as it does, and `interrupt()` settles then. With
+no turn to end it does nothing: it never reaches a message that is given later. `prompt` is read as its messages come, so that the
+query knows of those that wait.
+
 **The query ends once its process has**, and so does `close()`: until then Codex can still write to its home and to the folder it
 works in. One that does not end when asked to is killed after five seconds.
 

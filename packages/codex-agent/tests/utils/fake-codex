@@ -7,6 +7,8 @@
 // with `sleep` starts a command that goes on after its turn until it is terminated, as with Codex, also when the turn is interrupted;
 // a `stubborn` one cannot be terminated. A thread to resume whose id starts with `gone-` is not found, one with `moved-` was made
 // with OpenAI, and is refused when resumed for another provider, and one with `stranded-` is from a provider that is gone.
+//
+// As Codex, it refuses to interrupt a turn that has not begun, which one with `late` does a while after its start was answered.
 import { randomUUID } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 import readline from 'node:readline';
@@ -52,6 +54,8 @@ const RESUME_ERRORS = {
 let thread;
 /** What the thread took so far: each turn adds the same, as Codex counts across the thread. */
 const total = { totalTokens: 0, inputTokens: 0, cachedInputTokens: 0, cacheWriteInputTokens: 0, outputTokens: 0, reasoningOutputTokens: 0 };
+/** The turn that has begun and not ended. */
+let activeTurn;
 /** The turn that waits to be interrupted, with what ends it. */
 let hanging;
 /** The commands that run on after their turn, by the id of their process. */
@@ -66,6 +70,7 @@ const threadOf = (id) => ({ id, turns: [], cwd: process.cwd() });
 const turnOf = (id, status, error = null) => ({ id, items: [], status, error, clientTurnId: null, rootTurnId: id });
 
 function complete(turnId, status, error) {
+  activeTurn = undefined;
   notify('turn/completed', { threadId: thread.id, turn: turnOf(turnId, status, error) });
 }
 
@@ -125,6 +130,7 @@ async function ask(method, params) {
 
 async function runTurn(turnId, text) {
   const threadId = thread.id;
+  activeTurn = turnId;
   notify('turn/started', { threadId, turn: turnOf(turnId, 'inProgress') });
   if (text.includes('crash')) {
     process.stderr.write('the fake crashed\n');
@@ -206,10 +212,13 @@ const handlers = {
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
     // Answered first, as Codex does, then run.
-    setImmediate(() => void runTurn(turnId, text));
+    setTimeout(() => void runTurn(turnId, text), text.includes('late') ? 100 : 0);
     return { result: { turn: turnOf(turnId, 'inProgress') } };
   },
   'turn/interrupt': ({ turnId }) => {
+    if (activeTurn !== turnId) {
+      return { error: { code: -32600, message: 'no active turn to interrupt' } };
+    }
     if (hanging?.turnId === turnId) {
       hanging.resolve();
       hanging = undefined;

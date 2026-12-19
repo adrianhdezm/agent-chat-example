@@ -1,65 +1,16 @@
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AsyncQueue } from '../src/async-queue.ts';
-import {
-  type CodexEvent,
-  CodexExitError,
-  CodexRpcError,
-  type Query,
-  type QueryOptions,
-  type ResumeFailure,
-  findCodex,
-  query
-} from '../src/index.ts';
-
-const FAKE_CODEX = path.resolve(import.meta.dirname, 'utils/fake-codex');
-
-interface LogEntry {
-  kind: 'process' | 'request' | 'answer';
-  pid?: number;
-  args?: string[];
-  cwd?: string;
-  home?: string;
-  project?: string;
-  codexKey?: string;
-  method?: string;
-  params?: Record<string, unknown>;
-  answer?: unknown;
-}
-
-/** A query of the fake Codex, its messages, and every event it gives, kept as they come. */
-function start(folder: string, options: Partial<QueryOptions> = {}) {
-  const prompt = new AsyncQueue<string>();
-  const running: Query = query({ prompt, options: { cwd: folder, codexPath: FAKE_CODEX, ...options } });
-  const events: CodexEvent[] = [];
-  const done = (async () => {
-    for await (const event of running) {
-      events.push(event);
-    }
-  })();
-  const turnsEnded = (count: number) =>
-    vi.waitFor(
-      () => {
-        expect(events.filter(({ method }) => method === 'turn/completed')).toHaveLength(count);
-      },
-      { timeout: 5000 }
-    );
-  return { prompt, running, events, done, turnsEnded };
-}
+import { CodexExitError, CodexRpcError, type QueryOptions, type ResumeFailure, findCodex, query } from '../src/index.ts';
+import { FAKE_CODEX, readLog, start } from './utils/fake-query.ts';
 
 describe('query', () => {
   let folder: string;
   let log: string;
-  const entries = (): LogEntry[] =>
-    existsSync(log)
-      ? readFileSync(log, 'utf8')
-          .trim()
-          .split('\n')
-          .map((line) => JSON.parse(line) as LogEntry)
-      : [];
+  const entries = () => readLog(log);
   const requests = (method: string) => entries().filter((entry) => entry.method === method);
 
   beforeEach(() => {
@@ -130,90 +81,6 @@ describe('query', () => {
     ]);
     expect(requests('turn/start')[1]?.params).toMatchObject({ input: [{ type: 'text', text: 'next', text_elements: [] }] });
     expect(entries().filter(({ kind }) => kind === 'process')).toHaveLength(1);
-  });
-
-  it('ends a turn it is asked to stop as interrupted, and goes on with the next message', async () => {
-    // Arrange
-    const { prompt, running, events, done, turnsEnded } = start(folder);
-    prompt.push('hang');
-    await vi.waitFor(() => {
-      expect(events.map(({ method }) => method)).toContain('turn/started');
-    });
-
-    // Act
-    await running.interrupt();
-    await turnsEnded(1);
-    prompt.push('next');
-    await turnsEnded(2);
-    prompt.close();
-    await done;
-
-    // Assert
-    const statuses = events.flatMap((event) => (event.method === 'turn/completed' ? [event.params.turn.status] : []));
-    expect(statuses).toEqual(['interrupted', 'completed']);
-    expect(entries().filter(({ kind }) => kind === 'process')).toHaveLength(1);
-  });
-
-  it('stops a turn that was asked to stop while Codex had not yet answered its start', async () => {
-    const { prompt, running, events, done, turnsEnded } = start(folder);
-
-    prompt.push('hang, slow start');
-    await vi.waitFor(() => {
-      expect(requests('turn/start')).toHaveLength(1);
-    });
-    await running.interrupt();
-    await turnsEnded(1);
-    prompt.close();
-    await done;
-
-    expect(requests('turn/interrupt')).toHaveLength(1);
-    expect(events.at(-1)).toMatchObject({ method: 'turn/completed', params: { turn: { status: 'interrupted' } } });
-  });
-
-  it('ends the command a stopped turn runs, and leaves one that an earlier turn left running', async () => {
-    // Arrange
-    const { prompt, running, events, done, turnsEnded } = start(folder);
-    const commandsIn = (method: 'item/started' | 'item/completed') =>
-      events.flatMap((event) => (event.method === method && event.params.item.type === 'commandExecution' ? [event.params.item.id] : []));
-    prompt.push('leave sleep');
-    await turnsEnded(1);
-    prompt.push('hang on sleep');
-    await vi.waitFor(() => {
-      expect(commandsIn('item/started')).toHaveLength(2);
-    });
-
-    // Act
-    const interrupted = await running.interrupt();
-    await vi.waitFor(() => {
-      expect(commandsIn('item/completed')).toHaveLength(1);
-    });
-    prompt.close();
-    await done;
-
-    // Assert
-    expect(interrupted).toEqual({ commandErrors: [] });
-    expect(commandsIn('item/completed')).toEqual(commandsIn('item/started').slice(1));
-    expect(requests('thread/backgroundTerminals/terminate')).toHaveLength(1);
-  });
-
-  it('says which commands of a stopped turn it could not end, and goes on', async () => {
-    // Arrange
-    const { prompt, running, events, done, turnsEnded } = start(folder);
-    prompt.push('hang on stubborn sleep');
-    await vi.waitFor(() => {
-      expect(events.map(({ method }) => method)).toContain('item/started');
-    });
-
-    // Act
-    const interrupted = await running.interrupt();
-    prompt.push('next');
-    await turnsEnded(2);
-    prompt.close();
-    await done;
-
-    // Assert
-    expect(interrupted.commandErrors).toMatchObject([{ method: 'thread/backgroundTerminals/terminate' }]);
-    expect(interrupted.commandErrors[0]).toBeInstanceOf(CodexRpcError);
   });
 
   it('ends once its messages have, after the last turn', async () => {

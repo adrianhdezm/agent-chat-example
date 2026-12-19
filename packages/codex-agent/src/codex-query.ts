@@ -1,3 +1,5 @@
+import { setImmediate } from 'node:timers/promises';
+
 import { AppServer } from './app-server.ts';
 import { AsyncQueue } from './async-queue.ts';
 import type { ServerNotification } from './generated/ServerNotification.ts';
@@ -11,6 +13,9 @@ type Item =
   | { readonly type: 'error'; readonly error: unknown }
   | { readonly type: 'end' };
 
+/** What `prompt` gave: a message, or why it gives no more. */
+type Given = { readonly type: 'message'; readonly input: QueryInput } | { readonly type: 'error'; readonly error: unknown };
+
 const NOTHING_LEFT: Interrupted = { commandErrors: [] };
 
 /** One query: its app server, the thread it runs, and the turn under way. `query()` gives it the shape of an async generator. */
@@ -23,7 +28,13 @@ export class CodexQuery {
   #server: AppServer | undefined;
   #threadId: string | undefined;
   #isClosed = false;
-  #stopOnceStarted = false;
+  readonly #given = new AsyncQueue<Given>();
+  /** How many messages wait for a turn to be asked for. */
+  #waiting = 0;
+  /** Whether a turn is under way to whoever reads the events, who can be behind. */
+  #isTurnShown = false;
+  /** Set while an interrupt waits for the next message's turn to begin. */
+  #stop: PromiseWithResolvers<Interrupted> | undefined;
 
   constructor(prompt: AsyncIterable<QueryInput>, options: QueryOptions) {
     this.#prompt = prompt;
@@ -46,6 +57,7 @@ export class CodexQuery {
       }
     });
     this.#server = server;
+    void this.#readPrompt();
     try {
       const started = await open(server, this.#options);
       this.#threadId = started.thread.id;
@@ -60,6 +72,7 @@ export class CodexQuery {
       throw err;
     } finally {
       this.#isClosed = true;
+      this.#stop?.resolve(NOTHING_LEFT);
       // The query ends once the process has, so that nothing of it writes after.
       await server.close();
     }
@@ -71,15 +84,27 @@ export class CodexQuery {
   }
 
   async interrupt(): Promise<Interrupted> {
-    if (this.#turns.isStarting) {
-      this.#stopOnceStarted = true;
+    // Meant for a turn that has ended, which the caller has not read yet: the next one is to go on.
+    if (this.#turns.active === undefined && this.#isTurnShown) {
       return NOTHING_LEFT;
+    }
+    if (this.#turns.active === undefined && !this.#turns.isStarting) {
+      // A message given just before is still on its way through `prompt`.
+      await setImmediate();
+    }
+    if (this.#isClosed) {
+      return NOTHING_LEFT;
+    }
+    if (this.#turns.active === undefined && (this.#turns.isStarting || this.#waiting > 0)) {
+      this.#stop ??= Promise.withResolvers();
+      return this.#stop.promise;
     }
     return this.#interruptActive();
   }
 
   close(): Promise<void> {
     this.#isClosed = true;
+    this.#stop?.resolve(NOTHING_LEFT);
     this.#items.push({ type: 'end' });
     return this.#server?.close() ?? Promise.resolve();
   }
@@ -91,6 +116,9 @@ export class CodexQuery {
       }
       if (item.type === 'end') {
         return;
+      }
+      if (item.event.method === 'turn/started' || item.event.method === 'turn/completed') {
+        this.#isTurnShown = item.event.method === 'turn/started';
       }
       yield item.event;
     }
@@ -125,30 +153,49 @@ export class CodexQuery {
     return { commandErrors: reasons.map((reason) => (reason instanceof Error ? reason : new Error(String(reason)))) };
   }
 
+  /** Asks for the turn of a message, and settles once it has begun. One that was asked to stop before is stopped then, not sooner. */
   async #startTurn(server: AppServer, threadId: string, input: QueryInput): Promise<void> {
+    this.#waiting -= 1;
     this.#turns.beginStart();
-    let turnId: string | undefined;
     try {
       const { turn } = await server.request('turn/start', { threadId, input: toUserInput(input) });
-      turnId = turn.id;
+      await this.#turns.begun(turn.id);
     } finally {
-      this.#turns.endStart(turnId);
+      this.#turns.endStart();
     }
-    if (this.#stopOnceStarted) {
-      this.#stopOnceStarted = false;
-      await this.#interruptActive();
+    const stop = this.#stop;
+    this.#stop = undefined;
+    if (stop) {
+      // What comes of it is for whoever asked: a turn that cannot be stopped goes on.
+      await this.#interruptActive().then(stop.resolve, stop.reject);
     }
+  }
+
+  /** Takes each message as it is given, so that an interrupt knows of one whose turn has not begun. */
+  async #readPrompt(): Promise<void> {
+    try {
+      for await (const input of this.#prompt) {
+        this.#waiting += 1;
+        this.#given.push({ type: 'message', input });
+      }
+    } catch (err) {
+      this.#given.push({ type: 'error', error: err });
+    }
+    this.#given.close();
   }
 
   /** Gives Codex each message once no turn is under way, then ends the query once the last turn has ended. */
   async #pump(server: AppServer, threadId: string): Promise<void> {
     try {
-      for await (const input of this.#prompt) {
+      for await (const given of this.#given) {
+        if (given.type === 'error') {
+          throw given.error;
+        }
         await this.#turns.idle();
         if (this.#isClosed) {
           return;
         }
-        await this.#startTurn(server, threadId, input);
+        await this.#startTurn(server, threadId, given.input);
       }
       await this.#turns.idle();
       this.#items.push({ type: 'end' });
