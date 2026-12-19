@@ -30,7 +30,7 @@ The server runs each agent it has credentials for, and needs at least one. Set t
 | Codex, through a gateway that speaks the Responses API  | `CODEX_BASE_URL`, its address, `OPENAI_API_KEY` or `CODEX_API_KEY` for it, and optionally `CODEX_GATEWAY_NAME`, what Codex calls it (`OpenAI-compatible gateway` by default) |
 | Codex, on a ChatGPT plan                                | nothing: log in once for this app, as below                                                                                                                                  |
 
-With both a key and a token set for Claude, the token is used. An agent that names no model runs on the one `CLAUDE_MODEL` or `CODEX_MODEL` names in `.env`, or else on the one in [claude-options.helper.ts](apps/server/src/helpers/claude-options.helper.ts) or [codex-agent.service.ts](apps/server/src/services/codex-agent.service.ts). A gateway has to offer that model.
+With both a key and a token set for Claude, the token is used. An agent that names no model runs on the one `CLAUDE_MODEL` or `CODEX_MODEL` names in `.env`, or else on the one in [claude-options.helper.ts](apps/server/src/helpers/claude-options.helper.ts) or [codex-options.helper.ts](apps/server/src/helpers/codex-options.helper.ts). A gateway has to offer that model.
 
 With `CODEX_BASE_URL` set and no key, the server leaves Codex out, and says so in its log: the login of a ChatGPT plan is never sent to a gateway.
 
@@ -71,7 +71,7 @@ data/                 what the app keeps: the threads in SQLite, Claude's and Co
                       and workspace/, where the agents work (git-ignored)
 ```
 
-The instructions every agent has are in [instructions.model.ts](apps/server/src/models/instructions.model.ts); Claude's model and tools in [claude-agent.service.ts](apps/server/src/services/claude-agent.service.ts), Codex's model and settings in [codex-agent.service.ts](apps/server/src/services/codex-agent.service.ts), and its sandbox in [permissions.ts](packages/codex-agent/src/permissions.ts). [coding-conventions.md](coding-conventions.md) says how the code is written.
+The instructions every agent has are in [instructions.model.ts](apps/server/src/models/instructions.model.ts); Claude's model, tools and sandbox in [claude-options.helper.ts](apps/server/src/helpers/claude-options.helper.ts), Codex's model and settings in [codex-options.helper.ts](apps/server/src/helpers/codex-options.helper.ts), and its sandbox in [permissions.ts](packages/codex-agent/src/permissions.ts). [coding-conventions.md](coding-conventions.md) says how the code is written.
 
 ## Protocol
 

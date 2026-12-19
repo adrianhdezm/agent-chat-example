@@ -4,9 +4,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { CodexHarnessOptions } from '../../src/helpers/codex-options.helper.ts';
 import { logger } from '../../src/logger.ts';
 import type { AgentEvent, AgentProfile, AgentSession } from '../../src/models/agent.model.ts';
-import { type CodexHarnessOptions, createCodexHarness } from '../../src/services/codex-agent.service.ts';
+import { createCodexHarness } from '../../src/services/codex-agent.service.ts';
 
 const profile: AgentProfile = { model: null, instructions: 'Be brief.' };
 
