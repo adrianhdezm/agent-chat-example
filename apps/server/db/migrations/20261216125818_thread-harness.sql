@@ -1,1 +1,0 @@
-ALTER TABLE `threads` ADD `harness` text DEFAULT 'claude' NOT NULL;

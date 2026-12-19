@@ -52,8 +52,6 @@ Each thread works in a folder of its own, `data/workspace/<thread id>/`, so that
 
 **Deleting a thread deletes its files.** To keep one, copy it out of the thread's folder; the agent can say where that is.
 
-Threads from before worked in other folders, such as `data/workspace/default/copies/`. They keep what was said in them, and go on in a new folder, where Claude does not remember it. Their files stay in the old one, which nothing removes.
-
 A new thread is with Claude or Codex, whichever `DEFAULT_HARNESS` names, or else the first of them with credentials. Until its first message, the picker beside the message box can put it with another agent.
 
 ### Agents
