@@ -2,8 +2,9 @@ import type { NewAgent } from '@cortex/protocol';
 
 import type { AgentDao } from '../daos/agent.dao.ts';
 import type { AgentRow } from '../db/schemas/agent.schema.ts';
+import { Emitter } from '../helpers/emitter.helper.ts';
 import { ConflictError } from '../models/conflict-error.model.ts';
-import { NotFoundError } from '../models/error.model.ts';
+import { NotFoundError } from '../models/not-found-error.model.ts';
 import type { LiveThreadRegistry } from './live-thread-registry.service.ts';
 
 /**
@@ -13,7 +14,7 @@ import type { LiveThreadRegistry } from './live-thread-registry.service.ts';
 export class AgentService {
   readonly #agentDao: AgentDao;
   readonly #liveThreadRegistry: LiveThreadRegistry;
-  readonly #listeners = new Set<() => void>();
+  readonly #changes = new Emitter();
 
   constructor(agentDao: AgentDao, liveThreadRegistry: LiveThreadRegistry) {
     this.#agentDao = agentDao;
@@ -22,13 +23,13 @@ export class AgentService {
 
   /** Calls the listener when an agent is created, changed or deleted. */
   onAgentsChange(listener: () => void): void {
-    this.#listeners.add(listener);
+    this.#changes.on(listener);
   }
 
   create(input: NewAgent): AgentRow {
     this.#requireFreeName(input.name);
     const created = this.#agentDao.create(input);
-    this.#notify();
+    this.#changes.emit();
     return created;
   }
 
@@ -38,7 +39,7 @@ export class AgentService {
       this.#requireFreeName(changes.name, id);
     }
     const updated = this.#agentDao.update({ ...changes, id });
-    this.#notify();
+    this.#changes.emit();
     return updated;
   }
 
@@ -47,7 +48,7 @@ export class AgentService {
     // First, so that no thread is left with an agent that is gone.
     this.#liveThreadRegistry.moveToBuiltIn(id);
     this.#agentDao.delete({ id });
-    this.#notify();
+    this.#changes.emit();
   }
 
   /** Throws unless there is such an agent, and someone made it. */
@@ -65,12 +66,6 @@ export class AgentService {
     const holder = this.#agentDao.getByName({ name });
     if (holder && holder.id !== ownId) {
       throw new ConflictError(`There is already an agent named ${holder.name}`);
-    }
-  }
-
-  #notify(): void {
-    for (const listener of this.#listeners) {
-      listener();
     }
   }
 }

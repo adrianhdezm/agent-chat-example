@@ -1,9 +1,11 @@
-import type { ServerEvent, ThreadAgent, ThreadMessage, ThreadStatus } from '@cortex/protocol';
+import { HARNESS_NAME, type ServerEvent, type ThreadAgent, type ThreadMessage, type ThreadStatus } from '@cortex/protocol';
 
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
-import { HARNESS_NAME, type ThreadChoice, chooseFor, refuseOther } from '../helpers/thread-choice.helper.ts';
+import { toAgentProfile } from '../helpers/agent-instructions.helper.ts';
+import { type ThreadChoice, chooseFor, refuseOther } from '../helpers/thread-choice.helper.ts';
 import { historyOf } from '../helpers/thread-history.helper.ts';
-import { hasUnseenEnd, titleFrom, toAgentProfile, toThreadAgent, toThreadMessage } from '../helpers/thread-row.helper.ts';
+import { toThreadAgent, toThreadMessage } from '../helpers/thread-row.helper.ts';
+import { hasUnseenEnd, titleFrom } from '../helpers/thread.helper.ts';
 import { logger } from '../logger.ts';
 import type { ThreadDaos, ThreadRuntime } from '../models/app-context.model.ts';
 import type { Harness, HarnessEvent, HarnessSession, ResumeState } from '../models/harness.model.ts';

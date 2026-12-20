@@ -5,7 +5,7 @@ import { threadMessage } from '../db/schemas/thread-message.schema.ts';
 import { type CreateThreadToolCallInput, type ThreadToolCallRow, threadToolCall } from '../db/schemas/thread-tool-call.schema.ts';
 import { threadTurn } from '../db/schemas/thread-turn.schema.ts';
 import { thread } from '../db/schemas/thread.schema.ts';
-import { NotFoundError } from '../models/error.model.ts';
+import { NotFoundError } from '../models/not-found-error.model.ts';
 
 export interface FinishThreadToolCallInput {
   readonly threadId: string;

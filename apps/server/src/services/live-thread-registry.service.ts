@@ -4,11 +4,13 @@ import { LiveThread } from '../actors/live-thread.actor.ts';
 import { type AgentRow, BUILT_IN_AGENT_ID } from '../db/schemas/agent.schema.ts';
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
 import { toThreadAgentColumns } from '../helpers/agent-row.helper.ts';
-import { hasUnseenEnd, toThread } from '../helpers/thread-row.helper.ts';
+import { Emitter } from '../helpers/emitter.helper.ts';
+import { toThread } from '../helpers/thread-row.helper.ts';
+import { hasUnseenEnd } from '../helpers/thread.helper.ts';
 import { logger } from '../logger.ts';
 import type { ThreadDaos } from '../models/app-context.model.ts';
-import { NotFoundError } from '../models/error.model.ts';
 import type { HarnessChoice } from '../models/harness.model.ts';
+import { NotFoundError } from '../models/not-found-error.model.ts';
 import type { Workspace } from '../models/workspace.model.ts';
 
 const DEFAULT_TITLE = 'New Thread';
@@ -19,7 +21,7 @@ export class LiveThreadRegistry {
   readonly #daos: ThreadDaos;
   readonly #choice: HarnessChoice;
   readonly #workspace: Workspace;
-  readonly #listeners = new Set<() => void>();
+  readonly #changes = new Emitter();
 
   constructor(daos: ThreadDaos, choice: HarnessChoice, workspace: Workspace) {
     this.#daos = daos;
@@ -34,7 +36,7 @@ export class LiveThreadRegistry {
 
   /** Calls the listener when a thread is created or deleted, or its status or agent changes. */
   onThreadsChange(listener: () => void): void {
-    this.#listeners.add(listener);
+    this.#changes.on(listener);
   }
 
   /** A thread as the clients see it, with its status, and with the agent that is on a turn when that is another by now. */
@@ -52,7 +54,7 @@ export class LiveThreadRegistry {
       ...toThreadAgentColumns(agent)
     };
     const thread = this.describe(this.#daos.threadDao.create(input));
-    this.#notify();
+    this.#changes.emit();
     return thread;
   }
 
@@ -75,7 +77,7 @@ export class LiveThreadRegistry {
       return existing;
     }
     const thread = new LiveThread(threadId, this.#daos, { harnesses: this.#choice.harnesses, workspace: this.#workspace }, () => {
-      this.#notify();
+      this.#changes.emit();
     });
     this.#threads.set(threadId, thread);
     return thread;
@@ -88,7 +90,7 @@ export class LiveThreadRegistry {
     this.#threads.delete(threadId);
     if (isDeleted) {
       void this.#removeFiles(threadId);
-      this.#notify();
+      this.#changes.emit();
     }
     return isDeleted;
   }
@@ -105,7 +107,7 @@ export class LiveThreadRegistry {
       this.#threads.get(id)?.startAnew();
     }
     if (moved.length > 0) {
-      this.#notify();
+      this.#changes.emit();
     }
   }
 
@@ -143,12 +145,6 @@ export class LiveThreadRegistry {
         return false;
       }
       throw err;
-    }
-  }
-
-  #notify(): void {
-    for (const listener of this.#listeners) {
-      listener();
     }
   }
 }

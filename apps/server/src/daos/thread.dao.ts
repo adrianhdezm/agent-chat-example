@@ -11,7 +11,7 @@ import {
   thread
 } from '../db/schemas/thread.schema.ts';
 import type { Dao, IdInput } from '../models/dao.model.ts';
-import { NotFoundError } from '../models/error.model.ts';
+import { NotFoundError } from '../models/not-found-error.model.ts';
 
 export class ThreadDao implements Dao<ThreadRow, CreateThreadInput, UpdateThreadInput> {
   readonly #db: DbClient;

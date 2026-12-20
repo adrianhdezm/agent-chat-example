@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { CreateThreadTurnInput } from '../../src/db/schemas/thread-turn.schema.ts';
-import { NotFoundError } from '../../src/models/error.model.ts';
+import { NotFoundError } from '../../src/models/not-found-error.model.ts';
 import { type TestDb, createTestDb, seedThread } from '../utils/test-db.ts';
 
 const tokens = { inputTokens: 100, cachedInputTokens: 40, outputTokens: 5 };

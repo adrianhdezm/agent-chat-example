@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { CodexEvent } from '@cortex/codex-agent';
 
-import { type CodexResumeData, createCodexEventReader } from '../../../src/helpers/codex-event.helper.ts';
-import type { HarnessEvent } from '../../../src/models/harness.model.ts';
+import { type CodexResumeData, createCodexEventReader } from '../../src/helpers/codex-event.helper.ts';
+import type { HarnessEvent } from '../../src/models/harness.model.ts';
 
 /** Reads events with only the fields the helper uses, in order, with one reader. */
 function read(resumed: CodexResumeData | undefined, ...events: [string, Record<string, unknown>][]): HarnessEvent[] {

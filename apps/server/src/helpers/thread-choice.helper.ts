@@ -1,11 +1,9 @@
-import type { HarnessId } from '@cortex/protocol';
+import { HARNESS_NAME, type HarnessId } from '@cortex/protocol';
 
 import type { AgentDao } from '../daos/agent.dao.ts';
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
 import type { Harness } from '../models/harness.model.ts';
 import { toThreadAgentColumns } from './agent-row.helper.ts';
-
-export const HARNESS_NAME: Record<HarnessId, string> = { claude: 'Claude', codex: 'Codex' };
 
 /** What a thread's first message can choose. */
 export interface ThreadChoice {

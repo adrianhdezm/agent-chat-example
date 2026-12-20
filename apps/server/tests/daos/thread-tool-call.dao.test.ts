@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { CreateThreadToolCallInput } from '../../src/db/schemas/thread-tool-call.schema.ts';
-import { NotFoundError } from '../../src/models/error.model.ts';
+import { NotFoundError } from '../../src/models/not-found-error.model.ts';
 import { type TestDb, createTestDb, seedThread } from '../utils/test-db.ts';
 
 function callOf(threadId: string, toolUseId = 't1'): CreateThreadToolCallInput {

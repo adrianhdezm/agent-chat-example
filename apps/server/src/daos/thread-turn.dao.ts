@@ -4,7 +4,7 @@ import type { DbClient } from '../db/client.ts';
 import { threadMessage } from '../db/schemas/thread-message.schema.ts';
 import { type CreateThreadTurnInput, type ThreadTurnRow, threadTurn } from '../db/schemas/thread-turn.schema.ts';
 import { thread } from '../db/schemas/thread.schema.ts';
-import { NotFoundError } from '../models/error.model.ts';
+import { NotFoundError } from '../models/not-found-error.model.ts';
 
 export class ThreadTurnDao {
   readonly #db: DbClient;

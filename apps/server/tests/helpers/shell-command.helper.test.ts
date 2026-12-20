@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { withoutShell } from '../../../src/helpers/shell-command.helper.ts';
+import { withoutShell } from '../../src/helpers/shell-command.helper.ts';
 
 describe('shell-command.helper', () => {
   // As Codex gave them.

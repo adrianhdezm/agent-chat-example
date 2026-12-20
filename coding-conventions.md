@@ -255,6 +255,7 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 | `e2e`                   | the end-to-end tests of the built app                              | `tooling/*`                            |
 
 - **A change to what travels between client and server starts in `packages/protocol`**; neither app declares its own copy.
+  So does what both show the same way, such as `HARNESS_NAME`.
 - **Both sides parse what they receive** with its schemas, over HTTP and over the WebSocket.
 
 ### The Codex package
@@ -404,7 +405,12 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **An actor holds the running state of one entity**, in `actors/<entity>.actor.ts`: one exists for each entity that is open, and
   only its registry creates it. It handles one input at a time, which is why the DAOs are synchronous, and imports no SDK, no
   database driver and no service.
-- **A helper may be a small general class**, such as `AsyncQueue`: a model has no logic.
+- **A model is types and error classes**, one class to a file: `models/not-found-error.model.ts`. A constant goes in the helper
+  that uses it, as `CREDENTIAL_VARIABLES` in `helpers/credentials.helper.ts`.
+- **A helper is plain functions, or a small general class** such as `AsyncQueue` or `Emitter`. A harness's helpers may keep state
+  for its session, as `TurnStopper` does. `<entity>-row.helper.ts` only maps rows to what the protocol sends.
+- **Tests have a folder for each folder of `src/`** they test, as `tests/actors/`, plus `tests/api/` for the routes and the socket
+  and `tests/utils/` for what they share.
 - **`app.ts` builds the HTTP side and `socket-server.ts` the WebSocket side**; `server.ts` starts both.
 - **`db/` and `daos/` are what is saved, `actors/` what is running**: a live thread has the agent and the clients that follow
   it, and saves what is said through the DAOs it is given. The saved side knows nothing of actors, services or agents.
@@ -461,8 +467,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A thread copies its agent into its own row** with its first message, which can name one, and runs on the copy: an agent that is
   changed changes no thread. A harness gets the copy as an `AgentProfile`. The threads of one that is deleted go on with the
   built-in agent of the harness they run on, in a new session: the old one would stay the agent it began with.
-- **The server runs the harnesses it has credentials for**, as `server.ts` finds them. The instructions of an agent that has none
-  are in `models/instructions.model.ts`.
+- **The server runs the harnesses it has credentials for**, as `server.ts` finds them. Everything an agent is told,
+  its instructions or the default ones and what its commands cannot reach, is in `helpers/agent-instructions.helper.ts`.
 - **A thread's session is continued, not replayed**: the harness gives a `ResumeState` as soon as it knows one, `LiveThread`
   saves it in `thread_sessions` at once, and the next session starts from it. The state is opaque outside its harness and never
   goes to a client. A harness that cannot continue it says `session_reset`, and the thread goes on without what was said.

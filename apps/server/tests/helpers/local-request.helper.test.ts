@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isLocalRequest } from '../../../src/helpers/local-request.helper.ts';
+import { isLocalRequest } from '../../src/helpers/local-request.helper.ts';
 
 describe('local-request.helper', () => {
   it.each([

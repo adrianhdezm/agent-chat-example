@@ -6,7 +6,7 @@ import { newAgentSchema } from '@cortex/protocol';
 
 import { toAgent } from '../helpers/agent-row.helper.ts';
 import { ConflictError } from '../models/conflict-error.model.ts';
-import { NotFoundError } from '../models/error.model.ts';
+import { NotFoundError } from '../models/not-found-error.model.ts';
 
 const paramsSchema = z.strictObject({ id: z.uuid() });
 const changesSchema = newAgentSchema.partial();
