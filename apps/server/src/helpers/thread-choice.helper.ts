@@ -2,8 +2,8 @@ import type { HarnessId } from '@cortex/protocol';
 
 import type { AgentDao } from '../daos/agent.dao.ts';
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
-import { toThreadAgentColumns } from '../helpers/agent-row.helper.ts';
 import type { AgentHarness } from '../models/agent.model.ts';
+import { toThreadAgentColumns } from './agent-row.helper.ts';
 
 export const HARNESS_NAME: Record<HarnessId, string> = { claude: 'Claude', codex: 'Codex' };
 

@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { BUILT_IN_AGENT_ID } from '../../../src/db/schemas/agent.schema.ts';
-import { AGENT_INSTRUCTIONS } from '../../../src/models/instructions.model.ts';
-import { IDLE_SESSION_MS } from '../../../src/real-time/live-thread.ts';
-import { sessionResumable, turnEnded } from '../../utils/fake-agent.ts';
-import { closeTestDbs, setUp } from '../../utils/live-thread-setup.ts';
+import { IDLE_SESSION_MS } from '../../src/actors/live-thread.actor.ts';
+import { BUILT_IN_AGENT_ID } from '../../src/db/schemas/agent.schema.ts';
+import { AGENT_INSTRUCTIONS } from '../../src/models/instructions.model.ts';
+import { sessionResumable, turnEnded } from '../utils/fake-agent.ts';
+import { closeTestDbs, setUp } from '../utils/live-thread-setup.ts';
 
 describe('live-thread, its session and its agent', () => {
   afterEach(closeTestDbs);

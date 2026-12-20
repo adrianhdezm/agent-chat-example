@@ -20,8 +20,15 @@ const dbImport = {
   message: 'Only db/ and daos/ know Drizzle and SQLite; use the DAOs on the AppContext.'
 };
 
+// Services depend on each other only by type: server.ts builds each once and passes it to those that use it.
+const serviceImport = {
+  group: ['**/*.service.ts'],
+  allowTypeImports: true,
+  message: 'Only server.ts builds a service; take it in the constructor and import it with `import type`.'
+};
+
 /**
- * @param {...{ group: string[]; message: string }} patterns
+ * @param {...{ group: string[]; message: string; allowTypeImports?: boolean }} patterns
  * @returns {import('eslint').Linter.RulesRecord}
  */
 const restrict = (...patterns) => ({ 'no-restricted-imports': ['error', { patterns }] });
@@ -36,35 +43,41 @@ export default defineConfig([
   // Each of the next replaces the rule for its files, so they repeat the patterns that still hold there.
   {
     files: ['src/**/*.ts'],
+    ignores: ['src/server.ts'],
+    rules: restrict(...sdkImport, dbImport, serviceImport)
+  },
+  {
+    // The composition root builds every service.
+    files: ['src/server.ts'],
     rules: restrict(...sdkImport, dbImport)
   },
   {
     files: ['src/services/claude-agent.service.ts', 'src/helpers/claude-*.helper.ts'],
-    rules: restrict(codexSdkImport, dbImport)
+    rules: restrict(codexSdkImport, dbImport, serviceImport)
   },
   {
     files: ['src/services/codex-agent.service.ts', 'src/helpers/codex-*.helper.ts'],
-    rules: restrict(claudeSdkImport, dbImport)
+    rules: restrict(claudeSdkImport, dbImport, serviceImport)
   },
   {
     // The health probe asks the database itself whether it answers.
     files: ['src/controllers/health.controller.ts'],
-    rules: restrict(...sdkImport)
+    rules: restrict(...sdkImport, serviceImport)
   },
   {
-    // Live threads are given a harness, so tests can give them a fake one.
-    files: ['src/real-time/**/*.ts'],
+    // An actor is given a harness, so tests can give it a fake one; the registry that makes it gives it what it uses.
+    files: ['src/actors/**/*.ts'],
     rules: restrict(...sdkImport, dbImport, {
       group: ['**/services/**'],
-      message: 'real-time/ uses AgentHarness in models/agent.model.ts; server.ts passes the service in.'
+      message: 'actors/ use AgentHarness in models/agent.model.ts; their registry passes in what they need.'
     })
   },
   {
     // How threads are saved can change without touching what runs them.
     files: ['src/db/**/*.ts', 'src/daos/**/*.ts'],
     rules: restrict(...sdkImport, {
-      group: ['**/real-time/**', '**/services/**', '**/agent.model.ts'],
-      message: 'db/ and daos/ are only what is saved: they know nothing of live threads or agents.'
+      group: ['**/actors/**', '**/services/**', '**/agent.model.ts'],
+      message: 'db/ and daos/ are only what is saved: they know nothing of actors, services or agents.'
     })
   }
 ]);

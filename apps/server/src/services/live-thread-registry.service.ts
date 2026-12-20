@@ -1,5 +1,6 @@
 import { type HarnessId, type Thread, harnessIdSchema } from '@cortex/protocol';
 
+import { LiveThread } from '../actors/live-thread.actor.ts';
 import { type AgentRow, BUILT_IN_AGENT_ID } from '../db/schemas/agent.schema.ts';
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
 import { toThreadAgentColumns } from '../helpers/agent-row.helper.ts';
@@ -9,7 +10,6 @@ import type { HarnessChoice } from '../models/agent.model.ts';
 import type { ThreadDaos } from '../models/app-context.model.ts';
 import { NotFoundError } from '../models/error.model.ts';
 import type { Workspace } from '../models/workspace.model.ts';
-import { LiveThread } from './live-thread.ts';
 
 const DEFAULT_TITLE = 'New Thread';
 

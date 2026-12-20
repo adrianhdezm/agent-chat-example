@@ -2,8 +2,8 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { createApp } from '../../src/app.ts';
-import { AgentRegistry } from '../../src/real-time/agent-registry.ts';
-import { LiveThreadRegistry } from '../../src/real-time/live-thread-registry.ts';
+import { AgentService } from '../../src/services/agent.service.ts';
+import { LiveThreadRegistry } from '../../src/services/live-thread-registry.service.ts';
 import { createSocketServer } from '../../src/socket-server.ts';
 import { type FakeAgentSession, fakeChoice } from './fake-agent.ts';
 import { fakeWorkspace } from './fake-workspace.ts';
@@ -25,8 +25,8 @@ export async function startTestServer(): Promise<TestServer> {
   const daos = createTestDb();
   const removedFolders: string[] = [];
   const liveThreadRegistry = new LiveThreadRegistry(daos, choice, fakeWorkspace(removedFolders));
-  const agentRegistry = new AgentRegistry(daos.agentDao, liveThreadRegistry);
-  const registries = { agentRegistry, liveThreadRegistry };
+  const agentService = new AgentService(daos.agentDao, liveThreadRegistry);
+  const registries = { agentService, liveThreadRegistry };
   const server = createServer(createApp({ ...daos, ...registries }));
   const wss = createSocketServer(server, registries);
   await new Promise<void>((resolve) => {

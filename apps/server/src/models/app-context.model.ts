@@ -7,8 +7,8 @@ import type { ThreadToolCallDao } from '../daos/thread-tool-call.dao.ts';
 import type { ThreadTurnDao } from '../daos/thread-turn.dao.ts';
 import type { ThreadDao } from '../daos/thread.dao.ts';
 import type { DbClient } from '../db/client.ts';
-import type { AgentRegistry } from '../real-time/agent-registry.ts';
-import type { LiveThreadRegistry } from '../real-time/live-thread-registry.ts';
+import type { AgentService } from '../services/agent.service.ts';
+import type { LiveThreadRegistry } from '../services/live-thread-registry.service.ts';
 import type { AgentHarness } from './agent.model.ts';
 import type { Workspace } from './workspace.model.ts';
 
@@ -31,6 +31,6 @@ export interface ThreadRuntime {
 /** What the HTTP handlers and the WebSocket server use, built once by `server.ts`. */
 export interface AppContext extends ThreadDaos {
   readonly db: DbClient;
-  readonly agentRegistry: AgentRegistry;
+  readonly agentService: AgentService;
   readonly liveThreadRegistry: LiveThreadRegistry;
 }

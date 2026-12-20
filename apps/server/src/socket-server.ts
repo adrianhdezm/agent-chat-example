@@ -3,11 +3,11 @@ import { type RawData, WebSocket, WebSocketServer } from 'ws';
 
 import { type ClientCommand, type ServerEvent, clientCommandSchema } from '@cortex/protocol';
 
+import type { LiveThread } from './actors/live-thread.actor.ts';
 import { isLocalRequest } from './helpers/local-request.helper.ts';
 import { logger } from './logger.ts';
-import type { AgentRegistry } from './real-time/agent-registry.ts';
-import type { LiveThreadRegistry } from './real-time/live-thread-registry.ts';
-import type { LiveThread } from './real-time/live-thread.ts';
+import type { AgentService } from './services/agent.service.ts';
+import type { LiveThreadRegistry } from './services/live-thread-registry.service.ts';
 
 const HEARTBEAT_MS = 30_000;
 const MAX_PAYLOAD_BYTES = 1024 * 1024;
@@ -93,11 +93,11 @@ function startHeartbeat(wss: WebSocketServer): NodeJS.Timeout {
 
 interface SocketServerContext {
   readonly liveThreadRegistry: LiveThreadRegistry;
-  readonly agentRegistry: AgentRegistry;
+  readonly agentService: AgentService;
 }
 
 /** Serves the thread protocol at `/ws` on the HTTP server. */
-export function createSocketServer(server: Server, { liveThreadRegistry, agentRegistry }: SocketServerContext): WebSocketServer {
+export function createSocketServer(server: Server, { liveThreadRegistry, agentService }: SocketServerContext): WebSocketServer {
   const wss = new WebSocketServer({
     server,
     path: '/ws',
@@ -116,7 +116,7 @@ export function createSocketServer(server: Server, { liveThreadRegistry, agentRe
   liveThreadRegistry.onThreadsChange(() => {
     sendToAll({ type: 'threads_changed' });
   });
-  agentRegistry.onAgentsChange(() => {
+  agentService.onAgentsChange(() => {
     sendToAll({ type: 'agents_changed' });
   });
   wss.on('close', () => {

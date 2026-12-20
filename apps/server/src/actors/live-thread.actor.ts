@@ -1,12 +1,12 @@
 import type { ServerEvent, ThreadAgent, ThreadMessage, ThreadStatus } from '@cortex/protocol';
 
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
+import { HARNESS_NAME, type ThreadChoice, chooseFor, refuseOther } from '../helpers/thread-choice.helper.ts';
+import { historyOf } from '../helpers/thread-history.helper.ts';
 import { hasUnseenEnd, titleFrom, toAgentProfile, toThreadAgent, toThreadMessage } from '../helpers/thread-row.helper.ts';
 import { logger } from '../logger.ts';
 import type { AgentEvent, AgentHarness, AgentSession, ResumeState } from '../models/agent.model.ts';
 import type { ThreadDaos, ThreadRuntime } from '../models/app-context.model.ts';
-import { HARNESS_NAME, type ThreadChoice, chooseFor, refuseOther } from './thread-choice.ts';
-import { historyOf } from './thread-history.ts';
 
 /**
  * How long a session may sit between turns before it is closed; the next message continues it. Closing it ends what it left running,

@@ -2,12 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ServerEvent } from '@cortex/protocol';
 
-import type { AgentEvent } from '../../../src/models/agent.model.ts';
-import { LiveThread } from '../../../src/real-time/live-thread.ts';
-import { fakeHarness, turnEnded } from '../../utils/fake-agent.ts';
-import { fakeWorkspace } from '../../utils/fake-workspace.ts';
-import { closeTestDbs, opened, setUp, testDb } from '../../utils/live-thread-setup.ts';
-import { seedThread } from '../../utils/test-db.ts';
+import { LiveThread } from '../../src/actors/live-thread.actor.ts';
+import type { AgentEvent } from '../../src/models/agent.model.ts';
+import { fakeHarness, turnEnded } from '../utils/fake-agent.ts';
+import { fakeWorkspace } from '../utils/fake-workspace.ts';
+import { closeTestDbs, opened, setUp, testDb } from '../utils/live-thread-setup.ts';
+import { seedThread } from '../utils/test-db.ts';
 
 describe('live-thread', () => {
   afterEach(closeTestDbs);

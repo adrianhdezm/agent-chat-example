@@ -2,8 +2,8 @@ import { expect, vi } from 'vitest';
 
 import type { ServerEvent } from '@cortex/protocol';
 
+import { LiveThread } from '../../src/actors/live-thread.actor.ts';
 import type { AgentHarness } from '../../src/models/agent.model.ts';
-import { LiveThread } from '../../src/real-time/live-thread.ts';
 import { fakeHarness } from './fake-agent.ts';
 import { fakeWorkspace } from './fake-workspace.ts';
 import { type TestDb, createTestDb, seedThread } from './test-db.ts';

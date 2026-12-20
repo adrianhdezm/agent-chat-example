@@ -40,7 +40,7 @@ export async function createAgent(req: Request, res: Response, next: NextFunctio
     if (!body.success) {
       throw createError(400, 'Invalid agent', { expose: true, cause: z.flattenError(body.error) });
     }
-    const created = req.app.locals.context.agentRegistry.create(body.data);
+    const created = req.app.locals.context.agentService.create(body.data);
     res.status(201).json(toAgent(created));
   } catch (err) {
     next(toHttpError(err));
@@ -54,7 +54,7 @@ export async function updateAgent(req: Request, res: Response, next: NextFunctio
     if (!body.success) {
       throw createError(400, 'Invalid agent', { expose: true, cause: z.flattenError(body.error) });
     }
-    const updated = req.app.locals.context.agentRegistry.update(id, body.data);
+    const updated = req.app.locals.context.agentService.update(id, body.data);
     res.json(toAgent(updated));
   } catch (err) {
     next(toHttpError(err));
@@ -63,7 +63,7 @@ export async function updateAgent(req: Request, res: Response, next: NextFunctio
 
 export async function deleteAgent(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    req.app.locals.context.agentRegistry.delete(parseId(req.params));
+    req.app.locals.context.agentService.delete(parseId(req.params));
     res.status(204).end();
   } catch (err) {
     next(toHttpError(err));

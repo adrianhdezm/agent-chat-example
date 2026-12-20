@@ -4,13 +4,13 @@ import type { AgentDao } from '../daos/agent.dao.ts';
 import type { AgentRow } from '../db/schemas/agent.schema.ts';
 import { ConflictError } from '../models/conflict-error.model.ts';
 import { NotFoundError } from '../models/error.model.ts';
-import type { LiveThreadRegistry } from './live-thread-registry.ts';
+import type { LiveThreadRegistry } from './live-thread-registry.service.ts';
 
 /**
  * What changes the agents a thread can be with, and tells who shows them. Threads that began with one keep it as it was when it is
  * changed, and go on with the built-in one of their harness when it is deleted.
  */
-export class AgentRegistry {
+export class AgentService {
   readonly #agentDao: AgentDao;
   readonly #liveThreadRegistry: LiveThreadRegistry;
   readonly #listeners = new Set<() => void>();

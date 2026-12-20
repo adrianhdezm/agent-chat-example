@@ -16,10 +16,10 @@ import { closeServer } from './helpers/close-server.helper.ts';
 import { resolveFolder } from './helpers/folder.helper.ts';
 import { logger } from './logger.ts';
 import type { AgentHarness, HarnessChoice } from './models/agent.model.ts';
-import { AgentRegistry } from './real-time/agent-registry.ts';
-import { LiveThreadRegistry } from './real-time/live-thread-registry.ts';
+import { AgentService } from './services/agent.service.ts';
 import { createClaudeHarness } from './services/claude-agent.service.ts';
 import { type CodexGateway, createCodexHarness, hasCodexCredentials } from './services/codex-agent.service.ts';
+import { LiveThreadRegistry } from './services/live-thread-registry.service.ts';
 import { createWorkspace } from './services/workspace.service.ts';
 import { createSocketServer } from './socket-server.ts';
 
@@ -146,8 +146,8 @@ logger.info(`Threads work in ${WORKSPACE}`);
 logger.info(`Claude keeps its files in ${HARNESS_HOME.claude}, Codex in ${HARNESS_HOME.codex}`);
 const liveThreadRegistry = new LiveThreadRegistry(daos, harnessChoice, createWorkspace(WORKSPACE));
 liveThreadRegistry.endInterruptedTurns();
-const agentRegistry = new AgentRegistry(daos.agentDao, liveThreadRegistry);
-const registries = { agentRegistry, liveThreadRegistry };
+const agentService = new AgentService(daos.agentDao, liveThreadRegistry);
+const registries = { agentService, liveThreadRegistry };
 const server = createServer(createApp({ db, ...daos, ...registries }, webRoot));
 const socketServer = createSocketServer(server, registries);
 

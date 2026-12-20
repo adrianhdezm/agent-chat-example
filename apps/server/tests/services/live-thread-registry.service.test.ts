@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ServerEvent } from '@cortex/protocol';
 
-import { BUILT_IN_AGENT_ID } from '../../../src/db/schemas/agent.schema.ts';
-import { AgentRegistry } from '../../../src/real-time/agent-registry.ts';
-import { LiveThreadRegistry } from '../../../src/real-time/live-thread-registry.ts';
-import { fakeChoice, sessionResumable, turnEnded } from '../../utils/fake-agent.ts';
-import { fakeWorkspace } from '../../utils/fake-workspace.ts';
-import { type TestDb, createTestDb, seedThread } from '../../utils/test-db.ts';
+import { BUILT_IN_AGENT_ID } from '../../src/db/schemas/agent.schema.ts';
+import { AgentService } from '../../src/services/agent.service.ts';
+import { LiveThreadRegistry } from '../../src/services/live-thread-registry.service.ts';
+import { fakeChoice, sessionResumable, turnEnded } from '../utils/fake-agent.ts';
+import { fakeWorkspace } from '../utils/fake-workspace.ts';
+import { type TestDb, createTestDb, seedThread } from '../utils/test-db.ts';
 
 describe('live-thread-registry', () => {
   let daos: TestDb;
@@ -161,9 +161,9 @@ describe('live-thread-registry', () => {
   it('puts the threads of a deleted agent with the built-in one of the harness they run on, which starts anew', () => {
     // Arrange
     const { agents, registry } = startServer();
-    const agentRegistry = new AgentRegistry(daos.agentDao, registry);
-    const reviewer = agentRegistry.create({ name: 'Reviewer', harness: 'claude', model: 'opus', instructions: 'Review.' });
-    const other = agentRegistry.create({ name: 'Other', harness: 'claude', model: null, instructions: '' });
+    const agentService = new AgentService(daos.agentDao, registry);
+    const reviewer = agentService.create({ name: 'Reviewer', harness: 'claude', model: 'opus', instructions: 'Review.' });
+    const other = agentService.create({ name: 'Other', harness: 'claude', model: null, instructions: '' });
     const begin = (agentId: string): string => {
       const { id } = registry.create();
       registry.open(id)?.send('hi', { agentId: agentId });
@@ -171,14 +171,14 @@ describe('live-thread-registry', () => {
       return id;
     };
     const onClaude = begin(reviewer.id);
-    agentRegistry.update(reviewer.id, { harness: 'codex' });
+    agentService.update(reviewer.id, { harness: 'codex' });
     const onCodex = begin(reviewer.id);
     const withOther = begin(other.id);
     const onThreadsChange = vi.fn();
     registry.onThreadsChange(onThreadsChange);
 
     // Act
-    agentRegistry.delete(reviewer.id);
+    agentService.delete(reviewer.id);
 
     // Assert
     const plain = { model: null, instructions: '' };
@@ -197,8 +197,8 @@ describe('live-thread-registry', () => {
   it('says a thread is with its deleted agent until the turn that agent is on has ended', async () => {
     // Arrange
     const { agents, registry } = startServer();
-    const agentRegistry = new AgentRegistry(daos.agentDao, registry);
-    const reviewer = agentRegistry.create({ name: 'Reviewer', harness: 'claude', model: null, instructions: 'Review.' });
+    const agentService = new AgentService(daos.agentDao, registry);
+    const reviewer = agentService.create({ name: 'Reviewer', harness: 'claude', model: null, instructions: 'Review.' });
     const { id } = registry.create();
     registry.open(id)?.send('hi', { agentId: reviewer.id });
     const agentOf = () => {
@@ -207,7 +207,7 @@ describe('live-thread-registry', () => {
     };
 
     // Act and assert
-    agentRegistry.delete(reviewer.id);
+    agentService.delete(reviewer.id);
     expect(agentOf()).toBe('Reviewer');
     agents[0]?.emit(turnEnded());
     await vi.waitFor(() => {
