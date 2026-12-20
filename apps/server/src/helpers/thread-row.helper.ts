@@ -4,7 +4,7 @@ import type { ThreadMessageRow } from '../db/schemas/thread-message.schema.ts';
 import type { ThreadToolCallRow } from '../db/schemas/thread-tool-call.schema.ts';
 import type { ThreadTurnRow } from '../db/schemas/thread-turn.schema.ts';
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
-import type { AgentProfile } from '../models/agent.model.ts';
+import type { AgentProfile } from '../models/harness.model.ts';
 import { AGENT_INSTRUCTIONS } from '../models/instructions.model.ts';
 
 const TITLE_LENGTH = 50;

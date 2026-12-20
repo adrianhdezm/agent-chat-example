@@ -5,7 +5,7 @@ import type { ServerEvent } from '@cortex/protocol';
 import { BUILT_IN_AGENT_ID } from '../../src/db/schemas/agent.schema.ts';
 import { AgentService } from '../../src/services/agent.service.ts';
 import { LiveThreadRegistry } from '../../src/services/live-thread-registry.service.ts';
-import { fakeChoice, sessionResumable, turnEnded } from '../utils/fake-agent.ts';
+import { fakeChoice, sessionResumable, turnEnded } from '../utils/fake-harness.ts';
 import { fakeWorkspace } from '../utils/fake-workspace.ts';
 import { type TestDb, createTestDb, seedThread } from '../utils/test-db.ts';
 

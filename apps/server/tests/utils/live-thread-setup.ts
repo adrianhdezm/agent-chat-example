@@ -3,8 +3,8 @@ import { expect, vi } from 'vitest';
 import type { ServerEvent } from '@cortex/protocol';
 
 import { LiveThread } from '../../src/actors/live-thread.actor.ts';
-import type { AgentHarness } from '../../src/models/agent.model.ts';
-import { fakeHarness } from './fake-agent.ts';
+import type { Harness } from '../../src/models/harness.model.ts';
+import { fakeHarness } from './fake-harness.ts';
 import { fakeWorkspace } from './fake-workspace.ts';
 import { type TestDb, createTestDb, seedThread } from './test-db.ts';
 
@@ -25,7 +25,7 @@ export function testDb(): TestDb {
 }
 
 /** A thread on a fake Claude, followed by one client, with what it was told. */
-export function setUp(start?: AgentHarness['start']) {
+export function setUp(start?: Harness['start']) {
   const daos = testDb();
   const thread = seedThread(daos);
   const { agents, harness } = fakeHarness();

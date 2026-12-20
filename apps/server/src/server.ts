@@ -15,10 +15,10 @@ import { applyMigrations, createDbClient } from './db/client.ts';
 import { closeServer } from './helpers/close-server.helper.ts';
 import { resolveFolder } from './helpers/folder.helper.ts';
 import { logger } from './logger.ts';
-import type { AgentHarness, HarnessChoice } from './models/agent.model.ts';
+import type { Harness, HarnessChoice } from './models/harness.model.ts';
 import { AgentService } from './services/agent.service.ts';
-import { createClaudeHarness } from './services/claude-agent.service.ts';
-import { type CodexGateway, createCodexHarness, hasCodexCredentials } from './services/codex-agent.service.ts';
+import { createClaudeHarness } from './services/claude-harness.service.ts';
+import { type CodexGateway, createCodexHarness, hasCodexCredentials } from './services/codex-harness.service.ts';
 import { LiveThreadRegistry } from './services/live-thread-registry.service.ts';
 import { createWorkspace } from './services/workspace.service.ts';
 import { createSocketServer } from './socket-server.ts';
@@ -82,7 +82,7 @@ const HAS_CREDENTIALS: Record<HarnessId, () => boolean> = {
 /** The harnesses with their credentials, and `DEFAULT_HARNESS`, which must be one of them, or else the first. */
 function chooseHarnesses(database: string): HarnessChoice {
   const kept = privatePaths(database);
-  const start: Record<HarnessId, () => AgentHarness> = {
+  const start: Record<HarnessId, () => Harness> = {
     claude: () => createClaudeHarness(HARNESS_HOME.claude, { privatePaths: kept.claude, defaultModel: setEnv('CLAUDE_MODEL') }),
     codex: () =>
       createCodexHarness(HARNESS_HOME.codex, {

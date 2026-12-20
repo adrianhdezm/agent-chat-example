@@ -5,8 +5,8 @@ import { HARNESS_NAME, type ThreadChoice, chooseFor, refuseOther } from '../help
 import { historyOf } from '../helpers/thread-history.helper.ts';
 import { hasUnseenEnd, titleFrom, toAgentProfile, toThreadAgent, toThreadMessage } from '../helpers/thread-row.helper.ts';
 import { logger } from '../logger.ts';
-import type { AgentEvent, AgentHarness, AgentSession, ResumeState } from '../models/agent.model.ts';
 import type { ThreadDaos, ThreadRuntime } from '../models/app-context.model.ts';
+import type { Harness, HarnessEvent, HarnessSession, ResumeState } from '../models/harness.model.ts';
 
 /**
  * How long a session may sit between turns before it is closed; the next message continues it. Closing it ends what it left running,
@@ -16,9 +16,9 @@ export const IDLE_SESSION_MS = 30 * 60_000;
 
 const RESET_MESSAGE = 'The agent could not pick up this thread where it left off. It goes on without what was said before.';
 
-type SessionEvent = Extract<AgentEvent, { type: 'session_resumable' | 'session_reset' }>;
-type TurnEvent = Exclude<AgentEvent, SessionEvent>;
-type ToolEvent = Extract<AgentEvent, { type: 'tool_started' | 'tool_finished' }>;
+type SessionEvent = Extract<HarnessEvent, { type: 'session_resumable' | 'session_reset' }>;
+type TurnEvent = Exclude<HarnessEvent, SessionEvent>;
+type ToolEvent = Extract<HarnessEvent, { type: 'tool_started' | 'tool_finished' }>;
 
 /** Receives every event of the thread it is subscribed to. */
 export type Subscriber = (event: ServerEvent) => void;
@@ -34,7 +34,7 @@ export class LiveThread {
   readonly #runtime: ThreadRuntime;
   readonly #onStatusChange: () => void;
   readonly #subscribers = new Set<Subscriber>();
-  #session: AgentSession | undefined;
+  #session: HarnessSession | undefined;
   #idleTimer: NodeJS.Timeout | undefined;
   #isClosed = false;
   #isWorking = false;
@@ -183,7 +183,7 @@ export class LiveThread {
   }
 
   /** The session, on the thread's harness, started to continue the saved one when there is one of that harness. */
-  #ensureSession(harness: AgentHarness, thread: ThreadRow): AgentSession {
+  #ensureSession(harness: Harness, thread: ThreadRow): HarnessSession {
     if (!this.#session) {
       const saved = this.#daos.threadSessionDao.get({ threadId: this.#threadId });
       const resumeFrom: ResumeState | undefined =
@@ -203,7 +203,7 @@ export class LiveThread {
     session?.close();
   }
 
-  async #consumeEvents(session: AgentSession): Promise<void> {
+  async #consumeEvents(session: HarnessSession): Promise<void> {
     try {
       for await (const event of session.events) {
         // Its thread is deleted by now, or the session closed on purpose.

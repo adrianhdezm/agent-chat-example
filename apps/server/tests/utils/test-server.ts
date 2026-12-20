@@ -5,7 +5,7 @@ import { createApp } from '../../src/app.ts';
 import { AgentService } from '../../src/services/agent.service.ts';
 import { LiveThreadRegistry } from '../../src/services/live-thread-registry.service.ts';
 import { createSocketServer } from '../../src/socket-server.ts';
-import { type FakeAgentSession, fakeChoice } from './fake-agent.ts';
+import { type FakeHarnessSession, fakeChoice } from './fake-harness.ts';
 import { fakeWorkspace } from './fake-workspace.ts';
 import { type TestDb, createTestDb } from './test-db.ts';
 
@@ -13,7 +13,7 @@ export interface TestServer {
   readonly baseUrl: string;
   readonly wsUrl: string;
   readonly daos: TestDb;
-  readonly agents: FakeAgentSession[];
+  readonly agents: FakeHarnessSession[];
   /** The folders of threads that were removed. */
   readonly removedFolders: string[];
   readonly close: () => Promise<void>;

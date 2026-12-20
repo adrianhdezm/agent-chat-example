@@ -1,10 +1,10 @@
 import { type Options, type Query, type SDKUserMessage, getSessionInfo, query } from '@anthropic-ai/claude-agent-sdk';
 
 import { AsyncQueue } from '../helpers/async-queue.helper.ts';
-import { type ClaudeResumeData, claudeResumeDataSchema, createAgentEventReader } from '../helpers/claude-message.helper.ts';
+import { type ClaudeResumeData, claudeResumeDataSchema, createHarnessEventReader } from '../helpers/claude-message.helper.ts';
 import { type ClaudeHarnessOptions, claudeOptionsIn } from '../helpers/claude-options.helper.ts';
 import { TurnStopper } from '../helpers/claude-turn-stopper.helper.ts';
-import type { AgentEvent, AgentHarness, AgentSession, ResumeState } from '../models/agent.model.ts';
+import type { Harness, HarnessEvent, HarnessSession, ResumeState } from '../models/harness.model.ts';
 
 /**
  * The session to continue, when the SDK still has its transcript. Asked first, as resuming one it does not have fails the turn, and
@@ -17,14 +17,14 @@ async function findSession(resumeFrom: ResumeState | undefined, cwd: string | un
 }
 
 /** A session with Claude, which starts once its events are read: what it does as the thread shows it, and its messages. */
-function sessionOf(options: Options, resumeFrom: ResumeState | undefined): AgentSession {
+function sessionOf(options: Options, resumeFrom: ResumeState | undefined): HarnessSession {
   // Messages wait here while the session to continue is looked up, then go to the SDK.
   const prompts = new AsyncQueue<SDKUserMessage>();
   const stopper = new TurnStopper();
   let running: Query | undefined;
   let isClosed = false;
 
-  async function* run(): AsyncGenerator<AgentEvent, void> {
+  async function* run(): AsyncGenerator<HarnessEvent, void> {
     const resumed = resumeFrom && (await findSession(resumeFrom, options.cwd));
     if (resumeFrom && !resumed) {
       yield { type: 'session_reset' };
@@ -34,7 +34,7 @@ function sessionOf(options: Options, resumeFrom: ResumeState | undefined): Agent
     }
     const started = query({ prompt: prompts, options: { ...options, resume: resumed?.sessionId } });
     running = started;
-    const read = createAgentEventReader(resumed);
+    const read = createHarnessEventReader(resumed);
     try {
       for await (const message of started) {
         const events = read(message);
@@ -69,7 +69,7 @@ function sessionOf(options: Options, resumeFrom: ResumeState | undefined): Agent
  * A session that continues another reads what was said from the SDK's transcript, in `home` under `projects/`. That is a folder of
  * the app's own, rather than `~/.claude`.
  */
-export function createClaudeHarness(home: string, options: ClaudeHarnessOptions): AgentHarness {
+export function createClaudeHarness(home: string, options: ClaudeHarnessOptions): Harness {
   // Not an option of the SDK: it looks for a session from this process, and runs it in one that gets the same environment.
   process.env.CLAUDE_CONFIG_DIR = home;
   return {

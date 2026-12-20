@@ -17,7 +17,7 @@ export interface ResumeState {
  * `session_resumable` gives the state to keep as soon as the harness knows it, and again when it changes: a crash would skip any
  * hook at the end. `session_reset` says the saved session could not be continued, so this one starts without what was said.
  */
-export type AgentEvent =
+export type HarnessEvent =
   | { readonly type: 'session_resumable'; readonly state: ResumeState }
   | { readonly type: 'session_reset' }
   | { readonly type: 'turn_started' }
@@ -39,8 +39,8 @@ export type AgentEvent =
  * A running agent: messages go in through `prompt`, and `events` yields what it does, across turns, until it is closed. One sent
  * during a turn may be answered within it, rather than in a turn of its own.
  */
-export interface AgentSession {
-  readonly events: AsyncIterable<AgentEvent>;
+export interface HarnessSession {
+  readonly events: AsyncIterable<HarnessEvent>;
   prompt(content: string): void;
   /** Ends the current turn, with what it runs, as `stopped`. The session stays up and knows what was said. */
   interrupt(): Promise<void>;
@@ -50,7 +50,7 @@ export interface AgentSession {
 
 /** The harnesses this server can run, as it has their credentials, and the one whose built-in agent a new thread is with. */
 export interface HarnessChoice {
-  readonly harnesses: ReadonlyMap<HarnessId, AgentHarness>;
+  readonly harnesses: ReadonlyMap<HarnessId, Harness>;
   readonly defaultHarness: HarnessId;
 }
 
@@ -62,11 +62,11 @@ export interface AgentProfile {
 }
 
 /** An agent runtime, such as Claude through its Agent SDK, that runs the sessions of threads. */
-export interface AgentHarness {
+export interface Harness {
   readonly id: HarnessId;
   /**
    * Starts a session of the agent that `profile` makes, which continues `resumeFrom` when the harness still has it. `cwd` is the only
    * folder it can change, besides the temporary ones.
    */
-  start(options: { readonly profile: AgentProfile; readonly cwd: string; readonly resumeFrom?: ResumeState }): AgentSession;
+  start(options: { readonly profile: AgentProfile; readonly cwd: string; readonly resumeFrom?: ResumeState }): HarnessSession;
 }

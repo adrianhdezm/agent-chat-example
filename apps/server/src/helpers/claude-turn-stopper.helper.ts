@@ -1,6 +1,6 @@
 import type { Query } from '@anthropic-ai/claude-agent-sdk';
 
-import type { AgentEvent } from '../models/agent.model.ts';
+import type { HarnessEvent } from '../models/harness.model.ts';
 
 /**
  * Stops the turns of a session. The SDK drops an interrupt that comes before the turn of its message has begun, and the turn goes on: so
@@ -17,7 +17,7 @@ export class TurnStopper {
     this.#isExpected = !this.#isUnderWay;
   }
 
-  observe({ type }: AgentEvent, running: Query): void {
+  observe({ type }: HarnessEvent, running: Query): void {
     if (type === 'turn_ended') {
       this.#isUnderWay = false;
     }

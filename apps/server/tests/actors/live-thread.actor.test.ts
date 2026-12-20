@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ServerEvent } from '@cortex/protocol';
 
 import { LiveThread } from '../../src/actors/live-thread.actor.ts';
-import type { AgentEvent } from '../../src/models/agent.model.ts';
-import { fakeHarness, turnEnded } from '../utils/fake-agent.ts';
+import type { HarnessEvent } from '../../src/models/harness.model.ts';
+import { fakeHarness, turnEnded } from '../utils/fake-harness.ts';
 import { fakeWorkspace } from '../utils/fake-workspace.ts';
 import { closeTestDbs, opened, setUp, testDb } from '../utils/live-thread-setup.ts';
 import { seedThread } from '../utils/test-db.ts';
@@ -325,7 +325,7 @@ describe('live-thread', () => {
     expect(messagesOf(threadId).map(({ content }) => content)).toEqual(['one', 'two']);
   });
 
-  it.each<[AgentEvent, ServerEvent['type'][]]>([
+  it.each<[HarnessEvent, ServerEvent['type'][]]>([
     [{ type: 'turn_started' }, ['turn_started']],
     [{ type: 'text', text: 'Also...' }, ['turn_started', 'message_added']]
   ])('starts a turn the agent began unasked, from %o', async (event, expected) => {

@@ -4,18 +4,18 @@ import { AsyncQueue } from '../helpers/async-queue.helper.ts';
 import { codexResumeDataSchema, createCodexEventReader } from '../helpers/codex-event.helper.ts';
 import { type CodexHarnessOptions, codexOptionsIn } from '../helpers/codex-options.helper.ts';
 import { logger } from '../logger.ts';
-import type { AgentEvent, AgentHarness, AgentSession, ResumeState } from '../models/agent.model.ts';
+import type { Harness, HarnessEvent, HarnessSession, ResumeState } from '../models/harness.model.ts';
 
 export { type CodexGateway, hasCredentials as hasCodexCredentials } from '@cortex/codex-agent';
 
 /** A session with Codex, which starts once its events are read: what it does as the thread shows it, and its messages. */
-function sessionOf(options: QueryOptions, resumeFrom: ResumeState | undefined): AgentSession {
+function sessionOf(options: QueryOptions, resumeFrom: ResumeState | undefined): HarnessSession {
   const resumed = codexResumeDataSchema.safeParse(resumeFrom?.data).data;
   // Messages wait in the query while a turn is under way.
   const prompts = new AsyncQueue<string>();
   const running = query({ prompt: prompts, options: { ...options, resume: resumed?.threadId } });
 
-  async function* run(): AsyncGenerator<AgentEvent, void> {
+  async function* run(): AsyncGenerator<HarnessEvent, void> {
     const read = createCodexEventReader(resumed);
     for await (const event of running) {
       // Such as a sandbox it runs without what it needs, which would otherwise go unsaid.
@@ -51,7 +51,7 @@ function sessionOf(options: QueryOptions, resumeFrom: ResumeState | undefined): 
  * exist, and is a folder of the app's own rather than `~/.codex`: that keeps the machine's own Codex settings, MCP servers, hooks and
  * AGENTS.md out of the threads.
  */
-export function createCodexHarness(home: string, options: CodexHarnessOptions = {}): AgentHarness {
+export function createCodexHarness(home: string, options: CodexHarnessOptions = {}): Harness {
   return {
     id: 'codex',
     start: ({ profile, cwd, resumeFrom }) => sessionOf(codexOptionsIn(cwd, { home, ...options }, profile), resumeFrom)

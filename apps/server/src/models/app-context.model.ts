@@ -9,7 +9,7 @@ import type { ThreadDao } from '../daos/thread.dao.ts';
 import type { DbClient } from '../db/client.ts';
 import type { AgentService } from '../services/agent.service.ts';
 import type { LiveThreadRegistry } from '../services/live-thread-registry.service.ts';
-import type { AgentHarness } from './agent.model.ts';
+import type { Harness } from './harness.model.ts';
 import type { Workspace } from './workspace.model.ts';
 
 /** The DAOs of the threads, and of the agents they can have, which live threads write through and the HTTP handlers read. */
@@ -24,7 +24,7 @@ export interface ThreadDaos {
 
 /** What a thread runs on: the harnesses this server can run, of which it takes that of its agent, and where agents work. */
 export interface ThreadRuntime {
-  readonly harnesses: ReadonlyMap<HarnessId, AgentHarness>;
+  readonly harnesses: ReadonlyMap<HarnessId, Harness>;
   readonly workspace: Workspace;
 }
 

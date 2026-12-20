@@ -260,7 +260,7 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 ### The Codex package
 
 - **`packages/codex-agent` knows nothing of the chat**: it imports nothing of the repo but `tooling/`, and yields the app server's
-  notifications as they are. Reading them into `AgentEvent`s is the server's `codex-event.helper.ts`.
+  notifications as they are. Reading them into `HarnessEvent`s is the server's `codex-event.helper.ts`.
 - **Its API follows the Claude Agent SDK's**: `query({ prompt, options })` is an async generator with control methods on it. What
   Codex can do and Claude's SDK has no word for keeps Codex's own name.
 - **The app server's types are generated, never written**: `pnpm generate` runs `codex app-server generate-ts` with the installed
@@ -316,7 +316,7 @@ Rules beyond the house ones, for every package:
 
 Boundaries, enforced in the package's `eslint.config.js`:
 
-- **In `apps/server`, only `services/<harness>-agent.service.ts` and its reader in `helpers/` import that harness's SDK**: the
+- **In `apps/server`, only `services/<harness>-harness.service.ts` and its reader in `helpers/` import that harness's SDK**: the
   Claude Agent SDK, `@cortex/codex-agent`.
   `actors/` imports nothing from `services/`, and elsewhere a service is imported only as a type: `server.ts` builds them. Only `db/`
   and `daos/` import Drizzle and SQLite, besides the health probe's `select 1`, and they import nothing of actors, services or agents.
@@ -395,7 +395,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Most code goes in a plural folder named for its role, with its suffix**: `controllers/`, `middlewares/`, `services/`,
   `actors/`, `daos/`, `models/` and `helpers/`, as in `controllers/thread.controller.ts`.
 - **A service is a long-lived object that `server.ts` builds once and hands out through the `AppContext`.** There are two kinds.
-  A harness or workspace service connects the server to something outside it, as `services/claude-agent.service.ts` does to
+  A harness or workspace service connects the server to something outside it, as `services/claude-harness.service.ts` does to
   Claude; the rest sees it through its interface in `models/`. An entity service is the only way to read or change an entity:
   it keeps the entity's rules and tells the clients what changed, as `services/agent.service.ts` does for agents. An entity
   service that also directs actors is a registry, as `services/live-thread-registry.service.ts` is for live threads.
@@ -432,10 +432,10 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 ### The agent
 
-- **Each harness is a service, its options and a reader**, laid out alike: `services/<harness>-agent.service.ts` has a `sessionOf` that
-  turns a query of its SDK into an `AgentSession`, and the harness that starts one. `helpers/<harness>-options.helper.ts` says what a
-  session runs with, and another helper reads what the SDK says into `AgentEvent`s. Only these import its SDK. Everything else sees
-  `AgentHarness` and `AgentSession`, so tests drive a `fakeHarness` and need no credentials. The Codex service is tested through its
+- **Each harness is a service, its options and a reader**, laid out alike: `services/<harness>-harness.service.ts` has a `sessionOf` that
+  turns a query of its SDK into a `HarnessSession`, and the harness that starts one. `helpers/<harness>-options.helper.ts` says what a
+  session runs with, and another helper reads what the SDK says into `HarnessEvent`s. Only these import its SDK. Everything else sees
+  `Harness` and `HarnessSession`, so tests drive a `fakeHarness` and need no credentials. The Codex service is tested through its
   package against its fake `codex app-server`, `@cortex/codex-agent/fake-codex`, which answers as the real one does: check the real one
   before changing it.
 - **The machine's own agent settings stay out of the threads**: each harness has a home of the app's own, `data/claude/` and
@@ -454,7 +454,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   - `gh`, and other programs written in Go, need `com.apple.trustd.agent` in Claude's `allowMachLookup` to check certificates.
   - The server must not run `git` with the `.git` of a folder an agent can write in: its settings and hooks name programs to run.
 - **An agent is a harness with a model and instructions of its own**, a row in `agents`. Each harness has a built-in one, which the
-  migration added with the ids in `BUILT_IN_AGENT_ID`. In the code of the harnesses, `Agent…` still means the runtime.
+  migration added with the ids in `BUILT_IN_AGENT_ID`.
 - **Each thread works in a folder of its own**, named for its id, in `data/workspace/`. `Workspace` in `models/` is the only way to
   it: it is made when the thread's first session starts, and removed with the thread. It never changes, as Claude finds what was said
   by where it worked.

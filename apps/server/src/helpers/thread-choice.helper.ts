@@ -2,7 +2,7 @@ import type { HarnessId } from '@cortex/protocol';
 
 import type { AgentDao } from '../daos/agent.dao.ts';
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
-import type { AgentHarness } from '../models/agent.model.ts';
+import type { Harness } from '../models/harness.model.ts';
 import { toThreadAgentColumns } from './agent-row.helper.ts';
 
 export const HARNESS_NAME: Record<HarnessId, string> = { claude: 'Claude', codex: 'Codex' };
@@ -15,7 +15,7 @@ export interface ThreadChoice {
 /** What there is to choose from. */
 interface Choices {
   readonly agentDao: AgentDao;
-  readonly harnesses: ReadonlyMap<HarnessId, AgentHarness>;
+  readonly harnesses: ReadonlyMap<HarnessId, Harness>;
 }
 
 type ChosenColumns = Partial<ReturnType<typeof toThreadAgentColumns>>;

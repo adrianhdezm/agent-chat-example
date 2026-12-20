@@ -1,7 +1,7 @@
 import type { CodexConfigObject, QueryOptions, ResumeFailure } from '@cortex/codex-agent';
 
-import type { AgentProfile } from '../models/agent.model.ts';
 import { CREDENTIAL_VARIABLES } from '../models/credentials.model.ts';
+import type { AgentProfile } from '../models/harness.model.ts';
 import { SANDBOX_VARIABLES, environmentWithoutKeys } from './command-variables.helper.ts';
 
 /** For an agent that names none, when `.env` does not either. */

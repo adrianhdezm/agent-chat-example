@@ -9,7 +9,7 @@ import { z } from 'zod';
 
 import { type CommonToolName, type TokenUsage, type TurnOutcome, tokenUsageSchema, toolInputSchema } from '@cortex/protocol';
 
-import type { AgentEvent } from '../models/agent.model.ts';
+import type { HarnessEvent } from '../models/harness.model.ts';
 import { NO_TOKENS, tokensSince } from './token-usage.helper.ts';
 
 /**
@@ -39,7 +39,7 @@ function readOutcome({ subtype, is_error: isError, terminal_reason: reason }: SD
   return reason === 'aborted_streaming' || reason === 'aborted_tools' ? 'stopped' : 'failed';
 }
 
-function readTextDelta({ event, parent_tool_use_id: parent }: SDKPartialAssistantMessage): AgentEvent[] {
+function readTextDelta({ event, parent_tool_use_id: parent }: SDKPartialAssistantMessage): HarnessEvent[] {
   // A subagent's reply is not the thread's.
   if (parent !== null || event.type !== 'content_block_delta' || event.delta.type !== 'text_delta') {
     return [];
@@ -47,11 +47,11 @@ function readTextDelta({ event, parent_tool_use_id: parent }: SDKPartialAssistan
   return [{ type: 'text_delta', text: event.delta.text }];
 }
 
-function readToolResults({ message }: Pick<SDKUserMessage, 'message'>): AgentEvent[] {
+function readToolResults({ message }: Pick<SDKUserMessage, 'message'>): HarnessEvent[] {
   if (typeof message.content === 'string') {
     return [];
   }
-  return message.content.flatMap((block): AgentEvent[] =>
+  return message.content.flatMap((block): HarnessEvent[] =>
     block.type === 'tool_result' ? [{ type: 'tool_finished', toolUseId: block.tool_use_id, isError: block.is_error ?? false }] : []
   );
 }
@@ -73,17 +73,17 @@ function readTokensSoFar({ modelUsage }: SDKResultMessage): TokenUsage {
  * the tokens so far, as the SDK gives a running total and a thread shows each turn's own. `resumed` is the session it continues, whose
  * tokens that total has too.
  */
-export function createAgentEventReader(resumed?: ClaudeResumeData): (message: SDKMessage) => AgentEvent[] {
+export function createHarnessEventReader(resumed?: ClaudeResumeData): (message: SDKMessage) => HarnessEvent[] {
   let tokensSoFar: TokenUsage = resumed?.tokensSoFar ?? NO_TOKENS;
   let sessionId = resumed?.sessionId;
 
-  const resumableFrom = (id: string): AgentEvent => ({
+  const resumableFrom = (id: string): HarnessEvent => ({
     type: 'session_resumable',
     state: { harness: 'claude', data: { sessionId: id, tokensSoFar } }
   });
 
   /** A turn starts; the first, and any that names another session, gives what continues the session. */
-  const readInit = ({ session_id: id }: SDKSystemMessage): AgentEvent[] => {
+  const readInit = ({ session_id: id }: SDKSystemMessage): HarnessEvent[] => {
     if (id === sessionId) {
       return [{ type: 'turn_started' }];
     }
@@ -91,7 +91,7 @@ export function createAgentEventReader(resumed?: ClaudeResumeData): (message: SD
     return [resumableFrom(id), { type: 'turn_started' }];
   };
 
-  const readTurnEnd = (result: SDKResultMessage): AgentEvent[] => {
+  const readTurnEnd = (result: SDKResultMessage): HarnessEvent[] => {
     const total = readTokensSoFar(result);
     const tokens = tokensSince(tokensSoFar, total);
     tokensSoFar = total;
@@ -112,7 +112,7 @@ export function createAgentEventReader(resumed?: ClaudeResumeData): (message: SD
       case 'user':
         return readToolResults(message);
       case 'assistant':
-        return message.message.content.flatMap((block): AgentEvent[] => {
+        return message.message.content.flatMap((block): HarnessEvent[] => {
           if (block.type === 'text' && block.text.trim() !== '') {
             return [{ type: 'text', text: block.text }];
           }

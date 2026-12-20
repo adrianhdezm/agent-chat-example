@@ -6,9 +6,9 @@ import type { ThreadRow } from '../db/schemas/thread.schema.ts';
 import { toThreadAgentColumns } from '../helpers/agent-row.helper.ts';
 import { hasUnseenEnd, toThread } from '../helpers/thread-row.helper.ts';
 import { logger } from '../logger.ts';
-import type { HarnessChoice } from '../models/agent.model.ts';
 import type { ThreadDaos } from '../models/app-context.model.ts';
 import { NotFoundError } from '../models/error.model.ts';
+import type { HarnessChoice } from '../models/harness.model.ts';
 import type { Workspace } from '../models/workspace.model.ts';
 
 const DEFAULT_TITLE = 'New Thread';

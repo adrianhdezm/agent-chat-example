@@ -4,15 +4,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AgentEvent, AgentSession, ResumeState } from '../../src/models/agent.model.ts';
-import { createClaudeHarness } from '../../src/services/claude-agent.service.ts';
+import type { HarnessEvent, HarnessSession, ResumeState } from '../../src/models/harness.model.ts';
+import { createClaudeHarness } from '../../src/services/claude-harness.service.ts';
 
 const profile = { model: null, instructions: 'Be brief.' };
 
 /** Reads a session, keeping how each of its turns ended and what continues it. */
-function follow(session: AgentSession) {
+function follow(session: HarnessSession) {
   const outcomes: string[] = [];
-  const events: AgentEvent[] = [];
+  const events: HarnessEvent[] = [];
   let state: ResumeState | undefined;
   void (async () => {
     for await (const event of session.events) {
@@ -35,7 +35,7 @@ function follow(session: AgentSession) {
 }
 
 /** The real Claude Agent SDK, with a model that never answers: a turn ends only when it is stopped. */
-describe('claude-agent.service, with the real SDK', { timeout: 30_000 }, () => {
+describe('claude-harness.service, with the real SDK', { timeout: 30_000 }, () => {
   let folder: string;
   const model = createServer(() => undefined);
   const start = (resumeFrom?: ResumeState) =>

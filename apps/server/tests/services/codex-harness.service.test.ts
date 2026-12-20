@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CodexHarnessOptions } from '../../src/helpers/codex-options.helper.ts';
 import { logger } from '../../src/logger.ts';
-import type { AgentEvent, AgentProfile, AgentSession } from '../../src/models/agent.model.ts';
-import { createCodexHarness } from '../../src/services/codex-agent.service.ts';
+import type { AgentProfile, HarnessEvent, HarnessSession } from '../../src/models/harness.model.ts';
+import { createCodexHarness } from '../../src/services/codex-harness.service.ts';
 
 const profile: AgentProfile = { model: null, instructions: 'Be brief.' };
 
@@ -25,8 +25,8 @@ interface LogEntry {
 }
 
 /** Drives a session through `@cortex/codex-agent` and its fake `codex app-server`, keeping every event it gives. */
-function follow(session: AgentSession) {
-  const events: AgentEvent[] = [];
+function follow(session: HarnessSession) {
+  const events: HarnessEvent[] = [];
   void (async () => {
     for await (const event of session.events) {
       events.push(event);
@@ -42,7 +42,7 @@ function follow(session: AgentSession) {
   return { events, turnsEnded };
 }
 
-describe('codex-agent.service', () => {
+describe('codex-harness.service', () => {
   let folder: string;
   let home: string;
   let log: string;
