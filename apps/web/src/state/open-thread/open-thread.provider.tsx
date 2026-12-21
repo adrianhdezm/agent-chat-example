@@ -1,50 +1,23 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useReducer } from 'react';
 
-import type { ServerEvent } from '@cortex/protocol';
-
-import { useServerSocket } from '~/hooks/use-server-socket';
-import { refreshLists } from '~/lib/refresh-lists';
-import { useAgentList, useAgentListActions } from '~/state/agent-list/agent-list.context';
+import { useThreadChoice } from '~/state/open-thread/open-thread.choice';
 import { OpenThreadActionsContext, OpenThreadContext, OpenThreadSummaryContext } from '~/state/open-thread/open-thread.context';
 import { noOpenThread, openThreadReducer } from '~/state/open-thread/open-thread.reducer';
-import { useRoutedThread } from '~/state/open-thread/use-routed-thread';
-import { useThreadChoice } from '~/state/open-thread/use-thread-choice';
-import { useThreadList, useThreadListActions } from '~/state/thread-list/thread-list.context';
+import { useRoutedThread } from '~/state/open-thread/open-thread.routing';
+import { useServerConnection, useServerEvent } from '~/state/server-connection/server-connection.context';
 
 /**
- * The events after which the thread list is read again. `connected` gives the list its first load, and makes up for what was missed
- * before a reconnect; a rejected command may be about a thread that is gone.
- */
-const THREAD_LIST_EVENTS: readonly ServerEvent['type'][] = ['connected', 'threads_changed', 'command_rejected'];
-
-/** The same for the agents: a server that started again may have other credentials too. */
-const AGENT_LIST_EVENTS: readonly ServerEvent['type'][] = ['connected', 'agents_changed'];
-
-/** The lists the server's events may have changed, as `refreshLists` reads them again. */
-function useRefreshableLists() {
-  const { status: threadsStatus } = useThreadList();
-  const { status: agentsStatus } = useAgentList();
-  const { refresh: refreshThreads } = useThreadListActions();
-  const { refresh: refreshAgents } = useAgentListActions();
-  return [
-    { events: THREAD_LIST_EVENTS, list: { status: threadsStatus, refresh: refreshThreads } },
-    { events: AGENT_LIST_EVENTS, list: { status: agentsStatus, refresh: refreshAgents } }
-  ];
-}
-
-/**
- * Holds the open thread, live over the WebSocket, and refreshes the lists of threads and agents when something may have changed them.
- * Which thread is open is the URL's to say, so that a refresh, a link, and Back and Forward open it too.
+ * Holds the open thread, live over the server's connection. Which thread is open is the URL's to say, so that a refresh, a link, and
+ * Back and Forward open it too.
  */
 export function OpenThreadProvider({ children }: { readonly children: ReactNode }) {
-  const lists = useRefreshableLists();
   const [state, dispatch] = useReducer(openThreadReducer, noOpenThread);
   const { threadId, goneThreadId } = state;
   const { chosenAgentId, chooseAgent, choice } = useThreadChoice(state, dispatch);
+  const { isConnected, sendCommand } = useServerConnection();
 
-  const { isConnected, sendCommand } = useServerSocket((event) => {
+  useServerEvent((event) => {
     dispatch({ type: 'received', event });
-    void refreshLists(lists.filter(({ events }) => events.includes(event.type)).map(({ list }) => list));
   });
 
   const { open, close } = useRoutedThread(dispatch, goneThreadId);

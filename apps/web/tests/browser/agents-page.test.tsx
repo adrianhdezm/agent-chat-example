@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
+import { failed, succeeded } from '~/lib/action-result';
 import { AgentsPage } from '~/pages/agents.page';
 
 import { PageFrame } from '../utils/page-frame';
@@ -51,7 +52,7 @@ describe('agents-page', () => {
 
   it('makes an agent in a dialog, ready to type in, which closes once it is saved', async () => {
     // Arrange
-    const save = vi.fn(() => Promise.resolve(undefined));
+    const save = vi.fn(() => Promise.resolve(succeeded(writer)));
     await show({ save });
 
     // Act
@@ -87,7 +88,7 @@ describe('agents-page', () => {
   });
 
   it('stays in the dialog with why when the server refuses', async () => {
-    await show({ save: () => Promise.resolve('There is already an agent named Claude') });
+    await show({ save: () => Promise.resolve(failed('There is already an agent named Claude')) });
 
     await button('New agent').click();
     await field('Name').fill('Claude');

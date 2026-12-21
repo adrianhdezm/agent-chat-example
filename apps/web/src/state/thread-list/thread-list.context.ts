@@ -1,16 +1,17 @@
 import type { Thread } from '@cortex/protocol';
 
+import type { ActionResult } from '~/lib/action-result';
 import { createStateContext } from '~/state/create-state-context';
 import type { ThreadListState } from '~/state/thread-list/thread-list.reducer';
 
-/** What changes the thread list. The same functions for as long as the provider is there. */
+/**
+ * What changes the thread list. The same functions for as long as the provider is there. Each says how it ended; the provider has
+ * shown why it failed, but for `refresh`, whose list says it.
+ */
 export interface ThreadListActions {
-  /** Reads the threads. False when it could not. */
-  readonly refresh: () => Promise<boolean>;
-  /** The new thread, or undefined when it could not be created. */
-  readonly create: () => Promise<Thread | undefined>;
-  /** Whether the thread was deleted. */
-  readonly remove: (threadId: string) => Promise<boolean>;
+  readonly refresh: () => Promise<ActionResult>;
+  readonly create: () => Promise<ActionResult<Thread>>;
+  readonly remove: (threadId: string) => Promise<ActionResult>;
 }
 
 /** The thread list, from the nearest `ThreadListProvider`. */

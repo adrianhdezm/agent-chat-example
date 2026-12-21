@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { MemoryRouter, useInRouterContext } from 'react-router';
 
+import { failed, succeeded } from '~/lib/action-result';
 import { type AgentListActions, AgentListActionsContext, AgentListContext } from '~/state/agent-list/agent-list.context';
 import { type AgentListState, emptyAgentList } from '~/state/agent-list/agent-list.reducer';
 import {
@@ -11,6 +12,7 @@ import {
   type OpenThreadValue
 } from '~/state/open-thread/open-thread.context';
 import { noOpenThread } from '~/state/open-thread/open-thread.reducer';
+import { type ServerConnection, ServerConnectionContext } from '~/state/server-connection/server-connection.context';
 import { type ThreadListActions, ThreadListActionsContext, ThreadListContext } from '~/state/thread-list/thread-list.context';
 import { type ThreadListState, emptyThreadList } from '~/state/thread-list/thread-list.reducer';
 
@@ -24,9 +26,9 @@ export type OpenThreadStub = OpenThreadValue & OpenThreadActions;
 const stubThreadList: ThreadListStub = {
   ...emptyThreadList,
   status: 'ready',
-  refresh: () => Promise.resolve(true),
-  create: () => Promise.resolve(undefined),
-  remove: () => Promise.resolve(false)
+  refresh: () => Promise.resolve(succeeded()),
+  create: () => Promise.resolve(failed('Could not create a thread')),
+  remove: () => Promise.resolve(failed('Could not delete the thread'))
 };
 
 const stubAgentList: AgentListStub = {
@@ -34,9 +36,9 @@ const stubAgentList: AgentListStub = {
   status: 'ready',
   agents: [claude, codex],
   harnesses: bothHarnesses,
-  refresh: () => Promise.resolve(true),
-  save: () => Promise.resolve(undefined),
-  remove: () => Promise.resolve()
+  refresh: () => Promise.resolve(succeeded()),
+  save: () => Promise.resolve(failed('Could not save the agent')),
+  remove: () => Promise.resolve(succeeded())
 };
 
 const stubOpenThread: OpenThreadStub = {
@@ -82,4 +84,11 @@ export function StubContexts({ threads, open, agents, children }: StubContextsPr
     </ThreadListContext>
   );
   return isRouted ? screen : <MemoryRouter>{screen}</MemoryRouter>;
+}
+
+const offline: ServerConnection = { isConnected: false, sendCommand: () => undefined, listen: () => () => undefined };
+
+/** A server connection that never connects, for a slice's provider whose test asks for its list itself. */
+export function OfflineConnection({ children }: { readonly children: ReactNode }) {
+  return <ServerConnectionContext value={offline}>{children}</ServerConnectionContext>;
 }

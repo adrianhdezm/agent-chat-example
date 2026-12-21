@@ -10,6 +10,10 @@ export function useAgentForm(agent?: Agent): Form<AgentFieldValues> {
   const { save } = useAgentListActions();
   return useForm(fieldsOf(agent, harnesses?.defaultHarness ?? 'claude'), async (fields) => {
     const input = readFields(fields);
-    return typeof input === 'string' ? input : await save(input, agent?.id);
+    if (typeof input === 'string') {
+      return input;
+    }
+    const result = await save(input, agent?.id);
+    return result.ok ? undefined : result.message;
   });
 }

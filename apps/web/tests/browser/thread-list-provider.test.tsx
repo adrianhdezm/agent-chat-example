@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
@@ -6,6 +7,7 @@ import { useThreadList, useThreadListActions } from '~/state/thread-list/thread-
 import { ThreadListProvider } from '~/state/thread-list/thread-list.provider';
 
 import { stubApi, threadOf } from '../utils/stub-api';
+import { OfflineConnection } from '../utils/stub-contexts';
 
 const plans = threadOf(1, 'Plans');
 const notes = threadOf(2, 'Notes');
@@ -23,6 +25,12 @@ function Screen() {
   );
 }
 
+const Providers = ({ children }: { readonly children: ReactNode }) => (
+  <OfflineConnection>
+    <ThreadListProvider>{children}</ThreadListProvider>
+  </OfflineConnection>
+);
+
 const titles = () => page.getByRole('status').element().textContent;
 const click = (name: string) => page.getByRole('button', { name }).click();
 
@@ -34,7 +42,7 @@ describe('thread-list-provider', () => {
   it('keeps the latest list when an earlier request is answered last', async () => {
     // Arrange
     const requests = stubApi();
-    await render(<Screen />, { wrapper: ThreadListProvider });
+    await render(<Screen />, { wrapper: Providers });
     await click('Refresh');
     await click('Refresh');
 
@@ -51,7 +59,7 @@ describe('thread-list-provider', () => {
   it('does not bring back a thread deleted while the list was loading', async () => {
     // Arrange
     const requests = stubApi();
-    await render(<Screen />, { wrapper: ThreadListProvider });
+    await render(<Screen />, { wrapper: Providers });
     await click('Refresh');
     await click('Remove');
 

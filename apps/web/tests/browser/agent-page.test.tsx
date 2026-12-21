@@ -4,6 +4,7 @@ import { page } from 'vitest/browser';
 
 import type { Agent } from '@cortex/protocol';
 
+import { failed, succeeded } from '~/lib/action-result';
 import { AgentPage } from '~/pages/agent.page';
 import { AGENT_PATH, pathOfAgent } from '~/paths';
 
@@ -50,7 +51,7 @@ describe('agent-page', () => {
     // Arrange
     const save = vi.fn(() => {
       tell([claude, codex, { ...writer, name: 'Editor' }]);
-      return Promise.resolve(undefined);
+      return Promise.resolve(succeeded({ ...writer, name: 'Editor' }));
     });
     await show(writer.id, { save });
     await expect.element(button('Save')).toHaveAttribute('aria-disabled', 'true');
@@ -67,7 +68,7 @@ describe('agent-page', () => {
   });
 
   it('keeps what was typed, with why, when the server refuses', async () => {
-    await show(writer.id, { save: () => Promise.resolve('There is already an agent named Claude') });
+    await show(writer.id, { save: () => Promise.resolve(failed('There is already an agent named Claude')) });
 
     await field('Name').fill('Claude');
     await button('Save').click();
@@ -111,7 +112,7 @@ describe('agent-page', () => {
   });
 
   it('deletes the agent only once that is confirmed', async () => {
-    const remove = vi.fn(() => Promise.resolve());
+    const remove = vi.fn(() => Promise.resolve(succeeded()));
     await show(writer.id, { remove });
 
     expect(

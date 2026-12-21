@@ -9,6 +9,7 @@ import { pathOfThread } from '~/paths';
 import { AgentListProvider } from '~/state/agent-list/agent-list.provider';
 import { useOpenThread, useOpenThreadActions, useOpenThreadSummary } from '~/state/open-thread/open-thread.context';
 import { OpenThreadProvider } from '~/state/open-thread/open-thread.provider';
+import { ServerConnectionProvider } from '~/state/server-connection/server-connection.provider';
 import { ThreadListProvider } from '~/state/thread-list/thread-list.provider';
 
 import { type FakeSocket, stubSocket } from '../utils/fake-socket';
@@ -79,14 +80,16 @@ const routes = [
   {
     path: '*',
     element: (
-      <ThreadListProvider>
-        <AgentListProvider>
-          <OpenThreadProvider>
-            <Layout />
-            <Screen />
-          </OpenThreadProvider>
-        </AgentListProvider>
-      </ThreadListProvider>
+      <ServerConnectionProvider>
+        <ThreadListProvider>
+          <AgentListProvider>
+            <OpenThreadProvider>
+              <Layout />
+              <Screen />
+            </OpenThreadProvider>
+          </AgentListProvider>
+        </ThreadListProvider>
+      </ServerConnectionProvider>
     )
   }
 ];

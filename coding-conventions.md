@@ -345,8 +345,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Shared state lives in `state/`, a folder for each slice**, as a store without Redux would have it, with no package for it:
   `<slice>.reducer.ts` has the state, its actions and the reducer; `<slice>.selectors.ts` the plain functions that derive from it;
   `<slice>.context.ts` the contexts and the hooks that read them; `<slice>.provider.tsx` the `useReducer`, the effects and the requests.
+  A hook the provider is built from is part of its slice and named for what it does in it, as `open-thread.routing.ts`.
   `AppStateProvider` holds every slice, in the order they depend on each other. Beside the slices
-  there is only what they are built with, `create-state-context.ts`: a plain function goes in `helpers/` or `lib/`, also when only state uses it.
+  there is only what they are built with, `create-state-context.ts` and `use-list-refresh.ts`: a plain function goes in `helpers/` or `lib/`, also when only state uses it.
 - **A slice gives what it holds and what changes it in two contexts**, `useThreadList()` and `useThreadListActions()`, so that a
   component that only acts is not drawn again when the state changes. The actions are kept with `useCallback` and `useMemo`, and
   change only with what they depend on. What changes often, as the open thread does with each piece of a reply, also gives the
@@ -385,8 +386,15 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **The URL says which thread is open**, as `#/threads/<id>`, and only `state/open-thread/use-routed-thread.ts` reads or changes it. Opening a
   thread adds to the history; closing one that was deleted replaces its entry, so Back does not return to it.
 - **Only `hooks/use-server-socket.ts` opens the WebSocket**: it connects, reconnects, and reads and sends what the protocol allows.
-  Which events matter, and what to ask for after a reconnect, is up to the provider that uses it.
-- **Component tests stub the contexts** with `tests/utils/stub-contexts.tsx`, so they need no server. One about the URL renders with
+  The `server-connection` slice holds it, outside every other, and each slice listens with `useServerEvent` for the events that
+  matter to it, and says what to ask for after a reconnect. No slice reacts to the events of another.
+- **Every action of a slice says how it ended**, as an `ActionResult` from `lib/action-result.ts`: with what it gives, or with why
+  it failed. The provider shows a toast when it fails, unless what failed is said in place: a list that cannot be read says so where
+  it would be, and a form says why it was refused. Lists that could not be read again share the one toast of `lib/refresh-lists.ts`.
+- **Both lists read themselves alike**, with `use-list-refresh.ts`: the latest answer wins, and one read while this client changed
+  the list is read again. `agent-list` also holds the harnesses, as an agent is shown and made with what it can run on.
+- **Component tests stub the contexts** with `tests/utils/stub-contexts.tsx`, so they need no server; a list provider's own test
+  puts it in `OfflineConnection`. One about the URL renders with
   `render-routes.tsx`, in a router like the app's. A provider's own tests fake
   what it talks to: `stub-api.ts` for the requests, `fake-socket.ts` for the WebSocket.
 - **`components/ui/` comes from the shadcn CLI**, in the `base-nova` style, and is the project's code once added. So do
