@@ -72,12 +72,9 @@ export default defineConfig([
     rules: restrict(...sdkImport, serviceImport)
   },
   {
-    // An actor is given a harness, so tests can give it a fake one; the registry that makes it gives it what it uses.
+    // An actor is given what it uses, by type: its registry passes in LiveThreadService and the harnesses, so tests can give fakes.
     files: ['src/actors/**/*.ts'],
-    rules: restrict(...sdkImport, dbImport, {
-      group: ['**/services/**'],
-      message: 'actors/ use Harness in models/harness.model.ts; their registry passes in what they need.'
-    })
+    rules: restrict(...sdkImport, dbImport, serviceImport)
   },
   {
     // How threads are saved can change without touching what runs them.

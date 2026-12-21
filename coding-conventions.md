@@ -146,7 +146,7 @@ errors:  thrown ─► notFoundHandler ─► errorHandler ─► { status: 'err
 | middleware | `middlewares/<name>.middleware.ts`             | `errorHandler` (terminal) and `notFoundHandler`      | call a DAO                                                 |
 | context    | `models/app-context.model.ts` + `express.d.ts` | `AppContext` and its typing on `Express.Locals`      | —                                                          |
 | service    | `services/<name>.service.ts`                   | built once by `server.ts`; see the server's folders  | be built anywhere else                                     |
-| actor      | `actors/<entity>.actor.ts`                     | the running state of one entity                      | import an SDK, the database or a service                   |
+| actor      | `actors/<entity>.actor.ts`                     | the running state of one entity                      | import an SDK, the database, or a service but as a type    |
 | helper     | `helpers/<name>.helper.ts`                     | transport-agnostic functions                         | take an Express `Request`                                  |
 | model      | `models/<name>.model.ts`                       | types and error classes                              | contain logic                                              |
 
@@ -420,20 +420,29 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `actors/`, `daos/`, `models/` and `helpers/`, as in `controllers/thread.controller.ts`.
 - **A service is a class, named for its file**, in both apps: `services/<name>.service.ts` holds the one class `<Name>Service`, as
   `live-thread-registry.service.ts` holds `LiveThreadRegistryService`, and nothing else is exported from it but its types.
-- **A service is a long-lived object that `server.ts` builds once and hands out through the `AppContext`.** There are two kinds.
-  A harness or workspace service connects the server to something outside it, as `services/claude-harness.service.ts` does to
-  Claude; the rest sees it through its interface in `models/`. An entity service is the only way to read or change an entity:
-  it keeps the entity's rules and tells the clients what changed, as `services/agent.service.ts` does for agents. An entity
-  service that also directs actors is a registry, as `services/live-thread-registry.service.ts` is for live threads.
+- **A service is a long-lived object that `server.ts` builds once**, and holds no state of one entity: a method names the entity it
+  is about. Each has one job, of four kinds:
+  - **An outbound service** connects the server to something outside it, as `claude-harness.service.ts` does to Claude; the rest
+    sees it through its interface in `models/`.
+  - **An entity service** keeps an entity's rules and records, and is the only way controllers read or change it:
+    `AgentService` and `ThreadService`. It says what changed with `on<Entity>Change`, which tells the clients.
+  - **A registry service** is only the directory of an entity's actors, `<entity>-registry.service.ts`: it makes an actor the
+    first time it is opened, lets go of it once it is idle, and finds it for what only it knows. It keeps no rules. Commands open
+    actors through it.
+  - **An actor's service** is the only way an actor reads or writes what is saved, `<entity>.service.ts` beside the actor:
+    `LiveThreadService` for `LiveThreadActor`. It keeps the rules the actor applies, such as a thread's title and the agent its
+    first message chooses, and each write gives back the event that says what was saved, so that the actor tells nothing that is
+    not saved.
 - **A service imports another only as a type**: it takes it in its constructor, and `server.ts` passes it in. Services depend on
-  each other one way: the agents' on the threads', never the reverse.
-- **An actor holds the running state of one entity**, in `actors/<entity>.actor.ts`: one exists for each entity that is open, and
-  only its registry creates it. It handles one input at a time, which is why the DAOs are synchronous, and imports no SDK, no
-  database driver and no service.
-  Its registry lets go of it once it is idle: nobody follows it, and it has no turn, session or message that waits. Where it is in
-  its turns is one value, never a set of flags. A class an actor is built from is part of it, named for what it does, as
-  `actors/live-thread.store.ts`: the store saves each fact through the DAOs, then tells the clients, so that nobody is told what
-  is not saved.
+  each other one way: `AgentService` on `ThreadService`, which asks `LiveThreadRegistryService` for live state, which makes actors
+  over `LiveThreadService`. Never the reverse.
+- **What announces a change does it one way**: an `Emitter` behind an `on<Thing>(listener)` method, in services and actors alike.
+- **An actor holds the running state of one entity**: `actors/<entity>.actor.ts` holds the one class `<Entity>Actor`, as
+  `LiveThreadActor`. One exists for each entity that is open, and only its registry creates it. It handles one input at a time,
+  which is why the DAOs are synchronous. It owns the clients that follow it and tells them every event; it reads and writes only
+  through its service, and imports no SDK, no database driver, and services only as types. Its registry lets go of it once it is
+  idle: nobody follows it, and it has no turn, session or message that waits. Where it is in its turns is one value, never a set
+  of flags.
 - **A model is types and error classes**, one class to a file: `models/not-found-error.model.ts`. A constant goes in the helper
   that uses it, as `CREDENTIAL_VARIABLES` in `helpers/credentials.helper.ts`.
 - **A helper is plain functions, or a small general class** such as `AsyncQueue` or `Emitter`. A harness's helpers may keep state
@@ -444,10 +453,10 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `AppContext`. As `app.ts` maps each route to a controller, `socket-server.ts` parses each command, hands it to its function in
   `commands/` with the client's `Connection`, and turns what it throws into a `command_rejected`.
 - **`db/` and `daos/` are what is saved, `actors/` what is running**: a live thread has the agent and the clients that follow
-  it, and saves what is said through the DAOs it is given. The saved side knows nothing of actors, services or agents.
-- **Create, change and delete an agent through `AgentService`**, for the same reason as a thread through its registry, below. It
+  it, and saves what is said through `LiveThreadService`. The saved side knows nothing of actors, services or agents.
+- **Create, change and delete an agent through `AgentService`**, for the same reason as a thread through `ThreadService`, below. It
   also keeps the rules: the built-in ones stay as they are, and no two share a name.
-- **Create and delete a thread through `LiveThreadRegistryService`**, never through its DAO alone: the other clients would not hear of it,
+- **Create and delete a thread through `ThreadService`**, never through its DAO alone: the other clients would not hear of it,
   and the agent of a deleted one would go on running.
 
 ### The database
@@ -502,15 +511,15 @@ Boundaries, enforced in the package's `eslint.config.js`:
   built-in agent of the harness they run on, in a new session: the old one would stay the agent it began with.
 - **The server runs the harnesses it has credentials for**, as `server.ts` finds them. Everything an agent is told,
   its instructions or the default ones and what its commands cannot reach, is in `helpers/agent-instructions.helper.ts`.
-- **A thread's session is continued, not replayed**: the harness gives a `ResumeState` as soon as it knows one, `LiveThread`
+- **A thread's session is continued, not replayed**: the harness gives a `ResumeState` as soon as it knows one, `LiveThreadActor`
   saves it in `thread_sessions` at once, and the next session starts from it. The state is opaque outside its harness and never
   goes to a client. A harness that cannot continue it says `session_reset`, and the thread goes on without what was said.
 - **A session idle for `IDLE_SESSION_MS` is closed**, and the next message continues it. Closing on purpose is not a failure:
-  `LiveThread` drops the session before closing it, so its end says nothing to the clients.
+  `LiveThreadActor` drops the session before closing it, so its end says nothing to the clients.
 - **The database keeps what was said, the tools the agent used and what each turn took**, with the thread's tokens as their sum. A tool
   call is saved as it starts and again as it finishes, with its input but not its output. One that was cut short stays `running`.
 - **A harness can use a tool call's id again in a later turn**, as Codex does: an id means the last call that has it.
-- **A message sent while the agent works waits in `LiveThread`**; nothing refuses it. The client shows it above the message box.
+- **A message sent while the agent works waits in `LiveThreadActor`**; nothing refuses it. The client shows it above the message box.
   It is saved and given to the agent, as a `message_added`, only once its turn starts, so each reply is saved after the
   message it answers; until then it is a `message_queued`. Given sooner, the SDK would answer it within the turn it is on.
 - **Stopping is not closing**: `interrupt` ends the turn and what it runs, and the agent goes on with the next message. Codex leaves
@@ -538,7 +547,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   adds to it. There is no route that reads one thread, so the two never disagree on what a thread holds.
 - **Handlers, commands and middlewares have no unit tests with a mock request and response**: the API tests run them for real, as fast.
   So a new route gets its happy path and each error it can answer in its resource's API test. Unit tests are for what has logic
-  of its own, such as the `LiveThread` actor and `LiveThreadRegistryService`. Each DAO has a suite in `tests/daos/`, and the API and live-thread
+  of its own, such as `LiveThreadActor`, `ThreadService` and `LiveThreadRegistryService`. Each DAO has a suite in `tests/daos/`, and the API and live-thread
   tests use the same: SQLite in memory, migrated as the server's is, by `tests/utils/test-db.ts`.
 - **`import type { … }` when a module gives only types, `import { type …, value }` when it gives both**: one import per module,
   and Node strips either form.

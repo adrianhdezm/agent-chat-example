@@ -1,16 +1,17 @@
-import { HARNESS_NAME, type QueuedMessage, type ThreadAgent, type ThreadStatus } from '@cortex/protocol';
+import { HARNESS_NAME, type QueuedMessage, type ServerEvent, type ThreadAgent, type ThreadStatus } from '@cortex/protocol';
 
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
 import { toAgentProfile } from '../helpers/agent-instructions.helper.ts';
-import { type SendOptions, type ThreadChoice, chooseFor, refuseOther } from '../helpers/thread-choice.helper.ts';
+import { Emitter } from '../helpers/emitter.helper.ts';
+import type { SendOptions } from '../helpers/thread-choice.helper.ts';
 import { toThreadAgent } from '../helpers/thread-row.helper.ts';
 import { logger } from '../logger.ts';
-import type { ThreadDaos, ThreadRuntime } from '../models/app-context.model.ts';
-import { ConflictError } from '../models/conflict-error.model.ts';
 import type { Harness, HarnessEvent, HarnessSession, ResumeState } from '../models/harness.model.ts';
-import { LiveThreadStore, type Subscriber } from './live-thread.store.ts';
+import type { ThreadRuntime } from '../models/thread-runtime.model.ts';
+import type { LiveThreadService } from '../services/live-thread.service.ts';
 
-export type { Subscriber } from './live-thread.store.ts';
+/** Receives every event of the thread it is subscribed to. */
+export type Subscriber = (event: ServerEvent) => void;
 
 /**
  * How long a session may sit between turns before it is closed; the next message continues it. Closing it ends what it left running,
@@ -36,26 +37,19 @@ type TurnState =
 
 const IDLE: TurnState = { phase: 'idle' };
 
-/** What the registry is told of a live thread. */
-export interface LiveThreadHooks {
-  /** Called each time the status may have changed, once what changed with it is saved. */
-  readonly onStatusChange: () => void;
-  /** Called when the actor may have nothing left to do, so that its registry can let go of it: see `isIdle`. */
-  readonly onIdle?: () => void;
-}
-
 /**
  * The actor of one thread while the server runs it: its agent's session, which starts with the first message and stays up between
- * turns until it sits idle, the clients that follow it, and the messages that wait for a turn. What it does is saved and told through
- * its store. It handles one input at a time: a client's message, or an event of the session.
+ * turns until it sits idle, the clients that follow it, and the messages that wait for a turn. It reads and saves only through
+ * `LiveThreadService`, and tells its clients each event that comes back. It handles one input at a time: a client's message, or an
+ * event of the session.
  */
-export class LiveThread {
+export class LiveThreadActor {
   readonly #threadId: string;
-  readonly #store: LiveThreadStore;
-  readonly #daos: ThreadDaos;
+  readonly #live: LiveThreadService;
   readonly #runtime: ThreadRuntime;
-  readonly #onStatusChange: () => void;
-  readonly #onIdle: () => void;
+  readonly #subscribers = new Set<Subscriber>();
+  readonly #statusChanges = new Emitter();
+  readonly #idle = new Emitter();
   #turn: TurnState = IDLE;
   #session: HarnessSession | undefined;
   #idleTimer: NodeJS.Timeout | undefined;
@@ -69,13 +63,24 @@ export class LiveThread {
    */
   #queuedMessages: QueuedMessage[] = [];
 
-  constructor(threadId: string, daos: ThreadDaos, runtime: ThreadRuntime, { onStatusChange, onIdle = () => undefined }: LiveThreadHooks) {
+  constructor(threadId: string, live: LiveThreadService, runtime: ThreadRuntime) {
     this.#threadId = threadId;
-    this.#store = new LiveThreadStore(threadId, daos);
-    this.#daos = daos;
+    this.#live = live;
     this.#runtime = runtime;
-    this.#onStatusChange = onStatusChange;
-    this.#onIdle = onIdle;
+  }
+
+  get threadId(): string {
+    return this.#threadId;
+  }
+
+  /** Calls the listener each time the status may have changed, once what changed with it is saved. */
+  onStatusChange(listener: () => void): void {
+    this.#statusChanges.on(listener);
+  }
+
+  /** Calls the listener when the actor may have nothing left to do, so that its registry can let go of it: see `isIdle`. */
+  onIdle(listener: () => void): void {
+    this.#idle.on(listener);
   }
 
   /** The agent on a turn, when the thread is with another one by now. */
@@ -83,34 +88,38 @@ export class LiveThread {
     return this.#turn.phase === 'working' ? this.#turn.leavingAgent : undefined;
   }
 
+  get isWorking(): boolean {
+    return this.#turn.phase === 'working';
+  }
+
   get status(): ThreadStatus {
-    if (this.#turn.phase === 'working') {
-      return 'working';
-    }
-    return this.#store.hasUnseenEnd() ? 'finished' : 'waiting';
+    return this.#live.status(this.#threadId, this.isWorking);
   }
 
   /** Whether nothing is left that only the actor knows: no turn, no session, no message that waits and nobody who follows. */
   get isIdle(): boolean {
-    return this.#turn.phase !== 'working' && !this.#session && this.#queuedMessages.length === 0 && !this.#store.hasSubscribers;
+    return !this.isWorking && !this.#session && this.#queuedMessages.length === 0 && this.#subscribers.size === 0;
   }
 
   /** Sends the messages, turns and tool calls so far, whether the agent is working, its reply so far and the messages that wait, then every new event. */
   subscribe(subscriber: Subscriber): void {
-    this.#store.subscribe(subscriber, {
-      isWorking: this.#turn.phase === 'working',
+    this.#subscribers.add(subscriber);
+    subscriber({
+      type: 'subscribed',
+      threadId: this.#threadId,
+      ...this.#live.history(this.#threadId),
+      isWorking: this.isWorking,
       partialReply: this.#partialReply.trim() === '' ? null : this.#partialReply,
       queuedMessages: [...this.#queuedMessages]
     });
-    if (this.#store.hasUnseenEnd()) {
-      this.#store.markSeen();
-      this.#onStatusChange();
+    if (this.#live.markSeen(this.#threadId)) {
+      this.#statusChanges.emit();
     }
   }
 
   unsubscribe(subscriber: Subscriber): void {
-    this.#store.unsubscribe(subscriber);
-    this.#onIdle();
+    this.#subscribers.delete(subscriber);
+    this.#idle.emit();
   }
 
   /**
@@ -119,14 +128,13 @@ export class LiveThread {
    * when it refuses the message. `commandId` goes with the message wherever it is told: a client knows its own by it.
    */
   send(content: string, { commandId = crypto.randomUUID(), ...choice }: SendOptions = {}): void {
-    const refusal = this.#choose(choice);
-    if (refusal !== undefined) {
-      throw new ConflictError(refusal);
+    if (this.#live.choose(this.#threadId, choice, this.#runtime.harnesses)) {
+      this.#statusChanges.emit();
     }
     const message = { content, commandId };
     if (this.#turn.phase === 'working') {
       this.#queuedMessages.push(message);
-      this.#store.tell({ type: 'message_queued', threadId: this.#threadId, ...message });
+      this.#tell({ type: 'message_queued', threadId: this.#threadId, ...message });
     } else {
       this.#startTurnWith(message);
     }
@@ -161,7 +169,7 @@ export class LiveThread {
 
   /** Tells whoever follows the thread that it was deleted, then ends its session. */
   closeAsDeleted(): void {
-    this.#store.tell({ type: 'thread_deleted', threadId: this.#threadId });
+    this.#tell({ type: 'thread_deleted', threadId: this.#threadId });
     this.#end();
   }
 
@@ -171,37 +179,17 @@ export class LiveThread {
     this.#end();
   }
 
-  /** Gives the thread what was chosen while nothing has been said in it; says why when it cannot, and then changes nothing. */
-  #choose(choice: ThreadChoice): string | undefined {
-    const thread = this.#store.thread();
-    if (!thread) {
-      return undefined;
-    }
-    if (this.#store.hasMessages()) {
-      return refuseOther(thread, choice);
-    }
-    const chosen = chooseFor(thread, choice, { ...this.#daos, harnesses: this.#runtime.harnesses });
-    if (typeof chosen === 'string') {
-      return chosen;
-    }
-    if (Object.keys(chosen).length > 0) {
-      this.#store.choose(chosen);
-      this.#onStatusChange();
-    }
-    return undefined;
-  }
-
   #end(): void {
     this.#turn = { phase: 'closed' };
     clearTimeout(this.#idleTimer);
     this.#session?.close();
-    this.#store.unsubscribeAll();
+    this.#subscribers.clear();
   }
 
   /** The session, on the thread's harness, started to continue the saved one when there is one of that harness. */
   #ensureSession(harness: Harness, thread: ThreadRow): HarnessSession {
     if (!this.#session) {
-      const saved = this.#store.savedSession();
+      const saved = this.#live.savedSession(this.#threadId);
       const resumeFrom: ResumeState | undefined =
         saved?.harness === harness.id ? { harness: saved.harness, data: saved.resumeState } : undefined;
       const cwd = this.#runtime.workspace.open(this.#threadId);
@@ -217,7 +205,7 @@ export class LiveThread {
     const session = this.#session;
     this.#session = undefined;
     session?.close();
-    this.#onIdle();
+    this.#idle.emit();
   }
 
   /** Whether the session is no longer the one the actor runs: closed on purpose, or with the thread. */
@@ -256,10 +244,10 @@ export class LiveThread {
     if (event.type === 'session_resumable') {
       // What continues the agent before is not for the one after.
       if (!this.leavingAgent) {
-        this.#store.saveSession(event.state.harness, event.state.data);
+        this.#live.saveSession(this.#threadId, event.state.harness, event.state.data);
       }
     } else {
-      this.#store.resetSession(RESET_MESSAGE);
+      this.#tell(this.#live.resetSession(this.#threadId, RESET_MESSAGE));
     }
   }
 
@@ -279,7 +267,7 @@ export class LiveThread {
         this.#addToReply(event.text);
         break;
       case 'text':
-        this.#store.addMessage('assistant', event.text);
+        this.#tell(this.#live.addMessage(this.#threadId, 'assistant', event.text));
         break;
       case 'tool_started':
       case 'tool_finished':
@@ -287,12 +275,12 @@ export class LiveThread {
         break;
       case 'trouble':
         logger.warn({ threadId: this.#threadId, trouble: event.message }, 'agent is held up');
-        this.#store.tell({ type: 'agent_trouble', threadId: this.#threadId, message: event.message });
+        this.#tell({ type: 'agent_trouble', threadId: this.#threadId, message: event.message });
         break;
       case 'turn_ended': {
         this.#endWork();
-        this.#store.endTurn(event.turn);
-        this.#onStatusChange();
+        this.#tell(this.#live.endTurn(this.#threadId, event.turn));
+        this.#statusChanges.emit();
         const next = this.#queuedMessages.shift();
         if (next !== undefined) {
           this.#startTurnWith(next);
@@ -306,12 +294,12 @@ export class LiveThread {
   #handleTool(event: ToolEvent): void {
     if (event.type === 'tool_started') {
       const { toolUseId, toolName, nativeToolName, toolInput } = event;
-      this.#store.startTool({ toolUseId, toolName, nativeToolName, toolInput });
+      this.#tell(this.#live.startTool(this.#threadId, { toolUseId, toolName, nativeToolName, toolInput }));
       return;
     }
     const isStopping = this.#turn.phase === 'working' && this.#turn.isStopping;
     if (!event.isError || !isStopping) {
-      this.#store.finishTool(event.toolUseId, event.isError);
+      this.#tell(this.#live.finishTool(this.#threadId, event.toolUseId, event.isError));
     }
   }
 
@@ -320,7 +308,7 @@ export class LiveThread {
     const wasShown = this.#partialReply.trim() !== '';
     this.#partialReply += text;
     if (this.#partialReply.trim() !== '') {
-      this.#store.tell({ type: 'message_delta', threadId: this.#threadId, text: wasShown ? text : this.#partialReply });
+      this.#tell({ type: 'message_delta', threadId: this.#threadId, text: wasShown ? text : this.#partialReply });
     }
   }
 
@@ -329,27 +317,27 @@ export class LiveThread {
     const reply = this.#partialReply;
     this.#partialReply = '';
     if (reply.trim() !== '') {
-      this.#store.addMessage('assistant', reply);
+      this.#tell(this.#live.addMessage(this.#threadId, 'assistant', reply));
     }
     const unanswered = this.#queuedMessages.splice(0);
     for (const { content, commandId } of unanswered) {
-      this.#store.addMessage('user', content, commandId);
+      this.#tell(this.#live.addMessage(this.#threadId, 'user', content, commandId));
     }
   }
 
   /** Says a message, and has the agent answer it. */
   #startTurnWith({ content, commandId }: QueuedMessage): void {
     const isForgotten = this.#isForgotten();
-    this.#store.addMessage('user', content, commandId);
+    this.#tell(this.#live.addMessage(this.#threadId, 'user', content, commandId));
     this.#markWorking();
-    const thread = this.#store.thread();
+    const thread = this.#live.thread(this.#threadId);
     const harness = thread && this.#runtime.harnesses.get(thread.harness);
     if (!harness) {
       this.#fail(`This thread runs on ${thread ? HARNESS_NAME[thread.harness] : 'a harness'}, which is not set up on this server.`);
       return;
     }
     if (isForgotten) {
-      this.#store.tell({ type: 'agent_reset', threadId: this.#threadId, message: RESET_MESSAGE });
+      this.#tell({ type: 'agent_reset', threadId: this.#threadId, message: RESET_MESSAGE });
     }
     try {
       this.#ensureSession(harness, thread).prompt(content);
@@ -361,15 +349,15 @@ export class LiveThread {
 
   /** Whether something was said that the agent of the next turn does not know: no session has it, and none can be continued. */
   #isForgotten(): boolean {
-    return !this.#session && !this.#store.savedSession() && this.#store.hasMessages();
+    return !this.#session && !this.#live.savedSession(this.#threadId) && this.#live.hasMessages(this.#threadId);
   }
 
   #markWorking(): void {
     clearTimeout(this.#idleTimer);
     if (this.#turn.phase === 'idle') {
       this.#turn = { phase: 'working', isStopping: false, leavingAgent: undefined };
-      this.#store.startTurn();
-      this.#onStatusChange();
+      this.#tell(this.#live.startTurn(this.#threadId));
+      this.#statusChanges.emit();
     }
   }
 
@@ -379,7 +367,7 @@ export class LiveThread {
     if (turn.phase !== 'working') {
       return;
     }
-    this.#store.finishWork();
+    this.#live.finishWork(this.#threadId, this.#subscribers.size > 0);
     this.#turn = IDLE;
     if (turn.leavingAgent) {
       this.#closeSession();
@@ -395,7 +383,13 @@ export class LiveThread {
   #fail(message: string): void {
     this.#endWork();
     this.#partialReply = '';
-    this.#store.tell({ type: 'agent_failed', threadId: this.#threadId, message });
-    this.#onStatusChange();
+    this.#tell({ type: 'agent_failed', threadId: this.#threadId, message });
+    this.#statusChanges.emit();
+  }
+
+  #tell(event: ServerEvent): void {
+    for (const subscriber of this.#subscribers) {
+      subscriber(event);
+    }
   }
 }

@@ -3,11 +3,11 @@ import type { AddressInfo } from 'node:net';
 
 import { createApp } from '../../src/app.ts';
 import { AgentService } from '../../src/services/agent.service.ts';
-import { LiveThreadRegistryService } from '../../src/services/live-thread-registry.service.ts';
 import { createSocketServer } from '../../src/socket-server.ts';
 import { type FakeHarnessSession, fakeChoice } from './fake-harness.ts';
 import { fakeWorkspace } from './fake-workspace.ts';
 import { type TestDb, createTestDb } from './test-db.ts';
+import { startThreadServices } from './thread-services.ts';
 
 export interface TestServer {
   readonly baseUrl: string;
@@ -24,9 +24,9 @@ export async function startTestServer(): Promise<TestServer> {
   const { agents, choice } = fakeChoice();
   const daos = createTestDb();
   const removedFolders: string[] = [];
-  const liveThreadRegistryService = new LiveThreadRegistryService(daos, choice, fakeWorkspace(removedFolders));
-  const agentService = new AgentService(daos.agentDao, liveThreadRegistryService);
-  const context = { db: daos.db, harnesses: choice, agentService, liveThreadRegistryService };
+  const { registry: liveThreadRegistryService, threads: threadService } = startThreadServices(daos, choice, fakeWorkspace(removedFolders));
+  const agentService = new AgentService(daos.agentDao, threadService);
+  const context = { db: daos.db, harnesses: choice, agentService, threadService, liveThreadRegistryService };
   const server = createServer(createApp(context));
   const wss = createSocketServer(server, context);
   await new Promise<void>((resolve) => {

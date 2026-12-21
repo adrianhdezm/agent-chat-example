@@ -20,6 +20,8 @@ import { AgentService } from './services/agent.service.ts';
 import { ClaudeHarnessService } from './services/claude-harness.service.ts';
 import { CodexHarnessService } from './services/codex-harness.service.ts';
 import { LiveThreadRegistryService } from './services/live-thread-registry.service.ts';
+import { LiveThreadService } from './services/live-thread.service.ts';
+import { ThreadService } from './services/thread.service.ts';
 import { WorkspaceService } from './services/workspace.service.ts';
 import { createSocketServer } from './socket-server.ts';
 
@@ -95,10 +97,16 @@ const harnesses = chooseHarnesses(config);
 logger.info(`Harnesses: ${[...harnesses.harnesses.keys()].join(', ')}; new threads run on ${harnesses.defaultHarness}`);
 logger.info(`Threads work in ${config.workspace}`);
 logger.info(`Claude keeps its files in ${config.harnessHome.claude}, Codex in ${config.harnessHome.codex}`);
-const liveThreadRegistryService = new LiveThreadRegistryService(daos, harnesses, new WorkspaceService(config.workspace));
-liveThreadRegistryService.endInterruptedTurns();
-const agentService = new AgentService(daos.agentDao, liveThreadRegistryService);
-const context = { db, harnesses, agentService, liveThreadRegistryService };
+const workspaceService = new WorkspaceService(config.workspace);
+const liveThreadService = new LiveThreadService(daos);
+const liveThreadRegistryService = new LiveThreadRegistryService(liveThreadService, {
+  harnesses: harnesses.harnesses,
+  workspace: workspaceService
+});
+const threadService = new ThreadService(daos, liveThreadRegistryService, harnesses, workspaceService);
+threadService.endInterruptedTurns();
+const agentService = new AgentService(daos.agentDao, threadService);
+const context = { db, harnesses, agentService, threadService, liveThreadRegistryService };
 const server = createServer(createApp(context, config.webRoot));
 const socketServer = createSocketServer(server, context);
 

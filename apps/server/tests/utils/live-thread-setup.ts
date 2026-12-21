@@ -2,8 +2,9 @@ import { expect, vi } from 'vitest';
 
 import type { ServerEvent } from '@cortex/protocol';
 
-import { LiveThread } from '../../src/actors/live-thread.actor.ts';
+import { LiveThreadActor } from '../../src/actors/live-thread.actor.ts';
 import type { Harness } from '../../src/models/harness.model.ts';
+import { LiveThreadService } from '../../src/services/live-thread.service.ts';
 import { fakeHarness } from './fake-harness.ts';
 import { fakeWorkspace } from './fake-workspace.ts';
 import { type TestDb, createTestDb, seedThread } from './test-db.ts';
@@ -31,14 +32,8 @@ export function setUp(start?: Harness['start']) {
   const { agents, harness } = fakeHarness();
   const statuses: string[] = [];
   const harnesses = new Map([[harness.id, start ? { ...harness, start } : harness]]);
-  const liveThread = new LiveThread(
-    thread.id,
-    daos,
-    { harnesses, workspace: fakeWorkspace() },
-    {
-      onStatusChange: () => statuses.push(liveThread.status)
-    }
-  );
+  const liveThread = new LiveThreadActor(thread.id, new LiveThreadService(daos), { harnesses, workspace: fakeWorkspace() });
+  liveThread.onStatusChange(() => statuses.push(liveThread.status));
   const events: ServerEvent[] = [];
   liveThread.subscribe((event) => events.push(event));
   const lastEventIs = (type: ServerEvent['type']) =>
@@ -50,7 +45,7 @@ export function setUp(start?: Harness['start']) {
 }
 
 /** What a client that opens the thread now is told. */
-export function opened(liveThread: LiveThread): ServerEvent | undefined {
+export function opened(liveThread: LiveThreadActor): ServerEvent | undefined {
   const events: ServerEvent[] = [];
   const subscriber = (event: ServerEvent): void => {
     events.push(event);

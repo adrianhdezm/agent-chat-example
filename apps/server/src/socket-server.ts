@@ -3,7 +3,7 @@ import { type RawData, WebSocket, WebSocketServer } from 'ws';
 
 import { type ClientCommand, type ServerEvent, clientCommandSchema } from '@cortex/protocol';
 
-import type { LiveThread } from './actors/live-thread.actor.ts';
+import type { LiveThreadActor } from './actors/live-thread.actor.ts';
 import { sendToThread, stopThread, subscribeToThread } from './commands/thread.command.ts';
 import { isLocalRequest } from './helpers/local-request.helper.ts';
 import { logger } from './logger.ts';
@@ -57,7 +57,7 @@ function runCommand(command: ClientCommand, connection: Connection): void {
 
 /** Connects one client, which follows one thread at a time: opening another leaves the one before. */
 function handleConnection(socket: WebSocket, context: AppContext): void {
-  let following: LiveThread | undefined;
+  let following: LiveThreadActor | undefined;
   const send = (event: ServerEvent): void => {
     sendEvent(socket, event);
   };
@@ -138,7 +138,7 @@ export function createSocketServer(server: Server, context: AppContext): WebSock
       sendEvent(client, event);
     }
   };
-  context.liveThreadRegistryService.onThreadsChange(() => {
+  context.threadService.onThreadsChange(() => {
     sendToAll({ type: 'threads_changed' });
   });
   context.agentService.onAgentsChange(() => {

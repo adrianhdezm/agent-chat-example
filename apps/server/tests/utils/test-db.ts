@@ -6,7 +6,7 @@ import { ThreadTurnDao } from '../../src/daos/thread-turn.dao.ts';
 import { ThreadDao } from '../../src/daos/thread.dao.ts';
 import { type DbClient, applyMigrations, createDbClient } from '../../src/db/client.ts';
 import type { ThreadRow } from '../../src/db/schemas/thread.schema.ts';
-import type { ThreadDaos } from '../../src/models/app-context.model.ts';
+import type { ThreadDaos } from '../../src/models/thread-runtime.model.ts';
 
 export interface TestDb extends ThreadDaos {
   readonly db: DbClient;

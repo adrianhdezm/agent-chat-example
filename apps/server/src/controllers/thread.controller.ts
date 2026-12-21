@@ -7,7 +7,7 @@ import { newThreadSchema } from '@cortex/protocol';
 const paramsSchema = z.strictObject({ id: z.uuid() });
 
 export async function listThreads(req: Request, res: Response): Promise<void> {
-  res.json(req.app.locals.context.liveThreadRegistryService.list());
+  res.json(req.app.locals.context.threadService.list());
 }
 
 export async function createThread(req: Request, res: Response): Promise<void> {
@@ -16,7 +16,7 @@ export async function createThread(req: Request, res: Response): Promise<void> {
   if (!body.success) {
     throw createError(400, 'Invalid thread', { expose: true, cause: z.flattenError(body.error) });
   }
-  res.status(201).json(req.app.locals.context.liveThreadRegistryService.create(body.data.title));
+  res.status(201).json(req.app.locals.context.threadService.create(body.data.title));
 }
 
 export async function deleteThread(req: Request, res: Response): Promise<void> {
@@ -24,6 +24,6 @@ export async function deleteThread(req: Request, res: Response): Promise<void> {
   if (!params.success) {
     throw createError(400, 'Invalid thread id', { expose: true, cause: z.flattenError(params.error) });
   }
-  req.app.locals.context.liveThreadRegistryService.delete(params.data.id);
+  req.app.locals.context.threadService.delete(params.data.id);
   res.status(204).end();
 }

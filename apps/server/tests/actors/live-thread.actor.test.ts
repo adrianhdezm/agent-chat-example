@@ -2,8 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ServerEvent } from '@cortex/protocol';
 
-import { LiveThread } from '../../src/actors/live-thread.actor.ts';
+import { LiveThreadActor } from '../../src/actors/live-thread.actor.ts';
 import type { HarnessEvent } from '../../src/models/harness.model.ts';
+import { LiveThreadService } from '../../src/services/live-thread.service.ts';
 import { fakeHarness, turnEnded } from '../utils/fake-harness.ts';
 import { fakeWorkspace } from '../utils/fake-workspace.ts';
 import { closeTestDbs, opened, setUp, testDb } from '../utils/live-thread-setup.ts';
@@ -201,12 +202,10 @@ describe('live-thread', () => {
     const daos = testDb();
     const { harness } = fakeHarness();
     const thread = seedThread(daos, title);
-    const liveThread = new LiveThread(
-      thread.id,
-      daos,
-      { harnesses: new Map([[harness.id, harness]]), workspace: fakeWorkspace() },
-      { onStatusChange: () => undefined }
-    );
+    const liveThread = new LiveThreadActor(thread.id, new LiveThreadService(daos), {
+      harnesses: new Map([[harness.id, harness]]),
+      workspace: fakeWorkspace()
+    });
 
     liveThread.send('hello');
 
@@ -230,12 +229,11 @@ describe('live-thread', () => {
       const daos = testDb();
       const { agents, harness } = fakeHarness();
       const statuses: string[] = [];
-      const liveThread = new LiveThread(
-        seedThread(daos).id,
-        daos,
-        { harnesses: new Map([[harness.id, harness]]), workspace: fakeWorkspace() },
-        { onStatusChange: () => statuses.push(liveThread.status) }
-      );
+      const liveThread = new LiveThreadActor(seedThread(daos).id, new LiveThreadService(daos), {
+        harnesses: new Map([[harness.id, harness]]),
+        workspace: fakeWorkspace()
+      });
+      liveThread.onStatusChange(() => statuses.push(liveThread.status));
       const statusIs = (status: string) =>
         vi.waitFor(() => {
           expect(liveThread.status).toBe(status);

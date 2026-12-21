@@ -1,6 +1,6 @@
 import type { ServerEvent } from '@cortex/protocol';
 
-import type { ThreadDaos } from '../models/app-context.model.ts';
+import type { ThreadDaos } from '../models/thread-runtime.model.ts';
 import { toThreadMessage, toThreadToolCall, toThreadTurn } from './thread-row.helper.ts';
 
 type ThreadHistory = Pick<Extract<ServerEvent, { type: 'subscribed' }>, 'messages' | 'turns' | 'toolCalls'>;

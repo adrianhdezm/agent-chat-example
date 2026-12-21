@@ -1,6 +1,6 @@
 import type { ClientCommand } from '@cortex/protocol';
 
-import type { LiveThread } from '../actors/live-thread.actor.ts';
+import type { LiveThreadActor } from '../actors/live-thread.actor.ts';
 import { ConflictError } from '../models/conflict-error.model.ts';
 import type { Connection } from '../models/connection.model.ts';
 
@@ -10,7 +10,7 @@ type Command<T extends ClientCommand['type']> = Extract<ClientCommand, { type: T
  * The thread a command is about, which the client must follow: it was sent what the thread has, so it can follow what it does. Throws
  * `NotFoundError` when there is no such thread, and `ConflictError` when the client follows another or none.
  */
-function followedFor({ threadId }: ClientCommand, connection: Connection): LiveThread {
+function followedFor({ threadId }: ClientCommand, connection: Connection): LiveThreadActor {
   const liveThread = connection.context.liveThreadRegistryService.open(threadId);
   if (liveThread !== connection.following) {
     throw new ConflictError('Open this thread before you send to it.');
