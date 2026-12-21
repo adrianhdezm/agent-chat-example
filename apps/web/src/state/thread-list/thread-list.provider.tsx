@@ -5,7 +5,7 @@ import type { ServerEvent } from '@cortex/protocol';
 import { failed, succeeded } from '~/lib/action-result';
 import { showError } from '~/lib/error-toast';
 import { refreshList } from '~/lib/refresh-lists';
-import { createThread, deleteThread, fetchThreads } from '~/services/thread.service';
+import { ThreadService } from '~/services/thread.service';
 import { useServerEvent } from '~/state/server-connection/server-connection.context';
 import { ThreadListActionsContext, ThreadListContext } from '~/state/thread-list/thread-list.context';
 import { emptyThreadList, threadListReducer } from '~/state/thread-list/thread-list.reducer';
@@ -17,8 +17,10 @@ import { useListRefresh } from '~/state/use-list-refresh';
  */
 const REFRESH_EVENTS: readonly ServerEvent['type'][] = ['connected', 'threads_changed', 'command_rejected'];
 
+const threadService = new ThreadService();
+
 async function loadThreads() {
-  const threads = await fetchThreads();
+  const threads = await threadService.list();
   return { type: 'loaded' as const, threads };
 }
 
@@ -35,7 +37,7 @@ export function ThreadListProvider({ children }: { readonly children: ReactNode 
 
   const create = useCallback(async () => {
     try {
-      const thread = await createThread();
+      const thread = await threadService.create();
       markChanged();
       dispatch({ type: 'created', thread });
       return succeeded(thread);
@@ -49,7 +51,7 @@ export function ThreadListProvider({ children }: { readonly children: ReactNode 
   const remove = useCallback(
     async (threadId: string) => {
       try {
-        await deleteThread(threadId);
+        await threadService.delete(threadId);
         markChanged();
         dispatch({ type: 'deleted', threadId });
         return succeeded();

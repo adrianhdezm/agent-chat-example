@@ -1,15 +1,24 @@
 import { type Thread, threadSchema } from '@cortex/protocol';
 
-import { httpClient } from '~/lib/http-client';
+import { type HttpClient, httpClient } from '~/lib/http-client';
 
-export function fetchThreads(): Promise<Thread[]> {
-  return httpClient.get('/api/threads', threadSchema.array());
-}
+/** What can be asked about threads. */
+export class ThreadService {
+  readonly #http: HttpClient;
 
-export function createThread(): Promise<Thread> {
-  return httpClient.post('/api/threads', threadSchema);
-}
+  constructor(http: HttpClient = httpClient) {
+    this.#http = http;
+  }
 
-export function deleteThread(threadId: string): Promise<void> {
-  return httpClient.delete(`/api/threads/${threadId}`);
+  list(): Promise<Thread[]> {
+    return this.#http.get('/api/threads', threadSchema.array());
+  }
+
+  create(): Promise<Thread> {
+    return this.#http.post('/api/threads', threadSchema);
+  }
+
+  delete(threadId: string): Promise<void> {
+    return this.#http.delete(`/api/threads/${threadId}`);
+  }
 }

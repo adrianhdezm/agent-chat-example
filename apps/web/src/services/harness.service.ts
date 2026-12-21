@@ -1,7 +1,16 @@
 import { type Harnesses, harnessesSchema } from '@cortex/protocol';
 
-import { httpClient } from '~/lib/http-client';
+import { type HttpClient, httpClient } from '~/lib/http-client';
 
-export function fetchHarnesses(): Promise<Harnesses> {
-  return httpClient.get('/api/harnesses', harnessesSchema);
+/** What can be asked about harnesses. */
+export class HarnessService {
+  readonly #http: HttpClient;
+
+  constructor(http: HttpClient = httpClient) {
+    this.#http = http;
+  }
+
+  list(): Promise<Harnesses> {
+    return this.#http.get('/api/harnesses', harnessesSchema);
+  }
 }

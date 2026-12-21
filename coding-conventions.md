@@ -358,8 +358,10 @@ Boundaries, enforced in the package's `eslint.config.js`:
   change only with what they depend on. What changes often, as the open thread does with each piece of a reply, also gives the
   little that others need in a context of its own: the sidebar reads `useOpenThreadSummary()`. Components read what they need
   through the hooks instead of having it passed down.
-- **Requests go through `services/`, a file for each resource**, named as the server's controllers: `services/thread.service.ts` has a
-  function for each thing that can be asked about threads, which gives the answer with its type. A service holds no state and shows
+- **Requests go through `services/`, a file for each resource**, named as the server's controllers: `services/thread.service.ts` holds
+  the one class `ThreadService`, as on the server, with a method for each thing that can be asked about threads, which gives the
+  answer with its type. It takes the HTTP client in its constructor, `lib/http-client.ts`'s unless a test gives another, and the
+  provider that uses it builds it once, beside the provider. A service holds no state and shows
   nothing: the provider or hook that asks says what went wrong. No component, page or layout asks itself: it uses one of those. They ask through `lib/http-client.ts`, the only
   file that calls `fetch`, which knows nothing of the app. It checks each answer with the schema it is given, the protocol's, and fails with an `HttpError` that
   says why the server refused. `eslint.config.js` holds this. The WebSocket is not a service: it is `hooks/use-server-socket.ts`.
@@ -416,7 +418,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 - **Most code goes in a plural folder named for its role, with its suffix**: `controllers/`, `middlewares/`, `services/`,
   `actors/`, `daos/`, `models/` and `helpers/`, as in `controllers/thread.controller.ts`.
-- **A service is a class, named for its file**: `services/<name>.service.ts` holds the one class `<Name>Service`, as
+- **A service is a class, named for its file**, in both apps: `services/<name>.service.ts` holds the one class `<Name>Service`, as
   `live-thread-registry.service.ts` holds `LiveThreadRegistryService`, and nothing else is exported from it but its types.
 - **A service is a long-lived object that `server.ts` builds once and hands out through the `AppContext`.** There are two kinds.
   A harness or workspace service connects the server to something outside it, as `services/claude-harness.service.ts` does to
