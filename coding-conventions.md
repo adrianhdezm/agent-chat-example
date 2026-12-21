@@ -523,8 +523,10 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 - **The server runs as TypeScript, not compiled**: it ships no image, and Node can then import `packages/protocol` as it is.
   Imports end in `.ts`.
-- **`GET /api/threads` and `GET /api/threads/:id/messages` answer plain arrays**, without the list params and envelope: the
-  client shows everything, and paging waits until there are too many threads to load at once.
+- **`GET /api/threads` and `GET /api/agents` answer plain arrays**, without the list params and envelope: the client shows
+  everything, and paging waits until there are too many threads to load at once.
+- **A thread is read over the WebSocket only**: its `subscribed` has what was said, the turns and the tool calls, and what follows
+  adds to it. There is no route that reads one thread, so the two never disagree on what a thread holds.
 - **Handlers, commands and middlewares have no unit tests with a mock request and response**: the API tests run them for real, as fast.
   So a new route gets its happy path and each error it can answer in its resource's API test. Unit tests are for what has logic
   of its own, such as the `LiveThread` actor and `LiveThreadRegistry`. Each DAO has a suite in `tests/daos/`, and the API and live-thread

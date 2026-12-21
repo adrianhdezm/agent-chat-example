@@ -75,19 +75,17 @@ The instructions every agent has are in [instructions.model.ts](apps/server/src/
 
 ## Protocol
 
-| REST                            |                                                                               |
-| ------------------------------- | ----------------------------------------------------------------------------- |
-| `GET /api/harnesses`            | the harnesses an agent can run on, which this server can run, and the default |
-| `GET /api/agents`               | list the agents a thread can be with, the built-in ones first                 |
-| `POST /api/agents`              | create an agent, with a `name`, `harness`, `model` and `instructions`         |
-| `PATCH /api/agents/:id`         | change some of these, for new threads                                         |
-| `DELETE /api/agents/:id`        | delete an agent; its threads go on with the built-in one                      |
-| `GET /api/threads`              | list threads, the most recently active first, with the status of each         |
-| `POST /api/threads`             | create a thread, with an optional `title`                                     |
-| `GET /api/threads/:id`          | read a thread                                                                 |
-| `DELETE /api/threads/:id`       | delete a thread and stop its agent                                            |
-| `GET /api/threads/:id/messages` | read what was said in it                                                      |
-| `GET /health`                   | check the server and its database are up                                      |
+| REST                      |                                                                               |
+| ------------------------- | ----------------------------------------------------------------------------- |
+| `GET /api/harnesses`      | the harnesses an agent can run on, which this server can run, and the default |
+| `GET /api/agents`         | list the agents a thread can be with, the built-in ones first                 |
+| `POST /api/agents`        | create an agent, with a `name`, `harness`, `model` and `instructions`         |
+| `PATCH /api/agents/:id`   | change some of these, for new threads                                         |
+| `DELETE /api/agents/:id`  | delete an agent; its threads go on with the built-in one                      |
+| `GET /api/threads`        | list threads, the most recently active first, with the status of each         |
+| `POST /api/threads`       | create a thread, with an optional `title`                                     |
+| `DELETE /api/threads/:id` | delete a thread and stop its agent                                            |
+| `GET /health`             | check the server and its database are up                                      |
 
 | WebSocket, at `/ws`        |                                                                                                                                      |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |

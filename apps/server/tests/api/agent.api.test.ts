@@ -70,8 +70,11 @@ describe('agent API', () => {
       expect(client.ofType('turn_started')).toHaveLength(1);
     });
     const agentOf = async () => {
-      const response = await fetch(`${server.baseUrl}/api/threads/${threadId}`);
-      return threadSchema.parse(await response.json()).agent;
+      const response = await fetch(`${server.baseUrl}/api/threads`);
+      return threadSchema
+        .array()
+        .parse(await response.json())
+        .find(({ id }) => id === threadId)?.agent;
     };
 
     // Act

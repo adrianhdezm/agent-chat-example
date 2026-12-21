@@ -19,22 +19,6 @@ export async function createThread(req: Request, res: Response): Promise<void> {
   res.status(201).json(req.app.locals.context.liveThreadRegistry.create(body.data.title));
 }
 
-export async function getThread(req: Request, res: Response): Promise<void> {
-  const params = paramsSchema.safeParse(req.params);
-  if (!params.success) {
-    throw createError(400, 'Invalid thread id', { expose: true, cause: z.flattenError(params.error) });
-  }
-  res.json(req.app.locals.context.liveThreadRegistry.get(params.data.id));
-}
-
-export async function listThreadMessages(req: Request, res: Response): Promise<void> {
-  const params = paramsSchema.safeParse(req.params);
-  if (!params.success) {
-    throw createError(400, 'Invalid thread id', { expose: true, cause: z.flattenError(params.error) });
-  }
-  res.json(req.app.locals.context.liveThreadRegistry.listMessages(params.data.id));
-}
-
 export async function deleteThread(req: Request, res: Response): Promise<void> {
   const params = paramsSchema.safeParse(req.params);
   if (!params.success) {

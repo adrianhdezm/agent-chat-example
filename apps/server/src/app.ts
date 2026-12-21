@@ -4,7 +4,7 @@ import { pinoHttp } from 'pino-http';
 import { createAgent, deleteAgent, listAgents, updateAgent } from './controllers/agent.controller.ts';
 import { listHarnesses } from './controllers/harness.controller.ts';
 import { getHealth } from './controllers/health.controller.ts';
-import { createThread, deleteThread, getThread, listThreadMessages, listThreads } from './controllers/thread.controller.ts';
+import { createThread, deleteThread, listThreads } from './controllers/thread.controller.ts';
 import { logger } from './logger.ts';
 import { errorHandler } from './middlewares/error.middleware.ts';
 import { localOnlyHandler } from './middlewares/local-only.middleware.ts';
@@ -20,9 +20,7 @@ function addRoutes(app: Express): void {
   app.delete('/api/agents/:id', deleteAgent);
   app.get('/api/threads', listThreads);
   app.post('/api/threads', createThread);
-  app.get('/api/threads/:id', getThread);
   app.delete('/api/threads/:id', deleteThread);
-  app.get('/api/threads/:id/messages', listThreadMessages);
 }
 
 /** The HTTP app. `webRoot` is the built client to serve; in development Vite serves it instead. */

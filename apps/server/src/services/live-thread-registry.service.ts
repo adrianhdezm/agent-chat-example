@@ -1,11 +1,11 @@
-import { type HarnessId, type Thread, type ThreadMessage, harnessIdSchema } from '@cortex/protocol';
+import { type HarnessId, type Thread, harnessIdSchema } from '@cortex/protocol';
 
 import { LiveThread } from '../actors/live-thread.actor.ts';
 import { type AgentRow, BUILT_IN_AGENT_ID } from '../db/schemas/agent.schema.ts';
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
 import { toThreadAgentColumns } from '../helpers/agent-row.helper.ts';
 import { Emitter } from '../helpers/emitter.helper.ts';
-import { toThread, toThreadMessage } from '../helpers/thread-row.helper.ts';
+import { toThread } from '../helpers/thread-row.helper.ts';
 import { hasUnseenEnd } from '../helpers/thread.helper.ts';
 import { logger } from '../logger.ts';
 import type { ThreadDaos } from '../models/app-context.model.ts';
@@ -42,12 +42,6 @@ export class LiveThreadRegistry {
   /** Throws `NotFoundError` when there is no such thread. */
   get(threadId: string): Thread {
     return this.#describe(this.#requireSaved(threadId));
-  }
-
-  /** What was said in the thread, in order. Throws `NotFoundError` when there is no such thread. */
-  listMessages(threadId: string): ThreadMessage[] {
-    this.#requireSaved(threadId);
-    return this.#daos.threadMessageDao.listByThread({ threadId }).map(toThreadMessage);
   }
 
   /** A thread as the clients see it, with its status, and with the agent that is on a turn when that is another by now. */
