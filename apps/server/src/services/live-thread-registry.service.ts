@@ -1,11 +1,11 @@
-import { type HarnessId, type Thread, harnessIdSchema } from '@cortex/protocol';
+import { type HarnessId, type Thread, type ThreadMessage, harnessIdSchema } from '@cortex/protocol';
 
 import { LiveThread } from '../actors/live-thread.actor.ts';
 import { type AgentRow, BUILT_IN_AGENT_ID } from '../db/schemas/agent.schema.ts';
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
 import { toThreadAgentColumns } from '../helpers/agent-row.helper.ts';
 import { Emitter } from '../helpers/emitter.helper.ts';
-import { toThread } from '../helpers/thread-row.helper.ts';
+import { toThread, toThreadMessage } from '../helpers/thread-row.helper.ts';
 import { hasUnseenEnd } from '../helpers/thread.helper.ts';
 import { logger } from '../logger.ts';
 import type { ThreadDaos } from '../models/app-context.model.ts';
@@ -29,18 +29,29 @@ export class LiveThreadRegistry {
     this.#workspace = workspace;
   }
 
-  /** The harnesses this server can run, and the one whose built-in agent a new thread is with. */
-  get choice(): HarnessChoice {
-    return this.#choice;
-  }
-
   /** Calls the listener when a thread is created or deleted, or its status or agent changes. */
   onThreadsChange(listener: () => void): void {
     this.#changes.on(listener);
   }
 
+  /** Every thread, the most recently active first. */
+  list(): Thread[] {
+    return this.#daos.threadDao.listAll().map((thread) => this.#describe(thread));
+  }
+
+  /** Throws `NotFoundError` when there is no such thread. */
+  get(threadId: string): Thread {
+    return this.#describe(this.#requireSaved(threadId));
+  }
+
+  /** What was said in the thread, in order. Throws `NotFoundError` when there is no such thread. */
+  listMessages(threadId: string): ThreadMessage[] {
+    this.#requireSaved(threadId);
+    return this.#daos.threadMessageDao.listByThread({ threadId }).map(toThreadMessage);
+  }
+
   /** A thread as the clients see it, with its status, and with the agent that is on a turn when that is another by now. */
-  describe(thread: ThreadRow): Thread {
+  #describe(thread: ThreadRow): Thread {
     const live = this.#threads.get(thread.id);
     const described = toThread(thread, live?.status ?? (hasUnseenEnd(thread) ? 'finished' : 'waiting'));
     return live?.leavingAgent ? { ...described, agent: live.leavingAgent } : described;
@@ -53,7 +64,7 @@ export class LiveThreadRegistry {
       hasOwnTitle: title !== undefined,
       ...toThreadAgentColumns(agent)
     };
-    const thread = this.describe(this.#daos.threadDao.create(input));
+    const thread = this.#describe(this.#daos.threadDao.create(input));
     this.#changes.emit();
     return thread;
   }
@@ -70,12 +81,13 @@ export class LiveThreadRegistry {
     }
   }
 
-  /** The live thread, or undefined when there is no such thread. */
-  open(threadId: string): LiveThread | undefined {
+  /** The live thread, made the first time it is opened. Throws `NotFoundError` when there is no such thread. */
+  open(threadId: string): LiveThread {
     const existing = this.#threads.get(threadId);
-    if (existing || !this.#daos.threadDao.get({ id: threadId })) {
+    if (existing) {
       return existing;
     }
+    this.#requireSaved(threadId);
     const thread = new LiveThread(threadId, this.#daos, { harnesses: this.#choice.harnesses, workspace: this.#workspace }, () => {
       this.#changes.emit();
     });
@@ -83,16 +95,13 @@ export class LiveThreadRegistry {
     return thread;
   }
 
-  /** Deletes the thread for good, with its files, and stops its agent. Whether there was one to delete. */
-  delete(threadId: string): boolean {
-    const isDeleted = this.#deleteSaved(threadId);
+  /** Deletes the thread for good, with its files, and stops its agent. Throws `NotFoundError` when there is no such thread. */
+  delete(threadId: string): void {
+    this.#daos.threadDao.delete({ id: threadId });
     this.#threads.get(threadId)?.closeAsDeleted();
     this.#threads.delete(threadId);
-    if (isDeleted) {
-      void this.#removeFiles(threadId);
-      this.#changes.emit();
-    }
-    return isDeleted;
+    void this.#removeFiles(threadId);
+    this.#changes.emit();
   }
 
   /**
@@ -136,15 +145,11 @@ export class LiveThreadRegistry {
     }
   }
 
-  #deleteSaved(threadId: string): boolean {
-    try {
-      this.#daos.threadDao.delete({ id: threadId });
-      return true;
-    } catch (err) {
-      if (err instanceof NotFoundError) {
-        return false;
-      }
-      throw err;
+  #requireSaved(threadId: string): ThreadRow {
+    const thread = this.#daos.threadDao.get({ id: threadId });
+    if (!thread) {
+      throw new NotFoundError('Thread', threadId);
     }
+    return thread;
   }
 }

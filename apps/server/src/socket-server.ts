@@ -4,10 +4,13 @@ import { type RawData, WebSocket, WebSocketServer } from 'ws';
 import { type ClientCommand, type ServerEvent, clientCommandSchema } from '@cortex/protocol';
 
 import type { LiveThread } from './actors/live-thread.actor.ts';
+import { sendToThread, stopThread, subscribeToThread } from './commands/thread.command.ts';
 import { isLocalRequest } from './helpers/local-request.helper.ts';
 import { logger } from './logger.ts';
-import type { AgentService } from './services/agent.service.ts';
-import type { LiveThreadRegistry } from './services/live-thread-registry.service.ts';
+import type { AppContext } from './models/app-context.model.ts';
+import { ConflictError } from './models/conflict-error.model.ts';
+import type { Connection } from './models/connection.model.ts';
+import { NotFoundError } from './models/not-found-error.model.ts';
 
 const HEARTBEAT_MS = 30_000;
 const MAX_PAYLOAD_BYTES = 1024 * 1024;
@@ -28,18 +31,47 @@ function sendEvent(socket: WebSocket, event: ServerEvent): void {
   }
 }
 
-/** Connects one client, which follows one thread at a time: opening another leaves the one before. */
-function handleConnection(socket: WebSocket, liveThreadRegistry: LiveThreadRegistry): void {
-  let current: LiveThread | undefined;
+const THREAD_GONE = 'This thread is gone. Start a new one to go on.';
 
+/** Why a command was refused, for the client; undefined for what is not the client's to know. */
+function reasonOf(err: unknown): string | undefined {
+  if (err instanceof NotFoundError) {
+    return err.resource === 'Thread' ? THREAD_GONE : `${err.resource} not found`;
+  }
+  return err instanceof ConflictError ? err.message : undefined;
+}
+
+function runCommand(command: ClientCommand, connection: Connection): void {
+  switch (command.type) {
+    case 'subscribe':
+      subscribeToThread(command, connection);
+      break;
+    case 'send':
+      sendToThread(command, connection);
+      break;
+    case 'stop':
+      stopThread(command, connection);
+      break;
+  }
+}
+
+/** Connects one client, which follows one thread at a time: opening another leaves the one before. */
+function handleConnection(socket: WebSocket, context: AppContext): void {
+  let following: LiveThread | undefined;
   const send = (event: ServerEvent): void => {
     sendEvent(socket, event);
   };
-
-  const follow = (liveThread: LiveThread): void => {
-    current?.unsubscribe(send);
-    current = liveThread;
-    liveThread.subscribe(send);
+  const connection: Connection = {
+    context,
+    get following() {
+      return following;
+    },
+    send,
+    follow(liveThread) {
+      following?.unsubscribe(send);
+      following = liveThread;
+      liveThread.subscribe(send);
+    }
   };
 
   socket.on('message', (data) => {
@@ -48,24 +80,17 @@ function handleConnection(socket: WebSocket, liveThreadRegistry: LiveThreadRegis
       send({ type: 'command_rejected', threadId: null, reason: 'Invalid message' });
       return;
     }
-    const liveThread = liveThreadRegistry.open(command.threadId);
-    if (!liveThread) {
-      send({ type: 'command_rejected', threadId: command.threadId, reason: 'This thread is gone. Start a new one to go on.' });
-      return;
-    }
-    if (command.type === 'subscribe' || liveThread !== current) {
-      follow(liveThread);
-    }
-    if (command.type === 'send') {
-      const refusal = liveThread.send(command.content, command);
-      if (refusal !== undefined) {
-        send({ type: 'command_rejected', threadId: command.threadId, reason: refusal });
+    try {
+      runCommand(command, connection);
+    } catch (err) {
+      const reason = reasonOf(err);
+      if (reason === undefined) {
+        logger.error({ err, command: command.type }, 'command failed');
       }
-    } else if (command.type === 'stop') {
-      void liveThread.stop();
+      send({ type: 'command_rejected', threadId: command.threadId, reason: reason ?? 'Something went wrong' });
     }
   });
-  socket.on('close', () => current?.unsubscribe(send));
+  socket.on('close', () => following?.unsubscribe(send));
   socket.on('error', (err) => {
     logger.warn({ err }, 'socket failed');
   });
@@ -91,13 +116,8 @@ function startHeartbeat(wss: WebSocketServer): NodeJS.Timeout {
   }, HEARTBEAT_MS);
 }
 
-interface SocketServerContext {
-  readonly liveThreadRegistry: LiveThreadRegistry;
-  readonly agentService: AgentService;
-}
-
 /** Serves the thread protocol at `/ws` on the HTTP server. */
-export function createSocketServer(server: Server, { liveThreadRegistry, agentService }: SocketServerContext): WebSocketServer {
+export function createSocketServer(server: Server, context: AppContext): WebSocketServer {
   const wss = new WebSocketServer({
     server,
     path: '/ws',
@@ -106,17 +126,17 @@ export function createSocketServer(server: Server, { liveThreadRegistry, agentSe
   });
   const heartbeat = startHeartbeat(wss);
   wss.on('connection', (socket) => {
-    handleConnection(socket, liveThreadRegistry);
+    handleConnection(socket, context);
   });
   const sendToAll = (event: ServerEvent): void => {
     for (const client of wss.clients) {
       sendEvent(client, event);
     }
   };
-  liveThreadRegistry.onThreadsChange(() => {
+  context.liveThreadRegistry.onThreadsChange(() => {
     sendToAll({ type: 'threads_changed' });
   });
-  agentService.onAgentsChange(() => {
+  context.agentService.onAgentsChange(() => {
     sendToAll({ type: 'agents_changed' });
   });
   wss.on('close', () => {

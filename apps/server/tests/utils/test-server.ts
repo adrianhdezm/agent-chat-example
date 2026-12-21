@@ -26,9 +26,9 @@ export async function startTestServer(): Promise<TestServer> {
   const removedFolders: string[] = [];
   const liveThreadRegistry = new LiveThreadRegistry(daos, choice, fakeWorkspace(removedFolders));
   const agentService = new AgentService(daos.agentDao, liveThreadRegistry);
-  const registries = { agentService, liveThreadRegistry };
-  const server = createServer(createApp({ ...daos, ...registries }));
-  const wss = createSocketServer(server, registries);
+  const context = { db: daos.db, harnesses: choice, agentService, liveThreadRegistry };
+  const server = createServer(createApp(context));
+  const wss = createSocketServer(server, context);
   await new Promise<void>((resolve) => {
     server.listen(0, '127.0.0.1', resolve);
   });

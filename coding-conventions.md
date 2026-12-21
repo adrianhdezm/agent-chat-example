@@ -128,31 +128,39 @@ alike. The code follows every rule here; a change that breaks one changes this f
 ### Architecture
 
 ```
-request ─► request log ─► cors ─► express.json() ─► route ─► controller
-errors:  next(err) ─► notFoundHandler ─► errorHandler ─► { status: 'error', message }
+request ─► request log ─► local only ─► express.json() ─► route ─► controller ─► entity service
+errors:  thrown ─► notFoundHandler ─► errorHandler ─► { status: 'error', message }
 ```
 
-- **`server.ts` is the composition root**: it builds the context, starts the listener and shuts down cleanly.
+- **`server.ts` is the composition root**: it builds the context, starts the listener and shuts down cleanly. `config.ts` reads the
+  environment, once, into a typed `Config`; nothing else reads it.
 - **`app.ts` is a pure factory**: the context goes on `app.locals.context` once, handlers mount directly on the app
   (no routers), and nothing in it reads the environment.
 
 ### Building blocks
 
-| Block      | Lives in                                       | Is                                              | Must not                                                   |
-| ---------- | ---------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------- |
-| controller | `controllers/<resource>.controller.ts`         | one exported `async (req, res, next)` per route | reach a dependency except through `req.app.locals.context` |
-| middleware | `middlewares/<name>.middleware.ts`             | `errorHandler` (terminal) and `notFoundHandler` | call a DAO                                                 |
-| context    | `models/app-context.model.ts` + `express.d.ts` | `AppContext` and its typing on `Express.Locals` | —                                                          |
-| helper     | `helpers/<name>.helper.ts`                     | transport-agnostic functions                    | take an Express `Request`                                  |
-| model      | `models/<name>.model.ts`                       | types and error classes                         | contain logic                                              |
+| Block      | Lives in                                       | Is                                                   | Must not                                                   |
+| ---------- | ---------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------- |
+| controller | `controllers/<resource>.controller.ts`         | one exported `async (req, res)` per route            | reach a dependency except through `req.app.locals.context` |
+| command    | `commands/<resource>.command.ts`               | one exported `(command, connection)` per command type | reach a dependency except through `connection.context`     |
+| middleware | `middlewares/<name>.middleware.ts`             | `errorHandler` (terminal) and `notFoundHandler`      | call a DAO                                                 |
+| context    | `models/app-context.model.ts` + `express.d.ts` | `AppContext` and its typing on `Express.Locals`      | —                                                          |
+| service    | `services/<name>.service.ts`                   | built once by `server.ts`; see the server's folders  | be built anywhere else                                     |
+| actor      | `actors/<entity>.actor.ts`                     | the running state of one entity                      | import an SDK, the database or a service                   |
+| helper     | `helpers/<name>.helper.ts`                     | transport-agnostic functions                         | take an Express `Request`                                  |
+| model      | `models/<name>.model.ts`                       | types and error classes                              | contain logic                                              |
 
 ### Controllers and errors
 
-- **Every handler has one shape**: `async (req, res, next): Promise<void>` with `try { … } catch (err) { next(err) }`.
+- **Every handler has one shape**: `async (req, res): Promise<void>` that parses, calls an entity service and answers. Express 5
+  passes what an async handler throws to `errorHandler`, so a handler has no `try`.
 - **Every input is validated inline with `safeParse`**; a failure throws `createError(400, …, { expose: true, cause })`.
   There are no shared validation helpers, so each handler shows every error it can produce.
-- **Errors leave a handler only through `next(err)`**; `errorHandler` writes `{ status: 'error', message }`, the message
-  only when the error is exposed.
+- **What fails below a handler throws**: an entity service throws `NotFoundError` or `ConflictError`, and never says so in what
+  it returns. `errorHandler` maps them, to a 404 and a 409, and writes `{ status: 'error', message }`, the message only when the
+  error is exposed. The socket server maps the same two to a `command_rejected`, and anything else to a reason that says nothing.
+- **Controllers and commands reach only the entity services**: they import no DAO, which lint holds. The health probe is the one
+  that asks the database itself.
 - **Naming**: handlers are verb + resource (`listEntities`, `getEntity`), never `entityController`; middlewares end in
   `Handler`. Folders are plural, files keep the singular suffix (`controllers/entity.controller.ts`).
 
@@ -411,7 +419,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
   for its session, as `TurnStopper` does. `<entity>-row.helper.ts` only maps rows to what the protocol sends.
 - **Tests have a folder for each folder of `src/`** they test, as `tests/actors/`, plus `tests/api/` for the routes and the socket
   and `tests/utils/` for what they share.
-- **`app.ts` builds the HTTP side and `socket-server.ts` the WebSocket side**; `server.ts` starts both.
+- **`app.ts` builds the HTTP side and `socket-server.ts` the WebSocket side, alike**; `server.ts` starts both with the same
+  `AppContext`. As `app.ts` maps each route to a controller, `socket-server.ts` parses each command, hands it to its function in
+  `commands/` with the client's `Connection`, and turns what it throws into a `command_rejected`.
 - **`db/` and `daos/` are what is saved, `actors/` what is running**: a live thread has the agent and the clients that follow
   it, and saves what is said through the DAOs it is given. The saved side knows nothing of actors, services or agents.
 - **Create, change and delete an agent through `AgentService`**, for the same reason as a thread through its registry, below. It
@@ -501,7 +511,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   Imports end in `.ts`.
 - **`GET /api/threads` and `GET /api/threads/:id/messages` answer plain arrays**, without the list params and envelope: the
   client shows everything, and paging waits until there are too many threads to load at once.
-- **Handlers and middlewares have no unit tests with a mock request and response**: the API tests run them for real, as fast.
+- **Handlers, commands and middlewares have no unit tests with a mock request and response**: the API tests run them for real, as fast.
   So a new route gets its happy path and each error it can answer in its resource's API test. Unit tests are for what has logic
   of its own, such as the `LiveThread` actor and `LiveThreadRegistry`. Each DAO has a suite in `tests/daos/`, and the API and live-thread
   tests use the same: SQLite in memory, migrated as the server's is, by `tests/utils/test-db.ts`.

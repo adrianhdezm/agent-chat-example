@@ -101,18 +101,19 @@ describe('live-thread, its session and its agent', () => {
       const { id } = daos.agentDao.create(reviewer);
 
       // Act
-      const refusal = liveThread.send('hi', { agentId: id });
+      liveThread.send('hi', { agentId: id });
       daos.agentDao.update({ id, name: 'Other', instructions: 'Do else.' });
 
       // Assert
-      expect(refusal).toBeUndefined();
       expect(agents[0]?.profile).toMatchObject({ model: 'opus' });
       expect(agents[0]?.profile.instructions).toMatch(/^Review code\.\n\nYour commands/);
       expect(daos.threadDao.get({ id: threadId })).toMatchObject({ agentId: id, agentName: 'Reviewer', instructions: 'Review code.' });
-      expect(liveThread.send('more', { agentId: id })).toBeUndefined();
-      expect(liveThread.send('more', { agentId: BUILT_IN_AGENT_ID.claude })).toBe(
-        'This thread is with Reviewer, which cannot change once something has been said in it.'
-      );
+      expect(() => {
+        liveThread.send('more', { agentId: id });
+      }).not.toThrow();
+      expect(() => {
+        liveThread.send('more', { agentId: BUILT_IN_AGENT_ID.claude });
+      }).toThrow('This thread is with Reviewer, which cannot change once something has been said in it.');
     });
 
     it('makes way for another once the turn it is on has ended, also for a message that waited', async () => {
@@ -169,18 +170,22 @@ describe('live-thread, its session and its agent', () => {
     it('refuses one that is gone, and keeps the message out', () => {
       const { liveThread, messagesOf, threadId } = setUp();
 
-      const refusal = liveThread.send('hi', { agentId: crypto.randomUUID() });
+      const send = () => {
+        liveThread.send('hi', { agentId: crypto.randomUUID() });
+      };
 
-      expect(refusal).toBe('That agent is gone. Pick another one.');
+      expect(send).toThrow('That agent is gone. Pick another one.');
       expect(messagesOf(threadId)).toEqual([]);
     });
 
     it('refuses one on a harness this server cannot run, and keeps the message out', () => {
       const { agents, daos, liveThread, messagesOf, threadId } = setUp();
 
-      const refusal = liveThread.send('hi', { agentId: BUILT_IN_AGENT_ID.codex });
+      const send = () => {
+        liveThread.send('hi', { agentId: BUILT_IN_AGENT_ID.codex });
+      };
 
-      expect(refusal).toBe('Codex is not set up on this server.');
+      expect(send).toThrow('Codex is not set up on this server.');
       expect(agents).toHaveLength(0);
       expect(messagesOf(threadId)).toEqual([]);
       expect(daos.threadDao.get({ id: threadId })?.harness).toBe('claude');
@@ -226,7 +231,9 @@ describe('live-thread, its session and its agent', () => {
   it('leaves the thread as it was when the agent chosen with it is gone', () => {
     const { agents, daos, liveThread, threadId } = setUp();
 
-    expect(liveThread.send('hi', { agentId: '7d8f7a52-5f0e-4d5e-9a3b-0c5f2d1e8a11' })).toBe('That agent is gone. Pick another one.');
+    expect(() => {
+      liveThread.send('hi', { agentId: '7d8f7a52-5f0e-4d5e-9a3b-0c5f2d1e8a11' });
+    }).toThrow('That agent is gone. Pick another one.');
 
     expect(agents).toHaveLength(0);
     expect(daos.threadDao.get({ id: threadId })).toMatchObject({ agentId: BUILT_IN_AGENT_ID.claude });

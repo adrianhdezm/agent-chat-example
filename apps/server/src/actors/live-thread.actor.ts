@@ -8,6 +8,7 @@ import { toThreadAgent, toThreadMessage } from '../helpers/thread-row.helper.ts'
 import { hasUnseenEnd, titleFrom } from '../helpers/thread.helper.ts';
 import { logger } from '../logger.ts';
 import type { ThreadDaos, ThreadRuntime } from '../models/app-context.model.ts';
+import { ConflictError } from '../models/conflict-error.model.ts';
 import type { Harness, HarnessEvent, HarnessSession, ResumeState } from '../models/harness.model.ts';
 
 /**
@@ -98,12 +99,13 @@ export class LiveThread {
 
   /**
    * Passes a message to the agent, or keeps it until the turn the agent is on has ended. `choice` is the agent the thread is to be
-   * with: taken with its first message, and the message refused after if it names another. Says why when it refuses the message.
+   * with: taken with its first message, and the message refused after if it names another. Throws `ConflictError`, which says why,
+   * when it refuses the message.
    */
-  send(content: string, choice: ThreadChoice = {}): string | undefined {
+  send(content: string, choice: ThreadChoice = {}): void {
     const refusal = this.#choose(choice);
     if (refusal !== undefined) {
-      return refusal;
+      throw new ConflictError(refusal);
     }
     if (this.#isWorking) {
       this.#queuedMessages.push(content);
@@ -111,7 +113,6 @@ export class LiveThread {
     } else {
       this.#startTurnWith(content);
     }
-    return undefined;
   }
 
   /** Gives the thread what was chosen while nothing has been said in it; says why when it cannot, and then changes nothing. */

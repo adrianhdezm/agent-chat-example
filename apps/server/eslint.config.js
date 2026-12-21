@@ -59,6 +59,14 @@ export default defineConfig([
     rules: restrict(claudeSdkImport, dbImport, serviceImport)
   },
   {
+    // The two ways in read and change what is saved through the entity services, which keep its rules and tell the clients.
+    files: ['src/controllers/**/*.ts', 'src/commands/**/*.ts'],
+    rules: restrict(...sdkImport, dbImport, serviceImport, {
+      group: ['**/daos/**', '**/db/**'],
+      message: 'Controllers and commands go through the entity services on the AppContext, never a DAO.'
+    })
+  },
+  {
     // The health probe asks the database itself whether it answers.
     files: ['src/controllers/health.controller.ts'],
     rules: restrict(...sdkImport, serviceImport)

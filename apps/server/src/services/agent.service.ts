@@ -1,7 +1,7 @@
-import type { NewAgent } from '@cortex/protocol';
+import type { Agent, NewAgent } from '@cortex/protocol';
 
 import type { AgentDao } from '../daos/agent.dao.ts';
-import type { AgentRow } from '../db/schemas/agent.schema.ts';
+import { toAgent } from '../helpers/agent-row.helper.ts';
 import { Emitter } from '../helpers/emitter.helper.ts';
 import { ConflictError } from '../models/conflict-error.model.ts';
 import { NotFoundError } from '../models/not-found-error.model.ts';
@@ -26,23 +26,30 @@ export class AgentService {
     this.#changes.on(listener);
   }
 
-  create(input: NewAgent): AgentRow {
+  list(): Agent[] {
+    return this.#agentDao.listAll().map(toAgent);
+  }
+
+  /** Throws `ConflictError` when another agent has its name. */
+  create(input: NewAgent): Agent {
     this.#requireFreeName(input.name);
     const created = this.#agentDao.create(input);
     this.#changes.emit();
-    return created;
+    return toAgent(created);
   }
 
-  update(id: string, changes: Partial<NewAgent>): AgentRow {
+  /** Throws `NotFoundError` when there is no such agent, and `ConflictError` for a built-in one or a name another has. */
+  update(id: string, changes: Partial<NewAgent>): Agent {
     this.#requireOwn(id);
     if (changes.name !== undefined) {
       this.#requireFreeName(changes.name, id);
     }
     const updated = this.#agentDao.update({ ...changes, id });
     this.#changes.emit();
-    return updated;
+    return toAgent(updated);
   }
 
+  /** Throws `NotFoundError` when there is no such agent, and `ConflictError` for a built-in one. */
   delete(id: string): void {
     this.#requireOwn(id);
     // First, so that no thread is left with an agent that is gone.
