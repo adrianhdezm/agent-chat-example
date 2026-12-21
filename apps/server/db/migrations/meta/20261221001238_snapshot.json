@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "ff7401e3-2ada-4c63-8f90-1b8f0ffb744f",
+  "id": "290a4348-acaf-4c74-9913-d55f67af1370",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "agents": {
@@ -96,8 +96,8 @@
           "notNull": true,
           "autoincrement": false
         },
-        "position": {
-          "name": "position",
+        "seq": {
+          "name": "seq",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -126,11 +126,11 @@
         }
       },
       "indexes": {
-        "thread_messages_thread_id_position_idx": {
-          "name": "thread_messages_thread_id_position_idx",
+        "thread_messages_thread_id_seq_idx": {
+          "name": "thread_messages_thread_id_seq_idx",
           "columns": [
             "thread_id",
-            "position"
+            "seq"
           ],
           "isUnique": true
         }
@@ -223,8 +223,8 @@
           "notNull": true,
           "autoincrement": false
         },
-        "position": {
-          "name": "position",
+        "seq": {
+          "name": "seq",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -266,20 +266,6 @@
           "autoincrement": false,
           "default": "'running'"
         },
-        "last_message_id": {
-          "name": "last_message_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "turns_before": {
-          "name": "turns_before",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
         "started_at": {
           "name": "started_at",
           "type": "integer",
@@ -289,11 +275,11 @@
         }
       },
       "indexes": {
-        "thread_tool_calls_thread_id_position_idx": {
-          "name": "thread_tool_calls_thread_id_position_idx",
+        "thread_tool_calls_thread_id_seq_idx": {
+          "name": "thread_tool_calls_thread_id_seq_idx",
           "columns": [
             "thread_id",
-            "position"
+            "seq"
           ],
           "isUnique": true
         }
@@ -334,8 +320,8 @@
           "notNull": true,
           "autoincrement": false
         },
-        "position": {
-          "name": "position",
+        "seq": {
+          "name": "seq",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -376,13 +362,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "last_message_id": {
-          "name": "last_message_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "ended_at": {
           "name": "ended_at",
           "type": "integer",
@@ -392,11 +371,11 @@
         }
       },
       "indexes": {
-        "thread_turns_thread_id_position_idx": {
-          "name": "thread_turns_thread_id_position_idx",
+        "thread_turns_thread_id_seq_idx": {
+          "name": "thread_turns_thread_id_seq_idx",
           "columns": [
             "thread_id",
-            "position"
+            "seq"
           ],
           "isUnique": true
         }
@@ -536,6 +515,14 @@
         },
         "output_tokens": {
           "name": "output_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "last_seq": {
+          "name": "last_seq",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,

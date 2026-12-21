@@ -124,25 +124,17 @@ function turnEndOf({ outcome, durationMs, inputTokens, cachedInputTokens, output
   return { role: 'turn_ended', outcome, durationMs, inputTokens, cachedInputTokens, outputTokens };
 }
 
-/**
- * What was said so far, with the tool calls and the ends of turns that came after each message, and the reply still being written. A
- * call comes before the end of the first turn that had not ended when it started.
- */
+/** What was said so far, with the tool calls and the ends of turns among it, in the order the server kept them, and the reply still being written. */
 function entriesOf({ messages, turns, toolCalls, partialReply }: Extract<ServerEvent, { type: 'subscribed' }>): readonly ThreadEntry[] {
-  const entriesAfter = (messageId: string | null): ThreadEntry[] => {
-    const toolUses = toolCalls
-      .filter(({ lastMessageId }) => lastMessageId === messageId)
-      .map(({ toolUseId, toolName, toolInput, status, turnsBefore }) => ({
-        turn: turnsBefore,
-        entry: { role: 'tool_use' as const, toolUseId, toolName, toolInput, status }
-      }));
-    const turnEnds = turns
-      .map((turn, index) => ({ turn: index, lastMessageId: turn.lastMessageId, entry: turnEndOf(turn) }))
-      .filter(({ lastMessageId }) => lastMessageId === messageId);
-    // The sort keeps the order of equals, so the calls of a turn stay before its end.
-    return [...toolUses, ...turnEnds].sort((one, other) => one.turn - other.turn).map(({ entry }) => entry);
-  };
-  const entries = [...entriesAfter(null), ...messages.flatMap((message) => [message, ...entriesAfter(message.id)])];
+  const kept = [
+    ...messages.map((message): { seq: number; entry: ThreadEntry } => ({ seq: message.seq, entry: message })),
+    ...turns.map((turn) => ({ seq: turn.seq, entry: turnEndOf(turn) })),
+    ...toolCalls.map(({ toolUseId, toolName, toolInput, status, seq }) => ({
+      seq,
+      entry: { role: 'tool_use' as const, toolUseId, toolName, toolInput, status }
+    }))
+  ];
+  const entries = kept.toSorted((one, other) => one.seq - other.seq).map(({ entry }) => entry);
   return partialReply === null ? entries : [...entries, { role: 'assistant', content: partialReply, isPartial: true }];
 }
 

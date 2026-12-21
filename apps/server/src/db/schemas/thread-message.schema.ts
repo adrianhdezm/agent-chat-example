@@ -15,14 +15,15 @@ export const threadMessage = sqliteTable(
     threadId: text('thread_id')
       .notNull()
       .references(() => thread.id, { onDelete: 'cascade' }),
-    position: integer('position').notNull(),
+    // Its place among everything kept of the thread, messages, turns and tool calls alike, as the thread's `last_seq` gave it.
+    seq: integer('seq').notNull(),
     role: text('role', { enum: ['user', 'assistant'] as const satisfies readonly ThreadMessage['role'][] }).notNull(),
     content: text('content').notNull(),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date())
   },
-  (table) => [uniqueIndex('thread_messages_thread_id_position_idx').on(table.threadId, table.position)]
+  (table) => [uniqueIndex('thread_messages_thread_id_seq_idx').on(table.threadId, table.seq)]
 );
 
 export const selectThreadMessageSchema = createSelectSchema(threadMessage);

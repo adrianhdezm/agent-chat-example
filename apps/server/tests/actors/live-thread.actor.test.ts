@@ -97,8 +97,8 @@ describe('live-thread', () => {
     const [, reply, second] = messagesOf(threadId);
     expect(opened(liveThread)).toMatchObject({
       turns: [
-        { outcome: 'completed', lastMessageId: reply?.id },
-        { outcome: 'stopped', lastMessageId: second?.id }
+        { outcome: 'completed', seq: (reply?.seq ?? 0) + 1 },
+        { outcome: 'stopped', seq: (second?.seq ?? 0) + 1 }
       ]
     });
     expect(daos.threadDao.get({ id: threadId })).toMatchObject({ inputTokens: 2400, cachedInputTokens: 1800, outputTokens: 60 });

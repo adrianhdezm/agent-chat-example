@@ -18,8 +18,8 @@ function receive(state: OpenThreadState, ...events: ServerEvent[]): OpenThreadSt
   return events.reduce((current, event) => openThreadReducer(current, { type: 'received', event }), state);
 }
 
-function stored(role: ThreadMessage['role'], content: string): ThreadMessage {
-  return { id: `${role}-${content}`, threadId: 'a', role, content, createdAt: '2026-01-01T00:00:00Z' };
+function stored(role: ThreadMessage['role'], content: string, seq = 1): ThreadMessage {
+  return { id: `${role}-${content}`, threadId: 'a', role, content, seq, createdAt: '2026-01-01T00:00:00Z' };
 }
 
 function added(role: ThreadMessage['role'], content: string, threadId = 'a'): ServerEvent {
@@ -27,7 +27,16 @@ function added(role: ThreadMessage['role'], content: string, threadId = 'a'): Se
 }
 
 function turnEnded(outcome: 'completed' | 'stopped' | 'failed'): ServerEvent {
-  return { type: 'turn_ended', threadId: 'a', outcome, durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 };
+  return {
+    type: 'turn_ended',
+    threadId: 'a',
+    outcome,
+    durationMs: 1200,
+    inputTokens: 1200,
+    cachedInputTokens: 900,
+    outputTokens: 30,
+    seq: 1
+  };
 }
 
 const toolUse = (toolName: string, status: ToolUse['status'] = 'running'): ToolUse => ({
@@ -171,10 +180,10 @@ describe('open-thread', () => {
     expect(state).toEqual({ ...open, entries: [stored('assistant', 'hi')] });
   });
 
-  it('shows each turn that ended after the last message said in it, before a reply still being written', () => {
+  it('shows each turn that ended where the server kept it, before a reply still being written', () => {
     // Arrange
     const turn = { outcome: 'completed', durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 } as const;
-    const messages = [stored('user', 'one'), stored('assistant', 'Done.'), stored('user', 'two')];
+    const messages = [stored('user', 'one', 1), stored('assistant', 'Done.', 2), stored('user', 'two', 5)];
     const [question, reply, next] = messages;
 
     // Act
@@ -183,8 +192,8 @@ describe('open-thread', () => {
       threadId: 'a',
       messages,
       turns: [
-        { ...turn, lastMessageId: 'assistant-Done.' },
-        { ...turn, outcome: 'stopped', lastMessageId: 'assistant-Done.' }
+        { ...turn, seq: 3 },
+        { ...turn, outcome: 'stopped', seq: 4 }
       ],
       toolCalls: [],
       isWorking: true,
@@ -203,7 +212,7 @@ describe('open-thread', () => {
     ]);
   });
 
-  it('puts each saved tool call back after the message it followed, in the turn that made it', () => {
+  it('puts each saved tool call back where the server kept it, among the messages and the ends of turns', () => {
     // Arrange
     const turn = { outcome: 'completed', durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 } as const;
     const call = { toolInput: {}, nativeToolName: 'x', status: 'done' } as const;
@@ -212,16 +221,16 @@ describe('open-thread', () => {
     const state = receive(open, {
       type: 'subscribed',
       threadId: 'a',
-      messages: [stored('user', 'one'), stored('assistant', 'Done.')],
+      messages: [stored('user', 'one', 1), stored('assistant', 'Done.', 3)],
       turns: [
-        { ...turn, lastMessageId: 'assistant-Done.' },
-        { ...turn, lastMessageId: 'assistant-Done.' }
+        { ...turn, seq: 5 },
+        { ...turn, seq: 7 }
       ],
       toolCalls: [
-        { ...call, toolUseId: 't1', toolName: 'bash', lastMessageId: 'user-one', turnsBefore: 0 },
-        { ...call, toolUseId: 't2', toolName: 'read', lastMessageId: 'assistant-Done.', turnsBefore: 0 },
-        { ...call, toolUseId: 't3', toolName: 'edit', lastMessageId: 'assistant-Done.', turnsBefore: 1 },
-        { ...call, toolUseId: 't4', toolName: 'glob', lastMessageId: 'assistant-Done.', turnsBefore: 2, status: 'running' }
+        { ...call, toolUseId: 't4', toolName: 'glob', seq: 8, status: 'running' },
+        { ...call, toolUseId: 't1', toolName: 'bash', seq: 2 },
+        { ...call, toolUseId: 't2', toolName: 'read', seq: 4 },
+        { ...call, toolUseId: 't3', toolName: 'edit', seq: 6 }
       ],
       isWorking: true,
       partialReply: null,
@@ -248,7 +257,8 @@ describe('open-thread', () => {
       toolUseId: 'item_1',
       toolName: 'bash',
       nativeToolName: 'x',
-      toolInput: {}
+      toolInput: {},
+      seq: 1
     } as const;
 
     const state = receive(open, started, { type: 'tool_finished', threadId: 'a', toolUseId: 'item_1', isError: true }, started, {
@@ -266,8 +276,16 @@ describe('open-thread', () => {
     const state = receive(
       open,
       added('user', 'list files'),
-      { type: 'tool_started', threadId: 'a', toolUseId: 't1', toolName: 'bash', nativeToolName: 'Bash', toolInput: { command: 'ls' } },
-      { type: 'tool_started', threadId: 'a', toolUseId: 't2', toolName: 'read', nativeToolName: 'Read', toolInput: {} },
+      {
+        type: 'tool_started',
+        threadId: 'a',
+        toolUseId: 't1',
+        toolName: 'bash',
+        nativeToolName: 'Bash',
+        toolInput: { command: 'ls' },
+        seq: 1
+      },
+      { type: 'tool_started', threadId: 'a', toolUseId: 't2', toolName: 'read', nativeToolName: 'Read', toolInput: {}, seq: 1 },
       { type: 'tool_finished', threadId: 'a', toolUseId: 't2', isError: true },
       { type: 'tool_finished', threadId: 'a', toolUseId: 't1', isError: false },
       added('assistant', 'None.')

@@ -17,10 +17,10 @@ describe('thread-tool-call.dao', () => {
     daos.close();
   });
 
-  it('keeps each call with its input, after the message and the turns that came before it', () => {
+  it('keeps each call with its input, in one order with the messages and turns of its thread', () => {
     // Arrange
     const { id: threadId } = seedThread(daos);
-    const message = daos.threadMessageDao.create({ threadId, role: 'user', content: 'one' });
+    daos.threadMessageDao.create({ threadId, role: 'user', content: 'one' });
 
     // Act
     daos.threadToolCallDao.create(callOf(threadId, 't1'));
@@ -30,8 +30,8 @@ describe('thread-tool-call.dao', () => {
     // Assert
     const { toolInput } = callOf(threadId);
     expect(daos.threadToolCallDao.listByThread({ threadId })).toMatchObject([
-      { toolUseId: 't1', toolInput, status: 'running', lastMessageId: message.id, turnsBefore: 0 },
-      { toolUseId: 't2', toolInput, status: 'running', lastMessageId: message.id, turnsBefore: 1 }
+      { toolUseId: 't1', toolInput, status: 'running', seq: 2 },
+      { toolUseId: 't2', toolInput, status: 'running', seq: 4 }
     ]);
   });
 

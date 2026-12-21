@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { threadAgentSchema } from './agent.ts';
-import { tokenUsageSchema } from './turn.ts';
+import { seqSchema, tokenUsageSchema } from './turn.ts';
 
 /**
  * `working` while its agent is on a turn, `finished` once the agent is done and nobody has had the thread open since, and `waiting` for
@@ -29,6 +29,7 @@ export const threadMessageSchema = z.object({
   threadId: z.uuid(),
   role: z.enum(['user', 'assistant']),
   content: z.string(),
+  seq: seqSchema,
   createdAt: z.iso.datetime()
 });
 export type ThreadMessage = z.infer<typeof threadMessageSchema>;

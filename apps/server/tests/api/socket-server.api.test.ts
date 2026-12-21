@@ -81,7 +81,8 @@ describe('socket-server', () => {
             durationMs: 1000,
             inputTokens: 1200,
             cachedInputTokens: 900,
-            outputTokens: 30
+            outputTokens: 30,
+            seq: 4
           }
         ]);
       });
@@ -92,9 +93,12 @@ describe('socket-server', () => {
     late.send({ type: 'subscribe', threadId });
     await vi.waitFor(() => {
       expect(late.ofType('subscribed')[0]).toMatchObject({
-        messages: [{ role: 'user' }, { role: 'assistant' }],
-        turns: [{ outcome: 'completed', outputTokens: 30 }],
-        toolCalls: [{ toolName: 'bash', toolInput: { command: 'ls' }, status: 'running', turnsBefore: 0 }]
+        messages: [
+          { role: 'user', seq: 1 },
+          { role: 'assistant', seq: 3 }
+        ],
+        turns: [{ outcome: 'completed', outputTokens: 30, seq: 4 }],
+        toolCalls: [{ toolName: 'bash', toolInput: { command: 'ls' }, status: 'running', seq: 2 }]
       });
     });
   });

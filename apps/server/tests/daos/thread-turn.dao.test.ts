@@ -19,7 +19,7 @@ describe('thread-turn.dao', () => {
     daos.close();
   });
 
-  it('keeps each turn after the message it ended on, and their tokens as those of the thread', () => {
+  it('keeps each turn in one order with the messages of its thread, and their tokens as those of the thread', () => {
     // Arrange
     const { id: threadId } = seedThread(daos);
 
@@ -32,9 +32,9 @@ describe('thread-turn.dao', () => {
 
     // Assert
     expect(daos.threadTurnDao.listByThread({ threadId })).toMatchObject([
-      { outcome: 'failed', lastMessageId: null },
-      { outcome: 'stopped', lastMessageId: first.id },
-      { outcome: 'completed', lastMessageId: second.id, durationMs: 1000, ...tokens }
+      { outcome: 'failed', seq: 1 },
+      { outcome: 'stopped', seq: first.seq + 1 },
+      { outcome: 'completed', seq: second.seq + 1, durationMs: 1000, ...tokens }
     ]);
     expect(daos.threadDao.get({ id: threadId })).toMatchObject({ inputTokens: 300, cachedInputTokens: 120, outputTokens: 15 });
   });

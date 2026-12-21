@@ -15,7 +15,8 @@ export const threadTurn = sqliteTable(
     threadId: text('thread_id')
       .notNull()
       .references(() => thread.id, { onDelete: 'cascade' }),
-    position: integer('position').notNull(),
+    // Its place among everything kept of the thread, messages, turns and tool calls alike, as the thread's `last_seq` gave it.
+    seq: integer('seq').notNull(),
     outcome: text('outcome', {
       enum: ['completed', 'stopped', 'failed', 'interrupted'] as const satisfies readonly TurnOutcome[]
     }).notNull(),
@@ -23,12 +24,11 @@ export const threadTurn = sqliteTable(
     inputTokens: integer('input_tokens').notNull(),
     cachedInputTokens: integer('cached_input_tokens').notNull(),
     outputTokens: integer('output_tokens').notNull(),
-    lastMessageId: text('last_message_id'),
     endedAt: integer('ended_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date())
   },
-  (table) => [uniqueIndex('thread_turns_thread_id_position_idx').on(table.threadId, table.position)]
+  (table) => [uniqueIndex('thread_turns_thread_id_seq_idx').on(table.threadId, table.seq)]
 );
 
 export const selectThreadTurnSchema = createSelectSchema(threadTurn);

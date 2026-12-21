@@ -10,7 +10,7 @@ import type { JsonValue } from '../models/harness.model.ts';
 /** Receives every event of the thread it is subscribed to. */
 export type Subscriber = (event: ServerEvent) => void;
 
-type ToolStarted = Omit<Extract<ServerEvent, { type: 'tool_started' }>, 'type' | 'threadId'>;
+type ToolStarted = Omit<Extract<ServerEvent, { type: 'tool_started' }>, 'type' | 'threadId' | 'seq'>;
 
 /**
  * What a live thread keeps and tells: each fact is saved through the DAOs, then told to the clients that follow the thread, so that
@@ -99,14 +99,14 @@ export class LiveThreadJournal {
   /** Saves what the turn took, and tells how it ended. */
   endTurn(turn: Turn): void {
     const threadId = this.#threadId;
-    this.#daos.threadTurnDao.create({ threadId, ...turn });
-    this.tell({ type: 'turn_ended', threadId, ...turn });
+    const { seq } = this.#daos.threadTurnDao.create({ threadId, ...turn });
+    this.tell({ type: 'turn_ended', threadId, ...turn, seq });
   }
 
   startTool(tool: ToolStarted): void {
     const threadId = this.#threadId;
-    this.#daos.threadToolCallDao.create({ threadId, ...tool });
-    this.tell({ type: 'tool_started', threadId, ...tool });
+    const { seq } = this.#daos.threadToolCallDao.create({ threadId, ...tool });
+    this.tell({ type: 'tool_started', threadId, ...tool, seq });
   }
 
   finishTool(toolUseId: string, isError: boolean): void {

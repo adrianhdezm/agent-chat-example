@@ -23,16 +23,16 @@ export function toThread(row: ThreadRow, status: ThreadStatus): Thread {
   };
 }
 
-export function toThreadMessage({ id, threadId, role, content, createdAt }: ThreadMessageRow): ThreadMessage {
-  return { id, threadId, role, content, createdAt: createdAt.toISOString() };
+export function toThreadMessage({ id, threadId, role, content, seq, createdAt }: ThreadMessageRow): ThreadMessage {
+  return { id, threadId, role, content, seq, createdAt: createdAt.toISOString() };
 }
 
 export function toThreadTurn(row: ThreadTurnRow): ThreadTurn {
-  const { outcome, durationMs, inputTokens, cachedInputTokens, outputTokens, lastMessageId } = row;
-  return { outcome, durationMs, inputTokens, cachedInputTokens, outputTokens, lastMessageId };
+  const { outcome, durationMs, inputTokens, cachedInputTokens, outputTokens, seq } = row;
+  return { outcome, durationMs, inputTokens, cachedInputTokens, outputTokens, seq };
 }
 
 export function toThreadToolCall(row: ThreadToolCallRow): ThreadToolCall {
-  const { toolUseId, toolName, nativeToolName, toolInput, status, lastMessageId, turnsBefore } = row;
-  return { toolUseId, toolName, nativeToolName, toolInput, status, lastMessageId, turnsBefore };
+  const { toolUseId, toolName, nativeToolName, toolInput, status, seq } = row;
+  return { toolUseId, toolName, nativeToolName, toolInput, status, seq };
 }

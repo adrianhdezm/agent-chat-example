@@ -2,11 +2,14 @@ import { z } from 'zod';
 
 import { threadMessageSchema } from './thread.ts';
 import { threadToolCallSchema, toolInputSchema } from './tools.ts';
-import { threadTurnSchema, turnSchema } from './turn.ts';
+import { seqSchema, threadTurnSchema } from './turn.ts';
 
 /**
  * What the server sends over the WebSocket, each named for what happened. `subscribed` answers a `subscribe` and replaces what the
  * client shows; the events that follow add to it.
+ *
+ * What is kept of a thread, its messages, the ends of its turns and its tool calls, carries a `seq` that orders it among the rest:
+ * `subscribed` gives each list in that order, and what follows comes in it.
  *
  * A turn runs from `turn_started` to `turn_ended`. In between, the reply comes as `message_delta` pieces until the `message_added`
  * that holds it whole, and each tool the agent uses is a `tool_started`, then a `tool_finished` with the same `toolUseId`, unless the
@@ -52,14 +55,15 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     /** The harness's own name for the tool. */
     nativeToolName: z.string(),
     /** As the harness gives it, in its own shape. */
-    toolInput: toolInputSchema
+    toolInput: toolInputSchema,
+    seq: seqSchema
   }),
   z.object({ type: z.literal('tool_finished'), threadId: z.uuid(), toolUseId: z.string(), isError: z.boolean() }),
   z.object({ type: z.literal('turn_started'), threadId: z.uuid() }),
   z.object({
     type: z.literal('turn_ended'),
     threadId: z.uuid(),
-    ...turnSchema.shape
+    ...threadTurnSchema.shape
   }),
   z.object({ type: z.literal('threads_changed') }),
   z.object({ type: z.literal('agents_changed') }),

@@ -73,7 +73,7 @@ describe('live-thread-registry', () => {
       type: 'subscribed',
       isWorking: false,
       messages: [{ role: 'user', content: 'hi' }],
-      turns: [{ outcome: 'interrupted', lastMessageId: message?.id }]
+      turns: [{ outcome: 'interrupted', seq: (message?.seq ?? 0) + 1 }]
     });
   });
 
@@ -109,7 +109,7 @@ describe('live-thread-registry', () => {
     expect(opened(after.registry, written.id)).toMatchObject({
       messages: [{ content: 'Count' }, { role: 'assistant', content: '1, 2, 3' }],
       partialReply: null,
-      turns: [{ outcome: 'interrupted', lastMessageId: reply?.id }]
+      turns: [{ outcome: 'interrupted', seq: (reply?.seq ?? 0) + 1 }]
     });
     expect(daos.threadMessageDao.listByThread({ threadId: blank.id })).toHaveLength(1);
   });

@@ -453,7 +453,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
   be replaced by a single new one instead, and a database from before is then deleted by hand.
 - **`DATABASE_URL` is the file's path from the repository root**, as every folder in `.env` is; `data/`, where all of them are by
   default, is git-ignored.
-- **A message and a turn have a `position` in their thread**, which orders them: two can share a millisecond.
+- **What is kept of a thread shares one order**: a message, the end of a turn and a tool call each take a `seq` from the thread's
+  `last_seq`, in the transaction that keeps them, through `takeSeq` in `thread.dao.ts`. It orders them among each other, as two can
+  share a millisecond, and the client puts a thread back together by it alone.
 - **A turn under way is marked on its thread**, `active_turn_started_at`, until it ends. At start, before it listens, the server
   ends each marked turn as `interrupted`: no agent runs it any longer. A thread is `finished` while its `last_finished_at` is
   after its `last_seen_at`.

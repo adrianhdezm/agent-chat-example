@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { seqSchema } from './turn.ts';
+
 /** What a tool was given, in the shape of the harness that made the call. */
 export const toolInputSchema = z.record(z.string(), z.unknown());
 export type ToolInput = z.infer<typeof toolInputSchema>;
@@ -34,9 +36,7 @@ export const threadToolCallSchema = z.object({
   nativeToolName: z.string(),
   toolInput: toolInputSchema,
   status: toolCallStatusSchema,
-  /** The last message of the thread when the call started, which says where among them it belongs. */
-  lastMessageId: z.uuid().nullable(),
-  /** How many turns of the thread had ended by then, which says where among those after the same message it belongs. */
-  turnsBefore: z.int().nonnegative()
+  /** Where it started among what is kept of the thread. */
+  seq: seqSchema
 });
 export type ThreadToolCall = z.infer<typeof threadToolCallSchema>;
