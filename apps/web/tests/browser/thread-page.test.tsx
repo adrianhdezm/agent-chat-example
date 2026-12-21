@@ -364,7 +364,7 @@ describe('thread-page', () => {
   });
 
   it('shows the messages that wait for the agent', async () => {
-    await render(<Screen status="working" queuedMessages={['And the plan?']} />);
+    await render(<Screen status="working" queuedMessages={[{ content: 'And the plan?', commandId: crypto.randomUUID() }]} />);
 
     await expect.element(page.getByRole('list', { name: 'Queued messages' })).toHaveTextContent('And the plan?Queued');
   });

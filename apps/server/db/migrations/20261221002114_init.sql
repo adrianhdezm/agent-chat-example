@@ -16,6 +16,7 @@ CREATE TABLE `thread_messages` (
 	`seq` integer NOT NULL,
 	`role` text NOT NULL,
 	`content` text NOT NULL,
+	`command_id` text,
 	`created_at` integer NOT NULL,
 	FOREIGN KEY (`thread_id`) REFERENCES `threads`(`id`) ON UPDATE no action ON DELETE cascade
 );

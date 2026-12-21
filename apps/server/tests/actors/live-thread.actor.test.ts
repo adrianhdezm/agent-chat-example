@@ -143,7 +143,7 @@ describe('live-thread', () => {
     // Assert
     expect(sentMidTurn).toEqual(['one']);
     expect(agents[0]?.sent).toEqual(['one', 'two']);
-    expect(waiting).toMatchObject({ isWorking: true, queuedMessages: ['two'] });
+    expect(waiting).toMatchObject({ isWorking: true, queuedMessages: [{ content: 'two' }] });
     expect(events.slice(1).map(({ type }) => type)).toEqual([
       'message_added',
       'turn_started',
@@ -307,7 +307,7 @@ describe('live-thread', () => {
     });
 
     // Assert
-    expect(afterFirst).toMatchObject({ isWorking: true, queuedMessages: ['three'] });
+    expect(afterFirst).toMatchObject({ isWorking: true, queuedMessages: [{ content: 'three' }] });
     expect(messagesOf(threadId).map(({ content }) => content)).toEqual(['one', 'First.', 'two', 'Second.', 'three']);
   });
 

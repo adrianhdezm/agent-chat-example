@@ -77,7 +77,7 @@ function handleConnection(socket: WebSocket, context: AppContext): void {
   socket.on('message', (data) => {
     const command = readClientCommand(data);
     if (!command) {
-      send({ type: 'command_rejected', threadId: null, reason: 'Invalid message' });
+      send({ type: 'command_rejected', threadId: null, commandId: null, reason: 'Invalid message' });
       return;
     }
     try {
@@ -87,7 +87,12 @@ function handleConnection(socket: WebSocket, context: AppContext): void {
       if (reason === undefined) {
         logger.error({ err, command: command.type }, 'command failed');
       }
-      send({ type: 'command_rejected', threadId: command.threadId, reason: reason ?? 'Something went wrong' });
+      send({
+        type: 'command_rejected',
+        threadId: command.threadId,
+        commandId: command.commandId,
+        reason: reason ?? 'Something went wrong'
+      });
     }
   });
   socket.on('close', () => following?.unsubscribe(send));

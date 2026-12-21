@@ -31,7 +31,7 @@ describe('socket-server', () => {
     await vi.waitFor(() => {
       expect(client.ofType('turn_ended')).toHaveLength(1);
     });
-    client.send({ type: 'send', threadId, content: 'two', agentId: BUILT_IN_AGENT_ID.claude });
+    const refused = client.send({ type: 'send', threadId, content: 'two', agentId: BUILT_IN_AGENT_ID.claude });
     client.send({ type: 'send', threadId, content: 'three', agentId: BUILT_IN_AGENT_ID.codex });
     await vi.waitFor(() => {
       expect(server.agents[0]?.sent).toEqual(['one', 'three']);
@@ -44,6 +44,7 @@ describe('socket-server', () => {
       {
         type: 'command_rejected',
         threadId,
+        commandId: refused,
         reason: 'This thread is with Codex, which cannot change once something has been said in it.'
       }
     ]);
@@ -186,6 +187,29 @@ describe('socket-server', () => {
     expect(waiting).toMatchObject([{ id: created.id, status: 'waiting', usage: { outputTokens: 30 } }]);
   });
 
+  it('gives back the id of a send with its message, whether it waits or not', async () => {
+    // Arrange
+    const { id: threadId } = seedThread(server.daos);
+    const client = await TestClient.connect(server.wsUrl);
+
+    // Act
+    const first = client.send({ type: 'send', threadId, content: 'one' });
+    await vi.waitFor(() => {
+      expect(server.agents).toHaveLength(1);
+    });
+    const second = client.send({ type: 'send', threadId, content: 'two' });
+    await vi.waitFor(() => {
+      expect(client.ofType('message_queued')).toHaveLength(1);
+    });
+    server.agents[0]?.emit(turnEnded());
+
+    // Assert
+    await vi.waitFor(() => {
+      expect(client.ofType('message_added').map(({ message }) => message.commandId)).toEqual([first, second]);
+    });
+    expect(client.ofType('message_queued')).toMatchObject([{ content: 'two', commandId: second }]);
+  });
+
   it('rejects a command it cannot read or whose thread it cannot find, and stays connected', async () => {
     // Arrange
     const client = await TestClient.connect(server.wsUrl);
@@ -193,13 +217,13 @@ describe('socket-server', () => {
 
     // Act
     client.sendRaw('{');
-    client.send({ type: 'subscribe', threadId });
+    const commandId = client.send({ type: 'subscribe', threadId });
 
     // Assert
     await vi.waitFor(() => {
       expect(client.ofType('command_rejected')).toEqual([
-        { type: 'command_rejected', threadId: null, reason: 'Invalid message' },
-        { type: 'command_rejected', threadId, reason: 'This thread is gone. Start a new one to go on.' }
+        { type: 'command_rejected', threadId: null, commandId: null, reason: 'Invalid message' },
+        { type: 'command_rejected', threadId, commandId, reason: 'This thread is gone. Start a new one to go on.' }
       ]);
     });
   });

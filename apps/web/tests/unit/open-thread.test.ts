@@ -18,8 +18,12 @@ function receive(state: OpenThreadState, ...events: ServerEvent[]): OpenThreadSt
   return events.reduce((current, event) => openThreadReducer(current, { type: 'received', event }), state);
 }
 
+/** The id of the `send` of a message, which the server gives back with what answers it. */
+const sendOf = (content: string) => `send-${content}`;
+
 function stored(role: ThreadMessage['role'], content: string, seq = 1): ThreadMessage {
-  return { id: `${role}-${content}`, threadId: 'a', role, content, seq, createdAt: '2026-01-01T00:00:00Z' };
+  const commandId = role === 'user' ? sendOf(content) : null;
+  return { id: `${role}-${content}`, threadId: 'a', role, content, seq, commandId, createdAt: '2026-01-01T00:00:00Z' };
 }
 
 function added(role: ThreadMessage['role'], content: string, threadId = 'a'): ServerEvent {
@@ -92,14 +96,14 @@ describe('open-thread', () => {
       toolCalls: [],
       isWorking: true,
       partialReply: 'Hel',
-      queuedMessages: ['And?']
+      queuedMessages: [{ content: 'And?', commandId: sendOf('And?') }]
     });
 
     expect(state).toEqual({
       ...open,
       entries: [{ role: 'assistant', content: 'Hel', isPartial: true }],
       status: 'working',
-      queuedMessages: ['And?']
+      queuedMessages: [{ content: 'And?', commandId: sendOf('And?') }]
     });
   });
 
@@ -138,16 +142,19 @@ describe('open-thread', () => {
     ['working', 'working'],
     ['stopping', 'stopping']
   ])('is, when a message is sent while it is %s, %s', (before, after) => {
-    expect(openThreadReducer({ ...open, status: before }, { type: 'sent', content: 'hi' }).status).toBe(after);
+    expect(openThreadReducer({ ...open, status: before }, { type: 'sent', content: 'hi', commandId: sendOf('hi') }).status).toBe(after);
   });
 
   it('keeps a message sent while the agent works apart, until its turn starts', () => {
     // Act
-    const queued = receive({ ...open, status: 'sending' }, { type: 'message_queued', threadId: 'a', content: 'And?' });
+    const queued = receive(
+      { ...open, status: 'sending' },
+      { type: 'message_queued', threadId: 'a', content: 'And?', commandId: sendOf('And?') }
+    );
     const started = receive(queued, turnEnded('completed'), added('user', 'And?'), { type: 'turn_started', threadId: 'a' });
 
     // Assert
-    expect(queued).toMatchObject({ entries: [], queuedMessages: ['And?'], status: 'working' });
+    expect(queued).toMatchObject({ entries: [], queuedMessages: [{ content: 'And?' }], status: 'working' });
     expect(started.queuedMessages).toEqual([]);
     expect(started.entries.at(-1)).toEqual({ role: 'user', content: 'And?', hasWaited: true });
   });
@@ -361,7 +368,7 @@ describe('open-thread', () => {
     ['its turn ends', turnEnded('failed')]
   ])('says what trouble the agent has, still at work, until %s', (_case, event) => {
     const troubled = receive({ ...open, status: 'working' }, { type: 'agent_trouble', threadId: 'a', message: 'Reconnecting... 1/5' });
-    const queued = receive(troubled, { type: 'message_queued', threadId: 'a', content: 'And?' });
+    const queued = receive(troubled, { type: 'message_queued', threadId: 'a', content: 'And?', commandId: sendOf('And?') });
 
     expect(troubled).toMatchObject({ status: 'working', trouble: 'Reconnecting... 1/5', error: null });
     expect(queued.trouble).toBe('Reconnecting... 1/5');
@@ -369,38 +376,54 @@ describe('open-thread', () => {
   });
 
   it('finds no thread the server does not have when it is opened, and keeps what was written in one being read', () => {
-    const rejected: ServerEvent = { type: 'command_rejected', threadId: 'a', reason: 'Thread not found' };
+    const rejected: ServerEvent = { type: 'command_rejected', threadId: 'a', commandId: 'subscribe-a', reason: 'Thread not found' };
 
     const notFound = { ...noOpenThread, threadId: 'a', status: 'not_found' } as const;
     expect(receive({ ...open, status: 'opening' }, rejected)).toEqual(notFound);
     // Asked again after a reconnect.
     expect(receive(notFound, rejected)).toEqual(notFound);
-    expect(receive({ ...open, entries: [{ ...message, isPartial: true }], status: 'working', queuedMessages: ['And?'] }, rejected)).toEqual(
-      {
-        ...open,
-        entries: [message, { role: 'user', content: 'And?', hasWaited: true }],
-        error: 'Thread not found'
-      }
-    );
+    expect(
+      receive(
+        {
+          ...open,
+          entries: [{ ...message, isPartial: true }],
+          status: 'working',
+          queuedMessages: [{ content: 'And?', commandId: sendOf('And?') }]
+        },
+        rejected
+      )
+    ).toEqual({
+      ...open,
+      entries: [message, { role: 'user', content: 'And?', hasWaited: true }],
+      error: 'Thread not found'
+    });
   });
 
-  it('gives back the messages the server refuses, oldest first, and not those it has', () => {
+  it('gives back the messages the server refuses, by the id of their send, and not those it has', () => {
     // Arrange
-    const rejected: ServerEvent = { type: 'command_rejected', threadId: 'a', reason: 'Archived' };
-    const sent = ['one', 'two', 'three', 'four'].reduce((state, content) => openThreadReducer(state, { type: 'sent', content }), open);
+    const rejected = (commandId: string): ServerEvent => ({ type: 'command_rejected', threadId: 'a', commandId, reason: 'No' });
+    const sent = ['one', 'two', 'three', 'four', 'four'].reduce(
+      (state, content, index) => openThreadReducer(state, { type: 'sent', content, commandId: `${sendOf(content)}-${String(index)}` }),
+      open
+    );
 
     // Act
-    const answered = receive(sent, added('user', 'one'), { type: 'message_queued', threadId: 'a', content: 'two' });
-    const refused = receive(answered, rejected, { ...rejected, threadId: null });
+    const answered = receive(
+      sent,
+      { type: 'message_added', threadId: 'a', message: { ...stored('user', 'one'), commandId: 'send-one-0' } },
+      { type: 'message_queued', threadId: 'a', content: 'two', commandId: 'send-two-1' }
+    );
+    const refused = receive(answered, rejected('send-four-4'), rejected('send-three-2'));
 
     // Assert
-    expect(answered).toMatchObject({ sentMessages: ['three', 'four'], refusedMessages: [] });
-    expect(refused).toMatchObject({ sentMessages: [], refusedMessages: ['three', 'four'] });
-    expect(receive(refused, rejected).refusedMessages).toEqual(['three', 'four']);
+    expect(answered.sentMessages.map(({ content }) => content)).toEqual(['three', 'four', 'four']);
+    expect(refused.sentMessages).toEqual([{ content: 'four', commandId: 'send-four-3' }]);
+    expect(refused.refusedMessages).toEqual(['four', 'three']);
+    expect(receive(refused, rejected('send-nothing')).refusedMessages).toEqual(['four', 'three']);
   });
 
   it('does not give back a message that had arrived when the connection was lost', () => {
-    const sent = openThreadReducer(open, { type: 'sent', content: 'hi' });
+    const sent = openThreadReducer(open, { type: 'sent', content: 'hi', commandId: sendOf('hi') });
 
     const state = receive(
       sent,
@@ -414,7 +437,7 @@ describe('open-thread', () => {
         partialReply: null,
         queuedMessages: []
       },
-      { type: 'command_rejected', threadId: 'a', reason: 'Gone' }
+      { type: 'command_rejected', threadId: 'a', commandId: sendOf('hi'), reason: 'Gone' }
     );
 
     expect(state.refusedMessages).toEqual([]);
@@ -424,8 +447,16 @@ describe('open-thread', () => {
     ['a finished turn', turnEnded('completed'), null],
     ['a failed turn', turnEnded('failed'), 'The agent stopped before it was done'],
     ['a failed agent', { type: 'agent_failed', threadId: 'a', message: 'No agent' }, 'No agent'],
-    ['a rejected command', { type: 'command_rejected', threadId: 'a', reason: 'Thread not found' }, 'Thread not found'],
-    ['a command rejected unread', { type: 'command_rejected', threadId: null, reason: 'Invalid message' }, 'Invalid message']
+    [
+      'a rejected command',
+      { type: 'command_rejected', threadId: 'a', commandId: 'subscribe-a', reason: 'Thread not found' },
+      'Thread not found'
+    ],
+    [
+      'a command rejected unread',
+      { type: 'command_rejected', threadId: null, commandId: null, reason: 'Invalid message' },
+      'Invalid message'
+    ]
   ])('stops working after %s, with the reason if there is one', (_case, event, error) => {
     expect(receive({ ...open, status: 'working' }, event)).toMatchObject({ status: 'idle', error });
   });

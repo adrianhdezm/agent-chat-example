@@ -73,10 +73,10 @@ export class LiveThreadJournal {
     }
   }
 
-  /** Saves a message; an untitled thread takes its title from the first user message. */
-  addMessage(role: ThreadMessage['role'], content: string): void {
+  /** Saves a message, with the `send` that said it; an untitled thread takes its title from the first user message. */
+  addMessage(role: ThreadMessage['role'], content: string, commandId: string | null = null): void {
     const threadId = this.#threadId;
-    const message = this.#daos.threadMessageDao.create({ threadId, role, content });
+    const message = this.#daos.threadMessageDao.create({ threadId, role, content, commandId });
     if (role === 'user' && this.thread()?.hasOwnTitle === false) {
       this.#daos.threadDao.update({ id: threadId, title: titleFrom(content), hasOwnTitle: true });
     }

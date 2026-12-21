@@ -10,6 +10,11 @@ export interface ThreadChoice {
   readonly agentId?: string | undefined;
 }
 
+/** What comes with a message: the agent it chooses, and the client's id for the `send` that said it. */
+export interface SendOptions extends ThreadChoice {
+  readonly commandId?: string | undefined;
+}
+
 /** What there is to choose from. */
 interface Choices {
   readonly agentDao: AgentDao;

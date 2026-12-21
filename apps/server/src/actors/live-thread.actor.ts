@@ -1,8 +1,8 @@
-import { HARNESS_NAME, type ThreadAgent, type ThreadStatus } from '@cortex/protocol';
+import { HARNESS_NAME, type QueuedMessage, type ThreadAgent, type ThreadStatus } from '@cortex/protocol';
 
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
 import { toAgentProfile } from '../helpers/agent-instructions.helper.ts';
-import { type ThreadChoice, chooseFor, refuseOther } from '../helpers/thread-choice.helper.ts';
+import { type SendOptions, type ThreadChoice, chooseFor, refuseOther } from '../helpers/thread-choice.helper.ts';
 import { toThreadAgent } from '../helpers/thread-row.helper.ts';
 import { logger } from '../logger.ts';
 import type { ThreadDaos, ThreadRuntime } from '../models/app-context.model.ts';
@@ -67,7 +67,7 @@ export class LiveThread {
    * Messages that wait for the agent's turn to end, each then saved and given a turn of its own. The agent does not have them yet: it
    * would answer one within the turn it is on. Saved at once, they would come before the reply they wait for.
    */
-  #queuedMessages: string[] = [];
+  #queuedMessages: QueuedMessage[] = [];
 
   constructor(threadId: string, daos: ThreadDaos, runtime: ThreadRuntime, { onStatusChange, onIdle = () => undefined }: LiveThreadHooks) {
     this.#threadId = threadId;
@@ -116,18 +116,19 @@ export class LiveThread {
   /**
    * Passes a message to the agent, or keeps it until the turn the agent is on has ended. `choice` is the agent the thread is to be
    * with: taken with its first message, and the message refused after if it names another. Throws `ConflictError`, which says why,
-   * when it refuses the message.
+   * when it refuses the message. `commandId` goes with the message wherever it is told: a client knows its own by it.
    */
-  send(content: string, choice: ThreadChoice = {}): void {
+  send(content: string, { commandId = crypto.randomUUID(), ...choice }: SendOptions = {}): void {
     const refusal = this.#choose(choice);
     if (refusal !== undefined) {
       throw new ConflictError(refusal);
     }
+    const message = { content, commandId };
     if (this.#turn.phase === 'working') {
-      this.#queuedMessages.push(content);
-      this.#journal.tell({ type: 'message_queued', threadId: this.#threadId, content });
+      this.#queuedMessages.push(message);
+      this.#journal.tell({ type: 'message_queued', threadId: this.#threadId, ...message });
     } else {
-      this.#startTurnWith(content);
+      this.#startTurnWith(message);
     }
   }
 
@@ -331,15 +332,15 @@ export class LiveThread {
       this.#journal.addMessage('assistant', reply);
     }
     const unanswered = this.#queuedMessages.splice(0);
-    for (const content of unanswered) {
-      this.#journal.addMessage('user', content);
+    for (const { content, commandId } of unanswered) {
+      this.#journal.addMessage('user', content, commandId);
     }
   }
 
   /** Says a message, and has the agent answer it. */
-  #startTurnWith(content: string): void {
+  #startTurnWith({ content, commandId }: QueuedMessage): void {
     const isForgotten = this.#isForgotten();
-    this.#journal.addMessage('user', content);
+    this.#journal.addMessage('user', content, commandId);
     this.#markWorking();
     const thread = this.#journal.thread();
     const harness = thread && this.#runtime.harnesses.get(thread.harness);

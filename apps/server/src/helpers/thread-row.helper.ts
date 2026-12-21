@@ -23,8 +23,8 @@ export function toThread(row: ThreadRow, status: ThreadStatus): Thread {
   };
 }
 
-export function toThreadMessage({ id, threadId, role, content, seq, createdAt }: ThreadMessageRow): ThreadMessage {
-  return { id, threadId, role, content, seq, createdAt: createdAt.toISOString() };
+export function toThreadMessage({ id, threadId, role, content, seq, commandId, createdAt }: ThreadMessageRow): ThreadMessage {
+  return { id, threadId, role, content, seq, commandId, createdAt: createdAt.toISOString() };
 }
 
 export function toThreadTurn(row: ThreadTurnRow): ThreadTurn {

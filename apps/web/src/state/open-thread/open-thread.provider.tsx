@@ -25,16 +25,17 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
   // Also after a reconnect: the `subscribed` it is answered with has what was missed.
   useEffect(() => {
     if (isConnected && threadId !== null) {
-      sendCommand({ type: 'subscribe', threadId });
+      sendCommand({ type: 'subscribe', commandId: crypto.randomUUID(), threadId });
     }
   }, [isConnected, threadId, sendCommand]);
 
   const send = useCallback(
     (content: string) => {
       if (threadId !== null && isConnected) {
+        const commandId = crypto.randomUUID();
         // What is undefined is not sent: JSON leaves it out.
-        sendCommand({ type: 'send', threadId, content, ...choice });
-        dispatch({ type: 'sent', content });
+        sendCommand({ type: 'send', commandId, threadId, content, ...choice });
+        dispatch({ type: 'sent', content, commandId });
       }
     },
     [threadId, isConnected, sendCommand, choice]
@@ -42,7 +43,7 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
 
   const stop = useCallback(() => {
     if (threadId !== null && isConnected) {
-      sendCommand({ type: 'stop', threadId });
+      sendCommand({ type: 'stop', commandId: crypto.randomUUID(), threadId });
       dispatch({ type: 'stop_requested' });
     }
   }, [threadId, isConnected, sendCommand]);

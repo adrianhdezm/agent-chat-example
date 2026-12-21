@@ -265,6 +265,9 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 - **A change to what travels between client and server starts in `packages/protocol`**; neither app declares its own copy.
   So does what both show the same way, such as `HARNESS_NAME`.
 - **Both sides parse what they receive** with its schemas, over HTTP and over the WebSocket.
+- **Every WebSocket command has a `commandId` the client makes**, which the server gives back with what answers it: the
+  `command_rejected`, and for a `send` the `message_queued` and the `message_added` of its message, which keeps it. A client knows
+  its own messages by it, never by what they say: two can say the same.
 
 ### The Codex package
 

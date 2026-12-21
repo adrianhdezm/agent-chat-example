@@ -27,6 +27,7 @@ const reply: ServerEvent = {
     role: 'assistant',
     content: 'hi',
     seq: 1,
+    commandId: null,
     createdAt: '2026-01-01T00:00:00.000Z'
   }
 };
@@ -110,7 +111,7 @@ async function socketAtOf(sockets: FakeSocket[], index: number): Promise<FakeSoc
 /** Opens the thread, and waits until the server is asked for it: it says nothing of it before. */
 async function openThread(socket: FakeSocket): Promise<void> {
   await click('Open');
-  await expect.poll(() => socket.commands).toContainEqual({ type: 'subscribe', threadId });
+  await expect.poll(() => socket.sent).toContainEqual({ type: 'subscribe', threadId });
 }
 
 describe('open-thread-provider', () => {
@@ -139,11 +140,12 @@ describe('open-thread-provider', () => {
     await click('Send');
     await click('Stop');
 
-    expect(socket.commands).toEqual([
+    expect(socket.sent).toEqual([
       { type: 'subscribe', threadId },
       { type: 'send', threadId, content: 'hi' },
       { type: 'stop', threadId }
     ]);
+    expect(new Set(socket.commands.map(({ commandId }) => commandId)).size).toBe(3);
   });
 
   it.each([
@@ -173,12 +175,13 @@ describe('open-thread-provider', () => {
     // Act
     await click('Codex');
     await click('Send');
-    socket.receive({ ...reply, message: { ...reply.message, role: 'user', content: 'hi' } });
+    const [first] = socket.commands.filter(({ type }) => type === 'send');
+    socket.receive({ ...reply, message: { ...reply.message, role: 'user', content: 'hi', commandId: first?.commandId ?? null } });
     await expect.element(page.getByRole('status')).toHaveTextContent('hi');
     await click('Send');
 
     // Assert
-    expect(socket.commands.filter(({ type }) => type === 'send')).toEqual([
+    expect(socket.sent.filter(({ type }) => type === 'send')).toEqual([
       { type: 'send', threadId, content: 'hi', ...chosen },
       { type: 'send', threadId, content: 'hi' }
     ]);
@@ -198,7 +201,7 @@ describe('open-thread-provider', () => {
 
     // Assert
     await expect.element(page.getByText('Online')).toBeVisible();
-    expect(second.commands).toEqual([{ type: 'subscribe', threadId }]);
+    expect(second.sent).toEqual([{ type: 'subscribe', threadId }]);
   });
 
   it('keeps nothing back to send later while it is disconnected', async () => {
@@ -213,7 +216,7 @@ describe('open-thread-provider', () => {
 
     // Assert
     await expect.element(page.getByText('Online')).toBeVisible();
-    expect(socket.commands).toEqual([{ type: 'subscribe', threadId }]);
+    expect(socket.sent).toEqual([{ type: 'subscribe', threadId }]);
   });
 
   it('draws what reads only which thread is open, and the actions, no more while a reply is written', async () => {
@@ -255,7 +258,11 @@ describe('open-thread-provider', () => {
 
   it.each<[string, ServerEvent, number]>([
     ['and again when the server says it changed', { type: 'threads_changed' }, 1],
-    ['and again after a command was rejected, as its thread may be gone', { type: 'command_rejected', threadId, reason: 'Gone' }, 1],
+    [
+      'and again after a command was rejected, as its thread may be gone',
+      { type: 'command_rejected', threadId, commandId: null, reason: 'Gone' },
+      1
+    ],
     ['but not after a reply, which changes nothing in it', reply, 0]
   ])('loads the thread list when it connects, %s', async (_case, event, count) => {
     // Arrange
@@ -287,7 +294,7 @@ describe('open-thread-provider', () => {
 
     window.location.hash = `#${pathOfThread(threadId)}`;
 
-    await expect.poll(() => socket.commands).toEqual([{ type: 'subscribe', threadId }]);
+    await expect.poll(() => socket.sent).toEqual([{ type: 'subscribe', threadId }]);
   });
 
   it('takes a thread that was deleted elsewhere out of the URL', async () => {
@@ -322,6 +329,6 @@ describe('open-thread-provider after a refresh', () => {
     socket.accept();
 
     // Assert
-    await expect.poll(() => socket.commands).toEqual([{ type: 'subscribe', threadId }]);
+    await expect.poll(() => socket.sent).toEqual([{ type: 'subscribe', threadId }]);
   });
 });

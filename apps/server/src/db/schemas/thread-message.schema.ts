@@ -19,6 +19,8 @@ export const threadMessage = sqliteTable(
     seq: integer('seq').notNull(),
     role: text('role', { enum: ['user', 'assistant'] as const satisfies readonly ThreadMessage['role'][] }).notNull(),
     content: text('content').notNull(),
+    // The client's id for the `send` that said it; null for what the agent said.
+    commandId: text('command_id'),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date())
@@ -28,7 +30,7 @@ export const threadMessage = sqliteTable(
 
 export const selectThreadMessageSchema = createSelectSchema(threadMessage);
 export const createThreadMessageInputSchema = createInsertSchema(threadMessage)
-  .pick({ threadId: true, role: true, content: true })
+  .pick({ threadId: true, role: true, content: true, commandId: true })
   .strict();
 
 export type ThreadMessageRow = z.infer<typeof selectThreadMessageSchema>;

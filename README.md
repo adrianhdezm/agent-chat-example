@@ -89,7 +89,7 @@ The instructions every agent has are in [instructions.model.ts](apps/server/src/
 
 | WebSocket, at `/ws`        |                                                                                                                                      |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| client: `subscribe`        | follow a thread, leaving the one before; answered with `subscribed`                                                                  |
+| client: `subscribe`        | follow a thread, leaving the one before; answered with `subscribed`. Every command has a `commandId`, which the answers give back    |
 | client: `send`             | send a message to a thread's agent; the first can name the agent the thread is with                                                  |
 | client: `stop`             | end the turn the agent is on                                                                                                         |
 | server: `connected`        | the connection is ready                                                                                                              |

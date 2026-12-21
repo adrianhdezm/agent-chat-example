@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { threadMessageSchema } from './thread.ts';
+import { queuedMessageSchema, threadMessageSchema } from './thread.ts';
 import { threadToolCallSchema, toolInputSchema } from './tools.ts';
 import { seqSchema, threadTurnSchema } from './turn.ts';
 
@@ -25,7 +25,8 @@ import { seqSchema, threadTurnSchema } from './turn.ts';
  * changes: the list of threads is to be read again. `agents_changed` does the same for the agents, when one is created, changed or
  * deleted.
  *
- * A `command_rejected` has no `threadId` when the command it refuses could not be read.
+ * A `command_rejected` has the `commandId` of the command it refuses, and neither that nor a `threadId` when the command could not be
+ * read.
  */
 export const serverEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('connected') }),
@@ -41,9 +42,9 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     /** What the agent has written so far of a reply it is still writing. */
     partialReply: z.string().nullable(),
     /** Messages that wait for the agent's turn to end, in order. */
-    queuedMessages: z.array(z.string())
+    queuedMessages: z.array(queuedMessageSchema)
   }),
-  z.object({ type: z.literal('message_queued'), threadId: z.uuid(), content: z.string() }),
+  z.object({ type: z.literal('message_queued'), threadId: z.uuid(), ...queuedMessageSchema.shape }),
   z.object({ type: z.literal('message_added'), threadId: z.uuid(), message: threadMessageSchema }),
   z.object({ type: z.literal('message_delta'), threadId: z.uuid(), text: z.string() }),
   z.object({
@@ -68,7 +69,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('threads_changed') }),
   z.object({ type: z.literal('agents_changed') }),
   z.object({ type: z.literal('thread_deleted'), threadId: z.uuid() }),
-  z.object({ type: z.literal('command_rejected'), threadId: z.uuid().nullable(), reason: z.string() }),
+  z.object({ type: z.literal('command_rejected'), threadId: z.uuid().nullable(), commandId: z.uuid().nullable(), reason: z.string() }),
   z.object({ type: z.literal('agent_failed'), threadId: z.uuid(), message: z.string() }),
   z.object({ type: z.literal('agent_trouble'), threadId: z.uuid(), message: z.string() }),
   /** The agent could not pick up the thread where it left off, and goes on without what was said before. */
