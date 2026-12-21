@@ -2,9 +2,10 @@ import { expect, vi } from 'vitest';
 
 import type { ServerEvent } from '@cortex/protocol';
 
-import type { AgentHarness } from '../../src/models/agent.model.ts';
-import { LiveThread } from '../../src/real-time/live-thread.ts';
-import { fakeHarness } from './fake-agent.ts';
+import { LiveThreadActor } from '../../src/actors/live-thread.actor.ts';
+import type { Harness } from '../../src/models/harness.model.ts';
+import { LiveThreadService } from '../../src/services/live-thread.service.ts';
+import { fakeHarness } from './fake-harness.ts';
 import { fakeWorkspace } from './fake-workspace.ts';
 import { type TestDb, createTestDb, seedThread } from './test-db.ts';
 
@@ -25,13 +26,14 @@ export function testDb(): TestDb {
 }
 
 /** A thread on a fake Claude, followed by one client, with what it was told. */
-export function setUp(start?: AgentHarness['start']) {
+export function setUp(start?: Harness['start']) {
   const daos = testDb();
   const thread = seedThread(daos);
   const { agents, harness } = fakeHarness();
   const statuses: string[] = [];
   const harnesses = new Map([[harness.id, start ? { ...harness, start } : harness]]);
-  const liveThread = new LiveThread(thread.id, daos, { harnesses, workspace: fakeWorkspace() }, () => statuses.push(liveThread.status));
+  const liveThread = new LiveThreadActor(thread.id, new LiveThreadService(daos), { harnesses, workspace: fakeWorkspace() });
+  liveThread.onStatusChange(() => statuses.push(liveThread.status));
   const events: ServerEvent[] = [];
   liveThread.subscribe((event) => events.push(event));
   const lastEventIs = (type: ServerEvent['type']) =>
@@ -43,7 +45,7 @@ export function setUp(start?: AgentHarness['start']) {
 }
 
 /** What a client that opens the thread now is told. */
-export function opened(liveThread: LiveThread): ServerEvent | undefined {
+export function opened(liveThread: LiveThreadActor): ServerEvent | undefined {
   const events: ServerEvent[] = [];
   const subscriber = (event: ServerEvent): void => {
     events.push(event);

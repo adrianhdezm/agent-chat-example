@@ -3,7 +3,7 @@ import { asc, desc, eq, sql } from 'drizzle-orm';
 import type { DbClient } from '../db/client.ts';
 import { type AgentRow, type CreateAgentInput, type UpdateAgentInput, agent } from '../db/schemas/agent.schema.ts';
 import type { Dao, IdInput } from '../models/dao.model.ts';
-import { NotFoundError } from '../models/error.model.ts';
+import { NotFoundError } from '../models/not-found-error.model.ts';
 
 export class AgentDao implements Dao<AgentRow, CreateAgentInput, UpdateAgentInput> {
   readonly #db: DbClient;
@@ -53,7 +53,7 @@ export class AgentDao implements Dao<AgentRow, CreateAgentInput, UpdateAgentInpu
     return row;
   }
 
-  /** Deletes the agent. The threads with it are another's to move: `AgentRegistry` does. */
+  /** Deletes the agent. The threads with it are another's to move: `AgentService` does. */
   delete({ id }: IdInput): void {
     const { changes } = this.#db.delete(agent).where(eq(agent.id, id)).run();
     if (changes === 0) {

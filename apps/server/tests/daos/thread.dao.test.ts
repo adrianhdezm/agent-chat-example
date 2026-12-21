@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BUILT_IN_AGENT_ID } from '../../src/db/schemas/agent.schema.ts';
-import { NotFoundError } from '../../src/models/error.model.ts';
+import { NotFoundError } from '../../src/models/not-found-error.model.ts';
 import { type TestDb, createTestDb, seedThread } from '../utils/test-db.ts';
 
 describe('thread.dao', () => {
@@ -34,7 +34,8 @@ describe('thread.dao', () => {
       activeTurnStartedAt: null,
       inputTokens: 0,
       cachedInputTokens: 0,
-      outputTokens: 0
+      outputTokens: 0,
+      lastSeq: 0
     });
   });
 

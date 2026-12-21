@@ -1,79 +1,29 @@
-import type { NextFunction, Request, Response } from 'express';
+import type { Request, Response } from 'express';
 import createError from 'http-errors';
 import { z } from 'zod';
 
 import { newThreadSchema } from '@cortex/protocol';
 
-import { toThreadMessage } from '../helpers/thread-row.helper.ts';
-
 const paramsSchema = z.strictObject({ id: z.uuid() });
 
-export async function listThreads(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try {
-    const { threadDao, liveThreadRegistry } = req.app.locals.context;
-    res.json(threadDao.listAll().map((thread) => liveThreadRegistry.describe(thread)));
-  } catch (err) {
-    next(err);
-  }
+export async function listThreads(req: Request, res: Response): Promise<void> {
+  res.json(req.app.locals.context.threadService.list());
 }
 
-export async function createThread(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try {
-    // Express leaves the body undefined when the request has none, which means a thread with the default title.
-    const body = newThreadSchema.safeParse(req.body ?? {});
-    if (!body.success) {
-      throw createError(400, 'Invalid thread', { expose: true, cause: z.flattenError(body.error) });
-    }
-    res.status(201).json(req.app.locals.context.liveThreadRegistry.create(body.data.title));
-  } catch (err) {
-    next(err);
+export async function createThread(req: Request, res: Response): Promise<void> {
+  // Express leaves the body undefined when the request has none, which means a thread with the default title.
+  const body = newThreadSchema.safeParse(req.body ?? {});
+  if (!body.success) {
+    throw createError(400, 'Invalid thread', { expose: true, cause: z.flattenError(body.error) });
   }
+  res.status(201).json(req.app.locals.context.threadService.create(body.data.title));
 }
 
-export async function getThread(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try {
-    const params = paramsSchema.safeParse(req.params);
-    if (!params.success) {
-      throw createError(400, 'Invalid thread id', { expose: true, cause: z.flattenError(params.error) });
-    }
-    const { threadDao, liveThreadRegistry } = req.app.locals.context;
-    const thread = threadDao.get(params.data);
-    if (!thread) {
-      throw createError(404, 'Thread not found', { expose: true });
-    }
-    res.json(liveThreadRegistry.describe(thread));
-  } catch (err) {
-    next(err);
+export async function deleteThread(req: Request, res: Response): Promise<void> {
+  const params = paramsSchema.safeParse(req.params);
+  if (!params.success) {
+    throw createError(400, 'Invalid thread id', { expose: true, cause: z.flattenError(params.error) });
   }
-}
-
-export async function listThreadMessages(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try {
-    const params = paramsSchema.safeParse(req.params);
-    if (!params.success) {
-      throw createError(400, 'Invalid thread id', { expose: true, cause: z.flattenError(params.error) });
-    }
-    const { threadDao, threadMessageDao } = req.app.locals.context;
-    if (!threadDao.get(params.data)) {
-      throw createError(404, 'Thread not found', { expose: true });
-    }
-    res.json(threadMessageDao.listByThread({ threadId: params.data.id }).map(toThreadMessage));
-  } catch (err) {
-    next(err);
-  }
-}
-
-export async function deleteThread(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try {
-    const params = paramsSchema.safeParse(req.params);
-    if (!params.success) {
-      throw createError(400, 'Invalid thread id', { expose: true, cause: z.flattenError(params.error) });
-    }
-    if (!req.app.locals.context.liveThreadRegistry.delete(params.data.id)) {
-      throw createError(404, 'Thread not found', { expose: true });
-    }
-    res.status(204).end();
-  } catch (err) {
-    next(err);
-  }
+  req.app.locals.context.threadService.delete(params.data.id);
+  res.status(204).end();
 }

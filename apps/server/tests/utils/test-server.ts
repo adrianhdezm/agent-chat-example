@@ -2,18 +2,18 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { createApp } from '../../src/app.ts';
-import { AgentRegistry } from '../../src/real-time/agent-registry.ts';
-import { LiveThreadRegistry } from '../../src/real-time/live-thread-registry.ts';
+import { AgentService } from '../../src/services/agent.service.ts';
 import { createSocketServer } from '../../src/socket-server.ts';
-import { type FakeAgentSession, fakeChoice } from './fake-agent.ts';
+import { type FakeHarnessSession, fakeChoice } from './fake-harness.ts';
 import { fakeWorkspace } from './fake-workspace.ts';
 import { type TestDb, createTestDb } from './test-db.ts';
+import { startThreadServices } from './thread-services.ts';
 
 export interface TestServer {
   readonly baseUrl: string;
   readonly wsUrl: string;
   readonly daos: TestDb;
-  readonly agents: FakeAgentSession[];
+  readonly agents: FakeHarnessSession[];
   /** The folders of threads that were removed. */
   readonly removedFolders: string[];
   readonly close: () => Promise<void>;
@@ -24,11 +24,11 @@ export async function startTestServer(): Promise<TestServer> {
   const { agents, choice } = fakeChoice();
   const daos = createTestDb();
   const removedFolders: string[] = [];
-  const liveThreadRegistry = new LiveThreadRegistry(daos, choice, fakeWorkspace(removedFolders));
-  const agentRegistry = new AgentRegistry(daos.agentDao, liveThreadRegistry);
-  const registries = { agentRegistry, liveThreadRegistry };
-  const server = createServer(createApp({ ...daos, ...registries }));
-  const wss = createSocketServer(server, registries);
+  const { registry: liveThreadRegistryService, threads: threadService } = startThreadServices(daos, choice, fakeWorkspace(removedFolders));
+  const agentService = new AgentService(daos.agentDao, threadService);
+  const context = { db: daos.db, harnesses: choice, agentService, threadService, liveThreadRegistryService };
+  const server = createServer(createApp(context));
+  const wss = createSocketServer(server, context);
   await new Promise<void>((resolve) => {
     server.listen(0, '127.0.0.1', resolve);
   });
@@ -40,7 +40,7 @@ export async function startTestServer(): Promise<TestServer> {
     agents,
     removedFolders,
     close: async () => {
-      liveThreadRegistry.closeAll();
+      liveThreadRegistryService.closeAll();
       for (const client of wss.clients) {
         client.terminate();
       }

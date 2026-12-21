@@ -31,7 +31,9 @@ export const thread = sqliteTable('threads', {
   activeTurnStartedAt: integer('active_turn_started_at', { mode: 'timestamp_ms' }),
   inputTokens: integer('input_tokens').notNull().default(0),
   cachedInputTokens: integer('cached_input_tokens').notNull().default(0),
-  outputTokens: integer('output_tokens').notNull().default(0)
+  outputTokens: integer('output_tokens').notNull().default(0),
+  // The `seq` of the last message, turn or tool call kept of it.
+  lastSeq: integer('last_seq').notNull().default(0)
 });
 
 export const selectThreadSchema = createSelectSchema(thread);

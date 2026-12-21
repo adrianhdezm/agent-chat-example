@@ -1,19 +1,28 @@
 import { type Agent, type NewAgent, agentSchema } from '@cortex/protocol';
 
-import { httpClient } from '~/lib/http-client';
+import { type HttpClient, httpClient } from '~/lib/http-client';
 
-export function fetchAgents(): Promise<Agent[]> {
-  return httpClient.get('/api/agents', agentSchema.array());
-}
+/** What can be asked about agents. */
+export class AgentService {
+  readonly #http: HttpClient;
 
-export function createAgent(input: NewAgent): Promise<Agent> {
-  return httpClient.post('/api/agents', agentSchema, input);
-}
+  constructor(http: HttpClient = httpClient) {
+    this.#http = http;
+  }
 
-export function updateAgent(agentId: string, input: NewAgent): Promise<Agent> {
-  return httpClient.patch(`/api/agents/${agentId}`, agentSchema, input);
-}
+  list(): Promise<Agent[]> {
+    return this.#http.get('/api/agents', agentSchema.array());
+  }
 
-export function deleteAgent(agentId: string): Promise<void> {
-  return httpClient.delete(`/api/agents/${agentId}`);
+  create(input: NewAgent): Promise<Agent> {
+    return this.#http.post('/api/agents', agentSchema, input);
+  }
+
+  update(agentId: string, input: NewAgent): Promise<Agent> {
+    return this.#http.patch(`/api/agents/${agentId}`, agentSchema, input);
+  }
+
+  delete(agentId: string): Promise<void> {
+    return this.#http.delete(`/api/agents/${agentId}`);
+  }
 }

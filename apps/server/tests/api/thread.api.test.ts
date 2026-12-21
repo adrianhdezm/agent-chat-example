@@ -13,15 +13,13 @@ describe('thread API', () => {
   });
   afterEach(() => server.close());
 
-  it('creates a thread without a body, then lists, reads and deletes it', async () => {
+  it('creates a thread without a body, then lists and deletes it', async () => {
     const created = await fetch(`${server.baseUrl}/api/threads`, { method: 'POST' });
     expect(created.status).toBe(201);
     const thread = threadSchema.parse(await created.json());
     expect(thread).toMatchObject({ title: 'New Thread', agent: { name: 'Claude', harness: 'claude' } });
 
     expect(await (await fetch(`${server.baseUrl}/api/threads`)).json()).toEqual([thread]);
-    expect(await (await fetch(`${server.baseUrl}/api/threads/${thread.id}`)).json()).toEqual(thread);
-    expect(await (await fetch(`${server.baseUrl}/api/threads/${thread.id}/messages`)).json()).toEqual([]);
 
     expect((await fetch(`${server.baseUrl}/api/threads/${thread.id}`, { method: 'DELETE' })).status).toBe(204);
     expect(await (await fetch(`${server.baseUrl}/api/threads`)).json()).toEqual([]);
@@ -29,11 +27,7 @@ describe('thread API', () => {
   });
 
   it.each([
-    ['GET', `/api/threads/${UNKNOWN_ID}`, 404, 'Thread not found'],
-    ['GET', `/api/threads/${UNKNOWN_ID}/messages`, 404, 'Thread not found'],
     ['DELETE', `/api/threads/${UNKNOWN_ID}`, 404, 'Thread not found'],
-    ['GET', '/api/threads/1', 400, 'Invalid thread id'],
-    ['GET', '/api/threads/1/messages', 400, 'Invalid thread id'],
     ['DELETE', '/api/threads/1', 400, 'Invalid thread id'],
     ['GET', '/api/nothing', 404, 'Not Found: GET /api/nothing']
   ])('answers %s %s with %i in the standard error body', async (method, path, status, message) => {

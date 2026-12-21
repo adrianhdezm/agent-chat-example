@@ -18,6 +18,11 @@ export class FakeSocket {
     FakeSocket.opened.push(this);
   }
 
+  /** The commands without their ids, which the app makes anew for each: for a test that says which commands were sent. */
+  get sent(): Omit<ClientCommand, 'commandId'>[] {
+    return this.commands.map(({ commandId: _commandId, ...command }) => command);
+  }
+
   send(data: string): void {
     this.commands.push(JSON.parse(data) as ClientCommand);
   }

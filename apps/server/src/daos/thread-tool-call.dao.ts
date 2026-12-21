@@ -1,11 +1,8 @@
-import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 
 import type { DbClient } from '../db/client.ts';
-import { threadMessage } from '../db/schemas/thread-message.schema.ts';
 import { type CreateThreadToolCallInput, type ThreadToolCallRow, threadToolCall } from '../db/schemas/thread-tool-call.schema.ts';
-import { threadTurn } from '../db/schemas/thread-turn.schema.ts';
-import { thread } from '../db/schemas/thread.schema.ts';
-import { NotFoundError } from '../models/error.model.ts';
+import { takeSeq } from './thread.dao.ts';
 
 export interface FinishThreadToolCallInput {
   readonly threadId: string;
@@ -22,34 +19,17 @@ export class ThreadToolCallDao {
 
   /** The thread's tool calls, in the order they started. */
   listByThread({ threadId }: { readonly threadId: string }): ThreadToolCallRow[] {
-    return this.#db.select().from(threadToolCall).where(eq(threadToolCall.threadId, threadId)).orderBy(asc(threadToolCall.position)).all();
+    return this.#db.select().from(threadToolCall).where(eq(threadToolCall.threadId, threadId)).orderBy(asc(threadToolCall.seq)).all();
   }
 
-  /** Adds a call that has started, after the thread's last message and the turns that have ended, which say where it belongs. */
+  /** Adds a call that has started, after what is kept of the thread. */
   create(input: CreateThreadToolCallInput): ThreadToolCallRow {
     return this.#db.transaction((tx) => {
       const { threadId } = input;
-      if (!tx.select({ id: thread.id }).from(thread).where(eq(thread.id, threadId)).get()) {
-        throw new NotFoundError('Thread', threadId);
-      }
-      const lastMessage = tx
-        .select({ id: threadMessage.id })
-        .from(threadMessage)
-        .where(eq(threadMessage.threadId, threadId))
-        .orderBy(desc(threadMessage.position))
-        .limit(1)
-        .get();
-      const { turnsBefore } = tx.select({ turnsBefore: count() }).from(threadTurn).where(eq(threadTurn.threadId, threadId)).get() ?? {
-        turnsBefore: 0
-      };
-      const { position } = tx
-        .select({ position: sql<number>`coalesce(max(${threadToolCall.position}) + 1, 0)` })
-        .from(threadToolCall)
-        .where(eq(threadToolCall.threadId, threadId))
-        .get() ?? { position: 0 };
+      const seq = takeSeq(tx, threadId);
       return tx
         .insert(threadToolCall)
-        .values({ ...input, position, turnsBefore, lastMessageId: lastMessage?.id ?? null })
+        .values({ ...input, seq })
         .returning()
         .get();
     });
@@ -61,7 +41,7 @@ export class ThreadToolCallDao {
       .select({ id: threadToolCall.id })
       .from(threadToolCall)
       .where(and(eq(threadToolCall.threadId, threadId), eq(threadToolCall.toolUseId, toolUseId)))
-      .orderBy(desc(threadToolCall.position))
+      .orderBy(desc(threadToolCall.seq))
       .limit(1)
       .get();
     if (last) {

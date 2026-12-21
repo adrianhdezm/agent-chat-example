@@ -15,7 +15,8 @@ export const threadToolCall = sqliteTable(
     threadId: text('thread_id')
       .notNull()
       .references(() => thread.id, { onDelete: 'cascade' }),
-    position: integer('position').notNull(),
+    // Its place among everything kept of the thread, messages, turns and tool calls alike, as the thread's `last_seq` gave it.
+    seq: integer('seq').notNull(),
     toolUseId: text('tool_use_id').notNull(),
     toolName: text('tool_name').notNull(),
     nativeToolName: text('native_tool_name').notNull(),
@@ -23,13 +24,11 @@ export const threadToolCall = sqliteTable(
     status: text('status', { enum: ['running', 'done', 'failed'] as const satisfies readonly ToolCallStatus[] })
       .notNull()
       .default('running'),
-    lastMessageId: text('last_message_id'),
-    turnsBefore: integer('turns_before').notNull(),
     startedAt: integer('started_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date())
   },
-  (table) => [uniqueIndex('thread_tool_calls_thread_id_position_idx').on(table.threadId, table.position)]
+  (table) => [uniqueIndex('thread_tool_calls_thread_id_seq_idx').on(table.threadId, table.seq)]
 );
 
 export const selectThreadToolCallSchema = createSelectSchema(threadToolCall, { toolInput: toolInputSchema });

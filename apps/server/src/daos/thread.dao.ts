@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 
 import type { DbClient } from '../db/client.ts';
 import { threadSession } from '../db/schemas/thread-session.schema.ts';
@@ -11,7 +11,27 @@ import {
   thread
 } from '../db/schemas/thread.schema.ts';
 import type { Dao, IdInput } from '../models/dao.model.ts';
-import { NotFoundError } from '../models/error.model.ts';
+import { NotFoundError } from '../models/not-found-error.model.ts';
+
+type Transaction = Parameters<Parameters<DbClient['transaction']>[0]>[0];
+
+/**
+ * Takes the next place among what is kept of the thread, in the transaction that keeps it, so that messages, turns and tool calls
+ * share one order. Throws `NotFoundError` when there is no such thread.
+ */
+export function takeSeq(tx: Transaction, threadId: string): number {
+  // Drizzle types `get()` here as always finding a row; the first of `all()` is typed as it is.
+  const [row] = tx
+    .update(thread)
+    .set({ lastSeq: sql`${thread.lastSeq} + 1` })
+    .where(eq(thread.id, threadId))
+    .returning({ seq: thread.lastSeq })
+    .all();
+  if (!row) {
+    throw new NotFoundError('Thread', threadId);
+  }
+  return row.seq;
+}
 
 export class ThreadDao implements Dao<ThreadRow, CreateThreadInput, UpdateThreadInput> {
   readonly #db: DbClient;

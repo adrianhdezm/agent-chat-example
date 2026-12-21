@@ -1,68 +1,68 @@
-import { type ReactNode, useCallback, useMemo, useReducer, useRef } from 'react';
+import { type ReactNode, useCallback, useMemo, useReducer } from 'react';
 
+import type { ServerEvent } from '@cortex/protocol';
+
+import { failed, succeeded } from '~/lib/action-result';
 import { showError } from '~/lib/error-toast';
-import { createThread, deleteThread, fetchThreads } from '~/services/thread.service';
+import { refreshList } from '~/lib/refresh-lists';
+import { ThreadService } from '~/services/thread.service';
+import { useServerEvent } from '~/state/server-connection/server-connection.context';
 import { ThreadListActionsContext, ThreadListContext } from '~/state/thread-list/thread-list.context';
 import { emptyThreadList, threadListReducer } from '~/state/thread-list/thread-list.reducer';
+import { useListRefresh } from '~/state/use-list-refresh';
 
-/** Holds the thread list and the requests that change it. */
+/**
+ * The events after which the list is read again. `connected` gives it its first load, and makes up for what was missed before a
+ * reconnect; a rejected command may be about a thread that is gone.
+ */
+const REFRESH_EVENTS: readonly ServerEvent['type'][] = ['connected', 'threads_changed', 'command_rejected'];
+
+const threadService = new ThreadService();
+
+async function loadThreads() {
+  const threads = await threadService.list();
+  return { type: 'loaded' as const, threads };
+}
+
+/** Holds the thread list and the requests that change it, and reads it again when the server says it changed. */
 export function ThreadListProvider({ children }: { readonly children: ReactNode }) {
   const [state, dispatch] = useReducer(threadListReducer, emptyThreadList);
+  const { refresh, markChanged } = useListRefresh(loadThreads, dispatch, 'Could not load the threads');
 
-  const lastRefreshRef = useRef(0);
-  const changesRef = useRef(0);
-
-  const refresh = useCallback(async () => {
-    lastRefreshRef.current += 1;
-    const refreshId = lastRefreshRef.current;
-    // Answers can come out of order, and only the latest request's counts.
-    const isLatest = (): boolean => refreshId === lastRefreshRef.current;
-    try {
-      let threads;
-      let changes;
-      do {
-        changes = changesRef.current;
-        threads = await fetchThreads();
-        // A thread created or deleted in the meantime may be missing from the answer, or still be in it.
-      } while (isLatest() && changes !== changesRef.current);
-      if (isLatest()) {
-        dispatch({ type: 'loaded', threads });
-      }
-    } catch (err) {
-      if (isLatest()) {
-        console.error('Could not load the threads', err);
-        dispatch({ type: 'failed', error: 'Could not load the threads' });
-        return false;
-      }
+  useServerEvent((event) => {
+    if (REFRESH_EVENTS.includes(event.type)) {
+      void refreshList({ status: state.status, refresh });
     }
-    return true;
-  }, []);
+  });
 
   const create = useCallback(async () => {
     try {
-      const thread = await createThread();
-      changesRef.current += 1;
+      const thread = await threadService.create();
+      markChanged();
       dispatch({ type: 'created', thread });
-      return thread;
+      return succeeded(thread);
     } catch (err) {
       console.error('Could not create a thread', err);
       showError('Could not create a thread');
-      return undefined;
+      return failed('Could not create a thread');
     }
-  }, []);
+  }, [markChanged]);
 
-  const remove = useCallback(async (threadId: string) => {
-    try {
-      await deleteThread(threadId);
-      changesRef.current += 1;
-      dispatch({ type: 'deleted', threadId });
-      return true;
-    } catch (err) {
-      console.error('Could not delete the thread', err);
-      showError('Could not delete the thread');
-      return false;
-    }
-  }, []);
+  const remove = useCallback(
+    async (threadId: string) => {
+      try {
+        await threadService.delete(threadId);
+        markChanged();
+        dispatch({ type: 'deleted', threadId });
+        return succeeded();
+      } catch (err) {
+        console.error('Could not delete the thread', err);
+        showError('Could not delete the thread');
+        return failed('Could not delete the thread');
+      }
+    },
+    [markChanged]
+  );
 
   const actions = useMemo(() => ({ refresh, create, remove }), [refresh, create, remove]);
 

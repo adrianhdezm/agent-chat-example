@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { CodexEvent, ThreadItem, ThreadTokenUsage, Turn } from '@cortex/codex-agent';
 import { type CommonToolName, type TokenUsage, type ToolInput, type TurnOutcome, tokenUsageSchema } from '@cortex/protocol';
 
-import type { AgentEvent } from '../models/agent.model.ts';
+import type { HarnessEvent } from '../models/harness.model.ts';
 import { withoutShell } from './shell-command.helper.ts';
 import { NO_TOKENS, tokensSince } from './token-usage.helper.ts';
 
@@ -61,7 +61,7 @@ function createItemReader() {
   /** What each reply that is being written has so far, by its item's id. */
   const replies = new Map<string, string>();
 
-  const start = (item: ThreadItem): AgentEvent[] => {
+  const start = (item: ThreadItem): HarnessEvent[] => {
     const call = toolCallOf(item);
     if (!call || startedTools.has(item.id)) {
       return [];
@@ -71,18 +71,18 @@ function createItemReader() {
     return [{ type: 'tool_started', toolUseId: item.id, toolName: call.toolName, nativeToolName, toolInput: call.toolInput }];
   };
 
-  const started = (item: ThreadItem): AgentEvent[] => {
+  const started = (item: ThreadItem): HarnessEvent[] => {
     // Codex says what a search is for only once it is done: it is shown then, rather than for good without it.
     const isUnknownSearch = item.type === 'webSearch' && item.query === '';
     return isUnknownSearch ? [] : start(item);
   };
 
-  const delta = (itemId: string, text: string): AgentEvent[] => {
+  const delta = (itemId: string, text: string): HarnessEvent[] => {
     replies.set(itemId, (replies.get(itemId) ?? '') + text);
     return [{ type: 'text_delta', text }];
   };
 
-  const completed = (item: ThreadItem): AgentEvent[] => {
+  const completed = (item: ThreadItem): HarnessEvent[] => {
     if (item.type === 'agentMessage') {
       replies.delete(item.id);
       return item.text.trim() === '' ? [] : [{ type: 'text', text: item.text }];
@@ -98,7 +98,7 @@ function createItemReader() {
   };
 
   /** What the replies of a turn that ended before they were done had written, kept as they were shown. */
-  const unfinished = (): AgentEvent[] => {
+  const unfinished = (): HarnessEvent[] => {
     const texts = [...replies.values()].filter((text) => text.trim() !== '');
     replies.clear();
     return texts.map((text) => ({ type: 'text', text }));
@@ -117,7 +117,7 @@ function readTokensSoFar({ total }: ThreadTokenUsage): TokenUsage {
  * session asked to continue: one with another id has started in its place, as Codex no longer had it. Codex gives the tokens of the
  * thread so far as it goes, and each turn is given what it added, however it ended.
  */
-export function createCodexEventReader(resumed?: CodexResumeData): (event: CodexEvent) => AgentEvent[] {
+export function createCodexEventReader(resumed?: CodexResumeData): (event: CodexEvent) => HarnessEvent[] {
   let threadId = resumed?.threadId;
   let tokensSoFar = resumed?.tokensSoFar ?? NO_TOKENS;
   let latestTotal = tokensSoFar;
@@ -126,12 +126,12 @@ export function createCodexEventReader(resumed?: CodexResumeData): (event: Codex
   /** The turns that are over. Codex still says when a command that one left running ends, which is part of no turn by then. */
   const endedTurns = new Set<string>();
 
-  const resumableFrom = (id: string): AgentEvent => ({
+  const resumableFrom = (id: string): HarnessEvent => ({
     type: 'session_resumable',
     state: { harness: 'codex', data: { threadId: id, tokensSoFar } }
   });
 
-  const readThreadStarted = (id: string, wasLost: boolean): AgentEvent[] => {
+  const readThreadStarted = (id: string, wasLost: boolean): HarnessEvent[] => {
     if (id === threadId && !wasLost) {
       return [];
     }
@@ -143,14 +143,14 @@ export function createCodexEventReader(resumed?: CodexResumeData): (event: Codex
   };
 
   /** Why a turn failed comes as the last thing said, as Claude gives it: so it is kept with the thread. */
-  const readTurnCompleted = ({ status, error }: Turn): AgentEvent[] => {
+  const readTurnCompleted = ({ status, error }: Turn): HarnessEvent[] => {
     const tokens = tokensSince(tokensSoFar, latestTotal);
     tokensSoFar = latestTotal;
     const outcome = status === 'inProgress' ? 'completed' : OUTCOME[status];
-    const reason: AgentEvent[] =
+    const reason: HarnessEvent[] =
       outcome === 'failed' && error && error.message.trim() !== '' ? [{ type: 'text', text: error.message }] : [];
     const resumable = threadId === undefined ? [] : [resumableFrom(threadId)];
-    const ended: AgentEvent = { type: 'turn_ended', turn: { outcome, durationMs: Date.now() - turnStartedAt, ...tokens } };
+    const ended: HarnessEvent = { type: 'turn_ended', turn: { outcome, durationMs: Date.now() - turnStartedAt, ...tokens } };
     return [...items.unfinished(), ...reason, ...resumable, ended];
   };
 

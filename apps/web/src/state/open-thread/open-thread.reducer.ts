@@ -1,4 +1,4 @@
-import type { ServerEvent, ThreadMessage, ToolCallStatus, ToolInput, Turn } from '@cortex/protocol';
+import type { QueuedMessage, ServerEvent, ThreadMessage, ToolCallStatus, ToolInput, Turn } from '@cortex/protocol';
 
 export interface SpokenMessage extends Pick<ThreadMessage, 'role' | 'content'> {
   /** Set on a reply the agent is still writing. */
@@ -38,9 +38,9 @@ export interface OpenThreadState {
    */
   readonly status: 'not_found' | 'opening' | 'idle' | 'sending' | 'working' | 'stopping';
   /** Messages that wait for the agent's turn to end, in order; each joins the entries when its turn starts. */
-  readonly queuedMessages: readonly string[];
-  /** Messages sent that the server has not answered, in order. */
-  readonly sentMessages: readonly string[];
+  readonly queuedMessages: readonly QueuedMessage[];
+  /** Messages sent that the server has not answered, in order, each with the id of its `send`, which the answer gives back. */
+  readonly sentMessages: readonly QueuedMessage[];
   /** Messages the server refused, in order. They are nowhere else, so the message box takes them back. */
   readonly refusedMessages: readonly string[];
   readonly error: string | null;
@@ -57,7 +57,7 @@ export type OpenThreadAction =
   | { readonly type: 'closed' }
   | { readonly type: 'not_found' }
   | { readonly type: 'deleted'; readonly threadId: string }
-  | { readonly type: 'sent'; readonly content: string }
+  | { readonly type: 'sent'; readonly content: string; readonly commandId: string }
   | { readonly type: 'stop_requested' }
   | { readonly type: 'agent_chosen'; readonly agentId: string }
   | { readonly type: 'received'; readonly event: ServerEvent };
@@ -103,10 +103,13 @@ function keepPartialReply(entries: readonly ThreadEntry[]): readonly ThreadEntry
   return entries.map((entry) => (isPartialReply(entry) ? { role: entry.role, content: entry.content } : entry));
 }
 
-/** Adds a message of the user's, which may be the first of those that waited. */
-function addUserMessage(state: OpenThreadState, { role, content }: ThreadMessage): Pick<OpenThreadState, 'entries' | 'queuedMessages'> {
+/** Adds a message of the user's, which may be the first of those that waited: its `send` says so. */
+function addUserMessage(
+  state: OpenThreadState,
+  { role, content, commandId }: ThreadMessage
+): Pick<OpenThreadState, 'entries' | 'queuedMessages'> {
   const [first, ...rest] = state.queuedMessages;
-  if (first !== content) {
+  if (first?.commandId !== commandId) {
     return { entries: [...state.entries, { role, content }], queuedMessages: state.queuedMessages };
   }
   return { entries: [...state.entries, { role, content, hasWaited: true }], queuedMessages: rest };
@@ -124,25 +127,17 @@ function turnEndOf({ outcome, durationMs, inputTokens, cachedInputTokens, output
   return { role: 'turn_ended', outcome, durationMs, inputTokens, cachedInputTokens, outputTokens };
 }
 
-/**
- * What was said so far, with the tool calls and the ends of turns that came after each message, and the reply still being written. A
- * call comes before the end of the first turn that had not ended when it started.
- */
+/** What was said so far, with the tool calls and the ends of turns among it, in the order the server kept them, and the reply still being written. */
 function entriesOf({ messages, turns, toolCalls, partialReply }: Extract<ServerEvent, { type: 'subscribed' }>): readonly ThreadEntry[] {
-  const entriesAfter = (messageId: string | null): ThreadEntry[] => {
-    const toolUses = toolCalls
-      .filter(({ lastMessageId }) => lastMessageId === messageId)
-      .map(({ toolUseId, toolName, toolInput, status, turnsBefore }) => ({
-        turn: turnsBefore,
-        entry: { role: 'tool_use' as const, toolUseId, toolName, toolInput, status }
-      }));
-    const turnEnds = turns
-      .map((turn, index) => ({ turn: index, lastMessageId: turn.lastMessageId, entry: turnEndOf(turn) }))
-      .filter(({ lastMessageId }) => lastMessageId === messageId);
-    // The sort keeps the order of equals, so the calls of a turn stay before its end.
-    return [...toolUses, ...turnEnds].sort((one, other) => one.turn - other.turn).map(({ entry }) => entry);
-  };
-  const entries = [...entriesAfter(null), ...messages.flatMap((message) => [message, ...entriesAfter(message.id)])];
+  const kept = [
+    ...messages.map((message): { seq: number; entry: ThreadEntry } => ({ seq: message.seq, entry: message })),
+    ...turns.map((turn) => ({ seq: turn.seq, entry: turnEndOf(turn) })),
+    ...toolCalls.map(({ toolUseId, toolName, toolInput, status, seq }) => ({
+      seq,
+      entry: { role: 'tool_use' as const, toolUseId, toolName, toolInput, status }
+    }))
+  ];
+  const entries = kept.toSorted((one, other) => one.seq - other.seq).map(({ entry }) => entry);
   return partialReply === null ? entries : [...entries, { role: 'assistant', content: partialReply, isPartial: true }];
 }
 
@@ -153,10 +148,9 @@ type ContentEvent = Extract<
   }
 >;
 
-/** The messages sent, without one the server has by now. */
-function withoutSent(sentMessages: readonly string[], content: string): readonly string[] {
-  const index = sentMessages.indexOf(content);
-  return index === -1 ? sentMessages : sentMessages.toSpliced(index, 1);
+/** The messages sent, without the one of that `send`, which the server has by now. */
+function withoutSent(sentMessages: readonly QueuedMessage[], commandId: string | null): readonly QueuedMessage[] {
+  return sentMessages.filter((sent) => sent.commandId !== commandId);
 }
 
 /** Adds what someone said, or what the agent did. */
@@ -167,14 +161,14 @@ function addContent(state: OpenThreadState, event: ContentEvent): OpenThreadStat
     case 'message_queued':
       return {
         ...state,
-        queuedMessages: [...state.queuedMessages, event.content],
-        sentMessages: withoutSent(state.sentMessages, event.content),
+        queuedMessages: [...state.queuedMessages, { content: event.content, commandId: event.commandId }],
+        sentMessages: withoutSent(state.sentMessages, event.commandId),
         status,
         error: null
       };
     case 'message_added':
       if (event.message.role === 'user') {
-        const sentMessages = withoutSent(state.sentMessages, event.message.content);
+        const sentMessages = withoutSent(state.sentMessages, event.message.commandId);
         return { ...state, ...addUserMessage(state, event.message), sentMessages, status, error: null };
       }
       return { ...state, entries: addReply(state.entries, event.message) };
@@ -197,14 +191,24 @@ function loseThread(state: OpenThreadState, reason: string): OpenThreadState {
   if (state.status === 'opening' || state.status === 'not_found') {
     return { ...noOpenThread, threadId: state.threadId, status: 'not_found' };
   }
-  const unanswered = state.queuedMessages.map((content) => ({ role: 'user' as const, content, hasWaited: true }));
+  const unanswered = state.queuedMessages.map(({ content }) => ({ role: 'user' as const, content, hasWaited: true }));
   return { ...state, entries: [...keepPartialReply(state.entries), ...unanswered], status: 'idle', queuedMessages: [], error: reason };
 }
 
-/** Takes a refusal for that of the oldest message without an answer, if there is one: the server answers in order. */
-function refuse(state: OpenThreadState, { threadId, reason }: Extract<ServerEvent, { type: 'command_rejected' }>): OpenThreadState {
-  const [refused, ...sentMessages] = state.sentMessages;
-  const next = refused === undefined ? state : { ...state, sentMessages, refusedMessages: [...state.refusedMessages, refused] };
+/** Gives the message box back a message the server refused, which the refusal names by the id of its `send`. */
+function refuse(
+  state: OpenThreadState,
+  { threadId, commandId, reason }: Extract<ServerEvent, { type: 'command_rejected' }>
+): OpenThreadState {
+  const refused = state.sentMessages.find((sent) => sent.commandId === commandId);
+  const next =
+    refused === undefined
+      ? state
+      : {
+          ...state,
+          sentMessages: withoutSent(state.sentMessages, commandId),
+          refusedMessages: [...state.refusedMessages, refused.content]
+        };
   return threadId === null ? { ...next, status: 'idle', error: reason } : loseThread(next, reason);
 }
 
@@ -219,13 +223,13 @@ function receive(current: OpenThreadState, event: ServerEvent): OpenThreadState 
     case 'subscribed': {
       // Also follows a reconnect, which may have missed the end of the turn.
       const { isWorking, queuedMessages } = event;
-      const received = [...event.messages.map(({ content }) => content), ...queuedMessages];
+      const received = new Set([...event.messages.map(({ commandId }) => commandId), ...queuedMessages.map(({ commandId }) => commandId)]);
       return {
         ...state,
         entries: entriesOf(event),
         status: isWorking ? 'working' : 'idle',
         queuedMessages,
-        sentMessages: state.sentMessages.filter((content) => !received.includes(content)),
+        sentMessages: state.sentMessages.filter(({ commandId }) => !received.has(commandId)),
         error: null
       };
     }
@@ -271,7 +275,7 @@ export function openThreadReducer(state: OpenThreadState, action: OpenThreadActi
       // One sent while the agent works waits: the agent is still on its turn.
       return {
         ...state,
-        sentMessages: [...state.sentMessages, action.content],
+        sentMessages: [...state.sentMessages, { content: action.content, commandId: action.commandId }],
         status: state.status === 'idle' ? 'sending' : state.status
       };
     case 'stop_requested':

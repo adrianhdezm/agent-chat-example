@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { CREDENTIAL_VARIABLES } from '../models/credentials.model.ts';
+import { CREDENTIAL_VARIABLES } from './credentials.helper.ts';
 
 /** What programs need in order to work in a sandbox: every agent's commands have these. */
 export const SANDBOX_VARIABLES = {

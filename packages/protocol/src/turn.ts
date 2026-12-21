@@ -21,9 +21,12 @@ export const turnSchema = tokenUsageSchema.extend({
 });
 export type Turn = z.infer<typeof turnSchema>;
 
+/**
+ * Where something kept of a thread is among the rest: its messages, the ends of its turns and its tool calls share one order, from 1
+ * up, in which the server kept them.
+ */
+export const seqSchema = z.int().positive();
+
 /** A turn as it is kept with its thread. */
-export const threadTurnSchema = turnSchema.extend({
-  /** The last message of the thread when the turn ended, which says where among them it belongs. */
-  lastMessageId: z.uuid().nullable()
-});
+export const threadTurnSchema = turnSchema.extend({ seq: seqSchema });
 export type ThreadTurn = z.infer<typeof threadTurnSchema>;

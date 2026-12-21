@@ -52,3 +52,6 @@ export const httpClient = {
     await send('DELETE', url);
   }
 };
+
+/** What the services ask the server through. */
+export type HttpClient = typeof httpClient;

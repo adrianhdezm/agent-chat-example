@@ -128,31 +128,39 @@ alike. The code follows every rule here; a change that breaks one changes this f
 ### Architecture
 
 ```
-request ─► request log ─► cors ─► express.json() ─► route ─► controller
-errors:  next(err) ─► notFoundHandler ─► errorHandler ─► { status: 'error', message }
+request ─► request log ─► local only ─► express.json() ─► route ─► controller ─► entity service
+errors:  thrown ─► notFoundHandler ─► errorHandler ─► { status: 'error', message }
 ```
 
-- **`server.ts` is the composition root**: it builds the context, starts the listener and shuts down cleanly.
+- **`server.ts` is the composition root**: it builds the context, starts the listener and shuts down cleanly. `config.ts` reads the
+  environment, once, into a typed `Config`; nothing else reads it.
 - **`app.ts` is a pure factory**: the context goes on `app.locals.context` once, handlers mount directly on the app
   (no routers), and nothing in it reads the environment.
 
 ### Building blocks
 
-| Block      | Lives in                                       | Is                                              | Must not                                                   |
-| ---------- | ---------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------- |
-| controller | `controllers/<resource>.controller.ts`         | one exported `async (req, res, next)` per route | reach a dependency except through `req.app.locals.context` |
-| middleware | `middlewares/<name>.middleware.ts`             | `errorHandler` (terminal) and `notFoundHandler` | call a DAO                                                 |
-| context    | `models/app-context.model.ts` + `express.d.ts` | `AppContext` and its typing on `Express.Locals` | —                                                          |
-| helper     | `helpers/<name>.helper.ts`                     | transport-agnostic functions                    | take an Express `Request`                                  |
-| model      | `models/<name>.model.ts`                       | types and error classes                         | contain logic                                              |
+| Block      | Lives in                                       | Is                                                   | Must not                                                   |
+| ---------- | ---------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------- |
+| controller | `controllers/<resource>.controller.ts`         | one exported `async (req, res)` per route            | reach a dependency except through `req.app.locals.context` |
+| command    | `commands/<resource>.command.ts`               | one exported `(command, connection)` per command type | reach a dependency except through `connection.context`     |
+| middleware | `middlewares/<name>.middleware.ts`             | `errorHandler` (terminal) and `notFoundHandler`      | call a DAO                                                 |
+| context    | `models/app-context.model.ts` + `express.d.ts` | `AppContext` and its typing on `Express.Locals`      | —                                                          |
+| service    | `services/<name>.service.ts`                   | built once by `server.ts`; see the server's folders  | be built anywhere else                                     |
+| actor      | `actors/<entity>.actor.ts`                     | the running state of one entity                      | import an SDK, the database, or a service but as a type    |
+| helper     | `helpers/<name>.helper.ts`                     | transport-agnostic functions                         | take an Express `Request`                                  |
+| model      | `models/<name>.model.ts`                       | types and error classes                              | contain logic                                              |
 
 ### Controllers and errors
 
-- **Every handler has one shape**: `async (req, res, next): Promise<void>` with `try { … } catch (err) { next(err) }`.
+- **Every handler has one shape**: `async (req, res): Promise<void>` that parses, calls an entity service and answers. Express 5
+  passes what an async handler throws to `errorHandler`, so a handler has no `try`.
 - **Every input is validated inline with `safeParse`**; a failure throws `createError(400, …, { expose: true, cause })`.
   There are no shared validation helpers, so each handler shows every error it can produce.
-- **Errors leave a handler only through `next(err)`**; `errorHandler` writes `{ status: 'error', message }`, the message
-  only when the error is exposed.
+- **What fails below a handler throws**: an entity service throws `NotFoundError` or `ConflictError`, and never says so in what
+  it returns. `errorHandler` maps them, to a 404 and a 409, and writes `{ status: 'error', message }`, the message only when the
+  error is exposed. The socket server maps the same two to a `command_rejected`, and anything else to a reason that says nothing.
+- **Controllers and commands reach only the entity services**: they import no DAO, which lint holds. The health probe is the one
+  that asks the database itself.
 - **Naming**: handlers are verb + resource (`listEntities`, `getEntity`), never `entityController`; middlewares end in
   `Handler`. Folders are plural, files keep the singular suffix (`controllers/entity.controller.ts`).
 
@@ -255,12 +263,18 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 | `e2e`                   | the end-to-end tests of the built app                              | `tooling/*`                            |
 
 - **A change to what travels between client and server starts in `packages/protocol`**; neither app declares its own copy.
+  So does what both show the same way, such as `HARNESS_NAME`.
 - **Both sides parse what they receive** with its schemas, over HTTP and over the WebSocket.
+- **Every WebSocket command has a `commandId` the client makes**, which the server gives back with what answers it: the
+  `command_rejected`, and for a `send` the `message_queued` and the `message_added` of its message, which keeps it. A client knows
+  its own messages by it, never by what they say: two can say the same.
+- **Only `subscribe` follows a thread**, and a client follows one at a time. A `send` or a `stop` for a thread it does not follow is
+  refused: it was not sent what the thread has, so it could not follow what the command does.
 
 ### The Codex package
 
 - **`packages/codex-agent` knows nothing of the chat**: it imports nothing of the repo but `tooling/`, and yields the app server's
-  notifications as they are. Reading them into `AgentEvent`s is the server's `codex-event.helper.ts`.
+  notifications as they are. Reading them into `HarnessEvent`s is the server's `codex-event.helper.ts`.
 - **Its API follows the Claude Agent SDK's**: `query({ prompt, options })` is an async generator with control methods on it. What
   Codex can do and Claude's SDK has no word for keeps Codex's own name.
 - **The app server's types are generated, never written**: `pnpm generate` runs `codex app-server generate-ts` with the installed
@@ -316,10 +330,10 @@ Rules beyond the house ones, for every package:
 
 Boundaries, enforced in the package's `eslint.config.js`:
 
-- **In `apps/server`, only `services/<harness>-agent.service.ts` and its reader in `helpers/` import that harness's SDK**: the
+- **In `apps/server`, only `services/<harness>-harness.service.ts` and its reader in `helpers/` import that harness's SDK**: the
   Claude Agent SDK, `@cortex/codex-agent`.
-  `real-time/` imports nothing from `services/`. Only `db/` and `daos/` import Drizzle and SQLite, besides the health probe's
-  `select 1`, and they import nothing of live threads, services or agents.
+  `actors/` imports nothing from `services/`, and elsewhere a service is imported only as a type: `server.ts` builds them. Only `db/`
+  and `daos/` import Drizzle and SQLite, besides the health probe's `select 1`, and they import nothing of actors, services or agents.
 - **In `apps/web`, nothing uses `dangerouslySetInnerHTML`** (`react/no-danger`): the agent's text is untrusted. It is shown only
   through `components/markdown.tsx`, which builds React elements: HTML in it stays text, so never add `rehype-raw`, and an image
   becomes a link, so that no address the agent wrote is fetched unasked.
@@ -336,15 +350,18 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Shared state lives in `state/`, a folder for each slice**, as a store without Redux would have it, with no package for it:
   `<slice>.reducer.ts` has the state, its actions and the reducer; `<slice>.selectors.ts` the plain functions that derive from it;
   `<slice>.context.ts` the contexts and the hooks that read them; `<slice>.provider.tsx` the `useReducer`, the effects and the requests.
+  A hook the provider is built from is part of its slice and named for what it does in it, as `open-thread.routing.ts`.
   `AppStateProvider` holds every slice, in the order they depend on each other. Beside the slices
-  there is only what they are built with, `create-state-context.ts`: a plain function goes in `helpers/` or `lib/`, also when only state uses it.
+  there is only what they are built with, `create-state-context.ts` and `use-list-refresh.ts`: a plain function goes in `helpers/` or `lib/`, also when only state uses it.
 - **A slice gives what it holds and what changes it in two contexts**, `useThreadList()` and `useThreadListActions()`, so that a
   component that only acts is not drawn again when the state changes. The actions are kept with `useCallback` and `useMemo`, and
   change only with what they depend on. What changes often, as the open thread does with each piece of a reply, also gives the
   little that others need in a context of its own: the sidebar reads `useOpenThreadSummary()`. Components read what they need
   through the hooks instead of having it passed down.
-- **Requests go through `services/`, a file for each resource**, named as the server's controllers: `services/thread.service.ts` has a
-  function for each thing that can be asked about threads, which gives the answer with its type. A service holds no state and shows
+- **Requests go through `services/`, a file for each resource**, named as the server's controllers: `services/thread.service.ts` holds
+  the one class `ThreadService`, as on the server, with a method for each thing that can be asked about threads, which gives the
+  answer with its type. It takes the HTTP client in its constructor, `lib/http-client.ts`'s unless a test gives another, and the
+  provider that uses it builds it once, beside the provider. A service holds no state and shows
   nothing: the provider or hook that asks says what went wrong. No component, page or layout asks itself: it uses one of those. They ask through `lib/http-client.ts`, the only
   file that calls `fetch`, which knows nothing of the app. It checks each answer with the schema it is given, the protocol's, and fails with an `HttpError` that
   says why the server refused. `eslint.config.js` holds this. The WebSocket is not a service: it is `hooks/use-server-socket.ts`.
@@ -376,8 +393,15 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **The URL says which thread is open**, as `#/threads/<id>`, and only `state/open-thread/use-routed-thread.ts` reads or changes it. Opening a
   thread adds to the history; closing one that was deleted replaces its entry, so Back does not return to it.
 - **Only `hooks/use-server-socket.ts` opens the WebSocket**: it connects, reconnects, and reads and sends what the protocol allows.
-  Which events matter, and what to ask for after a reconnect, is up to the provider that uses it.
-- **Component tests stub the contexts** with `tests/utils/stub-contexts.tsx`, so they need no server. One about the URL renders with
+  The `server-connection` slice holds it, outside every other, and each slice listens with `useServerEvent` for the events that
+  matter to it, and says what to ask for after a reconnect. No slice reacts to the events of another.
+- **Every action of a slice says how it ended**, as an `ActionResult` from `lib/action-result.ts`: with what it gives, or with why
+  it failed. The provider shows a toast when it fails, unless what failed is said in place: a list that cannot be read says so where
+  it would be, and a form says why it was refused. Lists that could not be read again share the one toast of `lib/refresh-lists.ts`.
+- **Both lists read themselves alike**, with `use-list-refresh.ts`: the latest answer wins, and one read while this client changed
+  the list is read again. `agent-list` also holds the harnesses, as an agent is shown and made with what it can run on.
+- **Component tests stub the contexts** with `tests/utils/stub-contexts.tsx`, so they need no server; a list provider's own test
+  puts it in `OfflineConnection`. One about the URL renders with
   `render-routes.tsx`, in a router like the app's. A provider's own tests fake
   what it talks to: `stub-api.ts` for the requests, `fake-socket.ts` for the WebSocket.
 - **`components/ui/` comes from the shadcn CLI**, in the `base-nova` style, and is the project's code once added. So do
@@ -392,19 +416,47 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 ### The server's folders
 
-- **Most code goes in a plural folder named for its role, with its suffix**: `controllers/`, `middlewares/`, `models/`,
-  `helpers/` and `services/`, as in `controllers/thread.controller.ts`.
-- **A service connects the server to something outside it**, as `services/claude-agent.service.ts` does to Claude. Only
-  `server.ts` imports one; the rest sees its interface in `models/`.
-- **A helper may be a small general class**, such as `AsyncQueue`: a model has no logic.
-- **What the server itself keeps goes in a folder named for what it does**, and the file says which entity it is for, without
-  a suffix: `real-time/live-thread.ts`.
-- **`app.ts` builds the HTTP side and `socket-server.ts` the WebSocket side**; `server.ts` starts both.
-- **`db/` and `daos/` are what is saved, `real-time/` what is running**: a live thread has the agent and the clients that follow
-  it, and saves what is said through the DAOs on the `AppContext`. The saved side knows nothing of live threads or agents.
-- **Create, change and delete an agent through `AgentRegistry`**, for the same reason as a thread through its own, below. It also
-  keeps the rules: the built-in ones stay as they are, and no two share a name.
-- **Create and delete a thread through `LiveThreadRegistry`**, never through its DAO alone: the other clients would not hear of it,
+- **Most code goes in a plural folder named for its role, with its suffix**: `controllers/`, `middlewares/`, `services/`,
+  `actors/`, `daos/`, `models/` and `helpers/`, as in `controllers/thread.controller.ts`.
+- **A service is a class, named for its file**, in both apps: `services/<name>.service.ts` holds the one class `<Name>Service`, as
+  `live-thread-registry.service.ts` holds `LiveThreadRegistryService`, and nothing else is exported from it but its types.
+- **A service is a long-lived object that `server.ts` builds once**, and holds no state of one entity: a method names the entity it
+  is about. Each has one job, of four kinds:
+  - **An outbound service** connects the server to something outside it, as `claude-harness.service.ts` does to Claude; the rest
+    sees it through its interface in `models/`.
+  - **An entity service** keeps an entity's rules and records, and is the only way controllers read or change it:
+    `AgentService` and `ThreadService`. It says what changed with `on<Entity>Change`, which tells the clients.
+  - **A registry service** is only the directory of an entity's actors, `<entity>-registry.service.ts`: it makes an actor the
+    first time it is opened, lets go of it once it is idle, and finds it for what only it knows. It keeps no rules. Commands open
+    actors through it.
+  - **An actor's service** is the only way an actor reads or writes what is saved, `<entity>.service.ts` beside the actor:
+    `LiveThreadService` for `LiveThreadActor`. It keeps the rules the actor applies, such as a thread's title and the agent its
+    first message chooses, and each write gives back the event that says what was saved, so that the actor tells nothing that is
+    not saved.
+- **A service imports another only as a type**: it takes it in its constructor, and `server.ts` passes it in. Services depend on
+  each other one way: `AgentService` on `ThreadService`, which asks `LiveThreadRegistryService` for live state, which makes actors
+  over `LiveThreadService`. Never the reverse.
+- **What announces a change does it one way**: an `Emitter` behind an `on<Thing>(listener)` method, in services and actors alike.
+- **An actor holds the running state of one entity**: `actors/<entity>.actor.ts` holds the one class `<Entity>Actor`, as
+  `LiveThreadActor`. One exists for each entity that is open, and only its registry creates it. It handles one input at a time,
+  which is why the DAOs are synchronous. It owns the clients that follow it and tells them every event; it reads and writes only
+  through its service, and imports no SDK, no database driver, and services only as types. Its registry lets go of it once it is
+  idle: nobody follows it, and it has no turn, session or message that waits. Where it is in its turns is one value, never a set
+  of flags.
+- **A model is types and error classes**, one class to a file: `models/not-found-error.model.ts`. A constant goes in the helper
+  that uses it, as `CREDENTIAL_VARIABLES` in `helpers/credentials.helper.ts`.
+- **A helper is plain functions, or a small general class** such as `AsyncQueue` or `Emitter`. A harness's helpers may keep state
+  for its session, as `TurnStopper` does. `<entity>-row.helper.ts` only maps rows to what the protocol sends.
+- **Tests have a folder for each folder of `src/`** they test, as `tests/actors/`, plus `tests/api/` for the routes and the socket
+  and `tests/utils/` for what they share.
+- **`app.ts` builds the HTTP side and `socket-server.ts` the WebSocket side, alike**; `server.ts` starts both with the same
+  `AppContext`. As `app.ts` maps each route to a controller, `socket-server.ts` parses each command, hands it to its function in
+  `commands/` with the client's `Connection`, and turns what it throws into a `command_rejected`.
+- **`db/` and `daos/` are what is saved, `actors/` what is running**: a live thread has the agent and the clients that follow
+  it, and saves what is said through `LiveThreadService`. The saved side knows nothing of actors, services or agents.
+- **Create, change and delete an agent through `AgentService`**, for the same reason as a thread through `ThreadService`, below. It
+  also keeps the rules: the built-in ones stay as they are, and no two share a name.
+- **Create and delete a thread through `ThreadService`**, never through its DAO alone: the other clients would not hear of it,
   and the agent of a deleted one would go on running.
 
 ### The database
@@ -419,17 +471,19 @@ Boundaries, enforced in the package's `eslint.config.js`:
   be replaced by a single new one instead, and a database from before is then deleted by hand.
 - **`DATABASE_URL` is the file's path from the repository root**, as every folder in `.env` is; `data/`, where all of them are by
   default, is git-ignored.
-- **A message and a turn have a `position` in their thread**, which orders them: two can share a millisecond.
+- **What is kept of a thread shares one order**: a message, the end of a turn and a tool call each take a `seq` from the thread's
+  `last_seq`, in the transaction that keeps them, through `takeSeq` in `thread.dao.ts`. It orders them among each other, as two can
+  share a millisecond, and the client puts a thread back together by it alone.
 - **A turn under way is marked on its thread**, `active_turn_started_at`, until it ends. At start, before it listens, the server
   ends each marked turn as `interrupted`: no agent runs it any longer. A thread is `finished` while its `last_finished_at` is
   after its `last_seen_at`.
 
 ### The agent
 
-- **Each harness is a service, its options and a reader**, laid out alike: `services/<harness>-agent.service.ts` has a `sessionOf` that
-  turns a query of its SDK into an `AgentSession`, and the harness that starts one. `helpers/<harness>-options.helper.ts` says what a
-  session runs with, and another helper reads what the SDK says into `AgentEvent`s. Only these import its SDK. Everything else sees
-  `AgentHarness` and `AgentSession`, so tests drive a `fakeHarness` and need no credentials. The Codex service is tested through its
+- **Each harness is a service, its options and a reader**, laid out alike: `services/<harness>-harness.service.ts` has a `sessionOf` that
+  turns a query of its SDK into a `HarnessSession`, and the `<Harness>HarnessService` class that starts one. `helpers/<harness>-options.helper.ts` says what a
+  session runs with, and another helper reads what the SDK says into `HarnessEvent`s. Only these import its SDK. Everything else sees
+  `Harness` and `HarnessSession`, so tests drive a `fakeHarness` and need no credentials. The Codex service is tested through its
   package against its fake `codex app-server`, `@cortex/codex-agent/fake-codex`, which answers as the real one does: check the real one
   before changing it.
 - **The machine's own agent settings stay out of the threads**: each harness has a home of the app's own, `data/claude/` and
@@ -448,24 +502,24 @@ Boundaries, enforced in the package's `eslint.config.js`:
   - `gh`, and other programs written in Go, need `com.apple.trustd.agent` in Claude's `allowMachLookup` to check certificates.
   - The server must not run `git` with the `.git` of a folder an agent can write in: its settings and hooks name programs to run.
 - **An agent is a harness with a model and instructions of its own**, a row in `agents`. Each harness has a built-in one, which the
-  migration added with the ids in `BUILT_IN_AGENT_ID`. In the code of the harnesses, `Agent…` still means the runtime.
+  migration added with the ids in `BUILT_IN_AGENT_ID`.
 - **Each thread works in a folder of its own**, named for its id, in `data/workspace/`. `Workspace` in `models/` is the only way to
   it: it is made when the thread's first session starts, and removed with the thread. It never changes, as Claude finds what was said
   by where it worked.
 - **A thread copies its agent into its own row** with its first message, which can name one, and runs on the copy: an agent that is
   changed changes no thread. A harness gets the copy as an `AgentProfile`. The threads of one that is deleted go on with the
   built-in agent of the harness they run on, in a new session: the old one would stay the agent it began with.
-- **The server runs the harnesses it has credentials for**, as `server.ts` finds them. The instructions of an agent that has none
-  are in `models/instructions.model.ts`.
-- **A thread's session is continued, not replayed**: the harness gives a `ResumeState` as soon as it knows one, `LiveThread`
+- **The server runs the harnesses it has credentials for**, as `server.ts` finds them. Everything an agent is told,
+  its instructions or the default ones and what its commands cannot reach, is in `helpers/agent-instructions.helper.ts`.
+- **A thread's session is continued, not replayed**: the harness gives a `ResumeState` as soon as it knows one, `LiveThreadActor`
   saves it in `thread_sessions` at once, and the next session starts from it. The state is opaque outside its harness and never
   goes to a client. A harness that cannot continue it says `session_reset`, and the thread goes on without what was said.
 - **A session idle for `IDLE_SESSION_MS` is closed**, and the next message continues it. Closing on purpose is not a failure:
-  `LiveThread` drops the session before closing it, so its end says nothing to the clients.
+  `LiveThreadActor` drops the session before closing it, so its end says nothing to the clients.
 - **The database keeps what was said, the tools the agent used and what each turn took**, with the thread's tokens as their sum. A tool
   call is saved as it starts and again as it finishes, with its input but not its output. One that was cut short stays `running`.
 - **A harness can use a tool call's id again in a later turn**, as Codex does: an id means the last call that has it.
-- **A message sent while the agent works waits in `LiveThread`**; nothing refuses it. The client shows it above the message box.
+- **A message sent while the agent works waits in `LiveThreadActor`**; nothing refuses it. The client shows it above the message box.
   It is saved and given to the agent, as a `message_added`, only once its turn starts, so each reply is saved after the
   message it answers; until then it is a `message_queued`. Given sooner, the SDK would answer it within the turn it is on.
 - **Stopping is not closing**: `interrupt` ends the turn and what it runs, and the agent goes on with the next message. Codex leaves
@@ -487,11 +541,13 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 - **The server runs as TypeScript, not compiled**: it ships no image, and Node can then import `packages/protocol` as it is.
   Imports end in `.ts`.
-- **`GET /api/threads` and `GET /api/threads/:id/messages` answer plain arrays**, without the list params and envelope: the
-  client shows everything, and paging waits until there are too many threads to load at once.
-- **Handlers and middlewares have no unit tests with a mock request and response**: the API tests run them for real, as fast.
+- **`GET /api/threads` and `GET /api/agents` answer plain arrays**, without the list params and envelope: the client shows
+  everything, and paging waits until there are too many threads to load at once.
+- **A thread is read over the WebSocket only**: its `subscribed` has what was said, the turns and the tool calls, and what follows
+  adds to it. There is no route that reads one thread, so the two never disagree on what a thread holds.
+- **Handlers, commands and middlewares have no unit tests with a mock request and response**: the API tests run them for real, as fast.
   So a new route gets its happy path and each error it can answer in its resource's API test. Unit tests are for what has logic
-  of its own, such as `LiveThread` and `LiveThreadRegistry`. Each DAO has a suite in `tests/daos/`, and the API and live-thread
+  of its own, such as `LiveThreadActor`, `ThreadService` and `LiveThreadRegistryService`. Each DAO has a suite in `tests/daos/`, and the API and live-thread
   tests use the same: SQLite in memory, migrated as the server's is, by `tests/utils/test-db.ts`.
 - **`import type { … }` when a module gives only types, `import { type …, value }` when it gives both**: one import per module,
   and Node strips either form.

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { threadAgentSchema } from './agent.ts';
-import { tokenUsageSchema } from './turn.ts';
+import { seqSchema, tokenUsageSchema } from './turn.ts';
 
 /**
  * `working` while its agent is on a turn, `finished` once the agent is done and nobody has had the thread open since, and `waiting` for
@@ -29,9 +29,16 @@ export const threadMessageSchema = z.object({
   threadId: z.uuid(),
   role: z.enum(['user', 'assistant']),
   content: z.string(),
+  seq: seqSchema,
+  /** The `send` that said it; null for what the agent said, and for a message said before ids were kept. */
+  commandId: z.uuid().nullable(),
   createdAt: z.iso.datetime()
 });
 export type ThreadMessage = z.infer<typeof threadMessageSchema>;
+
+/** A message that waits for the agent's turn to end, with the `send` that said it. */
+export const queuedMessageSchema = z.object({ content: z.string(), commandId: z.uuid() });
+export type QueuedMessage = z.infer<typeof queuedMessageSchema>;
 
 /** The body of `POST /api/threads`. */
 export const newThreadSchema = z.strictObject({ title: z.string().trim().min(1).max(200).optional() });

@@ -1,12 +1,15 @@
 import { z } from 'zod';
 
-import { threadMessageSchema } from './thread.ts';
+import { queuedMessageSchema, threadMessageSchema } from './thread.ts';
 import { threadToolCallSchema, toolInputSchema } from './tools.ts';
-import { threadTurnSchema, turnSchema } from './turn.ts';
+import { seqSchema, threadTurnSchema } from './turn.ts';
 
 /**
  * What the server sends over the WebSocket, each named for what happened. `subscribed` answers a `subscribe` and replaces what the
  * client shows; the events that follow add to it.
+ *
+ * What is kept of a thread, its messages, the ends of its turns and its tool calls, carries a `seq` that orders it among the rest:
+ * `subscribed` gives each list in that order, and what follows comes in it.
  *
  * A turn runs from `turn_started` to `turn_ended`. In between, the reply comes as `message_delta` pieces until the `message_added`
  * that holds it whole, and each tool the agent uses is a `tool_started`, then a `tool_finished` with the same `toolUseId`, unless the
@@ -22,7 +25,8 @@ import { threadTurnSchema, turnSchema } from './turn.ts';
  * changes: the list of threads is to be read again. `agents_changed` does the same for the agents, when one is created, changed or
  * deleted.
  *
- * A `command_rejected` has no `threadId` when the command it refuses could not be read.
+ * A `command_rejected` has the `commandId` of the command it refuses, and neither that nor a `threadId` when the command could not be
+ * read.
  */
 export const serverEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('connected') }),
@@ -38,9 +42,9 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     /** What the agent has written so far of a reply it is still writing. */
     partialReply: z.string().nullable(),
     /** Messages that wait for the agent's turn to end, in order. */
-    queuedMessages: z.array(z.string())
+    queuedMessages: z.array(queuedMessageSchema)
   }),
-  z.object({ type: z.literal('message_queued'), threadId: z.uuid(), content: z.string() }),
+  z.object({ type: z.literal('message_queued'), threadId: z.uuid(), ...queuedMessageSchema.shape }),
   z.object({ type: z.literal('message_added'), threadId: z.uuid(), message: threadMessageSchema }),
   z.object({ type: z.literal('message_delta'), threadId: z.uuid(), text: z.string() }),
   z.object({
@@ -52,19 +56,20 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     /** The harness's own name for the tool. */
     nativeToolName: z.string(),
     /** As the harness gives it, in its own shape. */
-    toolInput: toolInputSchema
+    toolInput: toolInputSchema,
+    seq: seqSchema
   }),
   z.object({ type: z.literal('tool_finished'), threadId: z.uuid(), toolUseId: z.string(), isError: z.boolean() }),
   z.object({ type: z.literal('turn_started'), threadId: z.uuid() }),
   z.object({
     type: z.literal('turn_ended'),
     threadId: z.uuid(),
-    ...turnSchema.shape
+    ...threadTurnSchema.shape
   }),
   z.object({ type: z.literal('threads_changed') }),
   z.object({ type: z.literal('agents_changed') }),
   z.object({ type: z.literal('thread_deleted'), threadId: z.uuid() }),
-  z.object({ type: z.literal('command_rejected'), threadId: z.uuid().nullable(), reason: z.string() }),
+  z.object({ type: z.literal('command_rejected'), threadId: z.uuid().nullable(), commandId: z.uuid().nullable(), reason: z.string() }),
   z.object({ type: z.literal('agent_failed'), threadId: z.uuid(), message: z.string() }),
   z.object({ type: z.literal('agent_trouble'), threadId: z.uuid(), message: z.string() }),
   /** The agent could not pick up the thread where it left off, and goes on without what was said before. */

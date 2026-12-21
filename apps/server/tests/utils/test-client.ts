@@ -3,6 +3,13 @@ import { WebSocket } from 'ws';
 
 import { type ClientCommand, type ServerEvent, serverEventSchema } from '@cortex/protocol';
 
+/** A command as a test writes it: the client makes the id when the test does not. */
+type CommandWithoutId = ClientCommand extends infer C
+  ? C extends { commandId: string }
+    ? Omit<C, 'commandId'> & { commandId?: string }
+    : never
+  : never;
+
 /** A WebSocket client that keeps every event it received, checked against the protocol. */
 export class TestClient {
   readonly events: ServerEvent[] = [];
@@ -19,8 +26,11 @@ export class TestClient {
     return client;
   }
 
-  send(command: ClientCommand): void {
-    this.sendRaw(JSON.stringify(command));
+  /** Sends a command, with an id of its own unless the test gives one; gives back the id. */
+  send(command: CommandWithoutId): string {
+    const sent = { commandId: crypto.randomUUID(), ...command };
+    this.sendRaw(JSON.stringify(sent));
+    return sent.commandId;
   }
 
   sendRaw(data: string): void {

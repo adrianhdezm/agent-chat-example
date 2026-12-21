@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
@@ -6,6 +7,7 @@ import { useAgentList, useAgentListActions } from '~/state/agent-list/agent-list
 import { AgentListProvider } from '~/state/agent-list/agent-list.provider';
 
 import { agentOf, bothHarnesses, claude, stubApi } from '../utils/stub-api';
+import { OfflineConnection } from '../utils/stub-contexts';
 
 const writer = agentOf(3, 'Writer');
 const input = { name: 'Writer', harness: 'claude', model: null, instructions: '' } as const;
@@ -23,6 +25,12 @@ function Screen() {
   );
 }
 
+const Providers = ({ children }: { readonly children: ReactNode }) => (
+  <OfflineConnection>
+    <AgentListProvider>{children}</AgentListProvider>
+  </OfflineConnection>
+);
+
 const names = () => page.getByRole('status').element().textContent;
 const click = (name: string) => page.getByRole('button', { name }).click();
 
@@ -35,7 +43,7 @@ describe('agent-list-provider', () => {
   it('keeps the latest list when an earlier request is answered last', async () => {
     // Arrange
     const requests = stubApi();
-    await render(<Screen />, { wrapper: AgentListProvider });
+    await render(<Screen />, { wrapper: Providers });
     await click('Refresh');
     await click('Refresh');
 
@@ -57,13 +65,13 @@ describe('agent-list-provider', () => {
   ])('answers a save with %s', async (_case, status, message, expected) => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const requests = stubApi();
-    await render(<Screen />, { wrapper: AgentListProvider });
+    await render(<Screen />, { wrapper: Providers });
 
     await click('Save');
     requests[0]?.answer({ status: 'error', message }, status);
 
     await vi.waitFor(() => {
-      expect(onSaved).toHaveBeenCalledExactlyOnceWith(expected);
+      expect(onSaved).toHaveBeenCalledExactlyOnceWith({ ok: false, message: expected });
     });
   });
 });

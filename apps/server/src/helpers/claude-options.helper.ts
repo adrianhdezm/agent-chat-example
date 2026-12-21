@@ -2,9 +2,9 @@ import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import { realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
-import type { AgentProfile } from '../models/agent.model.ts';
-import { CREDENTIAL_VARIABLES } from '../models/credentials.model.ts';
+import type { AgentProfile } from '../models/harness.model.ts';
 import { SANDBOX_VARIABLES } from './command-variables.helper.ts';
+import { CREDENTIAL_VARIABLES } from './credentials.helper.ts';
 
 /** For an agent that names none, when `.env` does not either. */
 const MODEL = 'claude-opus-5-5';

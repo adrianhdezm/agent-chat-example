@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { agentSchema, threadSchema } from '@cortex/protocol';
 
 import { BUILT_IN_AGENT_ID } from '../../src/db/schemas/agent.schema.ts';
-import { turnEnded } from '../utils/fake-agent.ts';
+import { turnEnded } from '../utils/fake-harness.ts';
 import { TestClient } from '../utils/test-client.ts';
 import { seedThread } from '../utils/test-db.ts';
 import { type TestServer, startTestServer } from '../utils/test-server.ts';
@@ -65,13 +65,17 @@ describe('agent API', () => {
     const { id } = agentSchema.parse(await created.json());
     const { id: threadId } = seedThread(server.daos);
     const client = await TestClient.connect(server.wsUrl);
+    client.send({ type: 'subscribe', threadId });
     client.send({ type: 'send', threadId, content: 'hi', agentId: id });
     await vi.waitFor(() => {
       expect(client.ofType('turn_started')).toHaveLength(1);
     });
     const agentOf = async () => {
-      const response = await fetch(`${server.baseUrl}/api/threads/${threadId}`);
-      return threadSchema.parse(await response.json()).agent;
+      const response = await fetch(`${server.baseUrl}/api/threads`);
+      return threadSchema
+        .array()
+        .parse(await response.json())
+        .find(({ id }) => id === threadId)?.agent;
     };
 
     // Act

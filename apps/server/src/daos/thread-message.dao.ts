@@ -1,9 +1,9 @@
-import { asc, eq, sql } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 
 import type { DbClient } from '../db/client.ts';
 import { type CreateThreadMessageInput, type ThreadMessageRow, threadMessage } from '../db/schemas/thread-message.schema.ts';
 import { thread } from '../db/schemas/thread.schema.ts';
-import { NotFoundError } from '../models/error.model.ts';
+import { takeSeq } from './thread.dao.ts';
 
 export class ThreadMessageDao {
   readonly #db: DbClient;
@@ -14,7 +14,7 @@ export class ThreadMessageDao {
 
   /** The thread's messages, in the order they were said. */
   listByThread({ threadId }: { readonly threadId: string }): ThreadMessageRow[] {
-    return this.#db.select().from(threadMessage).where(eq(threadMessage.threadId, threadId)).orderBy(asc(threadMessage.position)).all();
+    return this.#db.select().from(threadMessage).where(eq(threadMessage.threadId, threadId)).orderBy(asc(threadMessage.seq)).all();
   }
 
   /** Whether anything has been said in the thread. */
@@ -24,21 +24,14 @@ export class ThreadMessageDao {
     );
   }
 
-  /** Adds a message after the thread's others, and makes it the thread's last activity. */
+  /** Adds a message after what is kept of the thread, and makes it the thread's last activity. */
   create(input: CreateThreadMessageInput): ThreadMessageRow {
     return this.#db.transaction((tx) => {
       const { threadId } = input;
-      if (!tx.select({ id: thread.id }).from(thread).where(eq(thread.id, threadId)).get()) {
-        throw new NotFoundError('Thread', threadId);
-      }
-      const { position } = tx
-        .select({ position: sql<number>`coalesce(max(${threadMessage.position}) + 1, 0)` })
-        .from(threadMessage)
-        .where(eq(threadMessage.threadId, threadId))
-        .get() ?? { position: 0 };
+      const seq = takeSeq(tx, threadId);
       const row = tx
         .insert(threadMessage)
-        .values({ ...input, position })
+        .values({ ...input, seq })
         .returning()
         .get();
       tx.update(thread).set({ updatedAt: row.createdAt }).where(eq(thread.id, threadId)).run();

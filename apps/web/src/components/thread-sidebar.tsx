@@ -53,8 +53,8 @@ function ThreadListItem({ thread }: { readonly thread: Thread }) {
   const handleDelete = async (): Promise<void> => {
     // Found while the row is still there.
     const neighbour = itemRef.current?.nextElementSibling ?? itemRef.current?.previousElementSibling;
-    const isDeleted = await remove(thread.id);
-    if (isDeleted) {
+    const result = await remove(thread.id);
+    if (result.ok) {
       // The focus would go with the row, and leave who uses the keyboard at the top of the page.
       neighbour?.querySelector('button')?.focus();
       close(thread.id);
@@ -118,9 +118,9 @@ export function ThreadSidebar() {
   const found = searchThreads(threads, query);
 
   const handleCreate = async (): Promise<void> => {
-    const thread = await create();
-    if (thread) {
-      open(thread.id);
+    const result = await create();
+    if (result.ok) {
+      open(result.value.id);
       setOpenMobile(false);
       // The new thread would not match it, and be missing from the list.
       dispatch({ type: 'cleared' });

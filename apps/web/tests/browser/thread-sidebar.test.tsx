@@ -6,6 +6,7 @@ import type { Thread } from '@cortex/protocol';
 
 import { ThreadSidebar } from '~/components/thread-sidebar';
 import { SidebarProvider, SidebarTrigger } from '~/components/ui/sidebar';
+import { failed, succeeded } from '~/lib/action-result';
 
 import { claude } from '../utils/stub-api';
 import { StubContexts } from '../utils/stub-contexts';
@@ -26,7 +27,7 @@ describe('thread-sidebar', () => {
   it('opens the thread it creates', async () => {
     const open = vi.fn();
     await render(
-      <StubContexts threads={{ create: () => Promise.resolve(thread('c', 'New Thread')) }} open={{ open }}>
+      <StubContexts threads={{ create: () => Promise.resolve(succeeded(thread('c', 'New Thread'))) }} open={{ open }}>
         <SidebarProvider>
           <ThreadSidebar />
         </SidebarProvider>
@@ -54,7 +55,7 @@ describe('thread-sidebar', () => {
   });
 
   it('creates a thread from the keyboard', async () => {
-    const create = vi.fn(() => Promise.resolve(undefined));
+    const create = vi.fn(() => Promise.resolve(failed('Could not create a thread')));
     await render(
       <StubContexts threads={{ create }}>
         <SidebarProvider>
@@ -91,7 +92,7 @@ describe('thread-sidebar', () => {
   it('shows the threads the search finds, and all of them again after a new one', async () => {
     // Arrange
     await render(
-      <StubContexts threads={{ threads, create: () => Promise.resolve(thread('c', 'New Thread')) }}>
+      <StubContexts threads={{ threads, create: () => Promise.resolve(succeeded(thread('c', 'New Thread'))) }}>
         <SidebarProvider>
           <ThreadSidebar />
         </SidebarProvider>
@@ -161,7 +162,7 @@ describe('thread-sidebar', () => {
   ])('%s', async (_case, isDeleted, closed) => {
     // Arrange
     const close = vi.fn();
-    const remove = vi.fn(() => Promise.resolve(isDeleted));
+    const remove = vi.fn(() => Promise.resolve(isDeleted ? succeeded() : failed('Could not delete the thread')));
     await render(
       <StubContexts threads={{ threads, remove }} open={{ close, threadId: 'a' }}>
         <SidebarProvider>
@@ -196,7 +197,7 @@ describe('thread-sidebar', () => {
         </SidebarProvider>
       </StubContexts>
     );
-    const remove = vi.fn(() => Promise.resolve(true));
+    const remove = vi.fn(() => Promise.resolve(succeeded()));
     const screen = await render(screenOf(threads));
 
     // Act

@@ -99,10 +99,10 @@ describe('app', () => {
     await renderRoutes(routes);
     await expect.poll(() => sockets.length).toBe(1);
     sockets[0]?.accept();
-    await expect.poll(() => sockets[0]?.commands).toEqual([{ type: 'subscribe', threadId }]);
+    await expect.poll(() => sockets[0]?.sent).toEqual([{ type: 'subscribe', threadId }]);
 
     // Act
-    sockets[0]?.receive({ type: 'command_rejected', threadId, reason: 'Thread not found' });
+    sockets[0]?.receive({ type: 'command_rejected', threadId, commandId: crypto.randomUUID(), reason: 'Thread not found' });
 
     // Assert
     await expect.element(page.getByRole('heading', { name: 'Thread not found' })).toBeVisible();
@@ -233,7 +233,11 @@ describe('app', () => {
       queuedMessages: []
     });
     const input = page.getByRole('textbox', { name: 'Message' });
-    const refuse = () => socket?.receive({ type: 'command_rejected', threadId: plans.id, reason: 'That agent is gone.' });
+    /** Refuses the last message sent, by the id of its send. */
+    const refuse = () => {
+      const sent = socket?.commands.findLast(({ type }) => type === 'send');
+      socket?.receive({ type: 'command_rejected', threadId: plans.id, commandId: sent?.commandId ?? null, reason: 'That agent is gone.' });
+    };
 
     // Act and assert
     await input.fill('list files');

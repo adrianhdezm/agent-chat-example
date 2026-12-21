@@ -15,8 +15,8 @@ export function QueuedMessages() {
 
   return (
     <Trace role="list" aria-label="Queued messages" className="max-h-32 items-end overflow-y-auto">
-      {queuedMessages.map((content, index) => (
-        <TraceLine key={index} role="listitem">
+      {queuedMessages.map(({ content, commandId }) => (
+        <TraceLine key={commandId} role="listitem">
           <TraceIcon>
             <ClockIcon />
           </TraceIcon>
