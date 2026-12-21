@@ -31,7 +31,14 @@ export function setUp(start?: Harness['start']) {
   const { agents, harness } = fakeHarness();
   const statuses: string[] = [];
   const harnesses = new Map([[harness.id, start ? { ...harness, start } : harness]]);
-  const liveThread = new LiveThread(thread.id, daos, { harnesses, workspace: fakeWorkspace() }, () => statuses.push(liveThread.status));
+  const liveThread = new LiveThread(
+    thread.id,
+    daos,
+    { harnesses, workspace: fakeWorkspace() },
+    {
+      onStatusChange: () => statuses.push(liveThread.status)
+    }
+  );
   const events: ServerEvent[] = [];
   liveThread.subscribe((event) => events.push(event));
   const lastEventIs = (type: ServerEvent['type']) =>

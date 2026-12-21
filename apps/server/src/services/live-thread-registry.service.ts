@@ -15,7 +15,7 @@ import type { Workspace } from '../models/workspace.model.ts';
 
 const DEFAULT_TITLE = 'New Thread';
 
-/** The threads that are live, each since the first time someone opened it, and what changes the list of all threads. */
+/** The registry of live threads, each an actor from the time someone opens it until it is idle, and what changes the list of all threads. */
 export class LiveThreadRegistry {
   readonly #threads = new Map<string, LiveThread>();
   readonly #daos: ThreadDaos;
@@ -81,18 +81,34 @@ export class LiveThreadRegistry {
     }
   }
 
-  /** The live thread, made the first time it is opened. Throws `NotFoundError` when there is no such thread. */
+  /**
+   * The live thread, made the first time it is opened, and let go of once it is idle: nobody follows it, and it has no turn, session
+   * or message that waits. Throws `NotFoundError` when there is no such thread.
+   */
   open(threadId: string): LiveThread {
     const existing = this.#threads.get(threadId);
     if (existing) {
       return existing;
     }
     this.#requireSaved(threadId);
-    const thread = new LiveThread(threadId, this.#daos, { harnesses: this.#choice.harnesses, workspace: this.#workspace }, () => {
-      this.#changes.emit();
+    const runtime = { harnesses: this.#choice.harnesses, workspace: this.#workspace };
+    const thread = new LiveThread(threadId, this.#daos, runtime, {
+      onStatusChange: () => {
+        this.#changes.emit();
+      },
+      onIdle: () => {
+        if (thread.isIdle && this.#threads.get(threadId) === thread) {
+          this.#threads.delete(threadId);
+        }
+      }
     });
     this.#threads.set(threadId, thread);
     return thread;
+  }
+
+  /** How many threads are live; for the tests. */
+  get liveCount(): number {
+    return this.#threads.size;
   }
 
   /** Deletes the thread for good, with its files, and stops its agent. Throws `NotFoundError` when there is no such thread. */

@@ -205,7 +205,7 @@ describe('live-thread', () => {
       thread.id,
       daos,
       { harnesses: new Map([[harness.id, harness]]), workspace: fakeWorkspace() },
-      () => undefined
+      { onStatusChange: () => undefined }
     );
 
     liveThread.send('hello');
@@ -234,7 +234,7 @@ describe('live-thread', () => {
         seedThread(daos).id,
         daos,
         { harnesses: new Map([[harness.id, harness]]), workspace: fakeWorkspace() },
-        () => statuses.push(liveThread.status)
+        { onStatusChange: () => statuses.push(liveThread.status) }
       );
       const statusIs = (status: string) =>
         vi.waitFor(() => {

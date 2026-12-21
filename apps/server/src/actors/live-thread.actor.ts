@@ -1,15 +1,16 @@
-import { HARNESS_NAME, type ServerEvent, type ThreadAgent, type ThreadMessage, type ThreadStatus } from '@cortex/protocol';
+import { HARNESS_NAME, type ThreadAgent, type ThreadStatus } from '@cortex/protocol';
 
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
 import { toAgentProfile } from '../helpers/agent-instructions.helper.ts';
 import { type ThreadChoice, chooseFor, refuseOther } from '../helpers/thread-choice.helper.ts';
-import { historyOf } from '../helpers/thread-history.helper.ts';
-import { toThreadAgent, toThreadMessage } from '../helpers/thread-row.helper.ts';
-import { hasUnseenEnd, titleFrom } from '../helpers/thread.helper.ts';
+import { toThreadAgent } from '../helpers/thread-row.helper.ts';
 import { logger } from '../logger.ts';
 import type { ThreadDaos, ThreadRuntime } from '../models/app-context.model.ts';
 import { ConflictError } from '../models/conflict-error.model.ts';
 import type { Harness, HarnessEvent, HarnessSession, ResumeState } from '../models/harness.model.ts';
+import { LiveThreadJournal, type Subscriber } from './live-thread.journal.ts';
+
+export type { Subscriber } from './live-thread.journal.ts';
 
 /**
  * How long a session may sit between turns before it is closed; the next message continues it. Closing it ends what it left running,
@@ -23,30 +24,43 @@ type SessionEvent = Extract<HarnessEvent, { type: 'session_resumable' | 'session
 type TurnEvent = Exclude<HarnessEvent, SessionEvent>;
 type ToolEvent = Extract<HarnessEvent, { type: 'tool_started' | 'tool_finished' }>;
 
-/** Receives every event of the thread it is subscribed to. */
-export type Subscriber = (event: ServerEvent) => void;
+/**
+ * Where the thread is in its agent's turns. `working` holds whether the turn was asked to stop, and the agent that ends it when the
+ * thread is with another one by now: the session then closes after the turn. `closed` is for good, as the thread was deleted or the
+ * server stops.
+ */
+type TurnState =
+  | { readonly phase: 'idle' }
+  | { readonly phase: 'working'; readonly isStopping: boolean; readonly leavingAgent: ThreadAgent | undefined }
+  | { readonly phase: 'closed' };
+
+const IDLE: TurnState = { phase: 'idle' };
+
+/** What the registry is told of a live thread. */
+export interface LiveThreadHooks {
+  /** Called each time the status may have changed, once what changed with it is saved. */
+  readonly onStatusChange: () => void;
+  /** Called when the actor may have nothing left to do, so that its registry can let go of it: see `isIdle`. */
+  readonly onIdle?: () => void;
+}
 
 /**
- * A thread while the server runs it: its agent's session, which starts with the first message and stays up between turns until it
- * sits idle, and the clients that follow it. What was said, the tools it used, what each turn took, whether a turn is under way or
- * unseen, and what continues the session, is saved through the DAOs.
+ * The actor of one thread while the server runs it: its agent's session, which starts with the first message and stays up between
+ * turns until it sits idle, the clients that follow it, and the messages that wait for a turn. What it does is saved and told through
+ * its journal. It handles one input at a time: a client's message, or an event of the session.
  */
 export class LiveThread {
   readonly #threadId: string;
+  readonly #journal: LiveThreadJournal;
   readonly #daos: ThreadDaos;
   readonly #runtime: ThreadRuntime;
   readonly #onStatusChange: () => void;
-  readonly #subscribers = new Set<Subscriber>();
+  readonly #onIdle: () => void;
+  #turn: TurnState = IDLE;
   #session: HarnessSession | undefined;
   #idleTimer: NodeJS.Timeout | undefined;
-  #isClosed = false;
-  #isWorking = false;
-  /** Whether the turn the agent is on was asked to stop. */
-  #isStopping = false;
   /** The agent the session was started for. */
   #sessionAgent: ThreadAgent | undefined;
-  /** Set while that agent ends its last turn: the thread is with another one by now, and the session closes after the turn. */
-  #leavingAgent: ThreadAgent | undefined;
   /** What the agent has written so far of the reply it is writing, empty between replies. */
   #partialReply = '';
   /**
@@ -55,46 +69,48 @@ export class LiveThread {
    */
   #queuedMessages: string[] = [];
 
-  /** `onStatusChange` is called each time the status may have changed, once what changed with it is saved. */
-  constructor(threadId: string, daos: ThreadDaos, runtime: ThreadRuntime, onStatusChange: () => void) {
+  constructor(threadId: string, daos: ThreadDaos, runtime: ThreadRuntime, { onStatusChange, onIdle = () => undefined }: LiveThreadHooks) {
     this.#threadId = threadId;
+    this.#journal = new LiveThreadJournal(threadId, daos);
     this.#daos = daos;
     this.#runtime = runtime;
     this.#onStatusChange = onStatusChange;
+    this.#onIdle = onIdle;
   }
 
   /** The agent on a turn, when the thread is with another one by now. */
   get leavingAgent(): ThreadAgent | undefined {
-    return this.#leavingAgent;
+    return this.#turn.phase === 'working' ? this.#turn.leavingAgent : undefined;
   }
 
   get status(): ThreadStatus {
-    if (this.#isWorking) {
+    if (this.#turn.phase === 'working') {
       return 'working';
     }
-    return this.#hasUnseenEnd() ? 'finished' : 'waiting';
+    return this.#journal.hasUnseenEnd() ? 'finished' : 'waiting';
+  }
+
+  /** Whether nothing is left that only the actor knows: no turn, no session, no message that waits and nobody who follows. */
+  get isIdle(): boolean {
+    return this.#turn.phase !== 'working' && !this.#session && this.#queuedMessages.length === 0 && !this.#journal.hasSubscribers;
   }
 
   /** Sends the messages, turns and tool calls so far, whether the agent is working, its reply so far and the messages that wait, then every new event. */
   subscribe(subscriber: Subscriber): void {
-    const threadId = this.#threadId;
-    this.#subscribers.add(subscriber);
-    subscriber({
-      type: 'subscribed',
-      threadId,
-      ...historyOf(threadId, this.#daos),
-      isWorking: this.#isWorking,
+    this.#journal.subscribe(subscriber, {
+      isWorking: this.#turn.phase === 'working',
       partialReply: this.#partialReply.trim() === '' ? null : this.#partialReply,
       queuedMessages: [...this.#queuedMessages]
     });
-    if (this.#hasUnseenEnd()) {
-      this.#daos.threadDao.update({ id: threadId, lastSeenAt: new Date() });
+    if (this.#journal.hasUnseenEnd()) {
+      this.#journal.markSeen();
       this.#onStatusChange();
     }
   }
 
   unsubscribe(subscriber: Subscriber): void {
-    this.#subscribers.delete(subscriber);
+    this.#journal.unsubscribe(subscriber);
+    this.#onIdle();
   }
 
   /**
@@ -107,50 +123,26 @@ export class LiveThread {
     if (refusal !== undefined) {
       throw new ConflictError(refusal);
     }
-    if (this.#isWorking) {
+    if (this.#turn.phase === 'working') {
       this.#queuedMessages.push(content);
-      this.#broadcast({ type: 'message_queued', threadId: this.#threadId, content });
+      this.#journal.tell({ type: 'message_queued', threadId: this.#threadId, content });
     } else {
       this.#startTurnWith(content);
     }
   }
 
-  /** Gives the thread what was chosen while nothing has been said in it; says why when it cannot, and then changes nothing. */
-  #choose(choice: ThreadChoice): string | undefined {
-    const thread = this.#daos.threadDao.get({ id: this.#threadId });
-    if (!thread) {
-      return undefined;
-    }
-    if (this.#hasMessages()) {
-      return refuseOther(thread, choice);
-    }
-    const chosen = chooseFor(thread, choice, { ...this.#daos, harnesses: this.#runtime.harnesses });
-    if (typeof chosen === 'string') {
-      return chosen;
-    }
-    if (Object.keys(chosen).length > 0) {
-      this.#daos.threadDao.update({ id: this.#threadId, ...chosen });
-      this.#onStatusChange();
-    }
-    return undefined;
-  }
-
-  #hasMessages(): boolean {
-    return this.#daos.threadMessageDao.hasAny({ threadId: this.#threadId });
-  }
-
   /** Stops the turn the agent is on, if it still is; its `turn_ended` says so to everyone. */
   async stop(): Promise<void> {
     const session = this.#session;
-    if (!session || !this.#isWorking) {
+    if (!session || this.#turn.phase !== 'working') {
       return;
     }
-    this.#isStopping = true;
+    this.#turn = { ...this.#turn, isStopping: true };
     try {
       await session.interrupt();
     } catch (err) {
       // When the session has gone, whoever follows its events says so.
-      if (this.#session === session && !this.#isClosed) {
+      if (!this.#isLeft(session)) {
         logger.error({ err, threadId: this.#threadId }, 'agent did not stop');
         this.#fail('The agent could not be stopped');
       }
@@ -159,8 +151,8 @@ export class LiveThread {
 
   /** Has the next message start a session of its own, as the thread is with another agent by now. A turn under way ends first. */
   startAnew(): void {
-    if (this.#isWorking) {
-      this.#leavingAgent = this.#sessionAgent;
+    if (this.#turn.phase === 'working') {
+      this.#turn = { ...this.#turn, leavingAgent: this.#sessionAgent };
     } else {
       this.#closeSession();
     }
@@ -168,7 +160,7 @@ export class LiveThread {
 
   /** Tells whoever follows the thread that it was deleted, then ends its session. */
   closeAsDeleted(): void {
-    this.#broadcast({ type: 'thread_deleted', threadId: this.#threadId });
+    this.#journal.tell({ type: 'thread_deleted', threadId: this.#threadId });
     this.#end();
   }
 
@@ -178,17 +170,37 @@ export class LiveThread {
     this.#end();
   }
 
+  /** Gives the thread what was chosen while nothing has been said in it; says why when it cannot, and then changes nothing. */
+  #choose(choice: ThreadChoice): string | undefined {
+    const thread = this.#journal.thread();
+    if (!thread) {
+      return undefined;
+    }
+    if (this.#journal.hasMessages()) {
+      return refuseOther(thread, choice);
+    }
+    const chosen = chooseFor(thread, choice, { ...this.#daos, harnesses: this.#runtime.harnesses });
+    if (typeof chosen === 'string') {
+      return chosen;
+    }
+    if (Object.keys(chosen).length > 0) {
+      this.#journal.choose(chosen);
+      this.#onStatusChange();
+    }
+    return undefined;
+  }
+
   #end(): void {
-    this.#isClosed = true;
+    this.#turn = { phase: 'closed' };
     clearTimeout(this.#idleTimer);
     this.#session?.close();
-    this.#subscribers.clear();
+    this.#journal.unsubscribeAll();
   }
 
   /** The session, on the thread's harness, started to continue the saved one when there is one of that harness. */
   #ensureSession(harness: Harness, thread: ThreadRow): HarnessSession {
     if (!this.#session) {
-      const saved = this.#daos.threadSessionDao.get({ threadId: this.#threadId });
+      const saved = this.#journal.savedSession();
       const resumeFrom: ResumeState | undefined =
         saved?.harness === harness.id ? { harness: saved.harness, data: saved.resumeState } : undefined;
       const cwd = this.#runtime.workspace.open(this.#threadId);
@@ -204,13 +216,18 @@ export class LiveThread {
     const session = this.#session;
     this.#session = undefined;
     session?.close();
+    this.#onIdle();
+  }
+
+  /** Whether the session is no longer the one the actor runs: closed on purpose, or with the thread. */
+  #isLeft(session: HarnessSession): boolean {
+    return this.#turn.phase === 'closed' || this.#session !== session;
   }
 
   async #consumeEvents(session: HarnessSession): Promise<void> {
     try {
       for await (const event of session.events) {
-        // Its thread is deleted by now, or the session closed on purpose.
-        if (this.#isClosed || this.#session !== session) {
+        if (this.#isLeft(session)) {
           return;
         }
         if (event.type === 'session_resumable' || event.type === 'session_reset') {
@@ -220,12 +237,11 @@ export class LiveThread {
         }
       }
     } catch (err) {
-      if (!this.#isClosed && this.#session === session) {
+      if (!this.#isLeft(session)) {
         logger.error({ err, threadId: this.#threadId }, 'agent failed');
       }
     }
-    // Closed on purpose, with the thread or while idle.
-    if (this.#isClosed || this.#session !== session) {
+    if (this.#isLeft(session)) {
       return;
     }
     this.#session = undefined;
@@ -236,21 +252,17 @@ export class LiveThread {
 
   /** What continues the session, which no turn is about. */
   #handleSession(event: SessionEvent): void {
-    const threadId = this.#threadId;
     if (event.type === 'session_resumable') {
       // What continues the agent before is not for the one after.
-      if (!this.#leavingAgent) {
-        const { harness, data } = event.state;
-        this.#daos.threadSessionDao.save({ threadId, harness, resumeState: data });
+      if (!this.leavingAgent) {
+        this.#journal.saveSession(event.state.harness, event.state.data);
       }
     } else {
-      this.#daos.threadSessionDao.delete({ threadId });
-      this.#broadcast({ type: 'agent_reset', threadId, message: RESET_MESSAGE });
+      this.#journal.resetSession(RESET_MESSAGE);
     }
   }
 
   #handle(event: TurnEvent): void {
-    const threadId = this.#threadId;
     // Also a turn the agent started unasked; its `turn_started` normally comes first, but nothing promises it. A tool that finishes
     // begins none: it can have run on after its turn, and no `turn_ended` would follow.
     if (event.type !== 'turn_ended' && event.type !== 'tool_finished') {
@@ -266,20 +278,19 @@ export class LiveThread {
         this.#addToReply(event.text);
         break;
       case 'text':
-        this.#addMessage('assistant', event.text);
+        this.#journal.addMessage('assistant', event.text);
         break;
       case 'tool_started':
       case 'tool_finished':
         this.#handleTool(event);
         break;
       case 'trouble':
-        logger.warn({ threadId, trouble: event.message }, 'agent is held up');
-        this.#broadcast({ type: 'agent_trouble', threadId, message: event.message });
+        logger.warn({ threadId: this.#threadId, trouble: event.message }, 'agent is held up');
+        this.#journal.tell({ type: 'agent_trouble', threadId: this.#threadId, message: event.message });
         break;
       case 'turn_ended': {
         this.#endWork();
-        this.#daos.threadTurnDao.create({ threadId, ...event.turn });
-        this.#broadcast({ type: 'turn_ended', threadId, ...event.turn });
+        this.#journal.endTurn(event.turn);
         this.#onStatusChange();
         const next = this.#queuedMessages.shift();
         if (next !== undefined) {
@@ -290,17 +301,16 @@ export class LiveThread {
     }
   }
 
-  /** Saves and tells what a tool is at. The agent counts one that was stopped as failed, but it was cut short: it never finished. */
+  /** The agent counts a tool that was stopped as failed, but it was cut short: it never finished, and stays running. */
   #handleTool(event: ToolEvent): void {
-    const threadId = this.#threadId;
     if (event.type === 'tool_started') {
       const { toolUseId, toolName, nativeToolName, toolInput } = event;
-      this.#daos.threadToolCallDao.create({ threadId, toolUseId, toolName, nativeToolName, toolInput });
-      this.#broadcast({ type: 'tool_started', threadId, toolUseId, toolName, nativeToolName, toolInput });
-    } else if (!event.isError || !this.#isStopping) {
-      const { toolUseId, isError } = event;
-      this.#daos.threadToolCallDao.finish({ threadId, toolUseId, isError });
-      this.#broadcast({ type: 'tool_finished', threadId, toolUseId, isError });
+      this.#journal.startTool({ toolUseId, toolName, nativeToolName, toolInput });
+      return;
+    }
+    const isStopping = this.#turn.phase === 'working' && this.#turn.isStopping;
+    if (!event.isError || !isStopping) {
+      this.#journal.finishTool(event.toolUseId, event.isError);
     }
   }
 
@@ -309,7 +319,7 @@ export class LiveThread {
     const wasShown = this.#partialReply.trim() !== '';
     this.#partialReply += text;
     if (this.#partialReply.trim() !== '') {
-      this.#broadcast({ type: 'message_delta', threadId: this.#threadId, text: wasShown ? text : this.#partialReply });
+      this.#journal.tell({ type: 'message_delta', threadId: this.#threadId, text: wasShown ? text : this.#partialReply });
     }
   }
 
@@ -318,27 +328,27 @@ export class LiveThread {
     const reply = this.#partialReply;
     this.#partialReply = '';
     if (reply.trim() !== '') {
-      this.#addMessage('assistant', reply);
+      this.#journal.addMessage('assistant', reply);
     }
     const unanswered = this.#queuedMessages.splice(0);
     for (const content of unanswered) {
-      this.#addMessage('user', content);
+      this.#journal.addMessage('user', content);
     }
   }
 
   /** Says a message, and has the agent answer it. */
   #startTurnWith(content: string): void {
     const isForgotten = this.#isForgotten();
-    this.#addMessage('user', content);
+    this.#journal.addMessage('user', content);
     this.#markWorking();
-    const thread = this.#daos.threadDao.get({ id: this.#threadId });
+    const thread = this.#journal.thread();
     const harness = thread && this.#runtime.harnesses.get(thread.harness);
     if (!harness) {
       this.#fail(`This thread runs on ${thread ? HARNESS_NAME[thread.harness] : 'a harness'}, which is not set up on this server.`);
       return;
     }
     if (isForgotten) {
-      this.#broadcast({ type: 'agent_reset', threadId: this.#threadId, message: RESET_MESSAGE });
+      this.#journal.tell({ type: 'agent_reset', threadId: this.#threadId, message: RESET_MESSAGE });
     }
     try {
       this.#ensureSession(harness, thread).prompt(content);
@@ -350,46 +360,27 @@ export class LiveThread {
 
   /** Whether something was said that the agent of the next turn does not know: no session has it, and none can be continued. */
   #isForgotten(): boolean {
-    return !this.#session && !this.#daos.threadSessionDao.get({ threadId: this.#threadId }) && this.#hasMessages();
+    return !this.#session && !this.#journal.savedSession() && this.#journal.hasMessages();
   }
 
   #markWorking(): void {
     clearTimeout(this.#idleTimer);
-    if (!this.#isWorking) {
-      this.#isWorking = true;
-      // So that a turn the server is stopped in is known for one when it starts again.
-      this.#daos.threadDao.update({ id: this.#threadId, activeTurnStartedAt: new Date() });
-      this.#broadcast({ type: 'turn_started', threadId: this.#threadId });
+    if (this.#turn.phase === 'idle') {
+      this.#turn = { phase: 'working', isStopping: false, leavingAgent: undefined };
+      this.#journal.startTurn();
       this.#onStatusChange();
     }
   }
 
-  /** Saves a message; an untitled thread takes its title from the first user message. */
-  #addMessage(role: ThreadMessage['role'], content: string): void {
-    const threadId = this.#threadId;
-    const message = this.#daos.threadMessageDao.create({ threadId, role, content });
-    if (role === 'user' && this.#daos.threadDao.get({ id: threadId })?.hasOwnTitle === false) {
-      this.#daos.threadDao.update({ id: threadId, title: titleFrom(content), hasOwnTitle: true });
-    }
-    this.#broadcast({ type: 'message_added', threadId, message: toThreadMessage(message) });
-  }
-
-  #hasUnseenEnd(): boolean {
-    const thread = this.#daos.threadDao.get({ id: this.#threadId });
-    return thread !== null && hasUnseenEnd(thread);
-  }
-
   /** Ends the turn, seen by whoever follows the thread now. An agent that dies between turns has finished nothing. */
   #endWork(): void {
-    if (this.#isWorking) {
-      const now = new Date();
-      const seen = this.#subscribers.size > 0 ? { lastSeenAt: now } : {};
-      this.#daos.threadDao.update({ id: this.#threadId, lastFinishedAt: now, activeTurnStartedAt: null, ...seen });
+    const turn = this.#turn;
+    if (turn.phase !== 'working') {
+      return;
     }
-    this.#isWorking = false;
-    this.#isStopping = false;
-    if (this.#leavingAgent) {
-      this.#leavingAgent = undefined;
+    this.#journal.finishWork();
+    this.#turn = IDLE;
+    if (turn.leavingAgent) {
       this.#closeSession();
     }
     if (this.#session) {
@@ -403,13 +394,7 @@ export class LiveThread {
   #fail(message: string): void {
     this.#endWork();
     this.#partialReply = '';
-    this.#broadcast({ type: 'agent_failed', threadId: this.#threadId, message });
+    this.#journal.tell({ type: 'agent_failed', threadId: this.#threadId, message });
     this.#onStatusChange();
-  }
-
-  #broadcast(event: ServerEvent): void {
-    for (const subscriber of this.#subscribers) {
-      subscriber(event);
-    }
   }
 }

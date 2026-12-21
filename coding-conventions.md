@@ -421,6 +421,10 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **An actor holds the running state of one entity**, in `actors/<entity>.actor.ts`: one exists for each entity that is open, and
   only its registry creates it. It handles one input at a time, which is why the DAOs are synchronous, and imports no SDK, no
   database driver and no service.
+  Its registry lets go of it once it is idle: nobody follows it, and it has no turn, session or message that waits. Where it is in
+  its turns is one value, never a set of flags. A class an actor is built from is part of it, named for what it does, as
+  `actors/live-thread.journal.ts`: the journal saves each fact through the DAOs, then tells the clients, so that nobody is told what
+  is not saved.
 - **A model is types and error classes**, one class to a file: `models/not-found-error.model.ts`. A constant goes in the helper
   that uses it, as `CREDENTIAL_VARIABLES` in `helpers/credentials.helper.ts`.
 - **A helper is plain functions, or a small general class** such as `AsyncQueue` or `Emitter`. A harness's helpers may keep state

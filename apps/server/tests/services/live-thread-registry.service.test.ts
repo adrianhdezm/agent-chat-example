@@ -230,4 +230,36 @@ describe('live-thread-registry', () => {
     }).toThrow(NotFoundError);
     expect(() => registry.open(id)).toThrow(NotFoundError);
   });
+
+  it('lets go of a live thread once nobody follows it and it has nothing left to do', async () => {
+    // Arrange
+    const { agents, registry } = startServer();
+    const { id } = registry.create();
+    const subscriber = () => undefined;
+    registry.open(id).subscribe(subscriber);
+    registry.open(id).send('hi');
+
+    // Act and assert: a turn under way keeps it.
+    registry.open(id).unsubscribe(subscriber);
+    expect(registry.liveCount).toBe(1);
+    agents[0]?.emit(turnEnded());
+    await vi.waitFor(() => {
+      expect(registry.get(id).status).toBe('finished');
+    });
+    // So does the session, until it is closed.
+    expect(registry.liveCount).toBe(1);
+  });
+
+  it('lets go of a live thread that was only looked at', () => {
+    const { registry } = startServer();
+    const { id } = registry.create();
+    const subscriber = () => undefined;
+
+    const liveThread = registry.open(id);
+    liveThread.subscribe(subscriber);
+    liveThread.unsubscribe(subscriber);
+
+    expect(registry.liveCount).toBe(0);
+    expect(registry.open(id)).not.toBe(liveThread);
+  });
 });
