@@ -16,7 +16,7 @@ type ToolStarted = Omit<Extract<ServerEvent, { type: 'tool_started' }>, 'type' |
  * What a live thread keeps and tells: each fact is saved through the DAOs, then told to the clients that follow the thread, so that
  * nobody is told what is not saved. It decides nothing: the actor says what happened.
  */
-export class LiveThreadJournal {
+export class LiveThreadStore {
   readonly #threadId: string;
   readonly #daos: ThreadDaos;
   readonly #subscribers = new Set<Subscriber>();

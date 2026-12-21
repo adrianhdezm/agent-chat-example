@@ -8,9 +8,9 @@ import { logger } from '../logger.ts';
 import type { ThreadDaos, ThreadRuntime } from '../models/app-context.model.ts';
 import { ConflictError } from '../models/conflict-error.model.ts';
 import type { Harness, HarnessEvent, HarnessSession, ResumeState } from '../models/harness.model.ts';
-import { LiveThreadJournal, type Subscriber } from './live-thread.journal.ts';
+import { LiveThreadStore, type Subscriber } from './live-thread.store.ts';
 
-export type { Subscriber } from './live-thread.journal.ts';
+export type { Subscriber } from './live-thread.store.ts';
 
 /**
  * How long a session may sit between turns before it is closed; the next message continues it. Closing it ends what it left running,
@@ -47,11 +47,11 @@ export interface LiveThreadHooks {
 /**
  * The actor of one thread while the server runs it: its agent's session, which starts with the first message and stays up between
  * turns until it sits idle, the clients that follow it, and the messages that wait for a turn. What it does is saved and told through
- * its journal. It handles one input at a time: a client's message, or an event of the session.
+ * its store. It handles one input at a time: a client's message, or an event of the session.
  */
 export class LiveThread {
   readonly #threadId: string;
-  readonly #journal: LiveThreadJournal;
+  readonly #store: LiveThreadStore;
   readonly #daos: ThreadDaos;
   readonly #runtime: ThreadRuntime;
   readonly #onStatusChange: () => void;
@@ -71,7 +71,7 @@ export class LiveThread {
 
   constructor(threadId: string, daos: ThreadDaos, runtime: ThreadRuntime, { onStatusChange, onIdle = () => undefined }: LiveThreadHooks) {
     this.#threadId = threadId;
-    this.#journal = new LiveThreadJournal(threadId, daos);
+    this.#store = new LiveThreadStore(threadId, daos);
     this.#daos = daos;
     this.#runtime = runtime;
     this.#onStatusChange = onStatusChange;
@@ -87,29 +87,29 @@ export class LiveThread {
     if (this.#turn.phase === 'working') {
       return 'working';
     }
-    return this.#journal.hasUnseenEnd() ? 'finished' : 'waiting';
+    return this.#store.hasUnseenEnd() ? 'finished' : 'waiting';
   }
 
   /** Whether nothing is left that only the actor knows: no turn, no session, no message that waits and nobody who follows. */
   get isIdle(): boolean {
-    return this.#turn.phase !== 'working' && !this.#session && this.#queuedMessages.length === 0 && !this.#journal.hasSubscribers;
+    return this.#turn.phase !== 'working' && !this.#session && this.#queuedMessages.length === 0 && !this.#store.hasSubscribers;
   }
 
   /** Sends the messages, turns and tool calls so far, whether the agent is working, its reply so far and the messages that wait, then every new event. */
   subscribe(subscriber: Subscriber): void {
-    this.#journal.subscribe(subscriber, {
+    this.#store.subscribe(subscriber, {
       isWorking: this.#turn.phase === 'working',
       partialReply: this.#partialReply.trim() === '' ? null : this.#partialReply,
       queuedMessages: [...this.#queuedMessages]
     });
-    if (this.#journal.hasUnseenEnd()) {
-      this.#journal.markSeen();
+    if (this.#store.hasUnseenEnd()) {
+      this.#store.markSeen();
       this.#onStatusChange();
     }
   }
 
   unsubscribe(subscriber: Subscriber): void {
-    this.#journal.unsubscribe(subscriber);
+    this.#store.unsubscribe(subscriber);
     this.#onIdle();
   }
 
@@ -126,7 +126,7 @@ export class LiveThread {
     const message = { content, commandId };
     if (this.#turn.phase === 'working') {
       this.#queuedMessages.push(message);
-      this.#journal.tell({ type: 'message_queued', threadId: this.#threadId, ...message });
+      this.#store.tell({ type: 'message_queued', threadId: this.#threadId, ...message });
     } else {
       this.#startTurnWith(message);
     }
@@ -161,7 +161,7 @@ export class LiveThread {
 
   /** Tells whoever follows the thread that it was deleted, then ends its session. */
   closeAsDeleted(): void {
-    this.#journal.tell({ type: 'thread_deleted', threadId: this.#threadId });
+    this.#store.tell({ type: 'thread_deleted', threadId: this.#threadId });
     this.#end();
   }
 
@@ -173,11 +173,11 @@ export class LiveThread {
 
   /** Gives the thread what was chosen while nothing has been said in it; says why when it cannot, and then changes nothing. */
   #choose(choice: ThreadChoice): string | undefined {
-    const thread = this.#journal.thread();
+    const thread = this.#store.thread();
     if (!thread) {
       return undefined;
     }
-    if (this.#journal.hasMessages()) {
+    if (this.#store.hasMessages()) {
       return refuseOther(thread, choice);
     }
     const chosen = chooseFor(thread, choice, { ...this.#daos, harnesses: this.#runtime.harnesses });
@@ -185,7 +185,7 @@ export class LiveThread {
       return chosen;
     }
     if (Object.keys(chosen).length > 0) {
-      this.#journal.choose(chosen);
+      this.#store.choose(chosen);
       this.#onStatusChange();
     }
     return undefined;
@@ -195,13 +195,13 @@ export class LiveThread {
     this.#turn = { phase: 'closed' };
     clearTimeout(this.#idleTimer);
     this.#session?.close();
-    this.#journal.unsubscribeAll();
+    this.#store.unsubscribeAll();
   }
 
   /** The session, on the thread's harness, started to continue the saved one when there is one of that harness. */
   #ensureSession(harness: Harness, thread: ThreadRow): HarnessSession {
     if (!this.#session) {
-      const saved = this.#journal.savedSession();
+      const saved = this.#store.savedSession();
       const resumeFrom: ResumeState | undefined =
         saved?.harness === harness.id ? { harness: saved.harness, data: saved.resumeState } : undefined;
       const cwd = this.#runtime.workspace.open(this.#threadId);
@@ -256,10 +256,10 @@ export class LiveThread {
     if (event.type === 'session_resumable') {
       // What continues the agent before is not for the one after.
       if (!this.leavingAgent) {
-        this.#journal.saveSession(event.state.harness, event.state.data);
+        this.#store.saveSession(event.state.harness, event.state.data);
       }
     } else {
-      this.#journal.resetSession(RESET_MESSAGE);
+      this.#store.resetSession(RESET_MESSAGE);
     }
   }
 
@@ -279,7 +279,7 @@ export class LiveThread {
         this.#addToReply(event.text);
         break;
       case 'text':
-        this.#journal.addMessage('assistant', event.text);
+        this.#store.addMessage('assistant', event.text);
         break;
       case 'tool_started':
       case 'tool_finished':
@@ -287,11 +287,11 @@ export class LiveThread {
         break;
       case 'trouble':
         logger.warn({ threadId: this.#threadId, trouble: event.message }, 'agent is held up');
-        this.#journal.tell({ type: 'agent_trouble', threadId: this.#threadId, message: event.message });
+        this.#store.tell({ type: 'agent_trouble', threadId: this.#threadId, message: event.message });
         break;
       case 'turn_ended': {
         this.#endWork();
-        this.#journal.endTurn(event.turn);
+        this.#store.endTurn(event.turn);
         this.#onStatusChange();
         const next = this.#queuedMessages.shift();
         if (next !== undefined) {
@@ -306,12 +306,12 @@ export class LiveThread {
   #handleTool(event: ToolEvent): void {
     if (event.type === 'tool_started') {
       const { toolUseId, toolName, nativeToolName, toolInput } = event;
-      this.#journal.startTool({ toolUseId, toolName, nativeToolName, toolInput });
+      this.#store.startTool({ toolUseId, toolName, nativeToolName, toolInput });
       return;
     }
     const isStopping = this.#turn.phase === 'working' && this.#turn.isStopping;
     if (!event.isError || !isStopping) {
-      this.#journal.finishTool(event.toolUseId, event.isError);
+      this.#store.finishTool(event.toolUseId, event.isError);
     }
   }
 
@@ -320,7 +320,7 @@ export class LiveThread {
     const wasShown = this.#partialReply.trim() !== '';
     this.#partialReply += text;
     if (this.#partialReply.trim() !== '') {
-      this.#journal.tell({ type: 'message_delta', threadId: this.#threadId, text: wasShown ? text : this.#partialReply });
+      this.#store.tell({ type: 'message_delta', threadId: this.#threadId, text: wasShown ? text : this.#partialReply });
     }
   }
 
@@ -329,27 +329,27 @@ export class LiveThread {
     const reply = this.#partialReply;
     this.#partialReply = '';
     if (reply.trim() !== '') {
-      this.#journal.addMessage('assistant', reply);
+      this.#store.addMessage('assistant', reply);
     }
     const unanswered = this.#queuedMessages.splice(0);
     for (const { content, commandId } of unanswered) {
-      this.#journal.addMessage('user', content, commandId);
+      this.#store.addMessage('user', content, commandId);
     }
   }
 
   /** Says a message, and has the agent answer it. */
   #startTurnWith({ content, commandId }: QueuedMessage): void {
     const isForgotten = this.#isForgotten();
-    this.#journal.addMessage('user', content, commandId);
+    this.#store.addMessage('user', content, commandId);
     this.#markWorking();
-    const thread = this.#journal.thread();
+    const thread = this.#store.thread();
     const harness = thread && this.#runtime.harnesses.get(thread.harness);
     if (!harness) {
       this.#fail(`This thread runs on ${thread ? HARNESS_NAME[thread.harness] : 'a harness'}, which is not set up on this server.`);
       return;
     }
     if (isForgotten) {
-      this.#journal.tell({ type: 'agent_reset', threadId: this.#threadId, message: RESET_MESSAGE });
+      this.#store.tell({ type: 'agent_reset', threadId: this.#threadId, message: RESET_MESSAGE });
     }
     try {
       this.#ensureSession(harness, thread).prompt(content);
@@ -361,14 +361,14 @@ export class LiveThread {
 
   /** Whether something was said that the agent of the next turn does not know: no session has it, and none can be continued. */
   #isForgotten(): boolean {
-    return !this.#session && !this.#journal.savedSession() && this.#journal.hasMessages();
+    return !this.#session && !this.#store.savedSession() && this.#store.hasMessages();
   }
 
   #markWorking(): void {
     clearTimeout(this.#idleTimer);
     if (this.#turn.phase === 'idle') {
       this.#turn = { phase: 'working', isStopping: false, leavingAgent: undefined };
-      this.#journal.startTurn();
+      this.#store.startTurn();
       this.#onStatusChange();
     }
   }
@@ -379,7 +379,7 @@ export class LiveThread {
     if (turn.phase !== 'working') {
       return;
     }
-    this.#journal.finishWork();
+    this.#store.finishWork();
     this.#turn = IDLE;
     if (turn.leavingAgent) {
       this.#closeSession();
@@ -395,7 +395,7 @@ export class LiveThread {
   #fail(message: string): void {
     this.#endWork();
     this.#partialReply = '';
-    this.#journal.tell({ type: 'agent_failed', threadId: this.#threadId, message });
+    this.#store.tell({ type: 'agent_failed', threadId: this.#threadId, message });
     this.#onStatusChange();
   }
 }

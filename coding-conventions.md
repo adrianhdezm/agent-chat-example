@@ -428,7 +428,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   database driver and no service.
   Its registry lets go of it once it is idle: nobody follows it, and it has no turn, session or message that waits. Where it is in
   its turns is one value, never a set of flags. A class an actor is built from is part of it, named for what it does, as
-  `actors/live-thread.journal.ts`: the journal saves each fact through the DAOs, then tells the clients, so that nobody is told what
+  `actors/live-thread.store.ts`: the store saves each fact through the DAOs, then tells the clients, so that nobody is told what
   is not saved.
 - **A model is types and error classes**, one class to a file: `models/not-found-error.model.ts`. A constant goes in the helper
   that uses it, as `CREDENTIAL_VARIABLES` in `helpers/credentials.helper.ts`.
