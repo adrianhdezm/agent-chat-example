@@ -65,6 +65,7 @@ describe('agent API', () => {
     const { id } = agentSchema.parse(await created.json());
     const { id: threadId } = seedThread(server.daos);
     const client = await TestClient.connect(server.wsUrl);
+    client.send({ type: 'subscribe', threadId });
     client.send({ type: 'send', threadId, content: 'hi', agentId: id });
     await vi.waitFor(() => {
       expect(client.ofType('turn_started')).toHaveLength(1);

@@ -268,6 +268,8 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 - **Every WebSocket command has a `commandId` the client makes**, which the server gives back with what answers it: the
   `command_rejected`, and for a `send` the `message_queued` and the `message_added` of its message, which keeps it. A client knows
   its own messages by it, never by what they say: two can say the same.
+- **Only `subscribe` follows a thread**, and a client follows one at a time. A `send` or a `stop` for a thread it does not follow is
+  refused: it was not sent what the thread has, so it could not follow what the command does.
 
 ### The Codex package
 

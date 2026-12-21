@@ -23,6 +23,7 @@ describe('socket-server', () => {
     const client = await TestClient.connect(server.wsUrl);
 
     // Act
+    client.send({ type: 'subscribe', threadId });
     client.send({ type: 'send', threadId, content: 'one', agentId: BUILT_IN_AGENT_ID.codex });
     await vi.waitFor(() => {
       expect(server.agents).toHaveLength(1);
@@ -61,6 +62,7 @@ describe('socket-server', () => {
     });
 
     // Act
+    sender.send({ type: 'subscribe', threadId });
     sender.send({ type: 'send', threadId, content: 'list files' });
     await vi.waitFor(() => {
       expect(server.agents).toHaveLength(1);
@@ -109,6 +111,7 @@ describe('socket-server', () => {
     const first = seedThread(server.daos);
     const second = seedThread(server.daos);
     const client = await TestClient.connect(server.wsUrl);
+    client.send({ type: 'subscribe', threadId: first.id });
     client.send({ type: 'send', threadId: first.id, content: 'hi' });
     client.send({ type: 'subscribe', threadId: second.id });
     await vi.waitFor(() => {
@@ -133,6 +136,7 @@ describe('socket-server', () => {
     const { id: threadId } = seedThread(server.daos);
     const client = await TestClient.connect(server.wsUrl);
 
+    client.send({ type: 'subscribe', threadId });
     client.send({ type: 'send', threadId, content: 'hi' });
     client.send({ type: 'stop', threadId });
 
@@ -145,6 +149,7 @@ describe('socket-server', () => {
     // Arrange
     const { id: threadId } = seedThread(server.daos);
     const client = await TestClient.connect(server.wsUrl);
+    client.send({ type: 'subscribe', threadId });
     client.send({ type: 'send', threadId, content: 'hi' });
     await vi.waitFor(() => {
       expect(server.agents).toHaveLength(1);
@@ -172,6 +177,7 @@ describe('socket-server', () => {
     // Act
     const created = threadSchema.parse(await (await fetch(`${server.baseUrl}/api/threads`, { method: 'POST' })).json());
     await changes(1);
+    client.send({ type: 'subscribe', threadId: created.id });
     client.send({ type: 'send', threadId: created.id, content: 'hi' });
     await changes(2);
     const working = await list();
@@ -193,6 +199,7 @@ describe('socket-server', () => {
     const client = await TestClient.connect(server.wsUrl);
 
     // Act
+    client.send({ type: 'subscribe', threadId });
     const first = client.send({ type: 'send', threadId, content: 'one' });
     await vi.waitFor(() => {
       expect(server.agents).toHaveLength(1);
@@ -208,6 +215,28 @@ describe('socket-server', () => {
       expect(client.ofType('message_added').map(({ message }) => message.commandId)).toEqual([first, second]);
     });
     expect(client.ofType('message_queued')).toMatchObject([{ content: 'two', commandId: second }]);
+  });
+
+  it('refuses a message or a stop for a thread the client does not follow, and runs nothing', async () => {
+    // Arrange
+    const [followed, other] = [seedThread(server.daos), seedThread(server.daos)];
+    const client = await TestClient.connect(server.wsUrl);
+    client.send({ type: 'subscribe', threadId: followed.id });
+
+    // Act
+    const send = client.send({ type: 'send', threadId: other.id, content: 'hi' });
+    const stop = client.send({ type: 'stop', threadId: other.id });
+
+    // Assert
+    const reason = 'Open this thread before you send to it.';
+    await vi.waitFor(() => {
+      expect(client.ofType('command_rejected')).toEqual([
+        { type: 'command_rejected', threadId: other.id, commandId: send, reason },
+        { type: 'command_rejected', threadId: other.id, commandId: stop, reason }
+      ]);
+    });
+    expect(server.agents).toHaveLength(0);
+    expect(client.ofType('subscribed').map(({ threadId }) => threadId)).toEqual([followed.id]);
   });
 
   it('rejects a command it cannot read or whose thread it cannot find, and stays connected', async () => {
