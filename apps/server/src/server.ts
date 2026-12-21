@@ -17,10 +17,10 @@ import { closeServer } from './helpers/close-server.helper.ts';
 import { logger } from './logger.ts';
 import type { Harness, HarnessChoice } from './models/harness.model.ts';
 import { AgentService } from './services/agent.service.ts';
-import { createClaudeHarness } from './services/claude-harness.service.ts';
-import { createCodexHarness, hasCodexCredentials } from './services/codex-harness.service.ts';
-import { LiveThreadRegistry } from './services/live-thread-registry.service.ts';
-import { createWorkspace } from './services/workspace.service.ts';
+import { ClaudeHarnessService } from './services/claude-harness.service.ts';
+import { CodexHarnessService } from './services/codex-harness.service.ts';
+import { LiveThreadRegistryService } from './services/live-thread-registry.service.ts';
+import { WorkspaceService } from './services/workspace.service.ts';
 import { createSocketServer } from './socket-server.ts';
 
 const HOST = '127.0.0.1';
@@ -45,12 +45,12 @@ function chooseHarnesses(config: Config): HarnessChoice {
   const hasCredentials: Record<HarnessId, () => boolean> = {
     claude: () => claude.hasCredentials,
     // Or what `codex login` keeps there, for a ChatGPT plan.
-    codex: () => hasCodexCredentials(harnessHome.codex, { apiKey: codex.apiKey, gateway: codex.gateway })
+    codex: () => CodexHarnessService.hasCredentials(harnessHome.codex, { apiKey: codex.apiKey, gateway: codex.gateway })
   };
   const start: Record<HarnessId, () => Harness> = {
-    claude: () => createClaudeHarness(harnessHome.claude, { privatePaths: kept.claude, defaultModel: claude.defaultModel }),
+    claude: () => new ClaudeHarnessService(harnessHome.claude, { privatePaths: kept.claude, defaultModel: claude.defaultModel }),
     codex: () =>
-      createCodexHarness(harnessHome.codex, {
+      new CodexHarnessService(harnessHome.codex, {
         privatePaths: kept.codex,
         defaultModel: codex.defaultModel,
         apiKey: codex.apiKey,
@@ -95,10 +95,10 @@ const harnesses = chooseHarnesses(config);
 logger.info(`Harnesses: ${[...harnesses.harnesses.keys()].join(', ')}; new threads run on ${harnesses.defaultHarness}`);
 logger.info(`Threads work in ${config.workspace}`);
 logger.info(`Claude keeps its files in ${config.harnessHome.claude}, Codex in ${config.harnessHome.codex}`);
-const liveThreadRegistry = new LiveThreadRegistry(daos, harnesses, createWorkspace(config.workspace));
-liveThreadRegistry.endInterruptedTurns();
-const agentService = new AgentService(daos.agentDao, liveThreadRegistry);
-const context = { db, harnesses, agentService, liveThreadRegistry };
+const liveThreadRegistryService = new LiveThreadRegistryService(daos, harnesses, new WorkspaceService(config.workspace));
+liveThreadRegistryService.endInterruptedTurns();
+const agentService = new AgentService(daos.agentDao, liveThreadRegistryService);
+const context = { db, harnesses, agentService, liveThreadRegistryService };
 const server = createServer(createApp(context, config.webRoot));
 const socketServer = createSocketServer(server, context);
 
@@ -107,7 +107,7 @@ server.listen(config.port, HOST, () => {
 });
 
 async function shutDown(): Promise<void> {
-  liveThreadRegistry.closeAll();
+  liveThreadRegistryService.closeAll();
   for (const client of socketServer.clients) {
     client.terminate();
   }

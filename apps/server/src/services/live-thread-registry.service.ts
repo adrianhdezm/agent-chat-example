@@ -16,7 +16,7 @@ import type { Workspace } from '../models/workspace.model.ts';
 const DEFAULT_TITLE = 'New Thread';
 
 /** The registry of live threads, each an actor from the time someone opens it until it is idle, and what changes the list of all threads. */
-export class LiveThreadRegistry {
+export class LiveThreadRegistryService {
   readonly #threads = new Map<string, LiveThread>();
   readonly #daos: ThreadDaos;
   readonly #choice: HarnessChoice;

@@ -8,24 +8,29 @@ import type { Workspace } from '../models/workspace.model.ts';
 const THREAD_ID = /^[0-9a-f-]{36}$/;
 
 /** The threads' folders on this machine, in `root`. */
-export function createWorkspace(root: string): Workspace {
-  return {
-    open(threadId) {
-      const folder = path.join(root, threadId);
-      mkdirSync(folder, { recursive: true });
-      return folder;
-    },
-    async remove(threadId) {
-      const folder = path.join(root, threadId);
-      if (!existsSync(folder)) {
-        return;
-      }
-      // An agent works in there: a folder it swapped for a link must not lead the removal out.
-      if (!THREAD_ID.test(threadId) || realpathSync(folder) !== path.join(realpathSync(root), threadId)) {
-        throw new Error(`${folder} is no thread's folder`);
-      }
-      // An agent that has just been stopped can still write a last file.
-      await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+export class WorkspaceService implements Workspace {
+  readonly #root: string;
+
+  constructor(root: string) {
+    this.#root = root;
+  }
+
+  open(threadId: string): string {
+    const folder = path.join(this.#root, threadId);
+    mkdirSync(folder, { recursive: true });
+    return folder;
+  }
+
+  async remove(threadId: string): Promise<void> {
+    const folder = path.join(this.#root, threadId);
+    if (!existsSync(folder)) {
+      return;
     }
-  };
+    // An agent works in there: a folder it swapped for a link must not lead the removal out.
+    if (!THREAD_ID.test(threadId) || realpathSync(folder) !== path.join(realpathSync(this.#root), threadId)) {
+      throw new Error(`${folder} is no thread's folder`);
+    }
+    // An agent that has just been stopped can still write a last file.
+    await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
 }

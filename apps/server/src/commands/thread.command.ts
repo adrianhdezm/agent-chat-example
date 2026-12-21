@@ -11,7 +11,7 @@ type Command<T extends ClientCommand['type']> = Extract<ClientCommand, { type: T
  * `NotFoundError` when there is no such thread, and `ConflictError` when the client follows another or none.
  */
 function followedFor({ threadId }: ClientCommand, connection: Connection): LiveThread {
-  const liveThread = connection.context.liveThreadRegistry.open(threadId);
+  const liveThread = connection.context.liveThreadRegistryService.open(threadId);
   if (liveThread !== connection.following) {
     throw new ConflictError('Open this thread before you send to it.');
   }
@@ -20,7 +20,7 @@ function followedFor({ threadId }: ClientCommand, connection: Connection): LiveT
 
 /** Follows the thread, leaving the one before: sends it as it is, also to a client that follows it already, then every new event. */
 export function subscribeToThread({ threadId }: Command<'subscribe'>, connection: Connection): void {
-  connection.follow(connection.context.liveThreadRegistry.open(threadId));
+  connection.follow(connection.context.liveThreadRegistryService.open(threadId));
 }
 
 export function sendToThread(command: Command<'send'>, connection: Connection): void {

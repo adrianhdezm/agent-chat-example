@@ -1,12 +1,10 @@
-import { type QueryOptions, query } from '@cortex/codex-agent';
+import { type QueryOptions, hasCredentials, query } from '@cortex/codex-agent';
 
 import { AsyncQueue } from '../helpers/async-queue.helper.ts';
 import { codexResumeDataSchema, createCodexEventReader } from '../helpers/codex-event.helper.ts';
 import { type CodexHarnessOptions, codexOptionsIn } from '../helpers/codex-options.helper.ts';
 import { logger } from '../logger.ts';
 import type { Harness, HarnessEvent, HarnessSession, ResumeState } from '../models/harness.model.ts';
-
-export { type CodexGateway, hasCredentials as hasCodexCredentials } from '@cortex/codex-agent';
 
 /** A session with Codex, which starts once its events are read: what it does as the thread shows it, and its messages. */
 function sessionOf(options: QueryOptions, resumeFrom: ResumeState | undefined): HarnessSession {
@@ -51,9 +49,20 @@ function sessionOf(options: QueryOptions, resumeFrom: ResumeState | undefined): 
  * exist, and is a folder of the app's own rather than `~/.codex`: that keeps the machine's own Codex settings, MCP servers, hooks and
  * AGENTS.md out of the threads.
  */
-export function createCodexHarness(home: string, options: CodexHarnessOptions = {}): Harness {
-  return {
-    id: 'codex',
-    start: ({ profile, cwd, resumeFrom }) => sessionOf(codexOptionsIn(cwd, { home, ...options }, profile), resumeFrom)
-  };
+export class CodexHarnessService implements Harness {
+  /** Whether Codex can log in from `home`: with the key or gateway given, or with what `codex login` keeps there. */
+  static readonly hasCredentials = hasCredentials;
+
+  readonly id = 'codex';
+  readonly #home: string;
+  readonly #options: CodexHarnessOptions;
+
+  constructor(home: string, options: CodexHarnessOptions = {}) {
+    this.#home = home;
+    this.#options = options;
+  }
+
+  start({ profile, cwd, resumeFrom }: Parameters<Harness['start']>[0]): HarnessSession {
+    return sessionOf(codexOptionsIn(cwd, { home: this.#home, ...this.#options }, profile), resumeFrom);
+  }
 }

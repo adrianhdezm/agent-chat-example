@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { HarnessEvent, HarnessSession, ResumeState } from '../../src/models/harness.model.ts';
-import { createClaudeHarness } from '../../src/services/claude-harness.service.ts';
+import { ClaudeHarnessService } from '../../src/services/claude-harness.service.ts';
 
 const profile = { model: null, instructions: 'Be brief.' };
 
@@ -39,7 +39,7 @@ describe('claude-harness.service, with the real SDK', { timeout: 30_000 }, () =>
   let folder: string;
   const model = createServer(() => undefined);
   const start = (resumeFrom?: ResumeState) =>
-    createClaudeHarness(path.join(folder, 'home'), { privatePaths: [] }).start({
+    new ClaudeHarnessService(path.join(folder, 'home'), { privatePaths: [] }).start({
       cwd: folder,
       profile,
       ...(resumeFrom === undefined ? {} : { resumeFrom })

@@ -8,7 +8,7 @@ import type { ThreadTurnDao } from '../daos/thread-turn.dao.ts';
 import type { ThreadDao } from '../daos/thread.dao.ts';
 import type { DbClient } from '../db/client.ts';
 import type { AgentService } from '../services/agent.service.ts';
-import type { LiveThreadRegistry } from '../services/live-thread-registry.service.ts';
+import type { LiveThreadRegistryService } from '../services/live-thread-registry.service.ts';
 import type { Harness, HarnessChoice } from './harness.model.ts';
 import type { Workspace } from './workspace.model.ts';
 
@@ -36,5 +36,5 @@ export interface AppContext {
   readonly db: DbClient;
   readonly harnesses: HarnessChoice;
   readonly agentService: AgentService;
-  readonly liveThreadRegistry: LiveThreadRegistry;
+  readonly liveThreadRegistryService: LiveThreadRegistryService;
 }

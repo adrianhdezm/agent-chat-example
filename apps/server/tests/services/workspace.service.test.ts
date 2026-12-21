@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createWorkspace } from '../../src/services/workspace.service.ts';
+import { WorkspaceService } from '../../src/services/workspace.service.ts';
 
 const [threadId, linkedId] = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];
 
@@ -17,7 +17,7 @@ describe('workspace.service', () => {
   });
 
   it('makes the folder of a thread when it is first opened, and removes it with what is in it', async () => {
-    const workspace = createWorkspace(root);
+    const workspace = new WorkspaceService(root);
 
     const folder = workspace.open(threadId);
     expect(folder).toBe(path.join(root, threadId));
@@ -31,7 +31,7 @@ describe('workspace.service', () => {
   });
 
   it('removes nothing but the folder of a thread, also when a link leads elsewhere', async () => {
-    const workspace = createWorkspace(root);
+    const workspace = new WorkspaceService(root);
     const elsewhere = path.join(root, 'elsewhere');
     mkdirSync(elsewhere, { recursive: true });
     symlinkSync(elsewhere, path.join(root, linkedId));

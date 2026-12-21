@@ -416,6 +416,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 - **Most code goes in a plural folder named for its role, with its suffix**: `controllers/`, `middlewares/`, `services/`,
   `actors/`, `daos/`, `models/` and `helpers/`, as in `controllers/thread.controller.ts`.
+- **A service is a class, named for its file**: `services/<name>.service.ts` holds the one class `<Name>Service`, as
+  `live-thread-registry.service.ts` holds `LiveThreadRegistryService`, and nothing else is exported from it but its types.
 - **A service is a long-lived object that `server.ts` builds once and hands out through the `AppContext`.** There are two kinds.
   A harness or workspace service connects the server to something outside it, as `services/claude-harness.service.ts` does to
   Claude; the rest sees it through its interface in `models/`. An entity service is the only way to read or change an entity:
@@ -443,7 +445,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   it, and saves what is said through the DAOs it is given. The saved side knows nothing of actors, services or agents.
 - **Create, change and delete an agent through `AgentService`**, for the same reason as a thread through its registry, below. It
   also keeps the rules: the built-in ones stay as they are, and no two share a name.
-- **Create and delete a thread through `LiveThreadRegistry`**, never through its DAO alone: the other clients would not hear of it,
+- **Create and delete a thread through `LiveThreadRegistryService`**, never through its DAO alone: the other clients would not hear of it,
   and the agent of a deleted one would go on running.
 
 ### The database
@@ -468,7 +470,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 ### The agent
 
 - **Each harness is a service, its options and a reader**, laid out alike: `services/<harness>-harness.service.ts` has a `sessionOf` that
-  turns a query of its SDK into a `HarnessSession`, and the harness that starts one. `helpers/<harness>-options.helper.ts` says what a
+  turns a query of its SDK into a `HarnessSession`, and the `<Harness>HarnessService` class that starts one. `helpers/<harness>-options.helper.ts` says what a
   session runs with, and another helper reads what the SDK says into `HarnessEvent`s. Only these import its SDK. Everything else sees
   `Harness` and `HarnessSession`, so tests drive a `fakeHarness` and need no credentials. The Codex service is tested through its
   package against its fake `codex app-server`, `@cortex/codex-agent/fake-codex`, which answers as the real one does: check the real one
@@ -534,7 +536,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   adds to it. There is no route that reads one thread, so the two never disagree on what a thread holds.
 - **Handlers, commands and middlewares have no unit tests with a mock request and response**: the API tests run them for real, as fast.
   So a new route gets its happy path and each error it can answer in its resource's API test. Unit tests are for what has logic
-  of its own, such as the `LiveThread` actor and `LiveThreadRegistry`. Each DAO has a suite in `tests/daos/`, and the API and live-thread
+  of its own, such as the `LiveThread` actor and `LiveThreadRegistryService`. Each DAO has a suite in `tests/daos/`, and the API and live-thread
   tests use the same: SQLite in memory, migrated as the server's is, by `tests/utils/test-db.ts`.
 - **`import type { … }` when a module gives only types, `import { type …, value }` when it gives both**: one import per module,
   and Node strips either form.

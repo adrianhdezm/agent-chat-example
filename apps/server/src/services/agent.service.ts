@@ -5,7 +5,7 @@ import { toAgent } from '../helpers/agent-row.helper.ts';
 import { Emitter } from '../helpers/emitter.helper.ts';
 import { ConflictError } from '../models/conflict-error.model.ts';
 import { NotFoundError } from '../models/not-found-error.model.ts';
-import type { LiveThreadRegistry } from './live-thread-registry.service.ts';
+import type { LiveThreadRegistryService } from './live-thread-registry.service.ts';
 
 /**
  * What changes the agents a thread can be with, and tells who shows them. Threads that began with one keep it as it was when it is
@@ -13,12 +13,12 @@ import type { LiveThreadRegistry } from './live-thread-registry.service.ts';
  */
 export class AgentService {
   readonly #agentDao: AgentDao;
-  readonly #liveThreadRegistry: LiveThreadRegistry;
+  readonly #liveThreadRegistryService: LiveThreadRegistryService;
   readonly #changes = new Emitter();
 
-  constructor(agentDao: AgentDao, liveThreadRegistry: LiveThreadRegistry) {
+  constructor(agentDao: AgentDao, liveThreadRegistryService: LiveThreadRegistryService) {
     this.#agentDao = agentDao;
-    this.#liveThreadRegistry = liveThreadRegistry;
+    this.#liveThreadRegistryService = liveThreadRegistryService;
   }
 
   /** Calls the listener when an agent is created, changed or deleted. */
@@ -53,7 +53,7 @@ export class AgentService {
   delete(id: string): void {
     this.#requireOwn(id);
     // First, so that no thread is left with an agent that is gone.
-    this.#liveThreadRegistry.moveToBuiltIn(id);
+    this.#liveThreadRegistryService.moveToBuiltIn(id);
     this.#agentDao.delete({ id });
     this.#changes.emit();
   }

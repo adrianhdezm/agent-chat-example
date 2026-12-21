@@ -5,7 +5,7 @@ import type { ServerEvent } from '@cortex/protocol';
 import { BUILT_IN_AGENT_ID } from '../../src/db/schemas/agent.schema.ts';
 import { NotFoundError } from '../../src/models/not-found-error.model.ts';
 import { AgentService } from '../../src/services/agent.service.ts';
-import { LiveThreadRegistry } from '../../src/services/live-thread-registry.service.ts';
+import { LiveThreadRegistryService } from '../../src/services/live-thread-registry.service.ts';
 import { fakeChoice, sessionResumable, turnEnded } from '../utils/fake-harness.ts';
 import { fakeWorkspace } from '../utils/fake-workspace.ts';
 import { type TestDb, createTestDb, seedThread } from '../utils/test-db.ts';
@@ -22,14 +22,14 @@ describe('live-thread-registry', () => {
   /** A server that starts on the database the last one left. */
   function startServer() {
     const { agents, choice } = fakeChoice();
-    const registry = new LiveThreadRegistry(daos, choice, fakeWorkspace());
+    const registry = new LiveThreadRegistryService(daos, choice, fakeWorkspace());
     registry.endInterruptedTurns();
     const statusOf = (id: string) => registry.get(id).status;
     return { agents, registry, statusOf };
   }
 
   /** What a client that opens the thread is told first. */
-  function opened(registry: LiveThreadRegistry, threadId: string): ServerEvent | undefined {
+  function opened(registry: LiveThreadRegistryService, threadId: string): ServerEvent | undefined {
     const events: ServerEvent[] = [];
     registry.open(threadId).subscribe((event) => events.push(event));
     return events[0];

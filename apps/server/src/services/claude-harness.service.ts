@@ -69,11 +69,17 @@ function sessionOf(options: Options, resumeFrom: ResumeState | undefined): Harne
  * A session that continues another reads what was said from the SDK's transcript, in `home` under `projects/`. That is a folder of
  * the app's own, rather than `~/.claude`.
  */
-export function createClaudeHarness(home: string, options: ClaudeHarnessOptions): Harness {
-  // Not an option of the SDK: it looks for a session from this process, and runs it in one that gets the same environment.
-  process.env.CLAUDE_CONFIG_DIR = home;
-  return {
-    id: 'claude',
-    start: ({ profile, cwd, resumeFrom }) => sessionOf(claudeOptionsIn(cwd, options, profile), resumeFrom)
-  };
+export class ClaudeHarnessService implements Harness {
+  readonly id = 'claude';
+  readonly #options: ClaudeHarnessOptions;
+
+  constructor(home: string, options: ClaudeHarnessOptions) {
+    // Not an option of the SDK: it looks for a session from this process, and runs it in one that gets the same environment.
+    process.env.CLAUDE_CONFIG_DIR = home;
+    this.#options = options;
+  }
+
+  start({ profile, cwd, resumeFrom }: Parameters<Harness['start']>[0]): HarnessSession {
+    return sessionOf(claudeOptionsIn(cwd, this.#options, profile), resumeFrom);
+  }
 }

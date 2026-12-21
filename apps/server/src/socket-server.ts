@@ -138,7 +138,7 @@ export function createSocketServer(server: Server, context: AppContext): WebSock
       sendEvent(client, event);
     }
   };
-  context.liveThreadRegistry.onThreadsChange(() => {
+  context.liveThreadRegistryService.onThreadsChange(() => {
     sendToAll({ type: 'threads_changed' });
   });
   context.agentService.onAgentsChange(() => {
