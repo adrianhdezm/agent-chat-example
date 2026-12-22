@@ -132,7 +132,7 @@ request ─► request log ─► local only ─► express.json() ─► route 
 errors:  thrown ─► notFoundHandler ─► httpExceptionFilter ─► { status: 'error', message }
 ```
 
-- **`main.ts` is the composition root**: it builds each domain and connects them, starts the listener and shuts down cleanly: the thread registry
+- **`main.ts` is the composition root**: it builds each domain and connects them, starts the listener and shuts down cleanly: `ThreadService`
   closes every live thread, keeping what was said, and the server waits for each agent's process to end before it closes the
   database. `config.ts` reads the
   environment, once, into a typed `Config`; nothing else reads it.
@@ -330,7 +330,7 @@ Rules beyond the house ones, for every package:
 Boundaries, enforced in the package's `eslint.config.js`:
 
 - **In `apps/server`, only `harness/claude/` and `harness/codex/` import that harness's SDK**: the Claude Agent SDK, `@cortex/codex-agent`.
-  An actor imports a service only as a type, and so does everything else but what builds it: `main.ts`, and `start-threads.ts` for the threads. Only the DAOs, the schemas and
+  An actor imports a service only as a type, and so does everything else but `main.ts`, which builds them all. Only the DAOs, the schemas and
   `platform/database/` import Drizzle and SQLite, besides the health probe's `select 1`, and they import nothing of actors, services or harnesses.
 - **In `apps/web`, nothing uses `dangerouslySetInnerHTML`** (`react/no-danger`): the agent's text is untrusted. It is shown only
   through `components/markdown.tsx`, which builds React elements: HTML in it stays text, so never add `rehype-raw`, and an image
@@ -434,28 +434,29 @@ Boundaries, enforced in the package's `eslint.config.js`:
     sees it through its interface, as `Harness` in `harness/harness.interface.ts`.
   - **An entity service** keeps an entity's rules and records, and is the only way to read or change it: `AgentService` and
     `ThreadService`. A method does its work and returns or throws, as a machine cannot answer. `AgentService` says what changed
-    with `onAgentsChange`; `ThreadService` tells the thread registry what it did, `thread_created` and the like, and the registry
-    says the list changed. The thread machine reads and writes through `ThreadService` too, and there each write gives back the
+    with `onAgentsChange`; `ThreadService` tells its registry what it did, `thread_created` and the like, the registry says the list
+    changed, and `onThreadsChange` passes that on. The thread machine reads and writes through `ThreadService` too, and there each write gives back the
     event that says what was saved, so that the machine tells nothing that is not saved.
 - **A service imports another only as a type**: it takes it in its constructor. Services depend on
   each other one way: `ThreadService` on `AgentService`, which knows nothing of threads: `main.ts` gives it a `beforeDelete` that
-  moves the threads of an agent to the built-in one. `ThreadService` and the thread registry need each other, as the registry's
-  machines save through the service: `startThreads` builds the service first and gives it `() => registry`, which it calls only once both
-  are built. The server and the tests both start the threads through it.
+  moves the threads of an agent to the built-in one.
+- **A service builds what is its own**, its DAOs, machines and registry, from the database and the other services it is given. `ThreadService`
+  gives itself to its machines, which call it only once `start` has started the registry.
 - **What announces a change does it one way**: a service with an `Emitter` behind an `on<Thing>(listener)` method, a machine with
   XState's `emit`, which a listener hears with `actor.on`.
 - **An actor holds the running state of one entity**, as an XState machine: `<entity>.actor.ts` exports the function that
   makes its machine: `createRegistryMachine` in `thread-registry.actor.ts`, `createThreadMachine` in `thread.actor.ts` and
-  `createHarnessMachine` in `harness.actor.ts`, each made once: the first two by `startThreads`, the last by `HarnessService`. A machine is
+  `createHarnessMachine` in `harness.actor.ts`, each made once: the first two by `ThreadService`, the last by `HarnessService`. A machine is
   given what it uses when it is made, and imports no SDK, no database driver, and services only as types. It handles one event at a
   time, which is why the DAOs are synchronous, and it reads and writes only through its service. Where it is is its state, never a
   set of flags. The plan these follow is `docs/design/statecharts-and-actors.md`.
-- **The thread registry is the one way to a live thread.** The commands send it events, and `ThreadService` tells it facts. It
+- **The thread registry is the one way to a live thread, and only `ThreadService` has it.** The service sends it what the clients ask and
+  the facts of what it did. A test of the registry itself starts its own. It
   starts a thread actor with the first command for a thread, forwards each event to the thread it names, and forgets the actor once
   it ends itself, which a thread does once it has no harness, nobody follows it and no message waits. A thread knows a client by
   the id of its connection, and tells it through `platform/socket/connections.ts`, which the socket server fills.
 - **What can be refused is refused before an event is sent**, by an ordinary throw: a thread that is gone, one the client does not
-  follow, an agent the thread cannot change to. So a command that reaches a machine is acted on or ignored, never refused.
+  follow, an agent the thread cannot change to. `ThreadGateway` knows which thread a client follows, and `ThreadService` the rest. So a command that reaches a machine is acted on or ignored, never refused.
 - **A machine's context is plain data, and its services are not in it.** `types` comes from `machineTypes<…>()` in
   `platform/machine-types.ts`, the one place XState's `{} as` is written. The machine is split with its setup's own
   `extend`, `createAction` and `createStateConfig`, so each part keeps its types.
@@ -472,7 +473,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Tests have a folder for each folder of `src/`** they test, as `tests/thread/`, plus `tests/api/` for the routes and the socket
   and `tests/utils/` for what they share.
 - **`app.ts` builds the HTTP side and `socket-server.ts` the WebSocket side, alike**; `main.ts` starts both, and
-  gives them what they need of the domains. a controller adds its routes to the app; `socket-server.ts` parses each command, hands it to
+  gives them what they need of the domains. A controller adds its routes to the app; `socket-server.ts` parses each command, hands it to
   `ThreadGateway` with the id of the client's connection, and turns what it throws into a `command_rejected`.
 - **The DAOs and schemas are what is saved, the actors what is running**: a live thread has the agent and the clients that follow
   it, and saves what is said through `ThreadService`. The saved side knows nothing of actors, services or agents.
@@ -575,7 +576,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   adds to it. There is no route that reads one thread, so the two never disagree on what a thread holds.
 - **Controllers, gateways and middlewares have no unit tests with a mock request and response**: the API tests run them for real, as fast.
   So a new route gets its happy path and each error it can answer in its resource's API test. Unit tests are for what has logic
-  of its own, such as the thread machines and `ThreadService`; their tests drive a thread as the commands do, through
+  of its own, such as the thread machines and `ThreadService`; their tests drive a thread as `ThreadGateway` does, through
   `tests/utils/thread-services.ts`. Each DAO has a suite beside its domain's other tests, and the API and live-thread
   tests use the same: SQLite in memory, migrated as the server's is, by `tests/utils/test-db.ts`.
 - **`import type { … }` when a module gives only types, `import { type …, value }` when it gives both**: one import per module,

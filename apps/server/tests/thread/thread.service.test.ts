@@ -9,7 +9,7 @@ import { fakeWorkspace } from '../utils/fake-workspace.ts';
 import { type TestDb, createTestDb, seedThread } from '../utils/test-db.ts';
 import { type TestThread, startThreadServices } from '../utils/thread-services.ts';
 
-describe('thread.service and thread-registry.actor', () => {
+describe('thread.service', () => {
   let daos: TestDb;
   beforeEach(() => {
     daos = createTestDb();
@@ -21,10 +21,10 @@ describe('thread.service and thread-registry.actor', () => {
   /** A server that starts on the database the last one left. */
   function startServer() {
     const { agents, harnesses } = fakeHarnesses();
-    const { registry, agentService, threads, open, liveCount, close } = startThreadServices(daos, harnesses, fakeWorkspace());
+    const { agentService, threads, open, close } = startThreadServices(daos, harnesses, fakeWorkspace());
     const statusOf = (id: string) => threads.get(id).status;
     const closeAll = () => void close();
-    return { agents, registry, agentService, threads, open, liveCount, closeAll, close, statusOf };
+    return { agents, agentService, threads, open, closeAll, close, statusOf };
   }
 
   /** What a client that opens the thread is told first. */
@@ -157,7 +157,7 @@ describe('thread.service and thread-registry.actor', () => {
 
   it('puts the threads of a deleted agent with the built-in one of the harness they run on, which starts anew', () => {
     // Arrange
-    const { agents, registry, agentService, threads, open } = startServer();
+    const { agents, agentService, threads, open } = startServer();
     const reviewer = agentService.create({ name: 'Reviewer', harness: 'claude', model: 'opus', instructions: 'Review.' });
     const other = agentService.create({ name: 'Other', harness: 'claude', model: null, instructions: '' });
     const begin = (agentId: string): string => {
@@ -171,7 +171,7 @@ describe('thread.service and thread-registry.actor', () => {
     const onCodex = begin(reviewer.id);
     const withOther = begin(other.id);
     const onThreadsChange = vi.fn();
-    registry.on('threads_changed', onThreadsChange);
+    threads.onThreadsChange(onThreadsChange);
 
     // Act
     agentService.delete(reviewer.id);
@@ -209,7 +209,7 @@ describe('thread.service and thread-registry.actor', () => {
 
   it('ends every live thread at close, and waits for each agent’s process to end', async () => {
     // Arrange
-    const { agents, registry, threads, open, close } = startServer();
+    const { agents, threads, open, close } = startServer();
     const { id } = threads.create();
     open(id).send('hi');
     const ending = Promise.withResolvers<undefined>();
@@ -230,7 +230,6 @@ describe('thread.service and thread-registry.actor', () => {
 
     // Assert
     expect(agent?.isClosed).toBe(true);
-    expect(registry.getSnapshot().status).toBe('done');
     expect(isSettledBefore).toBe(false);
     expect(settling.isSettled).toBe(true);
   });
@@ -254,36 +253,5 @@ describe('thread.service and thread-registry.actor', () => {
       threads.delete(id);
     }).toThrow(NotFoundError);
     expect(() => threads.get(id)).toThrow(NotFoundError);
-  });
-
-  it('lets go of a live thread once nobody follows it and it has nothing left to do', async () => {
-    // Arrange
-    const { agents, threads, open, liveCount } = startServer();
-    const { id } = threads.create();
-    const subscriber = () => undefined;
-    open(id).subscribe(subscriber);
-    open(id).send('hi');
-
-    // Act and assert: a turn under way keeps it.
-    open(id).unsubscribe(subscriber);
-    expect(liveCount()).toBe(1);
-    agents[0]?.emit(turnEnded());
-    await vi.waitFor(() => {
-      expect(threads.get(id).status).toBe('finished');
-    });
-    // So does the session, until it is closed.
-    expect(liveCount()).toBe(1);
-  });
-
-  it('lets go of a live thread that was only looked at', () => {
-    const { threads, open, liveCount } = startServer();
-    const { id } = threads.create();
-    const subscriber = () => undefined;
-
-    const liveThread = open(id);
-    liveThread.subscribe(subscriber);
-    liveThread.unsubscribe(subscriber);
-
-    expect(liveCount()).toBe(0);
   });
 });

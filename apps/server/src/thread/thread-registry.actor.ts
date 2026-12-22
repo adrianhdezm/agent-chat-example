@@ -11,8 +11,7 @@ type ThreadRef = ActorRefFrom<ThreadMachine>;
 
 /**
  * What the registry hears. Facts say what `ThreadService` has already done to a row, and cannot be refused. Commands come from the
- * socket server, which has refused what it can before it sends one: a thread that is gone, one the client does not follow, an agent
- * the thread cannot change to.
+ * clients through it, which has refused what it can before it sends one: a thread that is gone, an agent the thread cannot change to.
  */
 export type RegistryEvent =
   | { readonly type: 'thread_created'; readonly threadId: string }

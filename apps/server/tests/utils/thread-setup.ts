@@ -40,7 +40,12 @@ export function setUp({ start, title, isAlone = false }: { start?: Harness['star
   const services = startThreadServices(daos, harnesses, fakeWorkspace());
   const liveThread = services.open(thread.id);
   const statuses: string[] = [];
-  liveThread.onStatusChange(() => statuses.push(liveThread.status));
+  liveThread.onStatusChange(() => {
+    // A thread that was deleted has none.
+    if (services.threads.row(thread.id)) {
+      statuses.push(liveThread.status);
+    }
+  });
   const events: ServerEvent[] = [];
   if (!isAlone) {
     liveThread.subscribe((event) => events.push(event));
