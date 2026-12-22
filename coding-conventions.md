@@ -419,33 +419,36 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Most code goes in a plural folder named for its role, with its suffix**: `controllers/`, `middlewares/`, `services/`,
   `actors/`, `daos/`, `models/` and `helpers/`, as in `controllers/thread.controller.ts`.
 - **A service is a class, named for its file**, in both apps: `services/<name>.service.ts` holds the one class `<Name>Service`, as
-  `live-thread-registry.service.ts` holds `LiveThreadRegistryService`, and nothing else is exported from it but its types.
+  `live-thread.service.ts` holds `LiveThreadService`, and nothing else is exported from it but its types.
 - **A service is a long-lived object that `server.ts` builds once**, and holds no state of one entity: a method names the entity it
-  is about. Each has one job, of four kinds:
+  is about. Each has one job, of three kinds:
   - **An outbound service** connects the server to something outside it, as `claude-harness.service.ts` does to Claude; the rest
     sees it through its interface in `models/`.
-  - **An entity service** keeps an entity's rules and records, and is the only way controllers read or change it:
-    `AgentService` and `ThreadService`. It says what changed with `on<Entity>Change`, which tells the clients.
-  - **A registry service** is only the directory of an entity's actors, `<entity>-registry.service.ts`: it makes an actor the
-    first time it is opened, lets go of it once it is idle, and finds it for what only it knows. It keeps no rules. Commands open
-    actors through it.
+  - **An entity service** keeps an entity's rules and records, and is the only way to read or change it: `AgentService` and
+    `ThreadService`. A method does its work and returns or throws, as a machine cannot answer. `AgentService` says what changed
+    with `onAgentsChange`; `ThreadService` tells the thread registry what it did, `thread_created` and the like, and the registry
+    says the list changed.
   - **An actor's service** is the only way an actor reads or writes what is saved, `<entity>.service.ts` beside the actor:
-    `LiveThreadService` for `LiveThreadActor`. It keeps the rules the actor applies, such as a thread's title and the agent its
+    `LiveThreadService` for the thread machine. It keeps the rules the actor applies, such as a thread's title and the agent its
     first message chooses, and each write gives back the event that says what was saved, so that the actor tells nothing that is
     not saved.
 - **A service imports another only as a type**: it takes it in its constructor, and `server.ts` passes it in. Services depend on
-  each other one way: `AgentService` on `ThreadService`, which asks `LiveThreadRegistryService` for live state, which makes actors
-  over `LiveThreadService`. Never the reverse.
-- **What announces a change does it one way**: an `Emitter` behind an `on<Thing>(listener)` method, in services and actors alike.
+  each other one way: `AgentService` on `ThreadService`, which reads live state from the thread registry, whose machines save
+  through `LiveThreadService`. Never the reverse.
+- **What announces a change does it one way**: a service with an `Emitter` behind an `on<Thing>(listener)` method, a machine with
+  XState's `emit`, which a listener hears with `actor.on`.
 - **An actor holds the running state of one entity**, as an XState machine: `actors/<entity>.actor.ts` exports the function that
-  makes its machine, as `createThreadMachine` in `thread.actor.ts` and `createHarnessMachine` in `harness.actor.ts`. A machine is
+  makes its machine: `createRegistryMachine` in `thread-registry.actor.ts`, `createThreadMachine` in `thread.actor.ts` and
+  `createHarnessMachine` in `harness.actor.ts`, each made once by `server.ts`. A machine is
   given what it uses when it is made, and imports no SDK, no database driver, and services only as types. It handles one event at a
   time, which is why the DAOs are synchronous, and it reads and writes only through its service. Where it is is its state, never a
   set of flags. The plan these follow is `docs/design/statecharts-and-actors.md`.
-- **`LiveThreadActor`, in `live-thread.actor.ts`, is the front of a live thread** for its registry and the commands: it owns the
-  clients that follow the thread, turns each call into an event, and says the status changed only once the machine is done with
-  the event, so that a listener reads the new status. Only the registry creates it, one for each thread that is open, and lets go
-  of it once it is idle: nobody follows it, and it has no turn, harness or message that waits.
+- **The thread registry is the one way to a live thread.** The commands send it events, and `ThreadService` tells it facts. It
+  starts a thread actor with the first command for a thread, forwards each event to the thread it names, and forgets the actor once
+  it ends itself, which a thread does once it has no harness, nobody follows it and no message waits. A thread knows a client by
+  the id of its connection, and tells it through `helpers/connections.helper.ts`, which the socket server fills.
+- **What can be refused is refused before an event is sent**, by an ordinary throw: a thread that is gone, one the client does not
+  follow, an agent the thread cannot change to. So a command that reaches a machine is acted on or ignored, never refused.
 - **A machine's context is plain data, and its services are not in it.** `types` comes from `machineTypes<…>()` in
   `helpers/machine-types.helper.ts`, the one place XState's `{} as` is written. The machine is split with its setup's own
   `extend`, `createAction` and `createStateConfig`, so each part keeps its types.
@@ -559,7 +562,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   adds to it. There is no route that reads one thread, so the two never disagree on what a thread holds.
 - **Handlers, commands and middlewares have no unit tests with a mock request and response**: the API tests run them for real, as fast.
   So a new route gets its happy path and each error it can answer in its resource's API test. Unit tests are for what has logic
-  of its own, such as `LiveThreadActor`, `ThreadService` and `LiveThreadRegistryService`. Each DAO has a suite in `tests/daos/`, and the API and live-thread
+  of its own, such as the thread machines and `ThreadService`; their tests drive a thread as the commands do, through
+  `tests/utils/thread-services.ts`. Each DAO has a suite in `tests/daos/`, and the API and live-thread
   tests use the same: SQLite in memory, migrated as the server's is, by `tests/utils/test-db.ts`.
 - **`import type { … }` when a module gives only types, `import { type …, value }` when it gives both**: one import per module,
   and Node strips either form.

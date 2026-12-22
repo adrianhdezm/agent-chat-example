@@ -24,9 +24,13 @@ export async function startTestServer(): Promise<TestServer> {
   const { agents, choice } = fakeChoice();
   const daos = createTestDb();
   const removedFolders: string[] = [];
-  const { registry: liveThreadRegistryService, threads: threadService } = startThreadServices(daos, choice, fakeWorkspace(removedFolders));
+  const {
+    registry: threadRegistry,
+    threads: threadService,
+    connections
+  } = startThreadServices(daos, choice, fakeWorkspace(removedFolders));
   const agentService = new AgentService(daos.agentDao, threadService);
-  const context = { db: daos.db, harnesses: choice, agentService, threadService, liveThreadRegistryService };
+  const context = { db: daos.db, harnesses: choice, agentService, threadService, threadRegistry, connections };
   const server = createServer(createApp(context));
   const wss = createSocketServer(server, context);
   await new Promise<void>((resolve) => {
@@ -40,7 +44,7 @@ export async function startTestServer(): Promise<TestServer> {
     agents,
     removedFolders,
     close: async () => {
-      liveThreadRegistryService.closeAll();
+      threadRegistry.send({ type: 'close' });
       for (const client of wss.clients) {
         client.terminate();
       }

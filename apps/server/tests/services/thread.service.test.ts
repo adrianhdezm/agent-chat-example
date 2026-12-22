@@ -5,13 +5,12 @@ import type { ServerEvent } from '@cortex/protocol';
 import { BUILT_IN_AGENT_ID } from '../../src/db/schemas/agent.schema.ts';
 import { NotFoundError } from '../../src/models/not-found-error.model.ts';
 import { AgentService } from '../../src/services/agent.service.ts';
-import type { LiveThreadRegistryService } from '../../src/services/live-thread-registry.service.ts';
 import { fakeChoice, sessionResumable, turnEnded } from '../utils/fake-harness.ts';
 import { fakeWorkspace } from '../utils/fake-workspace.ts';
 import { type TestDb, createTestDb, seedThread } from '../utils/test-db.ts';
-import { startThreadServices } from '../utils/thread-services.ts';
+import { type TestThread, startThreadServices } from '../utils/thread-services.ts';
 
-describe('thread.service and live-thread-registry.service', () => {
+describe('thread.service and thread-registry.actor', () => {
   let daos: TestDb;
   beforeEach(() => {
     daos = createTestDb();
@@ -23,16 +22,19 @@ describe('thread.service and live-thread-registry.service', () => {
   /** A server that starts on the database the last one left. */
   function startServer() {
     const { agents, choice } = fakeChoice();
-    const { registry, threads } = startThreadServices(daos, choice, fakeWorkspace());
+    const { registry, threads, open, liveCount } = startThreadServices(daos, choice, fakeWorkspace());
     threads.endInterruptedTurns();
     const statusOf = (id: string) => threads.get(id).status;
-    return { agents, registry, threads, statusOf };
+    const closeAll = () => {
+      registry.send({ type: 'close' });
+    };
+    return { agents, registry, threads, open, liveCount, closeAll, statusOf };
   }
 
   /** What a client that opens the thread is told first. */
-  function opened(registry: LiveThreadRegistryService, threadId: string): ServerEvent | undefined {
+  function opened(thread: TestThread): ServerEvent | undefined {
     const events: ServerEvent[] = [];
-    registry.open(threadId).subscribe((event) => events.push(event));
+    thread.subscribe((event) => events.push(event));
     return events[0];
   }
 
@@ -40,19 +42,19 @@ describe('thread.service and live-thread-registry.service', () => {
     // Arrange
     const before = startServer();
     const { id } = before.threads.create();
-    before.registry.open(id).send('hi');
+    before.open(id).send('hi');
     before.agents[0]?.emit(turnEnded());
     await vi.waitFor(() => {
       expect(before.statusOf(id)).toBe('finished');
     });
-    before.registry.closeAll();
+    before.closeAll();
 
     // Act
     const after = startServer();
 
     // Assert
     expect(after.statusOf(id)).toBe('finished');
-    opened(after.registry, id);
+    opened(after.open(id));
     expect(after.statusOf(id)).toBe('waiting');
   });
 
@@ -60,9 +62,9 @@ describe('thread.service and live-thread-registry.service', () => {
     // Arrange
     const before = startServer();
     const { id } = before.threads.create();
-    before.registry.open(id).send('hi');
+    before.open(id).send('hi');
     expect(before.statusOf(id)).toBe('working');
-    before.registry.closeAll();
+    before.closeAll();
 
     // Act
     const after = startServer();
@@ -70,7 +72,7 @@ describe('thread.service and live-thread-registry.service', () => {
     // Assert
     const [message] = daos.threadMessageDao.listByThread({ threadId: id });
     expect(after.statusOf(id)).toBe('finished');
-    expect(opened(after.registry, id)).toMatchObject({
+    expect(opened(after.open(id))).toMatchObject({
       type: 'subscribed',
       isWorking: false,
       messages: [{ role: 'user', content: 'hi' }],
@@ -79,12 +81,12 @@ describe('thread.service and live-thread-registry.service', () => {
   });
 
   it('keeps a message that waited for the turn the server stopped in', () => {
-    const { registry, threads } = startServer();
+    const { threads, open, closeAll } = startServer();
     const { id } = threads.create();
-    registry.open(id).send('one');
-    registry.open(id).send('two');
+    open(id).send('one');
+    open(id).send('two');
 
-    registry.closeAll();
+    closeAll();
 
     expect(daos.threadMessageDao.listByThread({ threadId: id }).map(({ content }) => content)).toEqual(['one', 'two']);
   });
@@ -93,21 +95,21 @@ describe('thread.service and live-thread-registry.service', () => {
     // Arrange
     const before = startServer();
     const [written, blank] = [before.threads.create(), before.threads.create()];
-    before.registry.open(written.id).send('Count');
-    before.registry.open(blank.id).send('Count');
+    before.open(written.id).send('Count');
+    before.open(blank.id).send('Count');
     before.agents[0]?.emit({ type: 'text_delta', text: '1, 2,' }, { type: 'text_delta', text: ' 3' });
     before.agents[1]?.emit({ type: 'text_delta', text: '\n' });
     await vi.waitFor(() => {
-      expect(opened(before.registry, written.id)).toMatchObject({ partialReply: '1, 2, 3' });
+      expect(opened(before.open(written.id))).toMatchObject({ partialReply: '1, 2, 3' });
     });
 
     // Act
-    before.registry.closeAll();
+    before.closeAll();
     const after = startServer();
 
     // Assert
     const reply = daos.threadMessageDao.listByThread({ threadId: written.id }).at(-1);
-    expect(opened(after.registry, written.id)).toMatchObject({
+    expect(opened(after.open(written.id))).toMatchObject({
       messages: [{ content: 'Count' }, { role: 'assistant', content: '1, 2, 3' }],
       partialReply: null,
       turns: [{ outcome: 'interrupted', seq: (reply?.seq ?? 0) + 1 }]
@@ -116,12 +118,12 @@ describe('thread.service and live-thread-registry.service', () => {
   });
 
   it('lets go of a reply under way with the thread it is in', async () => {
-    const { agents, registry, threads } = startServer();
+    const { agents, threads, open } = startServer();
     const { id } = threads.create();
-    registry.open(id).send('Count');
+    open(id).send('Count');
     agents[0]?.emit({ type: 'text_delta', text: '1, 2' });
     await vi.waitFor(() => {
-      expect(opened(registry, id)).toMatchObject({ partialReply: '1, 2' });
+      expect(opened(open(id))).toMatchObject({ partialReply: '1, 2' });
     });
 
     threads.delete(id);
@@ -132,16 +134,16 @@ describe('thread.service and live-thread-registry.service', () => {
     // Arrange
     const before = startServer();
     const { id } = before.threads.create();
-    before.registry.open(id).send('Remember pelican');
+    before.open(id).send('Remember pelican');
     before.agents[0]?.emit(sessionResumable('s1'), turnEnded());
     await vi.waitFor(() => {
       expect(before.statusOf(id)).toBe('finished');
     });
-    before.registry.closeAll();
+    before.closeAll();
 
     // Act
     const after = startServer();
-    after.registry.open(id).send('Which word?');
+    after.open(id).send('Which word?');
 
     // Assert
     expect(after.agents[0]?.resumedFrom).toEqual({ harness: 'claude', data: { sessionId: 's1' } });
@@ -159,13 +161,13 @@ describe('thread.service and live-thread-registry.service', () => {
 
   it('puts the threads of a deleted agent with the built-in one of the harness they run on, which starts anew', () => {
     // Arrange
-    const { agents, registry, threads } = startServer();
+    const { agents, registry, threads, open } = startServer();
     const agentService = new AgentService(daos.agentDao, threads);
     const reviewer = agentService.create({ name: 'Reviewer', harness: 'claude', model: 'opus', instructions: 'Review.' });
     const other = agentService.create({ name: 'Other', harness: 'claude', model: null, instructions: '' });
     const begin = (agentId: string): string => {
       const { id } = threads.create();
-      registry.open(id).send('hi', { agentId: agentId });
+      open(id).send('hi', { agentId: agentId });
       daos.threadSessionDao.save({ threadId: id, harness: 'claude', resumeState: { sessionId: id } });
       return id;
     };
@@ -174,7 +176,7 @@ describe('thread.service and live-thread-registry.service', () => {
     const onCodex = begin(reviewer.id);
     const withOther = begin(other.id);
     const onThreadsChange = vi.fn();
-    threads.onThreadsChange(onThreadsChange);
+    registry.on('threads_changed', onThreadsChange);
 
     // Act
     agentService.delete(reviewer.id);
@@ -195,11 +197,11 @@ describe('thread.service and live-thread-registry.service', () => {
 
   it('says a thread is with its deleted agent until the turn that agent is on has ended', async () => {
     // Arrange
-    const { agents, registry, threads } = startServer();
+    const { agents, threads, open } = startServer();
     const agentService = new AgentService(daos.agentDao, threads);
     const reviewer = agentService.create({ name: 'Reviewer', harness: 'claude', model: null, instructions: 'Review.' });
     const { id } = threads.create();
-    registry.open(id).send('hi', { agentId: reviewer.id });
+    open(id).send('hi', { agentId: reviewer.id });
     const agentOf = () => threads.get(id).agent.name;
 
     // Act and assert
@@ -221,7 +223,7 @@ describe('thread.service and live-thread-registry.service', () => {
   });
 
   it('says a thread is gone once deleted, and only once', () => {
-    const { registry, threads } = startServer();
+    const { threads } = startServer();
     const { id } = threads.create('Plans');
 
     threads.delete(id);
@@ -229,38 +231,37 @@ describe('thread.service and live-thread-registry.service', () => {
     expect(() => {
       threads.delete(id);
     }).toThrow(NotFoundError);
-    expect(() => registry.open(id)).toThrow(NotFoundError);
+    expect(() => threads.get(id)).toThrow(NotFoundError);
   });
 
   it('lets go of a live thread once nobody follows it and it has nothing left to do', async () => {
     // Arrange
-    const { agents, registry, threads } = startServer();
+    const { agents, threads, open, liveCount } = startServer();
     const { id } = threads.create();
     const subscriber = () => undefined;
-    registry.open(id).subscribe(subscriber);
-    registry.open(id).send('hi');
+    open(id).subscribe(subscriber);
+    open(id).send('hi');
 
     // Act and assert: a turn under way keeps it.
-    registry.open(id).unsubscribe(subscriber);
-    expect(registry.liveCount).toBe(1);
+    open(id).unsubscribe(subscriber);
+    expect(liveCount()).toBe(1);
     agents[0]?.emit(turnEnded());
     await vi.waitFor(() => {
       expect(threads.get(id).status).toBe('finished');
     });
     // So does the session, until it is closed.
-    expect(registry.liveCount).toBe(1);
+    expect(liveCount()).toBe(1);
   });
 
   it('lets go of a live thread that was only looked at', () => {
-    const { registry, threads } = startServer();
+    const { threads, open, liveCount } = startServer();
     const { id } = threads.create();
     const subscriber = () => undefined;
 
-    const liveThread = registry.open(id);
+    const liveThread = open(id);
     liveThread.subscribe(subscriber);
     liveThread.unsubscribe(subscriber);
 
-    expect(registry.liveCount).toBe(0);
-    expect(registry.open(id)).not.toBe(liveThread);
+    expect(liveCount()).toBe(0);
   });
 });

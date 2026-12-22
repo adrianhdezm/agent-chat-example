@@ -1,12 +1,10 @@
 import type { HarnessId, ServerEvent, ThreadMessage, ThreadStatus, Turn } from '@cortex/protocol';
 
 import type { ThreadRow } from '../db/schemas/thread.schema.ts';
-import { type ThreadChoice, chooseFor, refuseOther } from '../helpers/thread-choice.helper.ts';
 import { historyOf } from '../helpers/thread-history.helper.ts';
 import { toThreadMessage } from '../helpers/thread-row.helper.ts';
 import { threadStatus, titleFrom } from '../helpers/thread.helper.ts';
-import { ConflictError } from '../models/conflict-error.model.ts';
-import type { Harness, JsonValue } from '../models/harness.model.ts';
+import type { JsonValue } from '../models/harness.model.ts';
 import type { ThreadDaos } from '../models/thread-runtime.model.ts';
 
 type Event<T extends ServerEvent['type']> = Extract<ServerEvent, { type: T }>;
@@ -47,26 +45,6 @@ export class LiveThreadService {
   /** What continues the agent's session, when it was saved. */
   savedSession(threadId: string): { readonly harness: HarnessId; readonly resumeState: JsonValue } | null {
     return this.#daos.threadSessionDao.get({ threadId });
-  }
-
-  /**
-   * Gives the thread the agent a message chooses while nothing has been said in it. Throws `ConflictError`, which says why, when it
-   * cannot, and then changes nothing. Whether the thread is with another agent now.
-   */
-  choose(threadId: string, choice: ThreadChoice, harnesses: ReadonlyMap<HarnessId, Harness>): boolean {
-    const thread = this.thread(threadId);
-    if (!thread) {
-      return false;
-    }
-    const chosen = this.hasMessages(threadId) ? refuseOther(thread, choice) : chooseFor(thread, choice, { ...this.#daos, harnesses });
-    if (typeof chosen === 'string') {
-      throw new ConflictError(chosen);
-    }
-    if (chosen === undefined || Object.keys(chosen).length === 0) {
-      return false;
-    }
-    this.#daos.threadDao.update({ id: threadId, ...chosen });
-    return true;
   }
 
   /** Saves a message, with the `send` that said it; an untitled thread takes its title from the first user message. */

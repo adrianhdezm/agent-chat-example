@@ -2,15 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ServerEvent } from '@cortex/protocol';
 
-import { LiveThreadActor } from '../../src/actors/live-thread.actor.ts';
 import type { HarnessEvent } from '../../src/models/harness.model.ts';
-import { LiveThreadService } from '../../src/services/live-thread.service.ts';
-import { fakeHarness, turnEnded } from '../utils/fake-harness.ts';
-import { fakeWorkspace } from '../utils/fake-workspace.ts';
-import { closeTestDbs, opened, setUp, testDb } from '../utils/live-thread-setup.ts';
-import { seedThread } from '../utils/test-db.ts';
+import { turnEnded } from '../utils/fake-harness.ts';
+import { closeTestDbs, opened, setUp } from '../utils/thread-setup.ts';
 
-describe('live-thread', () => {
+// Each case drives the thread as the socket commands do, through the registry, with a fake harness.
+describe('thread.actor', () => {
   afterEach(closeTestDbs);
 
   it('starts no agent until the first message', () => {
@@ -199,17 +196,11 @@ describe('live-thread', () => {
   });
 
   it.each(['Plans', 'New Thread'])('keeps the title "%s" when it was given', (title) => {
-    const daos = testDb();
-    const { harness } = fakeHarness();
-    const thread = seedThread(daos, title);
-    const liveThread = new LiveThreadActor(thread.id, new LiveThreadService(daos), {
-      harnesses: new Map([[harness.id, harness]]),
-      workspace: fakeWorkspace()
-    });
+    const { daos, liveThread, threadId } = setUp({ title });
 
     liveThread.send('hello');
 
-    expect(daos.threadDao.get(thread)?.title).toBe(title);
+    expect(daos.threadDao.get({ id: threadId })?.title).toBe(title);
   });
 
   it('marks a turn under way until it ends, so that a restart can tell', async () => {
@@ -225,21 +216,7 @@ describe('live-thread', () => {
   });
 
   describe('with nobody there', () => {
-    function setUpAlone() {
-      const daos = testDb();
-      const { agents, harness } = fakeHarness();
-      const statuses: string[] = [];
-      const liveThread = new LiveThreadActor(seedThread(daos).id, new LiveThreadService(daos), {
-        harnesses: new Map([[harness.id, harness]]),
-        workspace: fakeWorkspace()
-      });
-      liveThread.onStatusChange(() => statuses.push(liveThread.status));
-      const statusIs = (status: string) =>
-        vi.waitFor(() => {
-          expect(liveThread.status).toBe(status);
-        });
-      return { agents, liveThread, statuses, statusIs };
-    }
+    const setUpAlone = () => setUp({ isAlone: true });
 
     it('has finished once its agent is done with all it was sent, until someone opens it', async () => {
       // Arrange
@@ -454,8 +431,10 @@ describe('live-thread', () => {
   });
 
   it('says so when the agent cannot start', () => {
-    const { threadId, events, liveThread } = setUp(() => {
-      throw new Error('no binary');
+    const { threadId, events, liveThread } = setUp({
+      start: () => {
+        throw new Error('no binary');
+      }
     });
 
     liveThread.send('hi');

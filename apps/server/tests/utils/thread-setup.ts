@@ -2,12 +2,11 @@ import { expect, vi } from 'vitest';
 
 import type { ServerEvent } from '@cortex/protocol';
 
-import { LiveThreadActor } from '../../src/actors/live-thread.actor.ts';
 import type { Harness } from '../../src/models/harness.model.ts';
-import { LiveThreadService } from '../../src/services/live-thread.service.ts';
 import { fakeHarness } from './fake-harness.ts';
 import { fakeWorkspace } from './fake-workspace.ts';
 import { type TestDb, createTestDb, seedThread } from './test-db.ts';
+import { type TestThread, startThreadServices } from './thread-services.ts';
 
 /** The databases of the test that is running, closed after it. */
 const databases: TestDb[] = [];
@@ -25,27 +24,37 @@ export function testDb(): TestDb {
   return daos;
 }
 
-/** A thread on a fake Claude, followed by one client, with what it was told. */
-export function setUp(start?: Harness['start']) {
+/**
+ * A thread on a fake Claude, followed by one client unless `isAlone`, with what it was told. `start` stands in for the harness's,
+ * and `title` is the thread's own.
+ */
+export function setUp({ start, title, isAlone = false }: { start?: Harness['start']; title?: string; isAlone?: boolean } = {}) {
   const daos = testDb();
-  const thread = seedThread(daos);
+  const thread = seedThread(daos, title);
   const { agents, harness } = fakeHarness();
-  const statuses: string[] = [];
   const harnesses = new Map([[harness.id, start ? { ...harness, start } : harness]]);
-  const liveThread = new LiveThreadActor(thread.id, new LiveThreadService(daos), { harnesses, workspace: fakeWorkspace() });
+  const services = startThreadServices(daos, { harnesses, defaultHarness: harness.id }, fakeWorkspace());
+  const liveThread = services.open(thread.id);
+  const statuses: string[] = [];
   liveThread.onStatusChange(() => statuses.push(liveThread.status));
   const events: ServerEvent[] = [];
-  liveThread.subscribe((event) => events.push(event));
+  if (!isAlone) {
+    liveThread.subscribe((event) => events.push(event));
+  }
   const lastEventIs = (type: ServerEvent['type']) =>
     vi.waitFor(() => {
       expect(events.at(-1)?.type).toBe(type);
     });
+  const statusIs = (status: string) =>
+    vi.waitFor(() => {
+      expect(liveThread.status).toBe(status);
+    });
   const messagesOf = (threadId: string) => daos.threadMessageDao.listByThread({ threadId });
-  return { agents, daos, threadId: thread.id, events, lastEventIs, liveThread, messagesOf, statuses };
+  return { agents, daos, threadId: thread.id, events, lastEventIs, statusIs, liveThread, messagesOf, statuses };
 }
 
 /** What a client that opens the thread now is told. */
-export function opened(liveThread: LiveThreadActor): ServerEvent | undefined {
+export function opened(liveThread: TestThread): ServerEvent | undefined {
   const events: ServerEvent[] = [];
   const subscriber = (event: ServerEvent): void => {
     events.push(event);
