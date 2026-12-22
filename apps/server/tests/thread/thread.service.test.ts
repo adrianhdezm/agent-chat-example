@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServerEvent } from '@cortex/protocol';
 
 import { BUILT_IN_AGENT_ID } from '../../src/agent/agent.schema.ts';
-import { AgentService } from '../../src/agent/agent.service.ts';
 import { NotFoundError } from '../../src/platform/errors/not-found-error.ts';
 import { fakeChoice, sessionResumable, turnEnded } from '../utils/fake-harness.ts';
 import { fakeWorkspace } from '../utils/fake-workspace.ts';
@@ -22,13 +21,13 @@ describe('thread.service and thread-registry.actor', () => {
   /** A server that starts on the database the last one left. */
   function startServer() {
     const { agents, choice } = fakeChoice();
-    const { registry, threads, open, liveCount, closingSessions } = startThreadServices(daos, choice, fakeWorkspace());
+    const { registry, agentService, threads, open, liveCount, closingSessions } = startThreadServices(daos, choice, fakeWorkspace());
     threads.endInterruptedTurns();
     const statusOf = (id: string) => threads.get(id).status;
     const closeAll = () => {
       registry.send({ type: 'close' });
     };
-    return { agents, registry, threads, open, liveCount, closeAll, closingSessions, statusOf };
+    return { agents, registry, agentService, threads, open, liveCount, closeAll, closingSessions, statusOf };
   }
 
   /** What a client that opens the thread is told first. */
@@ -161,8 +160,7 @@ describe('thread.service and thread-registry.actor', () => {
 
   it('puts the threads of a deleted agent with the built-in one of the harness they run on, which starts anew', () => {
     // Arrange
-    const { agents, registry, threads, open } = startServer();
-    const agentService = new AgentService(daos.agentDao, threads);
+    const { agents, registry, agentService, threads, open } = startServer();
     const reviewer = agentService.create({ name: 'Reviewer', harness: 'claude', model: 'opus', instructions: 'Review.' });
     const other = agentService.create({ name: 'Other', harness: 'claude', model: null, instructions: '' });
     const begin = (agentId: string): string => {
@@ -197,8 +195,7 @@ describe('thread.service and thread-registry.actor', () => {
 
   it('says a thread is with its deleted agent until the turn that agent is on has ended', async () => {
     // Arrange
-    const { agents, threads, open } = startServer();
-    const agentService = new AgentService(daos.agentDao, threads);
+    const { agents, agentService, threads, open } = startServer();
     const reviewer = agentService.create({ name: 'Reviewer', harness: 'claude', model: null, instructions: 'Review.' });
     const { id } = threads.create();
     open(id).send('hi', { agentId: reviewer.id });

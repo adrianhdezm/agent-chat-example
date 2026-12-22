@@ -1,7 +1,6 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { AgentService } from '../../src/agent/agent.service.ts';
 import { createApp } from '../../src/platform/http/app.ts';
 import { createSocketServer } from '../../src/platform/socket/socket-server.ts';
 import { type FakeHarnessSession, fakeChoice } from './fake-harness.ts';
@@ -26,10 +25,10 @@ export async function startTestServer(): Promise<TestServer> {
   const removedFolders: string[] = [];
   const {
     registry: threadRegistry,
+    agentService,
     threads: threadService,
     connections
   } = startThreadServices(daos, choice, fakeWorkspace(removedFolders));
-  const agentService = new AgentService(daos.agentDao, threadService);
   const context = { db: daos.db, harnesses: choice, agentService, threadService, threadRegistry, connections };
   const server = createServer(createApp(context));
   const wss = createSocketServer(server, context);

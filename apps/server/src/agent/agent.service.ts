@@ -1,24 +1,27 @@
-import type { Agent, NewAgent } from '@cortex/protocol';
+import type { Agent, HarnessId, NewAgent } from '@cortex/protocol';
 
 import { ConflictError } from '../platform/errors/conflict-error.ts';
 import { NotFoundError } from '../platform/errors/not-found-error.ts';
-import type { ThreadService } from '../thread/thread.service.ts';
 import { toAgent } from './agent-row.ts';
 import type { AgentDao } from './agent.dao.ts';
+import { BUILT_IN_AGENT_ID } from './agent.schema.ts';
 import { Emitter } from './emitter.ts';
 
-/**
- * What changes the agents a thread can be with, and tells who shows them. Threads that began with one keep it as it was when it is
- * changed, and go on with the built-in one of their harness when it is deleted.
- */
+/** What the server connects the agents to. */
+export interface AgentHooks {
+  /** Called with the agent's id before it is deleted, while it is still there. If it throws, the agent stays. */
+  readonly beforeDelete: (agentId: string) => void;
+}
+
+/** The agents there are: the only way to read or change one. It tells who shows them of each change, and knows nothing of who is with one. */
 export class AgentService {
   readonly #agentDao: AgentDao;
-  readonly #threadService: ThreadService;
+  readonly #beforeDelete: AgentHooks['beforeDelete'];
   readonly #changes = new Emitter();
 
-  constructor(agentDao: AgentDao, threadService: ThreadService) {
+  constructor(agentDao: AgentDao, { beforeDelete }: AgentHooks) {
     this.#agentDao = agentDao;
-    this.#threadService = threadService;
+    this.#beforeDelete = beforeDelete;
   }
 
   /** Calls the listener when an agent is created, changed or deleted. */
@@ -28,6 +31,22 @@ export class AgentService {
 
   list(): Agent[] {
     return this.#agentDao.listAll().map(toAgent);
+  }
+
+  /** The agent with that id, or `null` when there is none. */
+  find(id: string): Agent | null {
+    const agent = this.#agentDao.get({ id });
+    return agent && toAgent(agent);
+  }
+
+  /** The agent that is the harness as it is. Throws `NotFoundError` when it is not there, which only a broken database can cause. */
+  builtIn(harness: HarnessId): Agent {
+    const id = BUILT_IN_AGENT_ID[harness];
+    const agent = this.find(id);
+    if (!agent) {
+      throw new NotFoundError('Agent', id);
+    }
+    return agent;
   }
 
   /** Throws `ConflictError` when another agent has its name. */
@@ -52,8 +71,7 @@ export class AgentService {
   /** Throws `NotFoundError` when there is no such agent, and `ConflictError` for a built-in one. */
   delete(id: string): void {
     this.#requireOwn(id);
-    // First, so that no thread is left with an agent that is gone.
-    this.#threadService.moveToBuiltIn(id);
+    this.#beforeDelete(id);
     this.#agentDao.delete({ id });
     this.#changes.emit();
   }

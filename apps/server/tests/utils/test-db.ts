@@ -9,6 +9,7 @@ import type { ThreadRow } from '../../src/thread/storage/thread.schema.ts';
 import type { ThreadDaos } from '../../src/thread/thread.service.ts';
 
 export interface TestDb extends ThreadDaos {
+  readonly agentDao: AgentDao;
   readonly db: DbClient;
   readonly close: () => void;
 }

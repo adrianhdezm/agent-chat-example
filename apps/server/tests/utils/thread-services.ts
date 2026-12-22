@@ -2,6 +2,7 @@ import { createActor } from 'xstate';
 
 import type { ServerEvent } from '@cortex/protocol';
 
+import { AgentService } from '../../src/agent/agent.service.ts';
 import { createHarnessMachine, sessionFor } from '../../src/harness/harness.actor.ts';
 import type { HarnessChoice } from '../../src/harness/harness.ts';
 import { PendingWork } from '../../src/harness/pending-work.ts';
@@ -9,9 +10,9 @@ import { Connections } from '../../src/platform/socket/connections.ts';
 import type { SendOptions } from '../../src/thread/thread-choice.ts';
 import { type ThreadRegistry, createRegistryMachine } from '../../src/thread/thread-registry.actor.ts';
 import { createThreadMachine } from '../../src/thread/thread.actor.ts';
-import type { ThreadDaos } from '../../src/thread/thread.service.ts';
 import { ThreadService } from '../../src/thread/thread.service.ts';
 import type { Workspace } from '../../src/thread/workspace.service.ts';
+import type { TestDb } from './test-db.ts';
 
 /** Receives every event of the thread it is subscribed to. */
 export type Subscriber = (event: ServerEvent) => void;
@@ -80,9 +81,14 @@ export class TestThread {
   }
 }
 
-/** The services and machines of the threads, built as `server.ts` builds them. */
-export function startThreadServices(daos: ThreadDaos, choice: HarnessChoice, workspace: Workspace) {
-  const threads = new ThreadService(daos, () => registry, choice, workspace);
+/** The services of the agents and the threads, and the threads' machines, built as `server.ts` builds them. */
+export function startThreadServices(daos: TestDb, choice: HarnessChoice, workspace: Workspace) {
+  const agentService = new AgentService(daos.agentDao, {
+    beforeDelete: (agentId) => {
+      threads.moveToBuiltIn(agentId);
+    }
+  });
+  const threads = new ThreadService({ daos, agents: agentService, registry: () => registry, choice, workspace });
   const connections = new Connections();
   const tell = (connectionId: string, event: ServerEvent): void => {
     connections.tell(connectionId, event);
@@ -95,6 +101,7 @@ export function startThreadServices(daos: ThreadDaos, choice: HarnessChoice, wor
   const fronts = new Map<string, TestThread>();
   return {
     registry,
+    agentService,
     threads,
     connections,
     closingSessions,

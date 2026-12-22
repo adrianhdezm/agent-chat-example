@@ -1,8 +1,6 @@
 import { type HarnessId, type ServerEvent, type Thread, type ThreadMessage, type Turn, harnessIdSchema } from '@cortex/protocol';
 
-import { toThreadAgentColumns } from '../agent/agent-row.ts';
-import type { AgentDao } from '../agent/agent.dao.ts';
-import { type AgentRow, BUILT_IN_AGENT_ID } from '../agent/agent.schema.ts';
+import type { AgentService } from '../agent/agent.service.ts';
 import type { HarnessChoice, JsonValue } from '../harness/harness.ts';
 import { ConflictError } from '../platform/errors/conflict-error.ts';
 import { NotFoundError } from '../platform/errors/not-found-error.ts';
@@ -16,20 +14,29 @@ import type { ThreadRow } from './storage/thread.schema.ts';
 import { type ThreadChoice, chooseFor, refuseOther } from './thread-choice.ts';
 import { historyOf } from './thread-history.ts';
 import { type ThreadRegistry, isRunning, leavingAgentOf } from './thread-registry.actor.ts';
-import { toThread, toThreadMessage } from './thread-row.ts';
+import { toThread, toThreadAgentColumns, toThreadMessage } from './thread-row.ts';
 import { threadStatus, titleFrom } from './thread-status.ts';
 import type { Workspace } from './workspace.service.ts';
 
 const DEFAULT_TITLE = 'New Thread';
 
-/** The DAOs of the threads, and of the agents they can have, which the thread services read and write through. */
+/** The DAOs of what is saved of the threads. */
 export interface ThreadDaos {
-  readonly agentDao: AgentDao;
   readonly threadDao: ThreadDao;
   readonly threadMessageDao: ThreadMessageDao;
   readonly threadTurnDao: ThreadTurnDao;
   readonly threadToolCallDao: ThreadToolCallDao;
   readonly threadSessionDao: ThreadSessionDao;
+}
+
+/** What the service of the threads is built with. */
+export interface ThreadServiceDeps {
+  readonly daos: ThreadDaos;
+  readonly agents: AgentService;
+  /** The registry is built after the service, as its threads use it: it is read only once both are. */
+  readonly registry: () => ThreadRegistry;
+  readonly choice: HarnessChoice;
+  readonly workspace: Workspace;
 }
 
 type Event<T extends ServerEvent['type']> = Extract<ServerEvent, { type: T }>;
@@ -48,13 +55,14 @@ type ThreadHistory = Pick<Event<'subscribed'>, 'messages' | 'turns' | 'toolCalls
  */
 export class ThreadService {
   readonly #daos: ThreadDaos;
-  // The registry is built after this service, as its threads use it: it is read only once both are.
+  readonly #agents: AgentService;
   readonly #registry: () => ThreadRegistry;
   readonly #choice: HarnessChoice;
   readonly #workspace: Workspace;
 
-  constructor(daos: ThreadDaos, registry: () => ThreadRegistry, choice: HarnessChoice, workspace: Workspace) {
+  constructor({ daos, agents, registry, choice, workspace }: ThreadServiceDeps) {
     this.#daos = daos;
+    this.#agents = agents;
     this.#registry = registry;
     this.#choice = choice;
     this.#workspace = workspace;
@@ -80,7 +88,7 @@ export class ThreadService {
   }
 
   create(title?: string): Thread {
-    const agent = this.#builtInAgent(this.#choice.defaultHarness);
+    const agent = this.#agents.builtIn(this.#choice.defaultHarness);
     const input = { title: title ?? DEFAULT_TITLE, hasOwnTitle: title !== undefined, ...toThreadAgentColumns(agent) };
     const thread = this.#describe(this.#daos.threadDao.create(input));
     this.#registry().send({ type: 'thread_created', threadId: thread.id });
@@ -104,7 +112,9 @@ export class ThreadService {
       throw new NotFoundError('Thread', threadId);
     }
     const isSaid = this.hasMessages(threadId);
-    const chosen = isSaid ? refuseOther(thread, choice) : chooseFor(thread, choice, { ...this.#daos, harnesses: this.#choice.harnesses });
+    const chosen = isSaid
+      ? refuseOther(thread, choice)
+      : chooseFor(thread, choice, { agents: this.#agents, harnesses: this.#choice.harnesses });
     if (typeof chosen === 'string') {
       throw new ConflictError(chosen);
     }
@@ -132,7 +142,7 @@ export class ThreadService {
    */
   moveToBuiltIn(agentId: string): void {
     const moved = harnessIdSchema.options.flatMap((harness) =>
-      this.#daos.threadDao.replaceAgent({ agentId, harness }, toThreadAgentColumns(this.#builtInAgent(harness)))
+      this.#daos.threadDao.replaceAgent({ agentId, harness }, toThreadAgentColumns(this.#agents.builtIn(harness)))
     );
     if (moved.length > 0) {
       this.#registry().send({ type: 'agent_replaced', threadIds: moved });
@@ -216,15 +226,6 @@ export class ThreadService {
     const described = toThread(thread, threadStatus(thread, isRunning(registry, thread.id)));
     const leavingAgent = leavingAgentOf(registry, thread.id);
     return leavingAgent ? { ...described, agent: leavingAgent } : described;
-  }
-
-  #builtInAgent(harness: HarnessId): AgentRow {
-    const id = BUILT_IN_AGENT_ID[harness];
-    const agent = this.#daos.agentDao.get({ id });
-    if (!agent) {
-      throw new NotFoundError('Agent', id);
-    }
-    return agent;
   }
 
   async #removeFiles(threadId: string): Promise<void> {
