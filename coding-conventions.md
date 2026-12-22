@@ -437,12 +437,23 @@ Boundaries, enforced in the package's `eslint.config.js`:
   each other one way: `AgentService` on `ThreadService`, which asks `LiveThreadRegistryService` for live state, which makes actors
   over `LiveThreadService`. Never the reverse.
 - **What announces a change does it one way**: an `Emitter` behind an `on<Thing>(listener)` method, in services and actors alike.
-- **An actor holds the running state of one entity**: `actors/<entity>.actor.ts` holds the one class `<Entity>Actor`, as
-  `LiveThreadActor`. One exists for each entity that is open, and only its registry creates it. It handles one input at a time,
-  which is why the DAOs are synchronous. It owns the clients that follow it and tells them every event; it reads and writes only
-  through its service, and imports no SDK, no database driver, and services only as types. Its registry lets go of it once it is
-  idle: nobody follows it, and it has no turn, session or message that waits. Where it is in its turns is one value, never a set
-  of flags.
+- **An actor holds the running state of one entity**, as an XState machine: `actors/<entity>.actor.ts` exports the function that
+  makes its machine, as `createThreadMachine` in `thread.actor.ts` and `createHarnessMachine` in `harness.actor.ts`. A machine is
+  given what it uses when it is made, and imports no SDK, no database driver, and services only as types. It handles one event at a
+  time, which is why the DAOs are synchronous, and it reads and writes only through its service. Where it is is its state, never a
+  set of flags. The plan these follow is `docs/design/statecharts-and-actors.md`.
+- **`LiveThreadActor`, in `live-thread.actor.ts`, is the front of a live thread** for its registry and the commands: it owns the
+  clients that follow the thread, turns each call into an event, and says the status changed only once the machine is done with
+  the event, so that a listener reads the new status. Only the registry creates it, one for each thread that is open, and lets go
+  of it once it is idle: nobody follows it, and it has no turn, harness or message that waits.
+- **A machine's context is plain data, and its services are not in it.** `types` comes from `machineTypes<…>()` in
+  `helpers/machine-types.helper.ts`, the one place XState's `{} as` is written. The machine is split with its setup's own
+  `extend`, `createAction` and `createStateConfig`, so each part keeps its types.
+- **What XState does that one would not guess**, pinned in `tests/actors/xstate-behaviour.test.ts`: a parent sends to a child
+  through its reference in context, never by its id, which stops the sender when there is no such child, and from
+  `enqueueActions` after a check, as `sendTo` takes no target that may be undefined. A child that ends stays until its parent
+  removes it, with `stopChild` and an `assign` together. A parent handles `xstate.error.actor.*`, or its child's error stops it
+  too. An action that throws stops its actor.
 - **A model is types and error classes**, one class to a file: `models/not-found-error.model.ts`. A constant goes in the helper
   that uses it, as `CREDENTIAL_VARIABLES` in `helpers/credentials.helper.ts`.
 - **A helper is plain functions, or a small general class** such as `AsyncQueue` or `Emitter`. A harness's helpers may keep state
@@ -511,15 +522,15 @@ Boundaries, enforced in the package's `eslint.config.js`:
   built-in agent of the harness they run on, in a new session: the old one would stay the agent it began with.
 - **The server runs the harnesses it has credentials for**, as `server.ts` finds them. Everything an agent is told,
   its instructions or the default ones and what its commands cannot reach, is in `helpers/agent-instructions.helper.ts`.
-- **A thread's session is continued, not replayed**: the harness gives a `ResumeState` as soon as it knows one, `LiveThreadActor`
+- **A thread's session is continued, not replayed**: the harness gives a `ResumeState` as soon as it knows one, the thread machine
   saves it in `thread_sessions` at once, and the next session starts from it. The state is opaque outside its harness and never
   goes to a client. A harness that cannot continue it says `session_reset`, and the thread goes on without what was said.
-- **A session idle for `IDLE_SESSION_MS` is closed**, and the next message continues it. Closing on purpose is not a failure:
-  `LiveThreadActor` drops the session before closing it, so its end says nothing to the clients.
+- **A session idle for `IDLE_SESSION_MS` is closed**, and the next message continues it. The harness machine closes it itself,
+  from `ready`, and its thread forgets it; closing on purpose is not a failure, so its end says nothing to the clients.
 - **The database keeps what was said, the tools the agent used and what each turn took**, with the thread's tokens as their sum. A tool
   call is saved as it starts and again as it finishes, with its input but not its output. One that was cut short stays `running`.
 - **A harness can use a tool call's id again in a later turn**, as Codex does: an id means the last call that has it.
-- **A message sent while the agent works waits in `LiveThreadActor`**; nothing refuses it. The client shows it above the message box.
+- **A message sent while the agent works waits in the thread machine**; nothing refuses it. The client shows it above the message box.
   It is saved and given to the agent, as a `message_added`, only once its turn starts, so each reply is saved after the
   message it answers; until then it is a `message_queued`. Given sooner, the SDK would answer it within the turn it is on.
 - **Stopping is not closing**: `interrupt` ends the turn and what it runs, and the agent goes on with the next message. Codex leaves

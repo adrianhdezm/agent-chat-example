@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { IDLE_SESSION_MS } from '../../src/actors/live-thread.actor.ts';
+import { IDLE_SESSION_MS } from '../../src/actors/harness.actor.ts';
 import { BUILT_IN_AGENT_ID } from '../../src/db/schemas/agent.schema.ts';
 import { AGENT_INSTRUCTIONS } from '../../src/helpers/agent-instructions.helper.ts';
 import { sessionResumable, turnEnded } from '../utils/fake-harness.ts';
