@@ -78,7 +78,7 @@ describe('harness session', { timeout: 30_000 }, () => {
       await turnsStarted(2);
       // A stop kept for the next turn would end it as soon as it began.
       await new Promise((resolve) => setTimeout(resolve, 300));
-      session.close();
+      await session.close();
 
       // Assert
       expect(outcomes).toEqual(['stopped']);
@@ -92,7 +92,7 @@ describe('harness session', { timeout: 30_000 }, () => {
       await turnsStarted(1);
 
       // Act
-      session.close();
+      await session.close();
       await ended();
 
       // Assert

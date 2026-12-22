@@ -5,12 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type AnyActorRef, createActor, setup } from 'xstate';
 
 import { type SessionStart, createHarnessMachine, sessionFor } from '../../src/actors/harness.actor.ts';
+import { PendingWork } from '../../src/helpers/pending-work.helper.ts';
 import type { HarnessEvent, ResumeState } from '../../src/models/harness.model.ts';
 import { type RealHarness, realClaude, realCodex } from '../utils/real-harnesses.ts';
 
 /** A harness actor on a real harness, under a parent that keeps what the harness passes on. */
 function run(subject: RealHarness, folder: string, resumeFrom?: ResumeState) {
-  const harnessMachine = createHarnessMachine({ session: sessionFor(new Map([[subject.id, subject.harness(folder)]])) });
+  const harnessMachine = createHarnessMachine({ session: sessionFor(new Map([[subject.id, subject.harness(folder)]]), new PendingWork()) });
   const start: SessionStart = {
     threadId: 'thread-1',
     harnessId: subject.id,

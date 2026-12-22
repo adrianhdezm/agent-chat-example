@@ -221,7 +221,12 @@ Done when no code outside `actors/` calls a method on a live thread.
 - The registry gets its `closing` state: it sends `close` to every thread and ends once each harness has stopped.
   `shutDown()` in `server.ts` waits for that.
 
-Both are new behaviour, each with its own test on a simulated clock.
+Both are new behaviour, each with its own test: the time limit on a simulated clock, the shutdown with an agent whose process takes
+time to end.
+
+As built, a thread that runs out of time saves the messages that waited too, as it does when its agent dies: nothing else would
+give them a turn. A session's `close()` now returns a promise that settles once its process has ended, which the server waits
+for. Only Codex can say when: the Claude Agent SDK ends its process without saying when it has, so its session settles at once.
 
 ## Conventions that change
 
@@ -238,7 +243,7 @@ Both are new behaviour, each with its own test on a simulated clock.
 - **What a failed write does.** A save that throws inside an action would stop the thread actor. Either every saving action
   catches and raises an event the machine handles as a failed agent, or the registry's error handler tells the thread's
   subscribers. The first keeps the thread alive and is suggested.
-- **How long a stop may take.** 30 seconds is a guess.
+- **How long a stop may take.** 30 seconds is a guess, now `INTERRUPT_TIMEOUT_MS` in `thread.actor.ts`.
 - **Whether the thread tells the registry `status_changed`, or the registry watches its children.** An event is suggested:
   it is explicit, and the thread already knows the two moments.
 - **Whether step 3 should be two pull requests**, the registry first and the connection ids second. It is the largest step

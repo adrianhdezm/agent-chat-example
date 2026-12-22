@@ -3,6 +3,7 @@ import { assign, fromCallback, sendParent, sendTo, setup } from 'xstate';
 import type { HarnessId } from '@cortex/protocol';
 
 import { machineTypes } from '../helpers/machine-types.helper.ts';
+import type { PendingWork } from '../helpers/pending-work.helper.ts';
 import { logger } from '../logger.ts';
 import type { AgentProfile, Harness, HarnessEvent, HarnessSession, ResumeState } from '../models/harness.model.ts';
 
@@ -27,8 +28,11 @@ export type HarnessCommand = { readonly type: 'prompt'; readonly content: string
 /** What a harness says of itself, besides what its agent does. */
 export type HarnessFailure = { readonly type: 'harness_failed'; readonly message: string } | { readonly type: 'interrupt_failed' };
 
-/** Turns a session's method calls and the loop over its events into events, so that a machine can run it. */
-export function sessionFor(harnesses: ReadonlyMap<HarnessId, Harness>) {
+/**
+ * Turns a session's method calls and the loop over its events into events, so that a machine can run it. Each session's close goes
+ * into `closing`, for the server to wait for before it stops.
+ */
+export function sessionFor(harnesses: ReadonlyMap<HarnessId, Harness>, closing: PendingWork) {
   return fromCallback<HarnessCommand, SessionStart, HarnessEvent | HarnessFailure>(({ input, sendBack, receive }) => {
     const { threadId, harnessId, ...options } = input;
     let session: HarnessSession;
@@ -85,7 +89,11 @@ export function sessionFor(harnesses: ReadonlyMap<HarnessId, Harness>) {
 
     return () => {
       lifetime.isStopped = true;
-      session.close();
+      closing.add(
+        session.close().catch((err: unknown) => {
+          logger.error({ err, threadId }, 'agent did not end');
+        })
+      );
     };
   });
 }

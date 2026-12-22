@@ -15,6 +15,10 @@ import type { HarnessMachine, SessionStart } from './harness.actor.ts';
 const RESET_MESSAGE = 'The agent could not pick up this thread where it left off. It goes on without what was said before.';
 const STOPPED_MESSAGE = 'The agent stopped unexpectedly. Your next message starts it again.';
 
+/** How long an agent has to end its turn once it is asked to stop, before the thread ends the agent itself. */
+export const INTERRUPT_TIMEOUT_MS = 30_000;
+const STOP_TIMEOUT_MESSAGE = 'The agent did not stop in time, so it was ended. Your next message starts it again.';
+
 /** What a thread machine is given when it is made. */
 export interface ThreadDeps {
   readonly live: LiveThreadService;
@@ -34,7 +38,8 @@ function threadSetup({ harnessMachine }: Pick<ThreadDeps, 'harnessMachine'>) {
       hasQueued: ({ context }) => context.queue.length > 0,
       hasNothingLeft: ({ context }) => !context.harness && context.subscribers.length === 0 && context.queue.length === 0,
       isToolError: ({ event }) => event.type === 'tool_finished' && event.isError
-    }
+    },
+    delays: { INTERRUPT_TIMEOUT: INTERRUPT_TIMEOUT_MS }
   });
 }
 
@@ -93,12 +98,11 @@ function subscriberActions(base: ThreadSetup, { live, tell }: ThreadDeps) {
 function messageActions(base: ThreadSetup, deps: ThreadDeps) {
   const { live } = deps;
   return {
-    setPending: base.assign({
-      pending: ({ context, event }) => {
-        assertEvent(event, 'send');
-        return { content: event.content, commandId: event.commandId, isForgotten: isForgotten(live, context) };
-      }
-    }),
+    setPending: base.assign(({ context, event }) =>
+      event.type === 'send'
+        ? { pending: { content: event.content, commandId: event.commandId, isForgotten: isForgotten(live, context) } }
+        : {}
+    ),
     takeQueued: base.assign(({ context }) => {
       const [next, ...rest] = context.queue;
       return next ? { pending: { ...next, isForgotten: isForgotten(live, context) }, queue: rest } : {};
@@ -109,12 +113,9 @@ function messageActions(base: ThreadSetup, deps: ThreadDeps) {
         tellAll(deps, context, live.addMessage(threadId, 'user', pending.content, pending.commandId));
       }
     }),
-    queueMessage: base.assign({
-      queue: ({ context, event }) => {
-        assertEvent(event, 'send');
-        return [...context.queue, { content: event.content, commandId: event.commandId }];
-      }
-    }),
+    queueMessage: base.assign(({ context, event }) =>
+      event.type === 'send' ? { queue: [...context.queue, { content: event.content, commandId: event.commandId }] } : {}
+    ),
     tellQueued: base.createAction(({ context, event }) => {
       assertEvent(event, 'send');
       tellAll(deps, context, { type: 'message_queued', threadId: context.threadId, content: event.content, commandId: event.commandId });
@@ -140,9 +141,6 @@ function messageActions(base: ThreadSetup, deps: ThreadDeps) {
 /** What happens to what the agent writes and does in a turn. */
 function replyActions(base: ThreadSetup, deps: ThreadDeps) {
   const { live } = deps;
-  const tell = (context: ThreadContext, event: ServerEvent) => {
-    tellAll(deps, context, event);
-  };
   return {
     /** Sends a piece of the reply, once the reply has more than blank space: a blank one never becomes a message. */
     tellDelta: base.createAction(({ context, event }) => {
@@ -150,33 +148,30 @@ function replyActions(base: ThreadSetup, deps: ThreadDeps) {
       const reply = context.partialReply + event.text;
       if (reply.trim() !== '') {
         const wasShown = context.partialReply.trim() !== '';
-        tell(context, { type: 'message_delta', threadId: context.threadId, text: wasShown ? event.text : reply });
+        tellAll(deps, context, { type: 'message_delta', threadId: context.threadId, text: wasShown ? event.text : reply });
       }
     }),
-    addToReply: base.assign({
-      partialReply: ({ context, event }) => {
-        assertEvent(event, 'text_delta');
-        return context.partialReply + event.text;
-      }
-    }),
+    addToReply: base.assign(({ context, event }) =>
+      event.type === 'text_delta' ? { partialReply: context.partialReply + event.text } : {}
+    ),
     clearReply: base.assign({ partialReply: '' }),
     saveReply: base.createAction(({ context, event }) => {
       assertEvent(event, 'text');
-      tell(context, live.addMessage(context.threadId, 'assistant', event.text));
+      tellAll(deps, context, live.addMessage(context.threadId, 'assistant', event.text));
     }),
     saveToolStart: base.createAction(({ context, event }) => {
       assertEvent(event, 'tool_started');
       const { toolUseId, toolName, nativeToolName, toolInput } = event;
-      tell(context, live.startTool(context.threadId, { toolUseId, toolName, nativeToolName, toolInput }));
+      tellAll(deps, context, live.startTool(context.threadId, { toolUseId, toolName, nativeToolName, toolInput }));
     }),
     saveToolEnd: base.createAction(({ context, event }) => {
       assertEvent(event, 'tool_finished');
-      tell(context, live.finishTool(context.threadId, event.toolUseId, event.isError));
+      tellAll(deps, context, live.finishTool(context.threadId, event.toolUseId, event.isError));
     }),
     tellTrouble: base.createAction(({ context, event }) => {
       assertEvent(event, 'trouble');
       logger.warn({ threadId: context.threadId, trouble: event.message }, 'agent is held up');
-      tell(context, { type: 'agent_trouble', threadId: context.threadId, message: event.message });
+      tellAll(deps, context, { type: 'agent_trouble', threadId: context.threadId, message: event.message });
     })
   };
 }
@@ -204,8 +199,10 @@ function turnActions(base: ThreadSetup, deps: ThreadDeps) {
       assertEvent(event, ['harness_failed', 'harness_missing']);
       tellAll(deps, context, { type: 'agent_failed', threadId: context.threadId, message: event.message });
     }),
-    tellStopFailure: base.createAction(({ context }) => {
-      tellAll(deps, context, { type: 'agent_failed', threadId: context.threadId, message: 'The agent could not be stopped' });
+    /** The agent refused to stop, or did not in time, which ends it. */
+    tellStopFailure: base.createAction(({ context, event }) => {
+      const message = event.type === 'interrupt_failed' ? 'The agent could not be stopped' : STOP_TIMEOUT_MESSAGE;
+      tellAll(deps, context, { type: 'agent_failed', threadId: context.threadId, message });
     }),
     tellDeleted: base.createAction(({ context }) => {
       tellAll(deps, context, { type: 'thread_deleted', threadId: context.threadId });
@@ -393,6 +390,21 @@ function runningState(machine: ThreadActions) {
       answering: { on: { stop: { guard: 'hasHarness', target: 'interrupting' } } },
       interrupting: {
         entry: 'sendInterrupt',
+        // An agent that has not ended its turn by then may never: it is ended, and what it wrote kept.
+        after: {
+          INTERRUPT_TIMEOUT: {
+            target: '#thread.idle',
+            actions: [
+              'stopHarness',
+              'forgetHarness',
+              'saveUnfinished',
+              'finishWork',
+              'leaveReplacedAgent',
+              'tellStopFailure',
+              'sendStatusChanged'
+            ]
+          }
+        },
         on: {
           // The agent counts a tool that was stopped as failed, but it was cut short: it never finished, and stays running.
           tool_finished: [{ guard: 'isToolError', actions: 'clearReply' }, { actions: ['clearReply', 'saveToolEnd'] }],

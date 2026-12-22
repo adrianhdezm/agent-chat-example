@@ -132,7 +132,9 @@ request ─► request log ─► local only ─► express.json() ─► route 
 errors:  thrown ─► notFoundHandler ─► errorHandler ─► { status: 'error', message }
 ```
 
-- **`server.ts` is the composition root**: it builds the context, starts the listener and shuts down cleanly. `config.ts` reads the
+- **`server.ts` is the composition root**: it builds the context, starts the listener and shuts down cleanly: the thread registry
+  closes every live thread, keeping what was said, and the server waits for each agent's process to end before it closes the
+  database. `config.ts` reads the
   environment, once, into a typed `Config`; nothing else reads it.
 - **`app.ts` is a pure factory**: the context goes on `app.locals.context` once, handlers mount directly on the app
   (no routers), and nothing in it reads the environment.
@@ -541,6 +543,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   Neither SDK stops a turn that has not begun: Codex refuses before its `turn/started`, and Claude's drops it before its `init`. So
   a session's `interrupt` is only for a turn under way, and the harness machine keeps a stop asked for in `starting` until the turn
   begins, for both alike. `tests/actors/harness.actor.test.ts` holds that to the real Claude Agent SDK and to Codex.
+  An agent that has not ended its turn `INTERRUPT_TIMEOUT_MS` after a stop may never: the thread ends its harness, keeps what it
+  wrote, and says so; the next message starts it again.
 - **A command can outlive its turn**, and Codex says when it ends. That belongs to no turn: the reader leaves it out, and a
   `tool_finished` never makes a thread `working`, as no `turn_ended` would follow.
 - **A new tool goes in `TOOLS`**, with the input that sums it up in the client's `helpers/tool-call.helper.ts` and its icon in

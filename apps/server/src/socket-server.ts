@@ -65,7 +65,8 @@ function handleConnection(socket: WebSocket, context: AppContext): void {
     sendEvent(socket, event);
   };
   const leave = (): void => {
-    if (following !== undefined) {
+    // Once the server stops, the registry is done and nobody is followed.
+    if (following !== undefined && context.threadRegistry.getSnapshot().status === 'active') {
       context.threadRegistry.send({ type: 'unsubscribe', threadId: following, connectionId });
     }
   };

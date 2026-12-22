@@ -66,7 +66,7 @@ describe('codex-harness.service', () => {
     const { events, turnsEnded } = follow(session);
     session.prompt('hi');
     await turnsEnded(1);
-    session.close();
+    await session.close();
     return { events };
   };
 
@@ -94,7 +94,7 @@ describe('codex-harness.service', () => {
     await turnsEnded(1);
     session.prompt('again');
     await turnsEnded(2);
-    session.close();
+    await session.close();
 
     // Assert
     const [launched] = processes();
@@ -142,7 +142,7 @@ describe('codex-harness.service', () => {
     // Act
     session.prompt('hi');
     await turnsEnded(1);
-    session.close();
+    await session.close();
 
     // Assert
     expect(processes()[0]?.home).toBe(home);
@@ -158,7 +158,7 @@ describe('codex-harness.service', () => {
 
     session.prompt('hi');
     await turnsEnded(1);
-    session.close();
+    await session.close();
 
     const args = processes()[0]?.args;
     expect(args).toContain('permissions.cortex.network.enabled=false');
@@ -177,7 +177,7 @@ describe('codex-harness.service', () => {
     // Act
     session.prompt('hi');
     await turnsEnded(1);
-    session.close();
+    await session.close();
 
     // Assert
     expect(processes()[0]).not.toHaveProperty('anthropicKey');
@@ -197,7 +197,7 @@ describe('codex-harness.service', () => {
 
     session.prompt('hi');
     await turnsEnded(1);
-    session.close();
+    await session.close();
 
     expect(requests('thread/start')[0]?.params).toMatchObject({ model: 'gpt-x', developerInstructions: 'Review code.' });
   });
@@ -211,7 +211,7 @@ describe('codex-harness.service', () => {
 
     session.prompt('hi');
     await turnsEnded(1);
-    session.close();
+    await session.close();
 
     expect(requests('thread/start')[0]?.params).toMatchObject({ model: 'gpt-y' });
   });
@@ -225,7 +225,7 @@ describe('codex-harness.service', () => {
 
     session.prompt('hi');
     await turnsEnded(1);
-    session.close();
+    await session.close();
 
     expect(requests('account/login/start')[0]?.params).toEqual({ type: 'apiKey', apiKey: 'sk-test' });
     expect(processes()[0]?.args).toContain('cli_auth_credentials_store="ephemeral"');
@@ -241,7 +241,7 @@ describe('codex-harness.service', () => {
 
     session.prompt('hi');
     await turnsEnded(1);
-    session.close();
+    await session.close();
 
     expect(requests('thread/start')[0]?.params).toMatchObject({ modelProvider: 'gateway' });
     expect(processes()[0]?.args).toContain('model_providers.gateway.base_url="http://localhost:9000/openai/v1"');
@@ -258,7 +258,7 @@ describe('codex-harness.service', () => {
 
     session.prompt('hi');
     await turnsEnded(1);
-    session.close();
+    await session.close();
 
     expect(warn).toHaveBeenCalledWith({ summary: 'Codex could not find bubblewrap on PATH.', details: null }, 'codex config warning');
   });
@@ -316,7 +316,7 @@ describe('codex-harness.service', () => {
     await turnsEnded(1);
     session.prompt('next');
     await turnsEnded(2);
-    session.close();
+    await session.close();
 
     // Assert
     expect(requests('thread/backgroundTerminals/terminate')).toHaveLength(1);
@@ -347,7 +347,7 @@ describe('codex-harness.service', () => {
     });
     await session.interrupt();
     await turnsEnded(1);
-    session.close();
+    await session.close();
 
     // Assert
     expect(events.at(-1)).toMatchObject({ type: 'turn_ended', turn: { outcome: 'stopped' } });
@@ -364,7 +364,7 @@ describe('codex-harness.service', () => {
     await turnsEnded(1);
     session.prompt('next');
     await turnsEnded(2);
-    session.close();
+    await session.close();
 
     expect(events.filter(({ type }) => type === 'turn_ended')).toMatchObject([
       { turn: { outcome: 'failed' } },
@@ -390,6 +390,6 @@ describe('codex-harness.service', () => {
     })();
 
     await expect(drained).rejects.toThrow('Codex ended with code 3');
-    session.close();
+    await session.close();
   });
 });
