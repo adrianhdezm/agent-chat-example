@@ -11,7 +11,6 @@ import type { SendOptions } from '../../src/helpers/thread-choice.helper.ts';
 import type { HarnessChoice } from '../../src/models/harness.model.ts';
 import type { ThreadDaos } from '../../src/models/thread-runtime.model.ts';
 import type { Workspace } from '../../src/models/workspace.model.ts';
-import { LiveThreadService } from '../../src/services/live-thread.service.ts';
 import { ThreadService } from '../../src/services/thread.service.ts';
 
 /** Receives every event of the thread it is subscribed to. */
@@ -83,20 +82,18 @@ export class TestThread {
 
 /** The services and machines of the threads, built as `server.ts` builds them. */
 export function startThreadServices(daos: ThreadDaos, choice: HarnessChoice, workspace: Workspace) {
-  const live = new LiveThreadService(daos);
+  const threads = new ThreadService(daos, () => registry, choice, workspace);
   const connections = new Connections();
   const tell = (connectionId: string, event: ServerEvent): void => {
     connections.tell(connectionId, event);
   };
   const closingSessions = new PendingWork();
   const harnessMachine = createHarnessMachine({ session: sessionFor(choice.harnesses, closingSessions) });
-  const threadMachine = createThreadMachine({ live, harnesses: choice.harnesses, workspace, tell, harnessMachine });
+  const threadMachine = createThreadMachine({ threads, harnesses: choice.harnesses, workspace, tell, harnessMachine });
   const registry = createActor(createRegistryMachine({ threadMachine, tell })).start();
-  const threads = new ThreadService(daos, registry, choice, workspace);
   // One front for each thread, as a client keeps one connection: it knows the connections it subscribed.
   const fronts = new Map<string, TestThread>();
   return {
-    live,
     registry,
     threads,
     connections,

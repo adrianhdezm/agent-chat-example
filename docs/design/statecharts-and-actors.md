@@ -238,7 +238,8 @@ for. Only Codex can say when: the Claude Agent SDK ends its process without sayi
   SDK, database or service but as a type stays, and is how a machine gets its dependencies.
 - **A registry is an actor**, `actors/<entity>-registry.actor.ts`, and the kind of service called a registry service goes.
 - **An actor announces a change with `emit`**, and a listener uses `actor.on`. Services keep their `Emitter`.
-- **An actor's service stays**: `LiveThreadService` is still the only way a thread actor reads or writes what is saved.
+- **An actor's service stays**: `LiveThreadService` is still the only way a thread actor reads or writes what is saved. Later
+  merged into `ThreadService`, which the registry is given to as `() => threadRegistry`, so one class keeps the thread tables.
 
 ## Open decisions
 

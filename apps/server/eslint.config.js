@@ -72,7 +72,7 @@ export default defineConfig([
     rules: restrict(...sdkImport, serviceImport)
   },
   {
-    // An actor is given what it uses, by type: its registry passes in LiveThreadService and the harnesses, so tests can give fakes.
+    // An actor is given what it uses, by type: `server.ts` passes in ThreadService and the harnesses, so tests can give fakes.
     files: ['src/actors/**/*.ts'],
     rules: restrict(...sdkImport, dbImport, serviceImport)
   },

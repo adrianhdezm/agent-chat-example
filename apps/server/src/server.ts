@@ -25,7 +25,6 @@ import type { Harness, HarnessChoice } from './models/harness.model.ts';
 import { AgentService } from './services/agent.service.ts';
 import { ClaudeHarnessService } from './services/claude-harness.service.ts';
 import { CodexHarnessService } from './services/codex-harness.service.ts';
-import { LiveThreadService } from './services/live-thread.service.ts';
 import { ThreadService } from './services/thread.service.ts';
 import { WorkspaceService } from './services/workspace.service.ts';
 import { createSocketServer } from './socket-server.ts';
@@ -103,7 +102,8 @@ logger.info(`Harnesses: ${[...harnesses.harnesses.keys()].join(', ')}; new threa
 logger.info(`Threads work in ${config.workspace}`);
 logger.info(`Claude keeps its files in ${config.harnessHome.claude}, Codex in ${config.harnessHome.codex}`);
 const workspaceService = new WorkspaceService(config.workspace);
-const liveThreadService = new LiveThreadService(daos);
+// The threads and their registry need each other: the service reads the registry only once both are built.
+const threadService = new ThreadService(daos, () => threadRegistry, harnesses, workspaceService);
 const connections = new Connections();
 const tell = (connectionId: string, event: ServerEvent): void => {
   connections.tell(connectionId, event);
@@ -112,14 +112,13 @@ const tell = (connectionId: string, event: ServerEvent): void => {
 const closingSessions = new PendingWork();
 const harnessMachine = createHarnessMachine({ session: sessionFor(harnesses.harnesses, closingSessions) });
 const threadMachine = createThreadMachine({
-  live: liveThreadService,
+  threads: threadService,
   harnesses: harnesses.harnesses,
   workspace: workspaceService,
   tell,
   harnessMachine
 });
 const threadRegistry = createActor(createRegistryMachine({ threadMachine, tell })).start();
-const threadService = new ThreadService(daos, threadRegistry, harnesses, workspaceService);
 threadService.endInterruptedTurns();
 const agentService = new AgentService(daos.agentDao, threadService);
 const context = { db, harnesses, agentService, threadService, threadRegistry, connections };
