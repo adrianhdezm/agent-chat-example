@@ -33,7 +33,8 @@ alike. The code follows every rule here; a change that breaks one changes this f
   restate the code.
 - **Named exports only**, except where a tool requires a default export (a file a tool loads by convention, as its
   technology doc says).
-- **Split a function or file when a size limit fires**; never raise the limit.
+- **A size limit that fires is answered with a concern that gets a file of its own**, never with a piece moved aside in
+  the same file. A limit that does not fit a kind of file is changed for that kind, with the reason.
 - **Every suppression says why**, next to where it applies, as narrowly as possible.
 - **Handle absence; never assert it away.**
 - **Narrow with checks instead of casting**; tests may assert.
@@ -212,7 +213,8 @@ errors:  thrown, or no route took the request ─► httpExceptionFilter ─► 
 - **`pnpm lint` reports code problems**; formatting is not its job.
 - **Always braces** (`curly`), even around a one-line body.
 - **Size guardrails warn** (complexity 10, depth 4, 75 lines per function, 20 statements, 4 parameters, 400 lines per
-  file, 3 nested callbacks): split rather than raise the limit.
+  file, 3 nested callbacks): a unit past one is split by meaning, into a unit with a file of its own, never by a private
+  function beside it; a limit that does not fit a kind of file is overridden for that file pattern, with the reason.
 - **An override is per folder or file pattern, with a comment saying why**, never a blanket `eslint-disable` at the top
   of a file. A single-line disable names the rule and carries its reason.
 - **Generated and vendored code is ignored**, never patched with overrides.
@@ -658,7 +660,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **One `.prettierrc` at the root** formats the whole repo.
 - **Complexity warns at 15, not 10**: ESLint counts every case, `??` and `?.`, so a flat `switch` passes 10 while it is the
   easiest form to read. Split a function by meaning, never only to bring the count down.
-- **On the server, a size limit that fires is not answered by a private function beside the one that grew**, which Code style above
-  would allow. A file is one concept there, so what is cut out is a concept with a file of its own, or the limit is wrong for that
-  kind of file and is changed in `eslint.config.js` with the reason, as for the machines.
+- **On the server, lint holds what Code style above only asks for**: a file is one function or one class there, so a private
+  function beside the one that grew is refused. The limit on a function's length is off for the machines' files, as a statechart is
+  one declaration.
 - **ESLint stays on major 9** until `eslint-plugin-react` and `eslint-plugin-jsx-a11y` accept 10.
