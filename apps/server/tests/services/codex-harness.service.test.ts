@@ -295,32 +295,7 @@ describe('codex-harness.service', () => {
     ]);
   });
 
-  it('ends a stopped turn as stopped, and goes on with the next message', async () => {
-    // Arrange
-    const session = new CodexHarnessService(home, { codexPath: FAKE_CODEX }).start({
-      cwd: folder,
-      profile
-    });
-    const { events, turnsEnded } = follow(session);
-    session.prompt('hang');
-    await vi.waitFor(() => {
-      expect(events.map(({ type }) => type)).toContain('turn_started');
-    });
-
-    // Act
-    await session.interrupt();
-    await turnsEnded(1);
-    session.prompt('next');
-    await turnsEnded(2);
-    session.close();
-
-    // Assert
-    expect(events.filter(({ type }) => type === 'turn_ended')).toMatchObject([
-      { turn: { outcome: 'stopped' } },
-      { turn: { outcome: 'completed' } }
-    ]);
-  });
-
+  // What every session does about a stop is in harness-session.test.ts; these are what Codex leaves running.
   it.each([
     ['ends', 'hang on sleep'],
     ['cannot end', 'hang on stubborn sleep']
@@ -351,29 +326,6 @@ describe('codex-harness.service', () => {
       { type: 'turn_ended', turn: { outcome: 'stopped' } },
       { type: 'turn_started' },
       { type: 'turn_ended', turn: { outcome: 'completed' } }
-    ]);
-  });
-
-  it('stops a turn that was asked to stop before it began', async () => {
-    // Arrange
-    const session = new CodexHarnessService(home, { codexPath: FAKE_CODEX }).start({
-      cwd: folder,
-      profile
-    });
-    const { events, turnsEnded } = follow(session);
-
-    // Act
-    session.prompt('hang');
-    await session.interrupt();
-    await turnsEnded(1);
-    session.prompt('next');
-    await turnsEnded(2);
-    session.close();
-
-    // Assert
-    expect(events.filter(({ type }) => type === 'turn_ended')).toMatchObject([
-      { turn: { outcome: 'stopped' } },
-      { turn: { outcome: 'completed' } }
     ]);
   });
 
