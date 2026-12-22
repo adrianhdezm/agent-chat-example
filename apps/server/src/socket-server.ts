@@ -3,7 +3,6 @@ import { type RawData, WebSocket, WebSocketServer } from 'ws';
 
 import { type ClientCommand, type ServerEvent, clientCommandSchema } from '@cortex/protocol';
 
-import type { LiveThreadActor } from './actors/live-thread.actor.ts';
 import { sendToThread, stopThread, subscribeToThread } from './commands/thread.command.ts';
 import { isLocalRequest } from './helpers/local-request.helper.ts';
 import { logger } from './logger.ts';
@@ -55,22 +54,33 @@ function runCommand(command: ClientCommand, connection: Connection): void {
   }
 }
 
-/** Connects one client, which follows one thread at a time: opening another leaves the one before. */
+/**
+ * Connects one client, which follows one thread at a time: opening another leaves the one before. The thread machines know it by an
+ * id, through which `context.connections` tells it what is for it.
+ */
 function handleConnection(socket: WebSocket, context: AppContext): void {
-  let following: LiveThreadActor | undefined;
+  const connectionId = crypto.randomUUID();
+  let following: string | undefined;
   const send = (event: ServerEvent): void => {
     sendEvent(socket, event);
   };
+  const leave = (): void => {
+    if (following !== undefined) {
+      context.threadRegistry.send({ type: 'unsubscribe', threadId: following, connectionId });
+    }
+  };
+  context.connections.add(connectionId, send);
   const connection: Connection = {
+    id: connectionId,
     context,
     get following() {
       return following;
     },
     send,
-    follow(liveThread) {
-      following?.unsubscribe(send);
-      following = liveThread;
-      liveThread.subscribe(send);
+    follow(threadId) {
+      leave();
+      following = threadId;
+      context.threadRegistry.send({ type: 'subscribe', threadId, connectionId });
     }
   };
 
@@ -95,7 +105,10 @@ function handleConnection(socket: WebSocket, context: AppContext): void {
       });
     }
   });
-  socket.on('close', () => following?.unsubscribe(send));
+  socket.on('close', () => {
+    leave();
+    context.connections.remove(connectionId);
+  });
   socket.on('error', (err) => {
     logger.warn({ err }, 'socket failed');
   });
@@ -138,7 +151,7 @@ export function createSocketServer(server: Server, context: AppContext): WebSock
       sendEvent(client, event);
     }
   };
-  context.threadService.onThreadsChange(() => {
+  context.threadRegistry.on('threads_changed', () => {
     sendToAll({ type: 'threads_changed' });
   });
   context.agentService.onAgentsChange(() => {

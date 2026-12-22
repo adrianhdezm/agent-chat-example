@@ -75,23 +75,25 @@ Both SDKs refuse an interrupt that comes before a turn has begun, which is why `
 Lower snake case, as the protocol and `HarnessEvent` already are. A command is a verb and may be ignored in a state that has
 no transition for it. A fact says what happened and cannot be refused.
 
-| From            | To        | Event                                | Kind    | Carries                                            |
-| --------------- | --------- | ------------------------------------ | ------- | -------------------------------------------------- |
-| `ThreadService` | registry  | `thread_created`, `thread_deleted`   | fact    | `threadId`                                         |
-| `ThreadService` | registry  | `agent_replaced`                     | fact    | `threadId`                                         |
-| socket server   | registry  | `subscribe`, `unsubscribe`           | command | `threadId`, `connectionId`                         |
-| socket server   | registry  | `send`                               | command | `threadId`, `connectionId`, `content`, `commandId` |
-| socket server   | registry  | `stop`                               | command | `threadId`, `connectionId`                         |
-| registry        | thread    | each of the above, forwarded         |         | as it came                                         |
-| thread          | registry  | `status_changed`                     | fact    | `threadId`                                         |
-| thread          | harness   | `prompt`                             | command | `content`                                          |
-| thread          | harness   | `interrupt`                          | command | nothing                                            |
-| harness         | thread    | every `HarnessEvent`                 | fact    | as today                                           |
-| harness         | thread    | `harness_failed`, `interrupt_failed` | fact    | nothing                                            |
-| registry        | listeners | `threads_changed`                    | fact    | nothing                                            |
+| From            | To        | Event                                | Kind    | Carries                                   |
+| --------------- | --------- | ------------------------------------ | ------- | ----------------------------------------- |
+| `ThreadService` | registry  | `thread_created`, `thread_updated`   | fact    | `threadId`                                |
+| `ThreadService` | registry  | `thread_deleted`                     | fact    | `threadId`                                |
+| `ThreadService` | registry  | `agent_replaced`                     | fact    | `threadIds`, all the threads of the agent |
+| socket server   | registry  | `subscribe`, `unsubscribe`           | command | `threadId`, `connectionId`                |
+| socket server   | registry  | `send`                               | command | `threadId`, `content`, `commandId`        |
+| socket server   | registry  | `stop`                               | command | `threadId`                                |
+| registry        | thread    | each of the above, forwarded         |         | as it came                                |
+| thread          | registry  | `status_changed`                     | fact    | `threadId`                                |
+| thread          | harness   | `prompt`                             | command | `content`                                 |
+| thread          | harness   | `interrupt`                          | command | nothing                                   |
+| harness         | thread    | every `HarnessEvent`                 | fact    | as today                                  |
+| harness         | thread    | `harness_failed`, `interrupt_failed` | fact    | nothing                                   |
+| registry        | listeners | `threads_changed`                    | fact    | nothing                                   |
 
 A thread actor reaches a browser through a dependency, `tell(connectionId, event)`, with the `ServerEvent` the protocol
-already has. A command that cannot be carried out is answered that way with `command_rejected`.
+already has. What can be refused is refused before an event is sent, by a throw the socket server turns into
+`command_rejected`: a thread that is gone, one the client does not follow, and an agent the thread cannot change to.
 
 ### Four rules for the machines
 
@@ -197,8 +199,14 @@ Done when neither harness holds a parked promise for a stop.
   to stays in the connection.
 - `ThreadService` tells the registry `thread_created`, `thread_deleted` and `agent_replaced` after the write, and reads
   whether a thread is running from the registry's snapshot. Its own emitter for thread changes goes.
-- The choice of agent with a first message moves from `LiveThreadService.choose` into the thread machine, which answers a
-  message it cannot take with `command_rejected`.
+- The choice of agent with a first message moves from `LiveThreadService.choose` to `ThreadService.choose`, which the `send`
+  command calls before it sends anything. This is not what the plan first said, which was to move it into the thread machine
+  and answer a refused message with `command_rejected` from there. Every refusal stays a throw before an event is sent, as a
+  thread that is gone and one the client does not follow already were, so the socket server's one way of turning a throw into
+  `command_rejected` covers them all, and a command that reaches a machine is never refused.
+- A thread ends itself, to `done`, when something that can leave it with nothing to do happens: a client leaves, its harness
+  ends, or its agent is replaced. It does not check as it starts, which would end it before its first command arrives. The
+  registry starts a thread on its first `subscribe` or `send`.
 - `server.ts` makes the three machines and starts the registry.
 
 Guarded by `socket-server.api.test.ts`, `thread.api.test.ts` and the end-to-end tests, unchanged. The actor tests are

@@ -1,9 +1,13 @@
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
+import { createActor } from 'xstate';
 
-import { type HarnessId, harnessIdSchema } from '@cortex/protocol';
+import { type HarnessId, type ServerEvent, harnessIdSchema } from '@cortex/protocol';
 
+import { createHarnessMachine, sessionFor } from './actors/harness.actor.ts';
+import { createRegistryMachine } from './actors/thread-registry.actor.ts';
+import { createThreadMachine } from './actors/thread.actor.ts';
 import { createApp } from './app.ts';
 import { type Config, readConfig } from './config.ts';
 import { AgentDao } from './daos/agent.dao.ts';
@@ -14,12 +18,12 @@ import { ThreadTurnDao } from './daos/thread-turn.dao.ts';
 import { ThreadDao } from './daos/thread.dao.ts';
 import { applyMigrations, createDbClient } from './db/client.ts';
 import { closeServer } from './helpers/close-server.helper.ts';
+import { Connections } from './helpers/connections.helper.ts';
 import { logger } from './logger.ts';
 import type { Harness, HarnessChoice } from './models/harness.model.ts';
 import { AgentService } from './services/agent.service.ts';
 import { ClaudeHarnessService } from './services/claude-harness.service.ts';
 import { CodexHarnessService } from './services/codex-harness.service.ts';
-import { LiveThreadRegistryService } from './services/live-thread-registry.service.ts';
 import { LiveThreadService } from './services/live-thread.service.ts';
 import { ThreadService } from './services/thread.service.ts';
 import { WorkspaceService } from './services/workspace.service.ts';
@@ -99,14 +103,23 @@ logger.info(`Threads work in ${config.workspace}`);
 logger.info(`Claude keeps its files in ${config.harnessHome.claude}, Codex in ${config.harnessHome.codex}`);
 const workspaceService = new WorkspaceService(config.workspace);
 const liveThreadService = new LiveThreadService(daos);
-const liveThreadRegistryService = new LiveThreadRegistryService(liveThreadService, {
+const connections = new Connections();
+const tell = (connectionId: string, event: ServerEvent): void => {
+  connections.tell(connectionId, event);
+};
+const harnessMachine = createHarnessMachine({ session: sessionFor(harnesses.harnesses) });
+const threadMachine = createThreadMachine({
+  live: liveThreadService,
   harnesses: harnesses.harnesses,
-  workspace: workspaceService
+  workspace: workspaceService,
+  tell,
+  harnessMachine
 });
-const threadService = new ThreadService(daos, liveThreadRegistryService, harnesses, workspaceService);
+const threadRegistry = createActor(createRegistryMachine({ threadMachine, tell })).start();
+const threadService = new ThreadService(daos, threadRegistry, harnesses, workspaceService);
 threadService.endInterruptedTurns();
 const agentService = new AgentService(daos.agentDao, threadService);
-const context = { db, harnesses, agentService, threadService, liveThreadRegistryService };
+const context = { db, harnesses, agentService, threadService, threadRegistry, connections };
 const server = createServer(createApp(context, config.webRoot));
 const socketServer = createSocketServer(server, context);
 
@@ -115,7 +128,7 @@ server.listen(config.port, HOST, () => {
 });
 
 async function shutDown(): Promise<void> {
-  liveThreadRegistryService.closeAll();
+  threadRegistry.send({ type: 'close' });
   for (const client of socketServer.clients) {
     client.terminate();
   }
