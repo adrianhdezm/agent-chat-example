@@ -5,11 +5,11 @@ import { nodeConfig } from '@cortex/eslint-config/node';
 // Everything else works with Harness and HarnessSession, so it can be tested without an SDK or credentials.
 const claudeSdkImport = {
   group: ['@anthropic-ai/claude-agent-sdk'],
-  message: 'Only harness/claude/ knows the SDK; use Harness in harness/harness.interface.ts.'
+  message: 'Only harness/adapters/claude/ knows the SDK; use Harness in harness/harness.interface.ts.'
 };
 const codexSdkImport = {
   group: ['@cortex/codex-agent', '@openai/codex', '@openai/codex-sdk'],
-  message: 'Only harness/codex/ knows @cortex/codex-agent; use Harness in harness/harness.interface.ts.'
+  message: 'Only harness/adapters/codex/ knows @cortex/codex-agent; use Harness in harness/harness.interface.ts.'
 };
 const sdkImport = [claudeSdkImport, codexSdkImport];
 
@@ -82,11 +82,11 @@ export default defineConfig([
     rules: restrict(...sdkImport, dbImport)
   },
   {
-    files: ['src/harness/claude/**/*.ts'],
+    files: ['src/harness/adapters/claude/**/*.ts'],
     rules: restrict(codexSdkImport, dbImport, serviceImport)
   },
   {
-    files: ['src/harness/codex/**/*.ts'],
+    files: ['src/harness/adapters/codex/**/*.ts'],
     rules: restrict(claudeSdkImport, dbImport, serviceImport)
   },
   {

@@ -1,8 +1,8 @@
 import type { HarnessId, TurnOutcome } from '@cortex/protocol';
 
-import { AsyncQueue } from '../../src/harness/async-queue.ts';
 import type { AgentProfile, Harness, HarnessEvent, HarnessSession, ResumeState } from '../../src/harness/harness.interface.ts';
 import { HarnessService } from '../../src/harness/harness.service.ts';
+import { PromptQueue } from '../../src/harness/prompt-queue.ts';
 
 /** A session the test drives: it records what it continued and was sent, and yields what the test emits. */
 export class FakeHarnessSession implements HarnessSession {
@@ -11,7 +11,7 @@ export class FakeHarnessSession implements HarnessSession {
   readonly cwd: string;
   readonly resumedFrom: ResumeState | undefined;
   readonly sent: string[] = [];
-  readonly #events = new AsyncQueue<HarnessEvent>();
+  readonly #events = new PromptQueue<HarnessEvent>();
   interrupts = 0;
   isClosed = false;
 

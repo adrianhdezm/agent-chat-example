@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AgentProfile, HarnessEvent, HarnessSession } from '../../../src/harness/harness.interface.ts';
-import { realClaude, realCodex } from '../../utils/real-harnesses.ts';
+import type { AgentProfile, HarnessEvent, HarnessSession } from '../../../../src/harness/harness.interface.ts';
+import { realClaude, realCodex } from '../../../utils/real-harnesses.ts';
 
 const profile: AgentProfile = { model: null, instructions: 'Be brief.' };
 

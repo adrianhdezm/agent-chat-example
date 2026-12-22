@@ -1,8 +1,8 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { describe, expect, it } from 'vitest';
 
-import { type ClaudeResumeData, createHarnessEventReader } from '../../../../src/harness/claude/claude-message.ts';
-import type { HarnessEvent } from '../../../../src/harness/harness.interface.ts';
+import { type ClaudeResumeData, createHarnessEventReader } from '../../../../../src/harness/adapters/claude/claude-message.ts';
+import type { HarnessEvent } from '../../../../../src/harness/harness.interface.ts';
 
 /** Reads messages with only the fields the helper uses, in order, with one reader; the SDK's carry many more. */
 function read(...messages: Record<string, unknown>[]): HarnessEvent[] {

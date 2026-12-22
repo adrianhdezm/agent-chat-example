@@ -1,8 +1,8 @@
 import { type QueryOptions, hasCredentials, query } from '@cortex/codex-agent';
 
-import { logger } from '../../platform/logger.ts';
-import { AsyncQueue } from '../async-queue.ts';
-import type { Harness, HarnessEvent, HarnessSession, ResumeState } from '../harness.interface.ts';
+import { logger } from '../../../platform/logger.ts';
+import type { Harness, HarnessEvent, HarnessSession, ResumeState } from '../../harness.interface.ts';
+import { PromptQueue } from '../../prompt-queue.ts';
 import { codexResumeDataSchema, createCodexEventReader } from './codex-event.ts';
 import { type CodexHarnessOptions, codexOptionsIn } from './codex-options.ts';
 
@@ -10,7 +10,7 @@ import { type CodexHarnessOptions, codexOptionsIn } from './codex-options.ts';
 function sessionOf(options: QueryOptions, resumeFrom: ResumeState | undefined): HarnessSession {
   const resumed = codexResumeDataSchema.safeParse(resumeFrom?.data).data;
   // Messages wait in the query while a turn is under way.
-  const prompts = new AsyncQueue<string>();
+  const prompts = new PromptQueue<string>();
   const running = query({ prompt: prompts, options: { ...options, resume: resumed?.threadId } });
 
   async function* run(): AsyncGenerator<HarnessEvent, void> {

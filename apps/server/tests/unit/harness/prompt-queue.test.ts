@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { AsyncQueue } from '../../../src/harness/async-queue.ts';
+import { PromptQueue } from '../../../src/harness/prompt-queue.ts';
 
-describe('async-queue', () => {
+describe('prompt-queue', () => {
   it('yields what was pushed before and while reading, then ends when closed', async () => {
     // Arrange
-    const queue = new AsyncQueue<number>();
+    const queue = new PromptQueue<number>();
     const read: number[] = [];
     queue.push(1);
     queue.push(2);

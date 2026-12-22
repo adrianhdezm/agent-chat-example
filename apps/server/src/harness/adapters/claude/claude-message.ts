@@ -9,8 +9,8 @@ import { z } from 'zod';
 
 import { type CommonToolName, type TokenUsage, type TurnOutcome, tokenUsageSchema, toolInputSchema } from '@cortex/protocol';
 
-import type { HarnessEvent } from '../harness.interface.ts';
-import { NO_TOKENS, tokensSince } from '../token-usage.ts';
+import type { HarnessEvent } from '../../harness.interface.ts';
+import { NO_TOKENS, tokensSince } from '../../token-usage.ts';
 
 /**
  * What a Claude session leaves to continue it: the SDK's own id for it, and the tokens it took so far, which the SDK goes on counting

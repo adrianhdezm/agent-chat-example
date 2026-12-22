@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { withoutShell } from '../../../../src/harness/codex/shell-command.ts';
+import { withoutShell } from '../../../../../src/harness/adapters/codex/shell-command.ts';
 
 describe('shell-command', () => {
   // As Codex gave them.

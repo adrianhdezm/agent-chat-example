@@ -3,8 +3,8 @@ import { z } from 'zod';
 import type { CodexEvent, ThreadItem, ThreadTokenUsage, Turn } from '@cortex/codex-agent';
 import { type CommonToolName, type TokenUsage, type ToolInput, type TurnOutcome, tokenUsageSchema } from '@cortex/protocol';
 
-import type { HarnessEvent } from '../harness.interface.ts';
-import { NO_TOKENS, tokensSince } from '../token-usage.ts';
+import type { HarnessEvent } from '../../harness.interface.ts';
+import { NO_TOKENS, tokensSince } from '../../token-usage.ts';
 import { withoutShell } from './shell-command.ts';
 
 /**
