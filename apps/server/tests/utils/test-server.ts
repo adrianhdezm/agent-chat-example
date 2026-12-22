@@ -3,8 +3,10 @@ import type { AddressInfo } from 'node:net';
 
 import { AgentController } from '../../src/agent/agent.controller.ts';
 import { HarnessController } from '../../src/harness/harness.controller.ts';
-import { createApp } from '../../src/platform/http/app.ts';
-import { HealthController } from '../../src/platform/http/health.controller.ts';
+import { DatabaseHealth } from '../../src/platform/database/database.health.ts';
+import { HealthController } from '../../src/platform/health/health.controller.ts';
+import { createApp } from '../../src/platform/http/app.factory.ts';
+import { closeSocketServer } from '../../src/platform/socket/close-socket-server.ts';
 import { createSocketServer } from '../../src/platform/socket/socket-server.ts';
 import { ThreadController } from '../../src/thread/thread.controller.ts';
 import { ThreadGateway } from '../../src/thread/thread.gateway.ts';
@@ -36,7 +38,7 @@ export async function startTestServer(): Promise<TestServer> {
     connections.tellAll({ type: 'agents_changed' });
   });
   const app = createApp([
-    new HealthController(daos.db),
+    new HealthController([new DatabaseHealth(daos.db)]),
     new HarnessController(harnesses),
     new AgentController(agentService),
     new ThreadController(threadService)
@@ -55,10 +57,7 @@ export async function startTestServer(): Promise<TestServer> {
     removedFolders,
     close: async () => {
       await threadService.close();
-      for (const client of wss.clients) {
-        client.terminate();
-      }
-      wss.close();
+      closeSocketServer(wss);
       await new Promise((resolve) => server.close(resolve));
       daos.close();
     }

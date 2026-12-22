@@ -1,10 +1,10 @@
 import express, { type Express } from 'express';
 import { pinoHttp } from 'pino-http';
 
+import { localOnlyGuard } from '../guards/local-only.guard.ts';
 import { logger } from '../logger.ts';
 import type { Controller } from './controller.interface.ts';
 import { httpExceptionFilter } from './http-exception.filter.ts';
-import { localOnlyHandler } from './local-only.middleware.ts';
 import { notFoundHandler } from './not-found.middleware.ts';
 
 /**
@@ -15,7 +15,7 @@ export function createApp(controllers: readonly Controller[], webRoot?: string):
   const app = express();
 
   app.use(pinoHttp({ logger }));
-  app.use(localOnlyHandler);
+  app.use(localOnlyGuard);
   app.use(express.json());
 
   for (const controller of controllers) {

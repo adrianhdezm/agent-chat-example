@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { isLocalRequest } from '../../../../src/platform/http/local-request.ts';
+import { isLocalRequest } from '../../../../src/platform/guards/local-only.guard.ts';
 
-describe('local-request', () => {
+describe('local-only.guard', () => {
   it.each([
     ['no origin, as curl sends', { host: 'localhost:3001' }],
     ['the dev server as origin', { host: '127.0.0.1:3001', origin: 'http://localhost:5173' }],

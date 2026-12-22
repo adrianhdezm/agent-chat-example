@@ -128,7 +128,7 @@ alike. The code follows every rule here; a change that breaks one changes this f
 ### Architecture
 
 ```
-request ─► request log ─► local only ─► express.json() ─► route ─► handler ─► entity service
+request ─► request log ─► localOnlyGuard ─► express.json() ─► route ─► handler ─► entity service
 errors:  thrown ─► notFoundHandler ─► httpExceptionFilter ─► { status: 'error', message }
 ```
 
@@ -136,19 +136,20 @@ errors:  thrown ─► notFoundHandler ─► httpExceptionFilter ─► { statu
   closes every live thread, keeping what was said, and the server waits for each agent's process to end before it closes the
   database. `config.ts` reads the
   environment, once, into a typed `Config`; nothing else reads it but the logger, which is made before `main.ts` runs and reads its own level.
-- **`app.ts` is a pure factory**: it is given the controllers, which add the routes; handlers mount directly on the app
+- **`app.factory.ts` is a pure factory**: `createApp` is given the controllers, which add the routes; handlers mount directly on the app
   (no routers), and nothing in it reads the environment.
 
 ### Building blocks
 
-| Block      | Lives in                                 | Is                                                     | Must not                                                |
-| ---------- | ---------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------- |
-| controller | `<domain>/<domain>.controller.ts`        | a class with a handler per route, and `addRoutes(app)` | reach a dependency except through its constructor       |
-| gateway    | `thread/thread.gateway.ts`               | a class with a method per command type of the socket   | reach a dependency except through its constructor       |
-| middleware | `platform/http/<name>.middleware.ts`     | what each request goes through, as `notFoundHandler`   | call a DAO                                              |
-| filter     | `platform/http/http-exception.filter.ts` | `httpExceptionFilter`: what is thrown, as an answer    | call a DAO                                              |
-| service    | `<domain>/<name>.service.ts`             | built once, as the server starts                       | be built anywhere else                                  |
-| actor      | `<domain>/actors/<entity>.actor.ts`      | the running state of one entity                        | import an SDK, the database, or a service but as a type |
+| Block      | Lives in                                               | Is                                                     | Must not                                                |
+| ---------- | ------------------------------------------------------ | ------------------------------------------------------ | ------------------------------------------------------- |
+| controller | `<domain>/<domain>.controller.ts`                      | a class with a handler per route, and `addRoutes(app)` | reach a dependency except through its constructor       |
+| gateway    | `thread/thread.gateway.ts`                             | a class with a method per command type of the socket   | reach a dependency except through its constructor       |
+| middleware | `platform/http/<name>.middleware.ts`                   | what each request goes through, as `notFoundHandler`   | call a DAO                                              |
+| guard      | `platform/guards/<name>.guard.ts`                      | whether a request may come in, for HTTP and the socket | call a DAO                                              |
+| filter     | `platform/<transport>/<transport>-exception.filter.ts` | what is thrown, as an answer, for HTTP or the socket   | call a DAO                                              |
+| service    | `<domain>/<name>.service.ts`                           | built once, as the server starts                       | be built anywhere else                                  |
+| actor      | `<domain>/actors/<entity>.actor.ts`                    | the running state of one entity                        | import an SDK, the database, or a service but as a type |
 
 ### Controllers and errors
 
@@ -158,11 +159,14 @@ errors:  thrown ─► notFoundHandler ─► httpExceptionFilter ─► { statu
   There are no shared validation helpers, so each handler shows every error it can produce.
 - **What fails below a handler throws**: an entity service throws `NotFoundError` or `ConflictError`, and never says so in what
   it returns. `httpExceptionFilter` maps them, to a 404 and a 409, and writes `{ status: 'error', message }`, the message only when the
-  error is exposed. The socket server maps the same two to a `command_rejected`, and anything else to a reason that says nothing.
-- **Controllers and gateways reach only the entity services**: they import no DAO and no actor, which lint holds. The health probe is the one
-  that asks the database itself.
-- **Naming**: handlers are verb + resource (`listEntities`, `getEntity`), in an `EntityController`; middlewares end in
-  `Handler`. Files are named for the domain, with the role as suffix (`thread/thread.controller.ts`).
+  error is exposed. `socketExceptionFilter` maps the same two to a `command_rejected`, and anything else to a reason that says nothing.
+  What either tells the client is `clientMessageOf` in `platform/errors/client-message.ts`, so a refusal reads the same over both, and a
+  new error class is taught to answer there.
+- **Controllers and gateways reach only the entity services**: they import no DAO and no actor, which lint holds. The health probe is no exception: `platform/health/` has its controller and
+  `HealthIndicator`, which says whether something the server stands on answers, and `platform/database/database.health.ts` is the one for
+  the database. `main.ts` gives the controller its indicators.
+- **Naming**: handlers are verb + resource (`listEntities`, `getEntity`), in an `EntityController`; a middleware ends in
+  `Handler`, a guard in `Guard` and a filter in `Filter`. Files are named for the domain, with the role as suffix (`thread/thread.controller.ts`).
 
 ### Testing the API
 
@@ -170,7 +174,7 @@ errors:  thrown ─► notFoundHandler ─► httpExceptionFilter ─► { statu
   error passed to `next`, and what the DAO received; every 400 also asserts the DAO was never called. No app, no
   server.
 - **API tests serve the real app on an ephemeral port**, on the real DAO and a real database, and drive it over
-  `fetch`: every route's happy path, the errors only the real stack produces, and what `app.ts` adds
+  `fetch`: every route's happy path, the errors only the real stack produces, and what `app.factory.ts` adds
   (malformed JSON → 400, over 100 kB → 413, an unmatched path → 404 in the standard shape).
 
 ## Tailwind
@@ -331,7 +335,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 - **In `apps/server`, only `harness/adapters/claude/` and `harness/adapters/codex/` import that harness's SDK**: the Claude Agent SDK, `@cortex/codex-agent`.
   An actor imports a service only as a type, and so does everything else but `main.ts`, which builds them all. Only the DAOs, the schemas and
-  `platform/database/` import Drizzle and SQLite, besides the health probe's `select 1`, and they import nothing of actors, services or harnesses.
+  `platform/database/` import Drizzle and SQLite, and they import nothing of actors, services or harnesses.
 - **In `apps/web`, nothing uses `dangerouslySetInnerHTML`** (`react/no-danger`): the agent's text is untrusted. It is shown only
   through `components/markdown.tsx`, which builds React elements: HTML in it stays text, so never add `rehype-raw`, and an image
   becomes a link, so that no address the agent wrote is fetched unasked.
@@ -422,11 +426,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `.controller`, `.gateway`, `.service`, `.interface`, `.constants` and `.config` files. A domain has only the folders it has something
   for, and one is there also when it holds a single file:
 
-  | Folder      | Holds                                 | Files                                                          | Must not                                                |
-  | ----------- | ------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------- |
-  | `storage/`  | what is saved                         | `<entity>.schema.ts`, `<entity>.dao.ts`, `<entity>.mapper.ts`  | know an actor, a service or a harness                   |
-  | `actors/`   | what is running                       | `<actor>.actor.ts`, `<actor>.context.ts`, `<actor>.utils.ts`   | import an SDK, the database, or a service but as a type |
-  | `helpers/`  | pure functions over the domain's data | `<name>.helper.ts`                                             | import XState, Express, a Node module or the logger     |
+  | Folder      | Holds                                 | Files                                                           | Must not                                                |
+  | ----------- | ------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------- |
+  | `storage/`  | what is saved                         | `<entity>.schema.ts`, `<entity>.dao.ts`, `<entity>.mapper.ts`   | know an actor, a service or a harness                   |
+  | `actors/`   | what is running                       | `<actor>.actor.ts`, `<actor>.context.ts`, `<actor>.utils.ts`    | import an SDK, the database, or a service but as a type |
+  | `helpers/`  | pure functions over the domain's data | `<name>.helper.ts`                                              | import XState, Express, a Node module or the logger     |
   | `adapters/` | what fits each SDK to `Harness`       | a folder for each harness, and `harness.factory.ts` beside them | import an SDK outside the folder of its harness         |
 
 - **A file's name says whether another domain may import it**: only a `.service.ts`, as a type, an `.interface.ts`, a `.constants.ts` or
@@ -435,7 +439,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   whose files anyone may import. Where one that may not know another needs something of it, `main.ts` passes it in, as `beforeDelete` to the agents. Tests
   import any file.
 - **A file is named for what it does, with a suffix for its role**: `.controller`, `.gateway`, `.service`, `.interface`, `.constants`,
-  `.config`, `.actor`, `.context`, `.utils`, `.helper`, `.dao`, `.mapper`, `.schema`, `.factory`, `.middleware`, `.filter`. The names are
+  `.config`, `.actor`, `.context`, `.utils`, `.helper`, `.dao`, `.mapper`, `.schema`, `.factory`, `.middleware`, `.guard`, `.filter`, `.health`, `.error`. The names are
   those of NestJS where it has one. A file without a suffix is in `lib/`, in `platform/`, or a part of one adapter.
 - **`lib/` is what knows nothing of this project**: a small general class or function, in a file named for it. It imports no domain,
   nothing of `platform/` and no package of the app, which lint holds, so a file there could be copied to another project as it is. What
@@ -493,16 +497,20 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `enqueueActions` after a check, as `sendTo` takes no target that may be undefined. A child that ends stays until its parent
   removes it, with `stopChild` and an `assign` together. A parent handles `xstate.error.actor.*`, or its child's error stops it
   too. An action that throws stops its actor.
-- **A type is in the file that defines what it is about**, as `Workspace` in `workspace.service.ts`, and an error class in a file of its
-  own in `platform/errors/`. What a domain implements for `platform/` is an `.interface.ts` there: `Controller`, `Gateway` and `Dao`.
+- **A type is in the file that defines what it is about**, as `Workspace` in `workspace.service.ts`, and an error class in an `.error.ts` of its
+  own in `platform/errors/`. What is implemented for `platform/` is an `.interface.ts` there: `Controller`, `Gateway`, `Dao` and
+  `HealthIndicator`.
   What others may know of a domain is in its `.interface.ts`, and what a machine holds and hears in its `.context.ts`.
 - **A harness's readers may keep state for its session**; nothing else without a suffix does, and none takes an Express `Request`.
 - **The server's tests are in three folders**: `tests/unit/` for one file of `src/` at a time, in the same folders as there, as
   `tests/unit/thread/actors/`; `tests/api/` for the routes and the socket of the whole server; and `tests/utils/` for what they share.
   A unit test may still use the real database in memory, or a real SDK.
-- **`app.ts` builds the HTTP side and `socket-server.ts` the WebSocket side, alike**; `main.ts` starts both, and
-  gives them what they need of the domains. A controller adds its routes to the app; `socket-server.ts` parses each command, hands it to
-  `ThreadGateway` with the id of the client's connection, and turns what it throws into a `command_rejected`.
+- **`app.factory.ts` builds the HTTP side and `socket-server.ts` the WebSocket side, alike**; `main.ts` starts both,
+  gives them what they need of the domains, and closes them with `closeServer` and `closeSocketServer`. A controller adds its routes to
+  the app; `socket-server.ts` parses each command, hands it to `ThreadGateway` with the id of the client's connection, and has
+  `socketExceptionFilter` turn what it throws into a `command_rejected`.
+- **`platform/` has a folder for each thing the server stands on**, and both transports have the same parts by the same names: a
+  guard, in `guards/`, as one check serves both; an exception filter each; and a function that closes each.
 - **The DAOs and schemas are what is saved, the actors what is running**: a live thread has the agent and the clients that follow
   it, and saves what is said through `ThreadService`. The saved side knows nothing of actors, services or agents.
 - **Create, change and delete an agent through `AgentService`**, for the same reason as a thread through `ThreadService`, below. It
@@ -598,7 +606,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Tools go by their common name** (`CommonToolName` in the protocol) wherever one fits, and by the harness's own otherwise; each
   harness's reader names both, and the client keys its summaries, icons and labels by the name it gets. A tool's input keeps its
   harness's own shape; only the shell that Codex wraps its commands in is taken off. A new common name goes in the protocol, then in each harness's reader and in the client.
-- **Requests are checked with `isLocalRequest`**, HTTP and WebSocket alike. The agent has Bash, so a website that could
+- **Requests are checked with `isLocalRequest`**, in `platform/guards/local-only.guard.ts`, HTTP and WebSocket alike. The agent has Bash, so a website that could
   open the socket could run commands. Never add `cors()` or listen on another address without adding authentication.
 
 ### Departures from the sections above

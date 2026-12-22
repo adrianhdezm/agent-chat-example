@@ -116,8 +116,8 @@ export default defineConfig([
     })
   },
   {
-    // The database is opened here, and the health probe asks it itself whether it answers.
-    files: ['src/platform/http/health.controller.ts', 'src/platform/database/**/*.ts'],
+    // The database is opened here, and says here whether it answers.
+    files: ['src/platform/database/**/*.ts'],
     rules: restrict(...sdkImport, serviceImport)
   },
   {

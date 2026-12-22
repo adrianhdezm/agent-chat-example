@@ -8,11 +8,13 @@ import { readConfig } from './config.ts';
 import { HarnessController } from './harness/harness.controller.ts';
 import { HarnessService } from './harness/harness.service.ts';
 import { applyMigrations, createDbClient } from './platform/database/client.ts';
-import { createApp } from './platform/http/app.ts';
+import { DatabaseHealth } from './platform/database/database.health.ts';
+import { HealthController } from './platform/health/health.controller.ts';
+import { createApp } from './platform/http/app.factory.ts';
 import { closeServer } from './platform/http/close-server.ts';
-import { HealthController } from './platform/http/health.controller.ts';
 import { logger } from './platform/logger.ts';
 import { HOST } from './platform/platform.constants.ts';
+import { closeSocketServer } from './platform/socket/close-socket-server.ts';
 import { Connections } from './platform/socket/connections.ts';
 import { createSocketServer } from './platform/socket/socket-server.ts';
 import { ThreadController } from './thread/thread.controller.ts';
@@ -62,7 +64,7 @@ agentService.onAgentsChange(() => {
 threadService.start();
 
 const controllers = [
-  new HealthController(db),
+  new HealthController([new DatabaseHealth(db)]),
   new HarnessController(harnessService),
   new AgentController(agentService),
   new ThreadController(threadService)
@@ -78,10 +80,7 @@ server.listen(config.port, HOST, () => {
 /** Closes the threads, then the servers and the database. */
 async function shutDown(): Promise<void> {
   await threadService.close();
-  for (const client of socketServer.clients) {
-    client.terminate();
-  }
-  socketServer.close();
+  closeSocketServer(socketServer);
   await closeServer(server);
   sqlite.close();
 }

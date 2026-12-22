@@ -1,18 +1,19 @@
 import type { ErrorRequestHandler } from 'express';
 import createError from 'http-errors';
 
-import { ConflictError } from '../errors/conflict-error.ts';
-import { NotFoundError } from '../errors/not-found-error.ts';
+import { clientMessageOf } from '../errors/client-message.ts';
+import { NotFoundError } from '../errors/not-found.error.ts';
 
-/** The HTTP error an error stands for: what the services throw has a status of its own, and anything else is a 500. */
+/** The HTTP error an error stands for: what the services throw to refuse is a 404 or a 409 that says why, and anything else a 500. */
 function toHttpError(err: unknown): createError.HttpError | undefined {
   if (createError.isHttpError(err)) {
     return err;
   }
-  if (err instanceof NotFoundError) {
-    return createError(404, `${err.resource} not found`, { expose: true, cause: err });
+  const message = clientMessageOf(err);
+  if (message === undefined) {
+    return undefined;
   }
-  return err instanceof ConflictError ? createError(409, err.message, { expose: true, cause: err }) : undefined;
+  return createError(err instanceof NotFoundError ? 404 : 409, message, { expose: true, cause: err });
 }
 
 export const httpExceptionFilter: ErrorRequestHandler = (err: unknown, req, res, next) => {

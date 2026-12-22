@@ -3,13 +3,12 @@ import { type RawData, WebSocket, WebSocketServer } from 'ws';
 
 import { type ClientCommand, type ServerEvent, clientCommandSchema } from '@cortex/protocol';
 
-import { ConflictError } from '../errors/conflict-error.ts';
-import { NotFoundError } from '../errors/not-found-error.ts';
-import { isLocalRequest } from '../http/local-request.ts';
+import { isLocalRequest } from '../guards/local-only.guard.ts';
 import { logger } from '../logger.ts';
 import { HEARTBEAT_MS, MAX_PAYLOAD_BYTES } from '../platform.constants.ts';
 import type { Connections } from './connections.ts';
 import type { Gateway } from './gateway.interface.ts';
+import { socketExceptionFilter } from './socket-exception.filter.ts';
 
 function readClientCommand(data: RawData): ClientCommand | undefined {
   try {
@@ -25,14 +24,6 @@ function sendEvent(socket: WebSocket, event: ServerEvent): void {
   if (socket.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify(event));
   }
-}
-
-/** Why a command was refused, for the client; undefined for what is not the client's to know. */
-function reasonOf(err: unknown): string | undefined {
-  if (err instanceof NotFoundError) {
-    return `${err.resource} not found`;
-  }
-  return err instanceof ConflictError ? err.message : undefined;
 }
 
 /** What the socket server is given. */
@@ -59,16 +50,7 @@ function handleConnection(socket: WebSocket, { connections, gateway }: SocketSer
     try {
       gateway.handleCommand(command, connectionId);
     } catch (err) {
-      const reason = reasonOf(err);
-      if (reason === undefined) {
-        logger.error({ err, command: command.type }, 'command failed');
-      }
-      send({
-        type: 'command_rejected',
-        threadId: command.threadId,
-        commandId: command.commandId,
-        reason: reason ?? 'Something went wrong'
-      });
+      send(socketExceptionFilter(err, command));
     }
   });
   socket.on('close', () => {

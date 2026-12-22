@@ -1,6 +1,6 @@
 import type { ClientCommand } from '@cortex/protocol';
 
-import { ConflictError } from '../platform/errors/conflict-error.ts';
+import { ConflictError } from '../platform/errors/conflict.error.ts';
 import type { Gateway } from '../platform/socket/gateway.interface.ts';
 import type { ThreadService } from './thread.service.ts';
 
