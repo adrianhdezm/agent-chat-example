@@ -33,5 +33,6 @@ export const createThreadMessageInputSchema = createInsertSchema(threadMessage)
   .pick({ threadId: true, role: true, content: true, commandId: true })
   .strict();
 
-export type ThreadMessageRow = z.infer<typeof selectThreadMessageSchema>;
+/** A message of a thread, as it is saved. */
+export type ThreadMessageModel = z.infer<typeof selectThreadMessageSchema>;
 export type CreateThreadMessageInput = z.infer<typeof createThreadMessageInputSchema>;

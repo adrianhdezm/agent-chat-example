@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 
 import type { DbClient } from '../../platform/database/client.ts';
-import { type SaveThreadSessionInput, type ThreadSessionRow, threadSession } from './thread-session.schema.ts';
+import { type SaveThreadSessionInput, type ThreadSessionModel, threadSession } from './thread-session.schema.ts';
 
 /** The harness session each thread can continue, at most one; it goes with its thread. */
 export class ThreadSessionDao {
@@ -11,12 +11,12 @@ export class ThreadSessionDao {
     this.#db = db;
   }
 
-  get({ threadId }: { readonly threadId: string }): ThreadSessionRow | null {
+  get({ threadId }: { readonly threadId: string }): ThreadSessionModel | null {
     return this.#db.select().from(threadSession).where(eq(threadSession.threadId, threadId)).get() ?? null;
   }
 
   /** Keeps the thread's session, in place of the one before. */
-  save(input: SaveThreadSessionInput): ThreadSessionRow {
+  save(input: SaveThreadSessionInput): ThreadSessionModel {
     const changes = { harness: input.harness, resumeState: input.resumeState, updatedAt: new Date() };
     return this.#db
       .insert(threadSession)

@@ -1,11 +1,11 @@
-import { AgentDao } from '../../src/agent/agent.dao.ts';
+import { AgentDao } from '../../src/agent/storage/agent.dao.ts';
 import { type DbClient, applyMigrations, createDbClient } from '../../src/platform/database/client.ts';
 import { ThreadMessageDao } from '../../src/thread/storage/thread-message.dao.ts';
 import { ThreadSessionDao } from '../../src/thread/storage/thread-session.dao.ts';
 import { ThreadToolCallDao } from '../../src/thread/storage/thread-tool-call.dao.ts';
 import { ThreadTurnDao } from '../../src/thread/storage/thread-turn.dao.ts';
 import { ThreadDao } from '../../src/thread/storage/thread.dao.ts';
-import type { ThreadRow } from '../../src/thread/storage/thread.schema.ts';
+import type { ThreadModel } from '../../src/thread/storage/thread.schema.ts';
 import type { ThreadDaos } from '../../src/thread/thread.service.ts';
 
 export interface TestDb extends ThreadDaos {
@@ -33,6 +33,6 @@ export function createTestDb(): TestDb {
 }
 
 /** A thread saved straight through its DAO, untitled unless a title is given, as the registry creates one. */
-export function seedThread({ threadDao }: Pick<ThreadDaos, 'threadDao'>, title?: string): ThreadRow {
+export function seedThread({ threadDao }: Pick<ThreadDaos, 'threadDao'>, title?: string): ThreadModel {
   return threadDao.create({ title: title ?? 'New Thread', hasOwnTitle: title !== undefined });
 }

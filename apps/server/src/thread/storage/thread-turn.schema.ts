@@ -36,5 +36,6 @@ export const createThreadTurnInputSchema = createInsertSchema(threadTurn)
   .pick({ threadId: true, outcome: true, durationMs: true, inputTokens: true, cachedInputTokens: true, outputTokens: true })
   .strict();
 
-export type ThreadTurnRow = z.infer<typeof selectThreadTurnSchema>;
+/** A turn of a thread, as it is saved. */
+export type ThreadTurnModel = z.infer<typeof selectThreadTurnSchema>;
 export type CreateThreadTurnInput = z.infer<typeof createThreadTurnInputSchema>;

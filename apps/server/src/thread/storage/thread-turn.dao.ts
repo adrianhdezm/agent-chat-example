@@ -1,7 +1,7 @@
 import { asc, eq, sql } from 'drizzle-orm';
 
 import type { DbClient } from '../../platform/database/client.ts';
-import { type CreateThreadTurnInput, type ThreadTurnRow, threadTurn } from './thread-turn.schema.ts';
+import { type CreateThreadTurnInput, type ThreadTurnModel, threadTurn } from './thread-turn.schema.ts';
 import { takeSeq } from './thread.dao.ts';
 import { thread } from './thread.schema.ts';
 
@@ -13,12 +13,12 @@ export class ThreadTurnDao {
   }
 
   /** The thread's turns, in the order they ended. */
-  listByThread({ threadId }: { readonly threadId: string }): ThreadTurnRow[] {
+  listByThread({ threadId }: { readonly threadId: string }): ThreadTurnModel[] {
     return this.#db.select().from(threadTurn).where(eq(threadTurn.threadId, threadId)).orderBy(asc(threadTurn.seq)).all();
   }
 
   /** Adds a turn that has ended, after what is kept of the thread. Its tokens are added to the thread's, and its turn is no longer under way. */
-  create(input: CreateThreadTurnInput): ThreadTurnRow {
+  create(input: CreateThreadTurnInput): ThreadTurnModel {
     return this.#db.transaction((tx) => {
       const { threadId } = input;
       const seq = takeSeq(tx, threadId);

@@ -35,6 +35,7 @@ export const updateAgentInputSchema = createUpdateSchema(agent)
   .extend({ id: z.uuid() })
   .strict();
 
-export type AgentRow = z.infer<typeof selectAgentSchema>;
+/** An agent, as it is saved. */
+export type AgentModel = z.infer<typeof selectAgentSchema>;
 export type CreateAgentInput = z.infer<typeof createAgentInputSchema>;
 export type UpdateAgentInput = z.infer<typeof updateAgentInputSchema>;

@@ -3,10 +3,10 @@ import type { Agent, HarnessId, NewAgent } from '@cortex/protocol';
 import type { DbClient } from '../platform/database/client.ts';
 import { ConflictError } from '../platform/errors/conflict-error.ts';
 import { NotFoundError } from '../platform/errors/not-found-error.ts';
-import { toAgent } from './agent-row.ts';
-import { AgentDao } from './agent.dao.ts';
 import { BUILT_IN_AGENT_ID } from './agent.interface.ts';
 import { Emitter } from './emitter.ts';
+import { AgentDao } from './storage/agent.dao.ts';
+import { toAgent } from './storage/agent.mapper.ts';
 
 /** What the server connects the agents to. */
 export interface AgentHooks {

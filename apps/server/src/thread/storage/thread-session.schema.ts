@@ -22,5 +22,6 @@ export const saveThreadSessionInputSchema = createInsertSchema(threadSession)
   .pick({ threadId: true, harness: true, resumeState: true })
   .strict();
 
-export type ThreadSessionRow = z.infer<typeof selectThreadSessionSchema>;
+/** The session a thread can continue, as it is saved. */
+export type ThreadSessionModel = z.infer<typeof selectThreadSessionSchema>;
 export type SaveThreadSessionInput = z.infer<typeof saveThreadSessionInputSchema>;

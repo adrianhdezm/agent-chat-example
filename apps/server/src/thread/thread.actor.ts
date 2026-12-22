@@ -8,7 +8,7 @@ import { logger } from '../platform/logger.ts';
 import { machineTypes } from '../platform/machine-types.ts';
 import { toAgentProfile } from './agent-profile.ts';
 import type { ThreadContext, ThreadEvent } from './live-thread.ts';
-import { toThreadAgent } from './thread-row.ts';
+import { toThreadAgent } from './storage/thread.mapper.ts';
 import type { ThreadService } from './thread.service.ts';
 import type { Workspace } from './workspace.service.ts';
 
@@ -218,7 +218,7 @@ function startPending(base: ThreadSetup, deps: ThreadDeps) {
     if (!pending) {
       return;
     }
-    const thread = threads.row(threadId);
+    const thread = threads.find(threadId);
     if (!thread || !harnesses.has(thread.harness)) {
       const message = `This thread runs on ${thread ? HARNESS_NAME[thread.harness] : 'a harness'}, which is not set up on this server.`;
       enqueue.assign({ pending: undefined });
