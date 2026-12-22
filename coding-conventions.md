@@ -421,22 +421,20 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Most code goes in a plural folder named for its role, with its suffix**: `controllers/`, `middlewares/`, `services/`,
   `actors/`, `daos/`, `models/` and `helpers/`, as in `controllers/thread.controller.ts`.
 - **A service is a class, named for its file**, in both apps: `services/<name>.service.ts` holds the one class `<Name>Service`, as
-  `live-thread.service.ts` holds `LiveThreadService`, and nothing else is exported from it but its types.
+  `thread.service.ts` holds `ThreadService`, and nothing else is exported from it but its types.
 - **A service is a long-lived object that `server.ts` builds once**, and holds no state of one entity: a method names the entity it
-  is about. Each has one job, of three kinds:
+  is about. Each has one job, of two kinds:
   - **An outbound service** connects the server to something outside it, as `claude-harness.service.ts` does to Claude; the rest
     sees it through its interface in `models/`.
   - **An entity service** keeps an entity's rules and records, and is the only way to read or change it: `AgentService` and
     `ThreadService`. A method does its work and returns or throws, as a machine cannot answer. `AgentService` says what changed
     with `onAgentsChange`; `ThreadService` tells the thread registry what it did, `thread_created` and the like, and the registry
-    says the list changed.
-  - **An actor's service** is the only way an actor reads or writes what is saved, `<entity>.service.ts` beside the actor:
-    `LiveThreadService` for the thread machine. It keeps the rules the actor applies, such as a thread's title and the agent its
-    first message chooses, and each write gives back the event that says what was saved, so that the actor tells nothing that is
-    not saved.
+    says the list changed. The thread machine reads and writes through `ThreadService` too, and there each write gives back the
+    event that says what was saved, so that the machine tells nothing that is not saved.
 - **A service imports another only as a type**: it takes it in its constructor, and `server.ts` passes it in. Services depend on
-  each other one way: `AgentService` on `ThreadService`, which reads live state from the thread registry, whose machines save
-  through `LiveThreadService`. Never the reverse.
+  each other one way: `AgentService` on `ThreadService`. `ThreadService` and the thread registry need each other, as the registry's
+  machines save through the service: the service is built first and given `() => threadRegistry`, which it calls only once both
+  are built.
 - **What announces a change does it one way**: a service with an `Emitter` behind an `on<Thing>(listener)` method, a machine with
   XState's `emit`, which a listener hears with `actor.on`.
 - **An actor holds the running state of one entity**, as an XState machine: `actors/<entity>.actor.ts` exports the function that
@@ -454,7 +452,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A machine's context is plain data, and its services are not in it.** `types` comes from `machineTypes<…>()` in
   `helpers/machine-types.helper.ts`, the one place XState's `{} as` is written. The machine is split with its setup's own
   `extend`, `createAction` and `createStateConfig`, so each part keeps its types.
-- **What XState does that one would not guess**, pinned in `tests/actors/xstate-behaviour.test.ts`: a parent sends to a child
+- **What XState does that one would not guess**, checked on the exact version `apps/server` pins, so an upgrade checks it again
+  (`docs/design/statecharts-and-actors.md` lists it all): a parent sends to a child
   through its reference in context, never by its id, which stops the sender when there is no such child, and from
   `enqueueActions` after a check, as `sendTo` takes no target that may be undefined. A child that ends stays until its parent
   removes it, with `stopChild` and an `assign` together. A parent handles `xstate.error.actor.*`, or its child's error stops it
@@ -469,7 +468,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `AppContext`. As `app.ts` maps each route to a controller, `socket-server.ts` parses each command, hands it to its function in
   `commands/` with the client's `Connection`, and turns what it throws into a `command_rejected`.
 - **`db/` and `daos/` are what is saved, `actors/` what is running**: a live thread has the agent and the clients that follow
-  it, and saves what is said through `LiveThreadService`. The saved side knows nothing of actors, services or agents.
+  it, and saves what is said through `ThreadService`. The saved side knows nothing of actors, services or agents.
 - **Create, change and delete an agent through `AgentService`**, for the same reason as a thread through `ThreadService`, below. It
   also keeps the rules: the built-in ones stay as they are, and no two share a name.
 - **Create and delete a thread through `ThreadService`**, never through its DAO alone: the other clients would not hear of it,

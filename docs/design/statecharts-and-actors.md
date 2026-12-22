@@ -106,8 +106,9 @@ already has. What can be refused is refused before an event is sent, by a throw 
 
 ## What the spike showed
 
-Checked on 2026-12-22 with `xstate` 5.33.5 on Node 24, first in a scratch folder and then in
-`apps/server/tests/actors/xstate-behaviour.test.ts`, which step 0 added so that an upgrade that changes one fails there.
+Checked on 2026-12-22 with `xstate` 5.33.5 on Node 24, first in a scratch folder and then in tests that step 0 added. Those
+tests were later removed, and `apps/server` pins `xstate` to exactly 5.33.5 instead: an upgrade is a change of its own, which
+checks the table below again.
 
 | #   | Checked                                                                                                | Result      |
 | --- | ------------------------------------------------------------------------------------------------------ | ----------- |
@@ -150,7 +151,8 @@ Each step is a pull request that leaves the app working. The title is the sugges
 ### 0. `chore(server): add xstate and pin what the thread machines rely on`
 
 - Add `xstate` to `apps/server`.
-- `tests/actors/xstate-behaviour.test.ts`: the checks above, so that an upgrade that changes one fails loudly.
+- `tests/actors/xstate-behaviour.test.ts`: the checks above, so that an upgrade that changes one fails loudly. Later removed
+  for an exact pin of `xstate`.
 - `tests/services/harness-session.test.ts`, one contract suite run on Claude and on Codex, each with a model that does not
   answer: a stop without a turn settles and is not kept for the next turn, a turn under way ends as `stopped`, so does one
   stopped before it began, in a new session and in one that has had a turn, the turn after it runs, a stop that waits is
@@ -236,7 +238,8 @@ for. Only Codex can say when: the Claude Agent SDK ends its process without sayi
   SDK, database or service but as a type stays, and is how a machine gets its dependencies.
 - **A registry is an actor**, `actors/<entity>-registry.actor.ts`, and the kind of service called a registry service goes.
 - **An actor announces a change with `emit`**, and a listener uses `actor.on`. Services keep their `Emitter`.
-- **An actor's service stays**: `LiveThreadService` is still the only way a thread actor reads or writes what is saved.
+- **An actor's service stays**: `LiveThreadService` is still the only way a thread actor reads or writes what is saved. Later
+  merged into `ThreadService`, which the registry is given to as `() => threadRegistry`, so one class keeps the thread tables.
 
 ## Open decisions
 

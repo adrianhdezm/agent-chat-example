@@ -9,7 +9,7 @@ import { logger } from '../logger.ts';
 import type { Harness } from '../models/harness.model.ts';
 import type { ThreadContext, ThreadEvent } from '../models/live-thread.model.ts';
 import type { Workspace } from '../models/workspace.model.ts';
-import type { LiveThreadService } from '../services/live-thread.service.ts';
+import type { ThreadService } from '../services/thread.service.ts';
 import type { HarnessMachine, SessionStart } from './harness.actor.ts';
 
 const RESET_MESSAGE = 'The agent could not pick up this thread where it left off. It goes on without what was said before.';
@@ -21,7 +21,7 @@ const STOP_TIMEOUT_MESSAGE = 'The agent did not stop in time, so it was ended. Y
 
 /** What a thread machine is given when it is made. */
 export interface ThreadDeps {
-  readonly live: LiveThreadService;
+  readonly threads: ThreadService;
   readonly harnesses: ReadonlyMap<HarnessId, Harness>;
   readonly workspace: Workspace;
   /** Tells one client, by the id of its connection. */
@@ -46,8 +46,8 @@ function threadSetup({ harnessMachine }: Pick<ThreadDeps, 'harnessMachine'>) {
 type ThreadSetup = ReturnType<typeof threadSetup>;
 
 /** Whether something was said that the agent of the next turn does not know: no harness has it, and none can be continued. */
-function isForgotten(live: LiveThreadService, { harness, threadId }: ThreadContext): boolean {
-  return harness === undefined && !live.savedSession(threadId) && live.hasMessages(threadId);
+function isForgotten(threads: ThreadService, { harness, threadId }: ThreadContext): boolean {
+  return harness === undefined && !threads.savedSession(threadId) && threads.hasMessages(threadId);
 }
 
 /** Tells every client that follows the thread. */
@@ -58,7 +58,7 @@ function tellAll({ tell }: ThreadDeps, { subscribers }: ThreadContext, event: Se
 }
 
 /** Who follows the thread, and what one that comes is told. */
-function subscriberActions(base: ThreadSetup, { live, tell }: ThreadDeps) {
+function subscriberActions(base: ThreadSetup, { threads, tell }: ThreadDeps) {
   return {
     addSubscriber: base.assign({
       subscribers: ({ context, event }) => {
@@ -78,7 +78,7 @@ function subscriberActions(base: ThreadSetup, { live, tell }: ThreadDeps) {
       tell(event.connectionId, {
         type: 'subscribed',
         threadId,
-        ...live.history(threadId),
+        ...threads.history(threadId),
         // The thread's state, as a subscribe changes none.
         isWorking: self.getSnapshot().matches('running'),
         partialReply: partialReply.trim() === '' ? null : partialReply,
@@ -87,7 +87,7 @@ function subscriberActions(base: ThreadSetup, { live, tell }: ThreadDeps) {
     }),
     /** What the agent finished is seen once someone opens the thread. */
     markSeen: base.enqueueActions(({ context: { threadId }, enqueue }) => {
-      if (live.markSeen(threadId)) {
+      if (threads.markSeen(threadId)) {
         enqueue.sendParent({ type: 'status_changed', threadId });
       }
     })
@@ -96,21 +96,21 @@ function subscriberActions(base: ThreadSetup, { live, tell }: ThreadDeps) {
 
 /** What happens to the messages the clients send. */
 function messageActions(base: ThreadSetup, deps: ThreadDeps) {
-  const { live } = deps;
+  const { threads } = deps;
   return {
     setPending: base.assign(({ context, event }) =>
       event.type === 'send'
-        ? { pending: { content: event.content, commandId: event.commandId, isForgotten: isForgotten(live, context) } }
+        ? { pending: { content: event.content, commandId: event.commandId, isForgotten: isForgotten(threads, context) } }
         : {}
     ),
     takeQueued: base.assign(({ context }) => {
       const [next, ...rest] = context.queue;
-      return next ? { pending: { ...next, isForgotten: isForgotten(live, context) }, queue: rest } : {};
+      return next ? { pending: { ...next, isForgotten: isForgotten(threads, context) }, queue: rest } : {};
     }),
     saveUserMessage: base.createAction(({ context }) => {
       const { pending, threadId } = context;
       if (pending) {
-        tellAll(deps, context, live.addMessage(threadId, 'user', pending.content, pending.commandId));
+        tellAll(deps, context, threads.addMessage(threadId, 'user', pending.content, pending.commandId));
       }
     }),
     queueMessage: base.assign(({ context, event }) =>
@@ -125,12 +125,12 @@ function messageActions(base: ThreadSetup, deps: ThreadDeps) {
       const { partialReply, queue, threadId } = context;
       if (partialReply.trim() !== '') {
         enqueue(() => {
-          tellAll(deps, context, live.addMessage(threadId, 'assistant', partialReply));
+          tellAll(deps, context, threads.addMessage(threadId, 'assistant', partialReply));
         });
       }
       for (const { content, commandId } of queue) {
         enqueue(() => {
-          tellAll(deps, context, live.addMessage(threadId, 'user', content, commandId));
+          tellAll(deps, context, threads.addMessage(threadId, 'user', content, commandId));
         });
       }
       enqueue.assign({ partialReply: '', queue: [] });
@@ -140,7 +140,7 @@ function messageActions(base: ThreadSetup, deps: ThreadDeps) {
 
 /** What happens to what the agent writes and does in a turn. */
 function replyActions(base: ThreadSetup, deps: ThreadDeps) {
-  const { live } = deps;
+  const { threads } = deps;
   return {
     /** Sends a piece of the reply, once the reply has more than blank space: a blank one never becomes a message. */
     tellDelta: base.createAction(({ context, event }) => {
@@ -157,16 +157,16 @@ function replyActions(base: ThreadSetup, deps: ThreadDeps) {
     clearReply: base.assign({ partialReply: '' }),
     saveReply: base.createAction(({ context, event }) => {
       assertEvent(event, 'text');
-      tellAll(deps, context, live.addMessage(context.threadId, 'assistant', event.text));
+      tellAll(deps, context, threads.addMessage(context.threadId, 'assistant', event.text));
     }),
     saveToolStart: base.createAction(({ context, event }) => {
       assertEvent(event, 'tool_started');
       const { toolUseId, toolName, nativeToolName, toolInput } = event;
-      tellAll(deps, context, live.startTool(context.threadId, { toolUseId, toolName, nativeToolName, toolInput }));
+      tellAll(deps, context, threads.startTool(context.threadId, { toolUseId, toolName, nativeToolName, toolInput }));
     }),
     saveToolEnd: base.createAction(({ context, event }) => {
       assertEvent(event, 'tool_finished');
-      tellAll(deps, context, live.finishTool(context.threadId, event.toolUseId, event.isError));
+      tellAll(deps, context, threads.finishTool(context.threadId, event.toolUseId, event.isError));
     }),
     tellTrouble: base.createAction(({ context, event }) => {
       assertEvent(event, 'trouble');
@@ -178,10 +178,10 @@ function replyActions(base: ThreadSetup, deps: ThreadDeps) {
 
 /** What starts, ends and fails a turn. */
 function turnActions(base: ThreadSetup, deps: ThreadDeps) {
-  const { live } = deps;
+  const { threads } = deps;
   return {
     saveTurnStarted: base.createAction(({ context }) => {
-      tellAll(deps, context, live.startTurn(context.threadId));
+      tellAll(deps, context, threads.startTurn(context.threadId));
     }),
     /** Has the registry say the list of threads changed, once this step is done. */
     sendStatusChanged: base.enqueueActions(({ context, enqueue }) => {
@@ -189,11 +189,11 @@ function turnActions(base: ThreadSetup, deps: ThreadDeps) {
     }),
     saveTurnResult: base.createAction(({ context, event }) => {
       assertEvent(event, 'turn_ended');
-      tellAll(deps, context, live.endTurn(context.threadId, event.turn));
+      tellAll(deps, context, threads.endTurn(context.threadId, event.turn));
     }),
     /** Ends the turn, seen by whoever follows the thread now. */
     finishWork: base.createAction(({ context }) => {
-      live.finishWork(context.threadId, context.subscribers.length > 0);
+      threads.finishWork(context.threadId, context.subscribers.length > 0);
     }),
     tellFailure: base.createAction(({ context, event }) => {
       assertEvent(event, ['harness_failed', 'harness_missing']);
@@ -213,13 +213,13 @@ function turnActions(base: ThreadSetup, deps: ThreadDeps) {
 
 /** Starts a harness for the message on its way, unless one is up, or says why it cannot. */
 function startPending(base: ThreadSetup, deps: ThreadDeps) {
-  const { live, harnesses, workspace } = deps;
+  const { threads, harnesses, workspace } = deps;
   return base.enqueueActions(({ context, enqueue }) => {
     const { pending, threadId, harness: running } = context;
     if (!pending) {
       return;
     }
-    const thread = live.thread(threadId);
+    const thread = threads.row(threadId);
     const harness = thread && harnesses.get(thread.harness);
     if (!harness) {
       const message = `This thread runs on ${thread ? HARNESS_NAME[thread.harness] : 'a harness'}, which is not set up on this server.`;
@@ -236,7 +236,7 @@ function startPending(base: ThreadSetup, deps: ThreadDeps) {
       return;
     }
     // Continues the saved session when there is one of this harness.
-    const saved = live.savedSession(threadId);
+    const saved = threads.savedSession(threadId);
     const resumeFrom = saved?.harness === harness.id ? { resumeFrom: { harness: saved.harness, data: saved.resumeState } } : {};
     enqueue.assign({
       harness: ({ spawn }) => {
@@ -256,7 +256,7 @@ function startPending(base: ThreadSetup, deps: ThreadDeps) {
 
 /** What the thread asks of its harness, and what it keeps of it. */
 function harnessActions(base: ThreadSetup, deps: ThreadDeps) {
-  const { live } = deps;
+  const { threads } = deps;
   return {
     startPending: startPending(base, deps),
     // Through the reference, never by id: sending to an id with no child would stop this actor.
@@ -293,11 +293,11 @@ function harnessActions(base: ThreadSetup, deps: ThreadDeps) {
     saveSession: base.createAction(({ context, event }) => {
       assertEvent(event, 'session_resumable');
       if (!context.leavingAgent) {
-        live.saveSession(context.threadId, event.state.harness, event.state.data);
+        threads.saveSession(context.threadId, event.state.harness, event.state.data);
       }
     }),
     tellReset: base.createAction(({ context }) => {
-      tellAll(deps, context, live.resetSession(context.threadId, RESET_MESSAGE));
+      tellAll(deps, context, threads.resetSession(context.threadId, RESET_MESSAGE));
     }),
     // Unhandled, its error would stop the thread too.
     failHarness: base.raise({ type: 'harness_failed', message: STOPPED_MESSAGE })
@@ -421,7 +421,7 @@ function runningState(machine: ThreadActions) {
 /**
  * One thread while the server runs it: `idle` between turns, `running` while its agent is on one, `done` once it has nothing left to
  * do, and `closed` once it is deleted or the server stops. It starts a harness with the first message and keeps it until the harness
- * stops itself, its agent is replaced or the thread closes. It reads and saves only through `LiveThreadService`, and tells the clients
+ * stops itself, its agent is replaced or the thread closes. It reads and saves only through `ThreadService`, and tells the clients
  * that follow it each event that comes back.
  */
 export function createThreadMachine(deps: ThreadDeps) {
