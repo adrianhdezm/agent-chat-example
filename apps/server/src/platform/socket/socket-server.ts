@@ -3,13 +3,11 @@ import { type RawData, WebSocket, WebSocketServer } from 'ws';
 
 import { type ClientCommand, type ServerEvent, clientCommandSchema } from '@cortex/protocol';
 
-import { sendToThread, stopThread, subscribeToThread } from '../../thread/thread.commands.ts';
-import type { AppContext } from '../app-context.ts';
 import { ConflictError } from '../errors/conflict-error.ts';
 import { NotFoundError } from '../errors/not-found-error.ts';
 import { isLocalRequest } from '../http/local-request.ts';
 import { logger } from '../logger.ts';
-import type { Connection } from './connection.ts';
+import type { Connections } from './connections.ts';
 
 const HEARTBEAT_MS = 30_000;
 const MAX_PAYLOAD_BYTES = 1024 * 1024;
@@ -30,60 +28,36 @@ function sendEvent(socket: WebSocket, event: ServerEvent): void {
   }
 }
 
-const THREAD_GONE = 'This thread is gone. Start a new one to go on.';
-
 /** Why a command was refused, for the client; undefined for what is not the client's to know. */
 function reasonOf(err: unknown): string | undefined {
   if (err instanceof NotFoundError) {
-    return err.resource === 'Thread' ? THREAD_GONE : `${err.resource} not found`;
+    return `${err.resource} not found`;
   }
   return err instanceof ConflictError ? err.message : undefined;
 }
 
-function runCommand(command: ClientCommand, connection: Connection): void {
-  switch (command.type) {
-    case 'subscribe':
-      subscribeToThread(command, connection);
-      break;
-    case 'send':
-      sendToThread(command, connection);
-      break;
-    case 'stop':
-      stopThread(command, connection);
-      break;
-  }
+/** What the clients' commands are handed to. Each is told who sent it by the id of the connection. */
+export interface CommandHandler {
+  /** Acts on the command, or throws `ConflictError` or `NotFoundError` to refuse it. */
+  run(command: ClientCommand, connectionId: string): void;
+  /** The client has gone. */
+  leave(connectionId: string): void;
 }
 
-/**
- * Connects one client, which follows one thread at a time: opening another leaves the one before. The thread machines know it by an
- * id, through which `context.connections` tells it what is for it.
- */
-function handleConnection(socket: WebSocket, context: AppContext): void {
+/** What the socket server is given. */
+export interface SocketServerDeps {
+  /** Filled here, for the rest of the server to tell the clients through. */
+  readonly connections: Connections;
+  readonly commands: CommandHandler;
+}
+
+/** Connects one client, known to the rest of the server by an id, through which `connections` tells it what is for it. */
+function handleConnection(socket: WebSocket, { connections, commands }: SocketServerDeps): void {
   const connectionId = crypto.randomUUID();
-  let following: string | undefined;
   const send = (event: ServerEvent): void => {
     sendEvent(socket, event);
   };
-  const leave = (): void => {
-    // Once the server stops, the registry is done and nobody is followed.
-    if (following !== undefined && context.threadRegistry.getSnapshot().status === 'active') {
-      context.threadRegistry.send({ type: 'unsubscribe', threadId: following, connectionId });
-    }
-  };
-  context.connections.add(connectionId, send);
-  const connection: Connection = {
-    id: connectionId,
-    context,
-    get following() {
-      return following;
-    },
-    send,
-    follow(threadId) {
-      leave();
-      following = threadId;
-      context.threadRegistry.send({ type: 'subscribe', threadId, connectionId });
-    }
-  };
+  connections.add(connectionId, send);
 
   socket.on('message', (data) => {
     const command = readClientCommand(data);
@@ -92,7 +66,7 @@ function handleConnection(socket: WebSocket, context: AppContext): void {
       return;
     }
     try {
-      runCommand(command, connection);
+      commands.run(command, connectionId);
     } catch (err) {
       const reason = reasonOf(err);
       if (reason === undefined) {
@@ -107,8 +81,8 @@ function handleConnection(socket: WebSocket, context: AppContext): void {
     }
   });
   socket.on('close', () => {
-    leave();
-    context.connections.remove(connectionId);
+    commands.leave(connectionId);
+    connections.remove(connectionId);
   });
   socket.on('error', (err) => {
     logger.warn({ err }, 'socket failed');
@@ -135,8 +109,8 @@ function startHeartbeat(wss: WebSocketServer): NodeJS.Timeout {
   }, HEARTBEAT_MS);
 }
 
-/** Serves the thread protocol at `/ws` on the HTTP server. */
-export function createSocketServer(server: Server, context: AppContext): WebSocketServer {
+/** Serves the WebSocket at `/ws` on the HTTP server. It knows what a command looks like, and nothing of what one does. */
+export function createSocketServer(server: Server, deps: SocketServerDeps): WebSocketServer {
   const wss = new WebSocketServer({
     server,
     path: '/ws',
@@ -145,18 +119,7 @@ export function createSocketServer(server: Server, context: AppContext): WebSock
   });
   const heartbeat = startHeartbeat(wss);
   wss.on('connection', (socket) => {
-    handleConnection(socket, context);
-  });
-  const sendToAll = (event: ServerEvent): void => {
-    for (const client of wss.clients) {
-      sendEvent(client, event);
-    }
-  };
-  context.threadRegistry.on('threads_changed', () => {
-    sendToAll({ type: 'threads_changed' });
-  });
-  context.agentService.onAgentsChange(() => {
-    sendToAll({ type: 'agents_changed' });
+    handleConnection(socket, deps);
   });
   wss.on('close', () => {
     clearInterval(heartbeat);

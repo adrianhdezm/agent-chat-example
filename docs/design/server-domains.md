@@ -1,6 +1,6 @@
 # The server by domain
 
-**Status:** steps 1 and 2 are built.
+**Status:** steps 1 to 3 are built.
 
 `apps/server/src` had a folder for each technical role: `controllers/`, `services/`, `actors/`, `daos/`, `models/`, `helpers/`.
 This is the plan to give it a folder for each thing the app is about instead, in steps that each leave the app working.

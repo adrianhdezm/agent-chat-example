@@ -6,16 +6,19 @@ import { createActor, toPromise } from 'xstate';
 import { type HarnessId, type ServerEvent, harnessIdSchema } from '@cortex/protocol';
 
 import { AgentDao } from './agent/agent.dao.ts';
+import { addAgentRoutes } from './agent/agent.routes.ts';
 import { AgentService } from './agent/agent.service.ts';
 import { type Config, readConfig } from './config.ts';
 import { ClaudeHarnessService } from './harness/claude/claude-harness.service.ts';
 import { CodexHarnessService } from './harness/codex/codex-harness.service.ts';
 import { createHarnessMachine, sessionFor } from './harness/harness.actor.ts';
+import { addHarnessRoutes } from './harness/harness.routes.ts';
 import type { Harness, HarnessChoice } from './harness/harness.ts';
 import { PendingWork } from './harness/pending-work.ts';
 import { applyMigrations, createDbClient } from './platform/database/client.ts';
 import { createApp } from './platform/http/app.ts';
 import { closeServer } from './platform/http/close-server.ts';
+import { addHealthRoutes } from './platform/http/health.routes.ts';
 import { logger } from './platform/logger.ts';
 import { Connections } from './platform/socket/connections.ts';
 import { createSocketServer } from './platform/socket/socket-server.ts';
@@ -26,6 +29,8 @@ import { ThreadTurnDao } from './thread/storage/thread-turn.dao.ts';
 import { ThreadDao } from './thread/storage/thread.dao.ts';
 import { createRegistryMachine } from './thread/thread-registry.actor.ts';
 import { createThreadMachine } from './thread/thread.actor.ts';
+import { ThreadCommands } from './thread/thread.commands.ts';
+import { addThreadRoutes } from './thread/thread.routes.ts';
 import { ThreadService } from './thread/thread.service.ts';
 import { WorkspaceService } from './thread/workspace.service.ts';
 
@@ -131,9 +136,23 @@ const threadMachine = createThreadMachine({
 });
 const threadRegistry = createActor(createRegistryMachine({ threadMachine, tell })).start();
 threadService.endInterruptedTurns();
-const context = { db, harnesses, agentService, threadService, threadRegistry, connections };
-const server = createServer(createApp(context, config.webRoot));
-const socketServer = createSocketServer(server, context);
+threadRegistry.on('threads_changed', () => {
+  connections.tellAll({ type: 'threads_changed' });
+});
+agentService.onAgentsChange(() => {
+  connections.tellAll({ type: 'agents_changed' });
+});
+const app = createApp((routes) => {
+  addHealthRoutes(routes, db);
+  addHarnessRoutes(routes, harnesses);
+  addAgentRoutes(routes, agentService);
+  addThreadRoutes(routes, threadService);
+}, config.webRoot);
+const server = createServer(app);
+const socketServer = createSocketServer(server, {
+  connections,
+  commands: new ThreadCommands({ threads: threadService, registry: threadRegistry })
+});
 
 server.listen(config.port, HOST, () => {
   logger.info(`Server running at http://localhost:${String(config.port)}`);
