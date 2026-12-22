@@ -30,7 +30,7 @@ The server runs each agent it has credentials for, and needs at least one. Set t
 | Codex, through a gateway that speaks the Responses API  | `CODEX_BASE_URL`, its address, `OPENAI_API_KEY` or `CODEX_API_KEY` for it, and optionally `CODEX_GATEWAY_NAME`, what Codex calls it (`OpenAI-compatible gateway` by default) |
 | Codex, on a ChatGPT plan                                | nothing: log in once for this app, as below                                                                                                                                  |
 
-With both a key and a token set for Claude, the token is used. An agent that names no model runs on the one `CLAUDE_MODEL` or `CODEX_MODEL` names in `.env`, or else on the one in [claude-options.helper.ts](apps/server/src/helpers/claude-options.helper.ts) or [codex-options.helper.ts](apps/server/src/helpers/codex-options.helper.ts). A gateway has to offer that model.
+With both a key and a token set for Claude, the token is used. An agent that names no model runs on the one `CLAUDE_MODEL` or `CODEX_MODEL` names in `.env`, or else on the one in [claude-options.ts](apps/server/src/harness/claude/claude-options.ts) or [codex-options.ts](apps/server/src/harness/codex/codex-options.ts). A gateway has to offer that model.
 
 With `CODEX_BASE_URL` set and no key, the server leaves Codex out, and says so in its log: the login of a ChatGPT plan is never sent to a gateway.
 
@@ -71,7 +71,7 @@ data/                 what the app keeps: the threads in SQLite, Claude's and Co
                       and workspace/, where the agents work (git-ignored)
 ```
 
-The instructions every agent has are in [instructions.model.ts](apps/server/src/models/instructions.model.ts); Claude's model, tools and sandbox in [claude-options.helper.ts](apps/server/src/helpers/claude-options.helper.ts), Codex's model and settings in [codex-options.helper.ts](apps/server/src/helpers/codex-options.helper.ts), and its sandbox in [permissions.ts](packages/codex-agent/src/permissions.ts). [coding-conventions.md](coding-conventions.md) says how the code is written.
+The instructions every agent has are in [agent-profile.ts](apps/server/src/thread/agent-profile.ts); Claude's model, tools and sandbox in [claude-options.ts](apps/server/src/harness/claude/claude-options.ts), Codex's model and settings in [codex-options.ts](apps/server/src/harness/codex/codex-options.ts), and its sandbox in [permissions.ts](packages/codex-agent/src/permissions.ts). [coding-conventions.md](coding-conventions.md) says how the code is written.
 
 ## Protocol
 
@@ -120,7 +120,7 @@ The schemas are in [packages/protocol/src](packages/protocol/src).
 | `pnpm test:browser`                         | component tests in Chromium; first run `pnpm --filter web exec playwright install chromium`                                       |
 | `pnpm test:e2e`                             | end-to-end tests of the built app in the same Chromium, with the real agents and stand-ins for their models; needs no credentials |
 | `pnpm format`, `pnpm format:check`          | format, or check the formatting                                                                                                   |
-| `pnpm --filter server db:generate --name …` | write a migration after changing a table in `apps/server/src/db/schemas`; the server applies it when it starts                    |
+| `pnpm --filter server db:generate --name …` | write a migration after changing a table, in a `*.schema.ts` of `apps/server/src`; the server applies it when it starts           |
 
 ## Limits
 

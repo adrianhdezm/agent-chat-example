@@ -1,8 +1,8 @@
 # The server by domain
 
-**Status:** proposed.
+**Status:** step 1 is built.
 
-`apps/server/src` has a folder for each technical role: `controllers/`, `services/`, `actors/`, `daos/`, `models/`, `helpers/`.
+`apps/server/src` had a folder for each technical role: `controllers/`, `services/`, `actors/`, `daos/`, `models/`, `helpers/`.
 This is the plan to give it a folder for each thing the app is about instead, in steps that each leave the app working.
 
 ## Goals
@@ -81,6 +81,7 @@ src/
     thread.service.ts
     thread.actor.ts
     thread-registry.actor.ts
+    live-thread.ts               what a live thread holds and hears
     workspace.service.ts
     agent-profile.ts             what a thread's agent is told
     thread-choice.ts  thread-history.ts  thread-row.ts  thread-status.ts
@@ -109,7 +110,7 @@ src/
 The suffixes that stay are those that a lint rule or a reader needs: `.service`, `.actor`, `.dao`, `.schema`, `.routes`,
 `.commands`.
 
-`models/` goes like this: `ThreadContext`, `ThreadEvent` and `Pending` to `thread.actor.ts`, `ThreadDaos` to `thread.service.ts`,
+`models/` goes like this: `ThreadContext`, `ThreadEvent` and `Pending` to `live-thread.ts`, as `thread.actor.ts` is long already, `ThreadDaos` to `thread.service.ts`,
 `Workspace` to `workspace.service.ts`, the error classes to `platform/errors/`. `ThreadRuntime` is used by nothing and is deleted.
 
 ## Where the domains meet

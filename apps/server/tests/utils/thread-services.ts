@@ -2,16 +2,16 @@ import { createActor } from 'xstate';
 
 import type { ServerEvent } from '@cortex/protocol';
 
-import { createHarnessMachine, sessionFor } from '../../src/actors/harness.actor.ts';
-import { type ThreadRegistry, createRegistryMachine } from '../../src/actors/thread-registry.actor.ts';
-import { createThreadMachine } from '../../src/actors/thread.actor.ts';
-import { Connections } from '../../src/helpers/connections.helper.ts';
-import { PendingWork } from '../../src/helpers/pending-work.helper.ts';
-import type { SendOptions } from '../../src/helpers/thread-choice.helper.ts';
-import type { HarnessChoice } from '../../src/models/harness.model.ts';
-import type { ThreadDaos } from '../../src/models/thread-runtime.model.ts';
-import type { Workspace } from '../../src/models/workspace.model.ts';
-import { ThreadService } from '../../src/services/thread.service.ts';
+import { createHarnessMachine, sessionFor } from '../../src/harness/harness.actor.ts';
+import type { HarnessChoice } from '../../src/harness/harness.ts';
+import { PendingWork } from '../../src/harness/pending-work.ts';
+import { Connections } from '../../src/platform/socket/connections.ts';
+import type { SendOptions } from '../../src/thread/thread-choice.ts';
+import { type ThreadRegistry, createRegistryMachine } from '../../src/thread/thread-registry.actor.ts';
+import { createThreadMachine } from '../../src/thread/thread.actor.ts';
+import type { ThreadDaos } from '../../src/thread/thread.service.ts';
+import { ThreadService } from '../../src/thread/thread.service.ts';
+import type { Workspace } from '../../src/thread/workspace.service.ts';
 
 /** Receives every event of the thread it is subscribed to. */
 export type Subscriber = (event: ServerEvent) => void;

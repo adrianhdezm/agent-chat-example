@@ -2,7 +2,7 @@ import { expect, vi } from 'vitest';
 
 import type { ServerEvent } from '@cortex/protocol';
 
-import type { Harness } from '../../src/models/harness.model.ts';
+import type { Harness } from '../../src/harness/harness.ts';
 import { fakeHarness } from './fake-harness.ts';
 import { fakeWorkspace } from './fake-workspace.ts';
 import { type TestDb, createTestDb, seedThread } from './test-db.ts';

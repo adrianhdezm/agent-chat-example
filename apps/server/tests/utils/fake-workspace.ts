@@ -1,4 +1,4 @@
-import type { Workspace } from '../../src/models/workspace.model.ts';
+import type { Workspace } from '../../src/thread/workspace.service.ts';
 
 /** A workspace without a disk. `removed` are the folders it was told to remove. */
 export function fakeWorkspace(removed: string[] = []): Workspace {
