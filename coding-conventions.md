@@ -505,9 +505,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **The server's tests are in three folders**: `tests/unit/` for one file of `src/` at a time, in the same folders as there, as
   `tests/unit/thread/actors/`; `tests/api/` for the routes and the socket of the whole server; and `tests/utils/` for what they share.
   A unit test may still use the real database in memory, or a real SDK.
-- **`app.factory.ts` builds the HTTP side and `socket-server.ts` the WebSocket side, alike**; `main.ts` starts both,
+- **`app.factory.ts` builds the HTTP side and `socket-server.factory.ts` the WebSocket side, alike**; `main.ts` starts both,
   gives them what they need of the domains, and closes them with `closeServer` and `closeSocketServer`. A controller adds its routes to
-  the app; `socket-server.ts` parses each command, hands it to `ThreadGateway` with the id of the client's connection, and has
+  the app; `socket-server.factory.ts` parses each command, hands it to `ThreadGateway` with the id of the client's connection, and has
   `socketExceptionFilter` turn what it throws into a `command_rejected`.
 - **`platform/` has a folder for each thing the server stands on**, and both transports have the same parts by the same names: a
   guard, in `guards/`, as one check serves both; an exception filter each; and a function that closes each.

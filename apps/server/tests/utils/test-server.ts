@@ -7,7 +7,7 @@ import { DatabaseHealth } from '../../src/platform/database/database.health.ts';
 import { HealthController } from '../../src/platform/health/health.controller.ts';
 import { createApp } from '../../src/platform/http/app.factory.ts';
 import { closeSocketServer } from '../../src/platform/socket/close-socket-server.ts';
-import { createSocketServer } from '../../src/platform/socket/socket-server.ts';
+import { createSocketServer } from '../../src/platform/socket/socket-server.factory.ts';
 import { ThreadController } from '../../src/thread/thread.controller.ts';
 import { ThreadGateway } from '../../src/thread/thread.gateway.ts';
 import { type FakeHarnessSession, fakeHarnesses } from './fake-harness.ts';

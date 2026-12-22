@@ -16,7 +16,7 @@ import { logger } from './platform/logger.ts';
 import { HOST } from './platform/platform.constants.ts';
 import { closeSocketServer } from './platform/socket/close-socket-server.ts';
 import { Connections } from './platform/socket/connections.ts';
-import { createSocketServer } from './platform/socket/socket-server.ts';
+import { createSocketServer } from './platform/socket/socket-server.factory.ts';
 import { ThreadController } from './thread/thread.controller.ts';
 import { ThreadGateway } from './thread/thread.gateway.ts';
 import { ThreadService } from './thread/thread.service.ts';
