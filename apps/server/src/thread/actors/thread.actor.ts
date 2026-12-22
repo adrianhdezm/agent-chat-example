@@ -16,7 +16,7 @@ import type { ThreadContext, ThreadEvent, ThreadInput } from './thread.context.t
 import { isForgotten, notifySubscribers } from './thread.utils.ts';
 
 /** What a thread machine is given when it is made. */
-export interface ThreadDeps {
+export interface ThreadMachineOptions {
   readonly threads: ThreadService;
   readonly harnesses: HarnessService;
   readonly workspace: Workspace;
@@ -30,7 +30,7 @@ export interface ThreadDeps {
  * stops itself, its agent is replaced or the thread closes. It reads and saves only through `ThreadService`, and tells the clients
  * that follow it each event that comes back.
  */
-export function createThreadMachine({ threads, harnesses, workspace, notify }: ThreadDeps) {
+export function createThreadMachine({ threads, harnesses, workspace, notify }: ThreadMachineOptions) {
   return setup({
     types: machineTypes<{ input: ThreadInput; context: ThreadContext; events: ThreadEvent }>(),
     actors: { harness: harnesses.machine },

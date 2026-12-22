@@ -477,7 +477,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   its input, its context and its events. `<actor>.actor.ts` is the one function that makes the machine, written as XState's own docs
   write one: `setup({ types, actors, guards, delays, actions }).createMachine({ … })`, with every action and every state inline. A
   statechart is one declaration, read from top to bottom, so the limit on a function's length is off for these files.
-  The `<Actor>Deps` interface, what the machine is given when it is made, is in the same file, above the function.
+  The `<Actor>MachineOptions` interface, what the machine is given when it is made, is in the same file, above the function.
   `<actor>.utils.ts` has only what the machine uses from outside its declaration: an actor it invokes, as `sessionFor` in
   `harness.utils.ts`, and a function used by more than one action, as `notifySubscribers`.
   What only a running machine knows is read by the service that owns it, as `ThreadService` reads whether a thread is on a turn.

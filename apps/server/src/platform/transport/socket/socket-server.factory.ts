@@ -12,7 +12,7 @@ import { socketExceptionFilter } from './socket-exception.filter.ts';
 import { startHeartbeat } from './socket-heartbeat.ts';
 
 /** What the socket server is given. */
-export interface SocketServerDeps {
+export interface SocketServerOptions {
   /** Filled here, for the rest of the server to tell the clients through. */
   readonly connections: Connections;
   readonly gateway: Gateway;
@@ -22,7 +22,7 @@ export interface SocketServerDeps {
  * Serves the WebSocket at `/ws` on the HTTP server. It knows what a command looks like, and nothing of what one does. Each client
  * is known to the rest of the server by an id, through which `connections` tells it what is for it.
  */
-export function createSocketServer(server: Server, { connections, gateway }: SocketServerDeps): WebSocketServer {
+export function createSocketServer(server: Server, { connections, gateway }: SocketServerOptions): WebSocketServer {
   const guard = new LocalOnlyGuard();
   const wss = new WebSocketServer({
     server,

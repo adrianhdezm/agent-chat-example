@@ -7,7 +7,7 @@ import type { HarnessContext, HarnessMachineEvent } from './harness.context.ts';
 import { type sessionFor, turnBegins } from './harness.utils.ts';
 
 /** What a harness is given when it is made. */
-export interface HarnessDeps {
+export interface HarnessMachineOptions {
   readonly session: ReturnType<typeof sessionFor>;
 }
 
@@ -17,7 +17,7 @@ export interface HarnessDeps {
  * a turn that has not begun, so a stop asked for in `starting` is kept, and asked of the session as the turn begins. Everything the
  * agent does goes to the thread as it is.
  */
-export function createHarnessMachine({ session }: HarnessDeps) {
+export function createHarnessMachine({ session }: HarnessMachineOptions) {
   return setup({
     types: machineTypes<{ input: SessionStart; context: HarnessContext; events: HarnessMachineEvent }>(),
     actors: { session },

@@ -45,7 +45,7 @@ export interface ThreadDaos {
 }
 
 /** What the service of the threads is built with. */
-export interface ThreadServiceDeps {
+export interface ThreadServiceOptions {
   readonly db: DbClient;
   readonly agentService: AgentService;
   readonly harnessService: HarnessService;
@@ -76,7 +76,7 @@ export class ThreadService {
   /** The live threads. */
   readonly #registry: ThreadRegistry;
 
-  constructor({ db, agentService, harnessService, workspaceService, notify }: ThreadServiceDeps) {
+  constructor({ db, agentService, harnessService, workspaceService, notify }: ThreadServiceOptions) {
     this.#daos = {
       threadDao: new ThreadDao(db),
       threadMessageDao: new ThreadMessageDao(db),

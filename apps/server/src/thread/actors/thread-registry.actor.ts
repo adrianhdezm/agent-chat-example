@@ -10,7 +10,7 @@ import { forThread, threadIdOf } from './thread-registry.utils.ts';
 import type { ThreadMachine } from './thread.actor.ts';
 
 /** What the registry is given when it is made. */
-export interface RegistryDeps {
+export interface RegistryMachineOptions {
   readonly threadMachine: ThreadMachine;
   /** Tells one client, by the id of its connection. */
   readonly notify: (connectionId: string, event: ServerEvent) => void;
@@ -21,7 +21,7 @@ export interface RegistryDeps {
  * forgotten once it ends itself. It decides nothing about a thread: it starts, forwards and stops, and says when the list of threads
  * has changed. At `close` it is `closing`: it takes no more commands, and is done once every thread has ended.
  */
-export function createRegistryMachine({ threadMachine, notify }: RegistryDeps) {
+export function createRegistryMachine({ threadMachine, notify }: RegistryMachineOptions) {
   // Unhandled, one thread's error would stop the registry and every thread under it.
   const threadEndings = [
     { guard: 'hasThreadEnded', actions: 'forgetThread' },
