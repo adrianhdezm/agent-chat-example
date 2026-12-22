@@ -71,7 +71,8 @@ src/
     agent.controller.ts
     agent.service.ts
     agent.interface.ts           BUILT_IN_AGENT_ID
-    agent.dao.ts  agent.model.ts  agent.schema.ts  emitter.ts
+    emitter.ts
+    storage/                     agent.dao.ts, agent.model.ts and agent.schema.ts
 
   harness/
     harness.controller.ts

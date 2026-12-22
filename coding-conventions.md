@@ -425,7 +425,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   import any file.
 - **A file is named for what it does**, with a suffix when it has a role that a lint rule or a reader needs: `.controller`, `.gateway`,
   `.service`, `.actor`, `.dao`, `.model`, `.schema`, `.interface`, `.middleware`, `.filter`. The names are those of NestJS where it has one. There is no folder and no suffix for helpers or types.
-- **A subfolder is for a group that is read together**, as `harness/codex/` and `thread/storage/`.
+- **A subfolder is for a group that is read together**, as `harness/codex/`. What a domain saves is always in its `storage/`, also when it is one entity.
 - **What one domain uses is in that domain, however general it looks**, as `AsyncQueue` in `harness/`. It moves to `platform/` once a
   second one needs it.
 - **A service is a class, named for its file**, in both apps: `<name>.service.ts` holds the one class `<Name>Service`, as
@@ -486,7 +486,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 ### The database
 
-- **Drizzle on SQLite, through `better-sqlite3`.** Each entity that is saved has three files, side by side. `<entity>.schema.ts` has its table
+- **Drizzle on SQLite, through `better-sqlite3`.** Each entity that is saved has three files, in the `storage/` of its domain. `<entity>.schema.ts` has its table
   and `drizzle-zod` schemas, and `drizzle-kit` finds it by its suffix. `<entity>.model.ts` has the types inferred from them, `<Entity>Model` for one as it is
   saved and one for each input, and what turns a model into what the protocol sends, as `toThread`. `<entity>.dao.ts` is one class, with queries only.
 - **DAOs are synchronous**, unlike the Drizzle doc's contract: better-sqlite3 is, and a live thread relies on each write being done
