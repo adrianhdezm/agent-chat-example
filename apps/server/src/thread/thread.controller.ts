@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { newThreadSchema } from '@cortex/protocol';
 
-import type { Controller } from '../transport/http/controller.interface.ts';
+import type { Controller } from '../platform/transport/http/controller.interface.ts';
 import type { ThreadService } from './thread.service.ts';
 
 const paramsSchema = z.strictObject({ id: z.uuid() });

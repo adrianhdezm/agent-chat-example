@@ -95,7 +95,7 @@ not follow, and an agent the thread cannot change to.
 - **Services are dependencies, not context.** A machine is made once, by the service of its domain, with a function that is given what
   it needs.
 - **What can be worked out is not stored.** Whether a thread is running is a function over the registry's snapshot.
-- **Subscribers are connection ids.** `transport/socket/connections.ts` keeps the send function of each id.
+- **Subscribers are connection ids.** `platform/transport/socket/connections.ts` keeps the send function of each id.
 
 ## What XState was checked to do
 

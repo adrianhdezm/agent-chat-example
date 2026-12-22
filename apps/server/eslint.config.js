@@ -16,7 +16,7 @@ const sdkImport = [claudeSdkImport, codexSdkImport];
 // The rest reads and writes through the DAOs, so how rows are kept can change in one place.
 const dbImport = {
   group: ['better-sqlite3', 'drizzle-orm', 'drizzle-orm/*', 'drizzle-zod'],
-  message: 'Only the DAOs, the schemas and database/ know Drizzle and SQLite; use the services.'
+  message: 'Only the DAOs, the schemas and platform/database/ know Drizzle and SQLite; use the services.'
 };
 
 // Services depend on each other only by type: each is built once, by main.ts, and passed to those that use it.
@@ -49,7 +49,7 @@ const anyDomain = {
 // What is general knows nothing of this project, so it can be read, tested and moved alone.
 const anyProject = {
   regex: '(?:^|/)(?:transport|database|errors)/|(?:^|/)logger\\.ts$|^@cortex/',
-  message: 'lib/ knows nothing of this project: no domain, none of its other folders and no package of the app.'
+  message: 'lib/ knows nothing of this project: no domain, nothing of platform/ and no package of the app.'
 };
 // How requests come in and how rows are kept change apart.
 const savedSide = {
@@ -65,7 +65,7 @@ const transportSide = {
 // What the domains share meets only at a contract.
 const sharedInternals = {
   regex: '(?:^|/)(?:transport|database)/(?!.*\\.interface\\.ts$)',
-  message: 'Of another shared folder, import only an .interface.ts; errors/ and the logger are for everyone.'
+  message: 'Of another part of platform/, import only an .interface.ts; errors/ and the logger are for everyone.'
 };
 const sharedFolder = {
   regex: '(?:^|/)(?:transport|database)/',
@@ -117,15 +117,15 @@ export default defineConfig([
     rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [privateFile, transportSide] }] }
   },
   {
-    files: ['src/database/**/*.ts'],
+    files: ['src/platform/database/**/*.ts'],
     rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [anyDomain, sharedInternals] }] }
   },
   {
-    files: ['src/errors/**/*.ts', 'src/logger.ts'],
+    files: ['src/platform/errors/**/*.ts', 'src/platform/logger.ts'],
     rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [anyDomain, sharedFolder] }] }
   },
   {
-    files: ['src/transport/**/*.ts'],
+    files: ['src/platform/transport/**/*.ts'],
     rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [anyDomain, savedSide] }] }
   },
   {
@@ -160,7 +160,7 @@ export default defineConfig([
   },
   {
     // The database is opened here, and says here whether it answers.
-    files: ['src/database/**/*.ts'],
+    files: ['src/platform/database/**/*.ts'],
     rules: restrict(...sdkImport, serviceImport)
   },
   {

@@ -2,7 +2,7 @@ import path from 'node:path';
 
 import { type HarnessId, harnessIdSchema } from '@cortex/protocol';
 
-import { logger } from '../../logger.ts';
+import { logger } from '../../platform/logger.ts';
 import type { HarnessConfig } from '../harness.config.ts';
 import type { Harness } from '../harness.interface.ts';
 import { ClaudeHarness } from './claude/claude-harness.ts';

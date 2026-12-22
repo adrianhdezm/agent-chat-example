@@ -3,9 +3,9 @@ import type { ServerEvent } from '@cortex/protocol';
 import { BUILT_IN_AGENT_ID } from '../../src/agent/agent.constants.ts';
 import { AgentService } from '../../src/agent/agent.service.ts';
 import type { HarnessService } from '../../src/harness/harness.service.ts';
+import { Connections } from '../../src/platform/transport/socket/connections.ts';
 import { ThreadService } from '../../src/thread/thread.service.ts';
 import type { Workspace } from '../../src/thread/workspace.service.ts';
-import { Connections } from '../../src/transport/socket/connections.ts';
 import type { TestDb } from './test-db.ts';
 
 /** Receives every event of the thread it is subscribed to. */

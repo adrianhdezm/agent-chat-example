@@ -1,6 +1,6 @@
 import { and, asc, desc, eq } from 'drizzle-orm';
 
-import type { DbClient } from '../../database/client.ts';
+import type { DbClient } from '../../platform/database/client.ts';
 import {
   type CreateThreadToolCallInput,
   type FinishThreadToolCallInput,

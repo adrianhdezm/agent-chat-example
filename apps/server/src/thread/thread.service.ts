@@ -11,12 +11,12 @@ import {
 } from '@cortex/protocol';
 
 import type { AgentService } from '../agent/agent.service.ts';
-import type { DbClient } from '../database/client.ts';
-import { ConflictError } from '../errors/conflict.error.ts';
-import { NotFoundError } from '../errors/not-found.error.ts';
 import type { JsonValue } from '../harness/harness.interface.ts';
 import type { HarnessService } from '../harness/harness.service.ts';
-import { logger } from '../logger.ts';
+import type { DbClient } from '../platform/database/client.ts';
+import { ConflictError } from '../platform/errors/conflict.error.ts';
+import { NotFoundError } from '../platform/errors/not-found.error.ts';
+import { logger } from '../platform/logger.ts';
 import { type ThreadRegistry, createRegistryMachine, isRunning, leavingAgentOf } from './actors/thread-registry.actor.ts';
 import { createThreadMachine } from './actors/thread.actor.ts';
 import { type ThreadChoice, chooseFor, refuseOther } from './helpers/thread-choice.helper.ts';

@@ -2,13 +2,13 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { AgentController } from '../../src/agent/agent.controller.ts';
-import { DatabaseHealth } from '../../src/database/database.health.ts';
 import { HarnessController } from '../../src/harness/harness.controller.ts';
+import { DatabaseHealth } from '../../src/platform/database/database.health.ts';
+import { createApp } from '../../src/platform/transport/http/app.factory.ts';
+import { closeSocketServer } from '../../src/platform/transport/socket/close-socket-server.ts';
+import { createSocketServer } from '../../src/platform/transport/socket/socket-server.factory.ts';
 import { ThreadController } from '../../src/thread/thread.controller.ts';
 import { ThreadGateway } from '../../src/thread/thread.gateway.ts';
-import { createApp } from '../../src/transport/http/app.factory.ts';
-import { closeSocketServer } from '../../src/transport/socket/close-socket-server.ts';
-import { createSocketServer } from '../../src/transport/socket/socket-server.factory.ts';
 import { type FakeHarnessSession, fakeHarnesses } from './fake-harness.ts';
 import { fakeWorkspace } from './fake-workspace.ts';
 import { type TestDb, createTestDb } from './test-db.ts';

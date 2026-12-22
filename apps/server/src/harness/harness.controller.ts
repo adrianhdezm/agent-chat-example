@@ -2,7 +2,7 @@ import type { Express, RequestHandler } from 'express';
 
 import { type Harnesses, harnessIdSchema } from '@cortex/protocol';
 
-import type { Controller } from '../transport/http/controller.interface.ts';
+import type { Controller } from '../platform/transport/http/controller.interface.ts';
 import type { HarnessService } from './harness.service.ts';
 
 /** The route that says which harnesses this server can run. */

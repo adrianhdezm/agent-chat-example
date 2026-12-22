@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { BUILT_IN_AGENT_ID } from '../../../../src/agent/agent.constants.ts';
 import type { CreateAgentInput } from '../../../../src/agent/storage/agent.schema.ts';
-import { NotFoundError } from '../../../../src/errors/not-found.error.ts';
+import { NotFoundError } from '../../../../src/platform/errors/not-found.error.ts';
 import { type TestDb, createTestDb } from '../../../utils/test-db.ts';
 
 function agentNamed(name: string): CreateAgentInput {

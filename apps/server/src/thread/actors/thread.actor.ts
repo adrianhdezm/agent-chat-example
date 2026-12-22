@@ -31,6 +31,36 @@ function idleState(machine: ThreadActions) {
   });
 }
 
+/** While the agent is asked to stop its turn: it ends the turn itself, or refuses, or is ended once it has had its time. */
+function interruptingState(machine: ThreadActions) {
+  return machine.createStateConfig({
+    entry: 'sendInterrupt',
+    // An agent that has not ended its turn by then may never: it is ended, and what it wrote kept.
+    after: {
+      INTERRUPT_TIMEOUT: {
+        target: '#thread.idle',
+        actions: [
+          'stopHarness',
+          'forgetHarness',
+          'saveUnfinished',
+          'finishWork',
+          'leaveReplacedAgent',
+          'notifyStopFailure',
+          'sendStatusChanged'
+        ]
+      }
+    },
+    on: {
+      // The agent counts a tool that was stopped as failed, but it was cut short: it never finished, and stays running.
+      tool_finished: [{ guard: 'isToolError', actions: 'clearReply' }, { actions: ['clearReply', 'saveToolEnd'] }],
+      interrupt_failed: {
+        target: '#thread.idle',
+        actions: ['finishWork', 'leaveReplacedAgent', 'clearReply', 'notifyStopFailure', 'sendStatusChanged']
+      }
+    }
+  });
+}
+
 /** While the agent is on a turn: what it says is saved and told, and a message waits for the next turn. */
 function runningState(machine: ThreadActions) {
   return machine.createStateConfig({
@@ -81,32 +111,7 @@ function runningState(machine: ThreadActions) {
     },
     states: {
       answering: { on: { stop: { guard: 'hasHarness', target: 'interrupting' } } },
-      interrupting: {
-        entry: 'sendInterrupt',
-        // An agent that has not ended its turn by then may never: it is ended, and what it wrote kept.
-        after: {
-          INTERRUPT_TIMEOUT: {
-            target: '#thread.idle',
-            actions: [
-              'stopHarness',
-              'forgetHarness',
-              'saveUnfinished',
-              'finishWork',
-              'leaveReplacedAgent',
-              'notifyStopFailure',
-              'sendStatusChanged'
-            ]
-          }
-        },
-        on: {
-          // The agent counts a tool that was stopped as failed, but it was cut short: it never finished, and stays running.
-          tool_finished: [{ guard: 'isToolError', actions: 'clearReply' }, { actions: ['clearReply', 'saveToolEnd'] }],
-          interrupt_failed: {
-            target: '#thread.idle',
-            actions: ['finishWork', 'leaveReplacedAgent', 'clearReply', 'notifyStopFailure', 'sendStatusChanged']
-          }
-        }
-      }
+      interrupting: interruptingState(machine)
     }
   });
 }
