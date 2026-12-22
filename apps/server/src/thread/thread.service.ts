@@ -18,22 +18,23 @@ import { ConflictError } from '../platform/errors/conflict-error.ts';
 import { NotFoundError } from '../platform/errors/not-found-error.ts';
 import { logger } from '../platform/logger.ts';
 import type { Connections } from '../platform/socket/connections.ts';
+import { type ThreadRegistry, createRegistryMachine, isRunning, leavingAgentOf } from './actors/thread-registry.actor.ts';
+import { createThreadMachine } from './actors/thread.actor.ts';
+import { type ThreadChoice, chooseFor, refuseOther } from './helpers/thread-choice.helper.ts';
+import { threadStatus } from './helpers/thread-status.helper.ts';
+import { titleFrom } from './helpers/thread-title.helper.ts';
 import { ThreadMessageDao } from './storage/thread-message.dao.ts';
 import { toThreadMessage } from './storage/thread-message.mapper.ts';
 import { ThreadSessionDao } from './storage/thread-session.dao.ts';
 import { ThreadToolCallDao } from './storage/thread-tool-call.dao.ts';
+import { toThreadToolCall } from './storage/thread-tool-call.mapper.ts';
 import { ThreadTurnDao } from './storage/thread-turn.dao.ts';
+import { toThreadTurn } from './storage/thread-turn.mapper.ts';
 import { ThreadDao } from './storage/thread.dao.ts';
 import { toThread, toThreadAgentInput } from './storage/thread.mapper.ts';
 import type { ThreadModel } from './storage/thread.schema.ts';
-import { type ThreadChoice, chooseFor, refuseOther } from './thread-choice.ts';
-import { historyOf } from './thread-history.ts';
-import { type ThreadRegistry, createRegistryMachine, isRunning, leavingAgentOf } from './thread-registry.actor.ts';
-import { threadStatus, titleFrom } from './thread-status.ts';
-import { createThreadMachine } from './thread.actor.ts';
+import { DEFAULT_TITLE } from './thread.constants.ts';
 import type { Workspace } from './workspace.service.ts';
-
-const DEFAULT_TITLE = 'New Thread';
 
 /** The DAOs of what is saved of the threads. */
 export interface ThreadDaos {
@@ -199,7 +200,12 @@ export class ThreadService {
 
   /** What is saved of the thread, as the clients get it: what was said, the turns that ended and the tool calls. */
   history(threadId: string): ThreadHistory {
-    return historyOf(threadId, this.#daos);
+    const { threadMessageDao, threadTurnDao, threadToolCallDao } = this.#daos;
+    return {
+      messages: threadMessageDao.listByThread({ threadId }).map(toThreadMessage),
+      turns: threadTurnDao.listByThread({ threadId }).map(toThreadTurn),
+      toolCalls: threadToolCallDao.listByThread({ threadId }).map(toThreadToolCall)
+    };
   }
 
   hasMessages(threadId: string): boolean {

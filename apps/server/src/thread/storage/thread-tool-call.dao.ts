@@ -1,14 +1,13 @@
 import { and, asc, desc, eq } from 'drizzle-orm';
 
 import type { DbClient } from '../../platform/database/client.ts';
-import { type CreateThreadToolCallInput, type ThreadToolCallModel, threadToolCall } from './thread-tool-call.schema.ts';
+import {
+  type CreateThreadToolCallInput,
+  type FinishThreadToolCallInput,
+  type ThreadToolCallModel,
+  threadToolCall
+} from './thread-tool-call.schema.ts';
 import { takeSeq } from './thread.dao.ts';
-
-export interface FinishThreadToolCallInput {
-  readonly threadId: string;
-  readonly toolUseId: string;
-  readonly isError: boolean;
-}
 
 export class ThreadToolCallDao {
   readonly #db: DbClient;

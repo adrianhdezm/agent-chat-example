@@ -1,7 +1,7 @@
 import type { ClientCommand } from '@cortex/protocol';
 
 import { ConflictError } from '../platform/errors/conflict-error.ts';
-import type { Gateway } from '../platform/socket/socket-server.ts';
+import type { Gateway } from '../platform/socket/gateway.interface.ts';
 import type { ThreadService } from './thread.service.ts';
 
 type Command<T extends ClientCommand['type']> = Extract<ClientCommand, { type: T }>;

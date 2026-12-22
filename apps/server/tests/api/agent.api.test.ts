@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { agentSchema, threadSchema } from '@cortex/protocol';
 
-import { BUILT_IN_AGENT_ID } from '../../src/agent/agent.interface.ts';
+import { BUILT_IN_AGENT_ID } from '../../src/agent/agent.constants.ts';
 import { turnEnded } from '../utils/fake-harness.ts';
 import { TestClient } from '../utils/test-client.ts';
 import { seedThread } from '../utils/test-db.ts';

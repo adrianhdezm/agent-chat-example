@@ -1,9 +1,10 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
-import { type HarnessId, harnessIdSchema } from '@cortex/protocol';
+import { harnessIdSchema } from '@cortex/protocol';
 
-import { resolveFolder } from './platform/folder.ts';
+import type { HarnessConfig } from './harness/harness.config.ts';
+import { resolveFolder } from './lib/folder.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 
@@ -32,35 +33,15 @@ function findWebRoot(): string | undefined {
   return webRoot;
 }
 
-/** Where Codex logs in, when not at OpenAI. */
-export interface CodexGatewaySetting {
-  readonly baseUrl: string;
-  readonly name: string;
-}
-
-/** What the server is set up with, read from the environment once, as `main.ts` starts. */
-export interface Config {
+/** What the server is set up with, read from the environment once, as `main.ts` starts. What the harnesses take of it is theirs to say. */
+export interface Config extends HarnessConfig {
   readonly root: string;
   readonly port: number;
   /** The built client to serve; in development Vite serves it instead. */
   readonly webRoot: string | undefined;
   readonly databaseFile: string;
-  /**
-   * Where each harness keeps its settings, its transcripts and, for Codex, its login. Folders of the app's own unless `.env` names
-   * others, so that the Claude Code and the Codex set up on the machine stay out of the threads.
-   */
-  readonly harnessHome: Readonly<Record<HarnessId, string>>;
   /** The folder in which each thread works in one of its own. */
   readonly workspace: string;
-  readonly claude: { readonly hasCredentials: boolean; readonly defaultModel: string | undefined };
-  readonly codex: {
-    /** The key Codex logs in with: its app server reads none from its environment. */
-    readonly apiKey: string | undefined;
-    readonly gateway: CodexGatewaySetting | undefined;
-    readonly defaultModel: string | undefined;
-  };
-  /** The harness new threads run on, when `.env` names one. */
-  readonly defaultHarness: HarnessId | undefined;
 }
 
 export function readConfig(): Config {

@@ -1,6 +1,6 @@
 import type { IncomingHttpHeaders } from 'node:http';
 
-const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]']);
+import { LOCAL_HOSTNAMES } from '../platform.constants.ts';
 
 function isLocalUrl(url: string): boolean {
   return URL.canParse(url) && LOCAL_HOSTNAMES.has(new URL(url).hostname);

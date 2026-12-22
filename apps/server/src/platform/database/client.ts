@@ -1,9 +1,8 @@
 import Database from 'better-sqlite3';
 import { type BetterSQLite3Database, drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
-import path from 'node:path';
 
-const MIGRATIONS_FOLDER = path.resolve(import.meta.dirname, '../../../db/migrations');
+import { MIGRATIONS_FOLDER } from '../platform.constants.ts';
 
 export type DbClient = BetterSQLite3Database;
 

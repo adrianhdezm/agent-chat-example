@@ -35,14 +35,28 @@ const DOMAINS = '(?:agent|harness|thread)';
 /** A path through the folder of a domain, seen from outside it, to any file but those directly in it with one of the suffixes. */
 const allBut = (/** @type {string[]} */ ...suffixes) => `(?:^|/)${DOMAINS}/(?![^/]+\\.(?:${suffixes.join('|')})\\.ts$)`;
 const privateFile = {
-  regex: allBut('service', 'interface'),
-  message: 'Import only a .service.ts or an .interface.ts of another domain: the rest of it is private.'
+  regex: allBut('service', 'interface', 'constants', 'config'),
+  message: 'Import only a .service.ts, an .interface.ts, a .constants.ts or a .config.ts of another domain: the rest of it is private.'
 };
 const privateFromMain = {
-  regex: allBut('service', 'interface', 'controller', 'gateway'),
+  regex: allBut('service', 'interface', 'constants', 'config', 'controller', 'gateway'),
   message: 'main.ts builds the services, controllers and gateways: the rest of a domain is private.'
 };
-const anyDomain = { regex: `(?:^|/)${DOMAINS}/`, message: 'agent/, harness/ and platform/ know no other domain; main.ts connects them.' };
+const anyDomain = {
+  regex: `(?:^|/)${DOMAINS}/`,
+  message: 'agent/, harness/, platform/ and lib/ know no other domain; main.ts connects them.'
+};
+// What is general knows nothing of this project, so it can be read, tested and moved alone.
+const anyProject = {
+  regex: '(?:^|/)platform/|^@cortex/',
+  message: 'lib/ knows nothing of this project: no domain, no platform/ and no package of the app.'
+};
+
+// A helper is pure: what it is given in, what it works out back.
+const sideEffect = {
+  group: ['xstate', 'express', 'ws', 'pino', 'node:*', '**/platform/logger.ts'],
+  message: "A helper is pure functions over its domain's data: it runs no machine, answers no request, and reads no file."
+};
 
 /**
  * @param {...{ group: string[]; message: string; allowTypeImports?: boolean }} patterns
@@ -70,6 +84,10 @@ export default defineConfig([
   {
     files: ['src/agent/**/*.ts', 'src/harness/**/*.ts', 'src/platform/**/*.ts'],
     rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [anyDomain] }] }
+  },
+  {
+    files: ['src/lib/**/*.ts'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [anyDomain, anyProject] }] }
   },
   // Each of the next replaces the rule for its files, so they repeat the patterns that still hold there.
   {
@@ -103,9 +121,14 @@ export default defineConfig([
     rules: restrict(...sdkImport, serviceImport)
   },
   {
-    // An actor is given what it uses, by type: `ThreadService` passes in itself and the harnesses, so tests can give fakes.
-    files: ['src/**/*.actor.ts'],
+    // An actor is given what it uses, by type: `ThreadService` passes in itself and the harnesses, so tests can give fakes. Its
+    // context and its utils are held to the same.
+    files: ['src/**/actors/**/*.ts'],
     rules: restrict(...sdkImport, dbImport, serviceImport)
+  },
+  {
+    files: ['src/**/helpers/**/*.ts'],
+    rules: restrict(...sdkImport, dbImport, serviceImport, sideEffect)
   },
   // How threads are saved can change without touching what runs them.
   {

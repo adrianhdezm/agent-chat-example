@@ -1,10 +1,10 @@
 import type { Agent, HarnessId, NewAgent } from '@cortex/protocol';
 
+import { Emitter } from '../lib/emitter.ts';
 import type { DbClient } from '../platform/database/client.ts';
 import { ConflictError } from '../platform/errors/conflict-error.ts';
 import { NotFoundError } from '../platform/errors/not-found-error.ts';
-import { BUILT_IN_AGENT_ID } from './agent.interface.ts';
-import { Emitter } from './emitter.ts';
+import { BUILT_IN_AGENT_ID } from './agent.constants.ts';
 import { AgentDao } from './storage/agent.dao.ts';
 import { toAgent } from './storage/agent.mapper.ts';
 

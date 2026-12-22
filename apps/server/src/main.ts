@@ -12,14 +12,13 @@ import { createApp } from './platform/http/app.ts';
 import { closeServer } from './platform/http/close-server.ts';
 import { HealthController } from './platform/http/health.controller.ts';
 import { logger } from './platform/logger.ts';
+import { HOST } from './platform/platform.constants.ts';
 import { Connections } from './platform/socket/connections.ts';
 import { createSocketServer } from './platform/socket/socket-server.ts';
 import { ThreadController } from './thread/thread.controller.ts';
 import { ThreadGateway } from './thread/thread.gateway.ts';
 import { ThreadService } from './thread/thread.service.ts';
 import { WorkspaceService } from './thread/workspace.service.ts';
-
-const HOST = '127.0.0.1';
 
 const config = readConfig();
 const { databaseFile, harnessHome } = config;

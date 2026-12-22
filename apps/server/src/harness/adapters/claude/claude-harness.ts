@@ -1,11 +1,11 @@
 import { type Options, type Query, type SDKUserMessage, getSessionInfo, query } from '@anthropic-ai/claude-agent-sdk';
 
+import { AsyncQueue } from '../../../lib/async-queue.ts';
 import { logger } from '../../../platform/logger.ts';
 import type { Harness, HarnessEvent, HarnessSession, ResumeState } from '../../harness.interface.ts';
-import { PromptQueue } from '../../prompt-queue.ts';
 import { BackgroundTasks } from './background-tasks.ts';
-import { type ClaudeResumeData, claudeResumeDataSchema, createHarnessEventReader } from './claude-message.ts';
 import { type ClaudeHarnessOptions, claudeOptionsIn } from './claude-options.ts';
+import { type ClaudeResumeData, claudeResumeDataSchema, createClaudeEventReader } from './claude-reader.ts';
 
 /**
  * The session to continue, when the SDK still has its transcript. Asked first, as resuming one it does not have fails the turn, and
@@ -20,7 +20,7 @@ async function findSession(resumeFrom: ResumeState | undefined, cwd: string | un
 /** A session with Claude, which starts once its events are read: what it does as the thread shows it, and its messages. */
 function sessionOf(options: Options, resumeFrom: ResumeState | undefined): HarnessSession {
   // Messages wait here while the session to continue is looked up, then go to the SDK.
-  const prompts = new PromptQueue<SDKUserMessage>();
+  const prompts = new AsyncQueue<SDKUserMessage>();
   const tasks = new BackgroundTasks();
   let running: Query | undefined;
   let isClosed = false;
@@ -35,7 +35,7 @@ function sessionOf(options: Options, resumeFrom: ResumeState | undefined): Harne
     }
     const started = query({ prompt: prompts, options: { ...options, resume: resumed?.sessionId } });
     running = started;
-    const read = createHarnessEventReader(resumed);
+    const read = createClaudeEventReader(resumed);
     for await (const message of started) {
       tasks.observe(message);
       yield* read(message);

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { BUILT_IN_AGENT_ID } from '../../../src/agent/agent.interface.ts';
+import { BUILT_IN_AGENT_ID } from '../../../src/agent/agent.constants.ts';
 import { AgentService } from '../../../src/agent/agent.service.ts';
 import { ConflictError } from '../../../src/platform/errors/conflict-error.ts';
 import { type TestDb, createTestDb } from '../../utils/test-db.ts';

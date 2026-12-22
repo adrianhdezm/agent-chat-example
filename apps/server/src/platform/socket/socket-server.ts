@@ -7,10 +7,9 @@ import { ConflictError } from '../errors/conflict-error.ts';
 import { NotFoundError } from '../errors/not-found-error.ts';
 import { isLocalRequest } from '../http/local-request.ts';
 import { logger } from '../logger.ts';
+import { HEARTBEAT_MS, MAX_PAYLOAD_BYTES } from '../platform.constants.ts';
 import type { Connections } from './connections.ts';
-
-const HEARTBEAT_MS = 30_000;
-const MAX_PAYLOAD_BYTES = 1024 * 1024;
+import type { Gateway } from './gateway.interface.ts';
 
 function readClientCommand(data: RawData): ClientCommand | undefined {
   try {
@@ -34,14 +33,6 @@ function reasonOf(err: unknown): string | undefined {
     return `${err.resource} not found`;
   }
   return err instanceof ConflictError ? err.message : undefined;
-}
-
-/** What the clients' commands are handed to. Each is told who sent it by the id of the connection. */
-export interface Gateway {
-  /** Acts on the command, or throws `ConflictError` or `NotFoundError` to refuse it. */
-  handleCommand(command: ClientCommand, connectionId: string): void;
-  /** The client has gone. */
-  handleDisconnect(connectionId: string): void;
 }
 
 /** What the socket server is given. */

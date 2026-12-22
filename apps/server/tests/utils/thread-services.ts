@@ -1,6 +1,6 @@
 import type { ServerEvent } from '@cortex/protocol';
 
-import { BUILT_IN_AGENT_ID } from '../../src/agent/agent.interface.ts';
+import { BUILT_IN_AGENT_ID } from '../../src/agent/agent.constants.ts';
 import { AgentService } from '../../src/agent/agent.service.ts';
 import type { HarnessService } from '../../src/harness/harness.service.ts';
 import { Connections } from '../../src/platform/socket/connections.ts';

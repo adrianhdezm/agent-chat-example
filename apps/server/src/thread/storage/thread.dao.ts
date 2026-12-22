@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 
 import type { DbClient } from '../../platform/database/client.ts';
-import type { Dao, IdInput } from '../../platform/database/dao.ts';
+import type { Dao, IdInput } from '../../platform/database/dao.interface.ts';
 import { NotFoundError } from '../../platform/errors/not-found-error.ts';
 import { threadSession } from './thread-session.schema.ts';
 import {
