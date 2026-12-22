@@ -233,7 +233,7 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
       xstate:
-        specifier: ^5.33.5
+        specifier: 5.33.5
         version: 5.33.5
       zod:
         specifier: 'catalog:'

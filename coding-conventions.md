@@ -454,7 +454,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A machine's context is plain data, and its services are not in it.** `types` comes from `machineTypes<…>()` in
   `helpers/machine-types.helper.ts`, the one place XState's `{} as` is written. The machine is split with its setup's own
   `extend`, `createAction` and `createStateConfig`, so each part keeps its types.
-- **What XState does that one would not guess**, pinned in `tests/actors/xstate-behaviour.test.ts`: a parent sends to a child
+- **What XState does that one would not guess**, checked on the exact version `apps/server` pins, so an upgrade checks it again
+  (`docs/design/statecharts-and-actors.md` lists it all): a parent sends to a child
   through its reference in context, never by its id, which stops the sender when there is no such child, and from
   `enqueueActions` after a check, as `sendTo` takes no target that may be undefined. A child that ends stays until its parent
   removes it, with `stopChild` and an `assign` together. A parent handles `xstate.error.actor.*`, or its child's error stops it
