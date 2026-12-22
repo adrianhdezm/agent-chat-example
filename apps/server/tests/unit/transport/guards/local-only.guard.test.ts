@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isLocalRequest } from '../../../../src/platform/guards/local-only.guard.ts';
+import { isLocalRequest } from '../../../../src/transport/guards/local-only.guard.ts';
 
 describe('local-only.guard', () => {
   it.each([

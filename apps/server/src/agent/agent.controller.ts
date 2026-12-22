@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { newAgentSchema } from '@cortex/protocol';
 
-import type { Controller } from '../platform/http/controller.interface.ts';
+import type { Controller } from '../transport/http/controller.interface.ts';
 import type { AgentService } from './agent.service.ts';
 
 const paramsSchema = z.strictObject({ id: z.uuid() });

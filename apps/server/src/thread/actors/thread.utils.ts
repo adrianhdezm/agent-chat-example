@@ -6,7 +6,7 @@ import { AGENT_STOPPED_MESSAGE } from '../../harness/harness.constants.ts';
 import type { SessionStart } from '../../harness/harness.interface.ts';
 import type { HarnessService } from '../../harness/harness.service.ts';
 import { machineTypes } from '../../lib/machine-types.ts';
-import { logger } from '../../platform/logger.ts';
+import { logger } from '../../logger.ts';
 import { toAgentProfile } from '../helpers/agent-profile.helper.ts';
 import { toThreadAgent } from '../storage/thread.mapper.ts';
 import { INTERRUPT_TIMEOUT_MS, RESET_MESSAGE, STOP_FAILED_MESSAGE, STOP_TIMEOUT_MESSAGE } from '../thread.constants.ts';

@@ -3,7 +3,7 @@ import { type RequestListener, type Server, createServer } from 'node:http';
 import { type AddressInfo, connect } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { closeServer } from '../../../../src/platform/http/close-server.ts';
+import { closeServer } from '../../../../src/transport/http/close-server.ts';
 
 /** Longer than any of these takes to close when nothing holds it up. */
 const LONG_MS = 60_000;

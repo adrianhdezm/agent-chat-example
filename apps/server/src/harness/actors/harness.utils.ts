@@ -4,7 +4,7 @@ import type { HarnessId } from '@cortex/protocol';
 
 import { machineTypes } from '../../lib/machine-types.ts';
 import type { PendingWork } from '../../lib/pending-work.ts';
-import { logger } from '../../platform/logger.ts';
+import { logger } from '../../logger.ts';
 import { AGENT_STOPPED_MESSAGE, IDLE_SESSION_MS, START_FAILED_MESSAGE, TURN_BEGINS } from '../harness.constants.ts';
 import type { Harness, HarnessEvent, HarnessFailure, HarnessSession, SessionStart } from '../harness.interface.ts';
 import type { HarnessCommand, HarnessContext, HarnessMachineEvent } from './harness.context.ts';

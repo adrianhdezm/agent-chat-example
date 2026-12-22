@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 
-import type { DbClient } from '../../platform/database/client.ts';
+import type { DbClient } from '../../database/client.ts';
 import { type SaveThreadSessionInput, type ThreadSessionModel, threadSession } from './thread-session.schema.ts';
 
 /** The harness session each thread can continue, at most one; it goes with its thread. */

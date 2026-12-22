@@ -2,7 +2,7 @@ import type { RequestHandler } from 'express';
 import createError from 'http-errors';
 import type { IncomingHttpHeaders } from 'node:http';
 
-import { LOCAL_HOSTNAMES } from '../platform.constants.ts';
+import { LOCAL_HOSTNAMES } from '../transport.constants.ts';
 
 function isLocalUrl(url: string): boolean {
   return URL.canParse(url) && LOCAL_HOSTNAMES.has(new URL(url).hostname);

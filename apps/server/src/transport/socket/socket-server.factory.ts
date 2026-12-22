@@ -3,9 +3,9 @@ import { type RawData, WebSocket, WebSocketServer } from 'ws';
 
 import { type ClientCommand, type ServerEvent, clientCommandSchema } from '@cortex/protocol';
 
+import { logger } from '../../logger.ts';
 import { isLocalRequest } from '../guards/local-only.guard.ts';
-import { logger } from '../logger.ts';
-import { HEARTBEAT_MS, MAX_PAYLOAD_BYTES } from '../platform.constants.ts';
+import { HEARTBEAT_MS, MAX_PAYLOAD_BYTES } from '../transport.constants.ts';
 import type { Connections } from './connections.ts';
 import type { Gateway } from './gateway.interface.ts';
 import { socketExceptionFilter } from './socket-exception.filter.ts';

@@ -4,7 +4,7 @@ import type { ServerEvent } from '@cortex/protocol';
 
 import { AGENT_STOPPED_MESSAGE } from '../../harness/harness.constants.ts';
 import { machineTypes } from '../../lib/machine-types.ts';
-import { logger } from '../../platform/logger.ts';
+import { logger } from '../../logger.ts';
 import type { RegistryContext, RegistryEmitted, RegistryEvent } from './thread-registry.context.ts';
 import type { ThreadMachine } from './thread.actor.ts';
 import type { ThreadEvent } from './thread.context.ts';

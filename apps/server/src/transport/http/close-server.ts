@@ -1,6 +1,6 @@
 import type { Server } from 'node:http';
 
-import { CLOSE_GRACE_MS } from '../platform.constants.ts';
+import { CLOSE_GRACE_MS } from '../transport.constants.ts';
 
 /**
  * Closes a server, and settles once nothing is connected to it. `close()` alone waits for every connection that has not finished a

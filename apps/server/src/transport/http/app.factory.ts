@@ -2,8 +2,8 @@ import express, { type Express } from 'express';
 import createError from 'http-errors';
 import { pinoHttp } from 'pino-http';
 
+import { logger } from '../../logger.ts';
 import { localOnlyGuard } from '../guards/local-only.guard.ts';
-import { logger } from '../logger.ts';
 import type { Controller } from './controller.interface.ts';
 import { httpExceptionFilter } from './http-exception.filter.ts';
 

@@ -1,6 +1,6 @@
 import { asc, eq } from 'drizzle-orm';
 
-import type { DbClient } from '../../platform/database/client.ts';
+import type { DbClient } from '../../database/client.ts';
 import { type CreateThreadMessageInput, type ThreadMessageModel, threadMessage } from './thread-message.schema.ts';
 import { takeSeq } from './thread.dao.ts';
 import { thread } from './thread.schema.ts';

@@ -16,7 +16,7 @@ const sdkImport = [claudeSdkImport, codexSdkImport];
 // The rest reads and writes through the DAOs, so how rows are kept can change in one place.
 const dbImport = {
   group: ['better-sqlite3', 'drizzle-orm', 'drizzle-orm/*', 'drizzle-zod'],
-  message: 'Only the DAOs, the schemas and platform/database/ know Drizzle and SQLite; use the services.'
+  message: 'Only the DAOs, the schemas and database/ know Drizzle and SQLite; use the services.'
 };
 
 // Services depend on each other only by type: each is built once, by main.ts, and passed to those that use it.
@@ -44,17 +44,22 @@ const privateFromMain = {
 };
 const anyDomain = {
   regex: `(?:^|/)${DOMAINS}/`,
-  message: 'agent/, harness/, platform/ and lib/ know no other domain; main.ts connects them.'
+  message: 'Only thread/ knows another domain. agent/, harness/ and what all of them share know none; main.ts connects them.'
 };
 // What is general knows nothing of this project, so it can be read, tested and moved alone.
 const anyProject = {
-  regex: '(?:^|/)platform/|^@cortex/',
-  message: 'lib/ knows nothing of this project: no domain, no platform/ and no package of the app.'
+  regex: '(?:^|/)(?:transport|database|health|errors)/|(?:^|/)logger\\.ts$|^@cortex/',
+  message: 'lib/ knows nothing of this project: no domain, none of its other folders and no package of the app.'
+};
+// How requests come in and how rows are kept change apart.
+const savedSide = {
+  regex: '(?:^|/)database/',
+  message: 'transport/ knows how requests come in, and nothing of the database.'
 };
 
 // A helper is pure: what it is given in, what it works out back.
 const sideEffect = {
-  group: ['xstate', 'express', 'ws', 'pino', 'node:*', '**/platform/logger.ts'],
+  group: ['xstate', 'express', 'ws', 'pino', 'node:*', '**/logger.ts'],
   message: "A helper is pure functions over its domain's data: it runs no machine, answers no request, and reads no file."
 };
 
@@ -82,8 +87,19 @@ export default defineConfig([
     rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [privateFromMain] }] }
   },
   {
-    files: ['src/agent/**/*.ts', 'src/harness/**/*.ts', 'src/platform/**/*.ts'],
+    files: [
+      'src/agent/**/*.ts',
+      'src/harness/**/*.ts',
+      'src/database/**/*.ts',
+      'src/health/**/*.ts',
+      'src/errors/**/*.ts',
+      'src/logger.ts'
+    ],
     rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [anyDomain] }] }
+  },
+  {
+    files: ['src/transport/**/*.ts'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [anyDomain, savedSide] }] }
   },
   {
     files: ['src/lib/**/*.ts'],
@@ -111,13 +127,13 @@ export default defineConfig([
     // The two ways in read and change what is saved through the entity services, which keep its rules and tell the clients.
     files: ['src/**/*.controller.ts', 'src/**/*.gateway.ts'],
     rules: restrict(...sdkImport, dbImport, serviceImport, {
-      group: ['**/*.dao.ts', '**/*.schema.ts', '**/*.mapper.ts', '**/*.actor.ts', '**/platform/database/**'],
+      group: ['**/*.dao.ts', '**/*.schema.ts', '**/*.mapper.ts', '**/*.actor.ts', '**/database/**'],
       message: 'Controllers and gateways go through the entity services, never a DAO or an actor.'
     })
   },
   {
     // The database is opened here, and says here whether it answers.
-    files: ['src/platform/database/**/*.ts'],
+    files: ['src/database/**/*.ts'],
     rules: restrict(...sdkImport, serviceImport)
   },
   {

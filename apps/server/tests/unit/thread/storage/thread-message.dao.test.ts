@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { NotFoundError } from '../../../../src/platform/errors/not-found.error.ts';
+import { NotFoundError } from '../../../../src/errors/not-found.error.ts';
 import { type TestDb, createTestDb, seedThread } from '../../../utils/test-db.ts';
 
 describe('thread-message.dao', () => {

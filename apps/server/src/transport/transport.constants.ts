@@ -1,6 +1,4 @@
-import path from 'node:path';
-
-import type { ErrorKind } from './errors/app.error.ts';
+import type { ErrorKind } from '../errors/app.error.ts';
 
 /** The only address the server listens on: it asks for no login, so nothing but this machine may reach it. */
 export const HOST = '127.0.0.1';
@@ -19,6 +17,3 @@ export const HEARTBEAT_MS = 30_000;
 
 /** The largest frame the socket takes. */
 export const MAX_PAYLOAD_BYTES = 1024 * 1024;
-
-/** Where the migrations are: `drizzle-kit` writes them, and the server applies them as it starts. */
-export const MIGRATIONS_FOLDER = path.resolve(import.meta.dirname, '../../db/migrations');

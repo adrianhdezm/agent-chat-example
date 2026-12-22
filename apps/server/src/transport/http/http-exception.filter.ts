@@ -1,8 +1,8 @@
 import type { ErrorRequestHandler } from 'express';
 import createError from 'http-errors';
 
-import { AppError } from '../errors/app.error.ts';
-import { STATUS_OF_ERROR } from '../platform.constants.ts';
+import { AppError } from '../../errors/app.error.ts';
+import { STATUS_OF_ERROR } from '../transport.constants.ts';
 
 /** The HTTP error an error stands for: what HTTP code threw as it is, a refusal by its kind, and anything else a 500. */
 function toHttpError(err: unknown): createError.HttpError | undefined {

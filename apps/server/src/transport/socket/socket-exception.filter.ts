@@ -1,7 +1,7 @@
 import type { ClientCommand, ServerEvent } from '@cortex/protocol';
 
-import { AppError } from '../errors/app.error.ts';
-import { logger } from '../logger.ts';
+import { AppError } from '../../errors/app.error.ts';
+import { logger } from '../../logger.ts';
 
 /**
  * What a command that threw is answered with: a `command_rejected` that says why when a service refused it, and one that says nothing

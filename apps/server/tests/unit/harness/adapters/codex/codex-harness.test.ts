@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CodexHarness } from '../../../../../src/harness/adapters/codex/codex-harness.ts';
 import type { CodexHarnessOptions } from '../../../../../src/harness/adapters/codex/codex-options.ts';
 import type { AgentProfile, HarnessEvent, HarnessSession } from '../../../../../src/harness/harness.interface.ts';
-import { logger } from '../../../../../src/platform/logger.ts';
+import { logger } from '../../../../../src/logger.ts';
 
 const profile: AgentProfile = { model: null, instructions: 'Be brief.' };
 
