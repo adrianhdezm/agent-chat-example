@@ -1,7 +1,7 @@
 import type { Express, RequestHandler } from 'express';
 import createError from 'http-errors';
 
-import type { Controller } from '../transport/http/controller.interface.ts';
+import type { Controller } from './controller.interface.ts';
 import type { HealthIndicator } from './health.interface.ts';
 
 /** The health probe: the server is up when everything it is given to ask answers. */

@@ -75,7 +75,15 @@ export function startThreadServices({ db }: TestDb, harnessService: HarnessServi
       threads.moveToBuiltIn(agentId);
     }
   });
-  const threads = new ThreadService({ db, agentService, harnessService, workspaceService, connections });
+  const threads = new ThreadService({
+    db,
+    agentService,
+    harnessService,
+    workspaceService,
+    tell: (connectionId, event) => {
+      connections.tell(connectionId, event);
+    }
+  });
   threads.start();
   // One front for each thread, as a client keeps one connection: it knows the connections it subscribed.
   const fronts = new Map<string, TestThread>();

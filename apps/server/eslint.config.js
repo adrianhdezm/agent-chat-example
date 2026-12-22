@@ -48,13 +48,28 @@ const anyDomain = {
 };
 // What is general knows nothing of this project, so it can be read, tested and moved alone.
 const anyProject = {
-  regex: '(?:^|/)(?:transport|database|health|errors)/|(?:^|/)logger\\.ts$|^@cortex/',
+  regex: '(?:^|/)(?:transport|database|errors)/|(?:^|/)logger\\.ts$|^@cortex/',
   message: 'lib/ knows nothing of this project: no domain, none of its other folders and no package of the app.'
 };
 // How requests come in and how rows are kept change apart.
 const savedSide = {
   regex: '(?:^|/)database/',
   message: 'transport/ knows how requests come in, and nothing of the database.'
+};
+
+// What a domain does and keeps is the same whoever asks, and however.
+const transportSide = {
+  regex: '(?:^|/)transport/',
+  message: 'Only a .controller.ts, a .gateway.ts and main.ts know transport/: take what you need of it as an argument.'
+};
+// What the domains share meets only at a contract.
+const sharedInternals = {
+  regex: '(?:^|/)(?:transport|database)/(?!.*\\.interface\\.ts$)',
+  message: 'Of another shared folder, import only an .interface.ts; errors/ and the logger are for everyone.'
+};
+const sharedFolder = {
+  regex: '(?:^|/)(?:transport|database)/',
+  message: 'errors/ and the logger import nothing of the project, so that everything else may import them.'
 };
 
 // A helper is pure: what it is given in, what it works out back.
@@ -87,15 +102,27 @@ export default defineConfig([
     rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [privateFromMain] }] }
   },
   {
-    files: [
-      'src/agent/**/*.ts',
-      'src/harness/**/*.ts',
-      'src/database/**/*.ts',
-      'src/health/**/*.ts',
-      'src/errors/**/*.ts',
-      'src/logger.ts'
-    ],
+    files: ['src/agent/**/*.ts', 'src/harness/**/*.ts'],
     rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [anyDomain] }] }
+  },
+  // Below its ways in, a domain knows nothing of how requests come in.
+  {
+    files: ['src/agent/**/*.ts', 'src/harness/**/*.ts'],
+    ignores: ['**/*.controller.ts', '**/*.gateway.ts'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [anyDomain, transportSide] }] }
+  },
+  {
+    files: ['src/thread/**/*.ts'],
+    ignores: ['**/*.controller.ts', '**/*.gateway.ts'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [privateFile, transportSide] }] }
+  },
+  {
+    files: ['src/database/**/*.ts'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [anyDomain, sharedInternals] }] }
+  },
+  {
+    files: ['src/errors/**/*.ts', 'src/logger.ts'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [anyDomain, sharedFolder] }] }
   },
   {
     files: ['src/transport/**/*.ts'],

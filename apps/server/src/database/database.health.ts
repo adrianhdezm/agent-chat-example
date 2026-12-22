@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 
-import type { HealthIndicator } from '../health/health.interface.ts';
+import type { HealthIndicator } from '../transport/http/health.interface.ts';
 import type { DbClient } from './client.ts';
 
 /** Whether the database answers, for the health probe: it is asked the smallest query there is. */

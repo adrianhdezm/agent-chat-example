@@ -9,7 +9,6 @@ import { applyMigrations, createDbClient } from './database/client.ts';
 import { DatabaseHealth } from './database/database.health.ts';
 import { HarnessController } from './harness/harness.controller.ts';
 import { HarnessService } from './harness/harness.service.ts';
-import { HealthController } from './health/health.controller.ts';
 import { logger } from './logger.ts';
 import { ThreadController } from './thread/thread.controller.ts';
 import { ThreadGateway } from './thread/thread.gateway.ts';
@@ -53,7 +52,9 @@ const threadService = new ThreadService({
   agentService,
   harnessService,
   workspaceService: new WorkspaceService(config.workspace),
-  connections
+  tell: (connectionId, event) => {
+    connections.tell(connectionId, event);
+  }
 });
 threadService.onThreadsChange(() => {
   connections.tellAll({ type: 'threads_changed' });
@@ -63,13 +64,11 @@ agentService.onAgentsChange(() => {
 });
 threadService.start();
 
-const controllers = [
-  new HealthController([new DatabaseHealth(db)]),
-  new HarnessController(harnessService),
-  new AgentController(agentService),
-  new ThreadController(threadService)
-];
-const app = createApp(controllers, config.webRoot);
+const app = createApp({
+  controllers: [new HarnessController(harnessService), new AgentController(agentService), new ThreadController(threadService)],
+  healthIndicators: [new DatabaseHealth(db)],
+  webRoot: config.webRoot
+});
 const server = createServer(app);
 const socketServer = createSocketServer(server, { connections, gateway: new ThreadGateway(threadService) });
 

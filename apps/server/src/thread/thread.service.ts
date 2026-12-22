@@ -17,7 +17,6 @@ import { NotFoundError } from '../errors/not-found.error.ts';
 import type { JsonValue } from '../harness/harness.interface.ts';
 import type { HarnessService } from '../harness/harness.service.ts';
 import { logger } from '../logger.ts';
-import type { Connections } from '../transport/socket/connections.ts';
 import { type ThreadRegistry, createRegistryMachine, isRunning, leavingAgentOf } from './actors/thread-registry.actor.ts';
 import { createThreadMachine } from './actors/thread.actor.ts';
 import { type ThreadChoice, chooseFor, refuseOther } from './helpers/thread-choice.helper.ts';
@@ -51,8 +50,8 @@ export interface ThreadServiceDeps {
   readonly agentService: AgentService;
   readonly harnessService: HarnessService;
   readonly workspaceService: Workspace;
-  /** The clients that the live threads tell what happens. */
-  readonly connections: Connections;
+  /** Tells one client what happens in a thread it follows, by the id of its connection. How it reaches the client is not the threads' to know. */
+  readonly tell: (connectionId: string, event: ServerEvent) => void;
 }
 
 type Event<T extends ServerEvent['type']> = Extract<ServerEvent, { type: T }>;
@@ -77,7 +76,7 @@ export class ThreadService {
   /** The live threads. */
   readonly #registry: ThreadRegistry;
 
-  constructor({ db, agentService, harnessService, workspaceService, connections }: ThreadServiceDeps) {
+  constructor({ db, agentService, harnessService, workspaceService, tell }: ThreadServiceDeps) {
     this.#daos = {
       threadDao: new ThreadDao(db),
       threadMessageDao: new ThreadMessageDao(db),
@@ -88,9 +87,6 @@ export class ThreadService {
     this.#agentService = agentService;
     this.#harnessService = harnessService;
     this.#workspaceService = workspaceService;
-    const tell = (connectionId: string, event: ServerEvent): void => {
-      connections.tell(connectionId, event);
-    };
     // The machines save through this service, which they call only once the registry has started.
     const threadMachine = createThreadMachine({ threads: this, harnesses: harnessService, workspace: workspaceService, tell });
     this.#registry = createActor(createRegistryMachine({ threadMachine, tell }));

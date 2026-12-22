@@ -167,9 +167,9 @@ errors:  thrown, or no route took the request ─► httpExceptionFilter ─► 
   its 503, and `app.factory.ts` a 404 for what no route took. The filter answers those as they are.
 - **There are no middleware files.** What Express calls a middleware is here a guard, a filter, or a line in `app.factory.ts`, which
   mounts the request log and the body parser.
-- **Controllers and gateways reach only the entity services**: they import no DAO and no actor, which lint holds. The health probe is no exception: `health/` has its controller and
+- **Controllers and gateways reach only the entity services**: they import no DAO and no actor, which lint holds. The health probe is no exception: `transport/http/` has its controller and
   `HealthIndicator`, which says whether something the server stands on answers, and `database/database.health.ts` is the one for
-  the database. `main.ts` gives the controller its indicators.
+  the database. `createApp` always mounts the probe, with the indicators `main.ts` gives it: no app is without one.
 - **Naming**: handlers are verb + resource (`listEntities`, `getEntity`), in an `EntityController`; a guard ends in
   `Guard` and a filter in `Filter`. Files are named for the domain, with the role as suffix (`thread/thread.controller.ts`).
 
@@ -428,16 +428,21 @@ Boundaries, enforced in the package's `eslint.config.js`:
   builds them all, with what `config.ts` read from the environment.
 - **What the domains share has a folder for each thing, beside them**, and each knows the project and no domain:
 
-  | In           | Is                                                                                   | Imports of the others         |
-  | ------------ | ------------------------------------------------------------------------------------ | ----------------------------- |
-  | `transport/` | how requests come in: `http/`, `socket/`, and `guards/` for the check that both make | `errors/`, `logger.ts`        |
-  | `database/`  | the connection, the migrations, the `Dao` contract, and whether it answers           | `health/` for its interface   |
-  | `health/`    | the health probe, and the `HealthIndicator` it asks                                  | `transport/` for `Controller` |
-  | `errors/`    | what a service or a DAO throws to refuse                                             | nothing                       |
-  | `logger.ts`  | the one logger                                                                       | nothing                       |
-  | `lib/`       | what knows nothing of this project, as `AsyncQueue`, `Emitter` and `PendingWork`     | nothing                       |
+  | In           | Is                                                                                                          | Imports of the others              |
+  | ------------ | ----------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+  | `transport/` | how requests come in: `http/`, with the health probe, `socket/`, and `guards/` for the check that both make | `errors/`, `logger.ts`             |
+  | `database/`  | the connection, the migrations, the `Dao` contract, and whether it answers                                  | `HealthIndicator`, of `transport/` |
+  | `errors/`    | what a service or a DAO throws to refuse                                                                    | nothing                            |
+  | `logger.ts`  | the one logger                                                                                              | nothing                            |
+  | `lib/`       | what knows nothing of this project, as `AsyncQueue`, `Emitter` and `PendingWork`                            | nothing                            |
 
-  `transport/` knows nothing of the database, which lint holds: how requests come in and how rows are kept change apart.
+  `transport/` knows nothing of the database: how requests come in and how rows are kept change apart. Of each other they import
+  only an `.interface.ts`, and `errors/` and the logger, which import nothing, are for everyone. Lint holds all of it.
+- **A contract is beside what calls it**, and what implements it imports it as a type: `Controller` and `HealthIndicator` beside
+  `createApp`, `Gateway` beside the socket server, `Dao` in `database/`.
+- **Below its ways in, a domain knows nothing of how requests come in.** Only a `.controller.ts`, a `.gateway.ts` and `main.ts` import
+  `transport/`, which lint holds. What a service needs of it is an argument, which `main.ts` connects, as the `tell` that
+  `ThreadService` is given for telling a client.
 - **The root of a domain is its door, and the rest is in a folder for its concept**, the same in every domain. The root has the
   `.controller`, `.gateway`, `.service`, `.interface`, `.constants` and `.config` files. A domain has only the folders it has something
   for, and one is there also when it holds a single file:
@@ -501,7 +506,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   the facts of what it did. A test of the registry itself starts its own. It
   starts a thread actor with the first command for a thread, forwards each event to the thread it names, and forgets the actor once
   it ends itself, which a thread does once it has no harness, nobody follows it and no message waits. A thread knows a client by
-  the id of its connection, and tells it through `transport/socket/connections.ts`, which the socket server fills.
+  the id of its connection, and tells it with the `tell` that `ThreadService` is given. `main.ts` connects that to
+  `transport/socket/connections.ts`, which the socket server fills.
 - **What can be refused is refused before an event is sent**, by an ordinary throw: a thread that is gone, one the client does not
   follow, an agent the thread cannot change to. `ThreadGateway` knows which thread a client follows, and `ThreadService` the rest. So a command that reaches a machine is acted on or ignored, never refused.
 - **A machine's context is plain data, and its services are not in it.** `types` comes from `machineTypes<…>()` in
@@ -514,8 +520,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   removes it, with `stopChild` and an `assign` together. A parent handles `xstate.error.actor.*`, or its child's error stops it
   too. An action that throws stops its actor.
 - **A type is in the file that defines what it is about**, as `Workspace` in `workspace.service.ts`, and an error class in an `.error.ts` of its
-  own in `errors/`. What a domain or another folder implements is an `.interface.ts` beside what asks for it: `Controller` in
-  `transport/http/`, `Gateway` in `transport/socket/`, `Dao` in `database/` and `HealthIndicator` in `health/`.
+  own in `errors/`. What a domain or another folder implements is an `.interface.ts` beside what asks for it: `Controller` and `HealthIndicator` in
+  `transport/http/`, `Gateway` in `transport/socket/` and `Dao` in `database/`.
   What others may know of a domain is in its `.interface.ts`, and what a machine holds and hears in its `.context.ts`.
 - **A harness's readers may keep state for its session**; nothing else without a suffix does, and none takes an Express `Request`.
 - **The server's tests are in three folders**: `tests/unit/` for one file of `src/` at a time, in the same folders as there, as

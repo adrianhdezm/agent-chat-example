@@ -4,7 +4,6 @@ import type { AddressInfo } from 'node:net';
 import { AgentController } from '../../src/agent/agent.controller.ts';
 import { DatabaseHealth } from '../../src/database/database.health.ts';
 import { HarnessController } from '../../src/harness/harness.controller.ts';
-import { HealthController } from '../../src/health/health.controller.ts';
 import { ThreadController } from '../../src/thread/thread.controller.ts';
 import { ThreadGateway } from '../../src/thread/thread.gateway.ts';
 import { createApp } from '../../src/transport/http/app.factory.ts';
@@ -37,12 +36,10 @@ export async function startTestServer(): Promise<TestServer> {
   agentService.onAgentsChange(() => {
     connections.tellAll({ type: 'agents_changed' });
   });
-  const app = createApp([
-    new HealthController([new DatabaseHealth(daos.db)]),
-    new HarnessController(harnesses),
-    new AgentController(agentService),
-    new ThreadController(threadService)
-  ]);
+  const app = createApp({
+    controllers: [new HarnessController(harnesses), new AgentController(agentService), new ThreadController(threadService)],
+    healthIndicators: [new DatabaseHealth(daos.db)]
+  });
   const server = createServer(app);
   const wss = createSocketServer(server, { connections, gateway: new ThreadGateway(threadService) });
   await new Promise<void>((resolve) => {
