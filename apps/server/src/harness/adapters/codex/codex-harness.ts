@@ -1,47 +1,8 @@
-import { type QueryOptions, hasCredentials, query } from '@cortex/codex-agent';
+import { hasCredentials } from '@cortex/codex-agent';
 
-import { AsyncQueue } from '../../../platform/lib/async-queue.ts';
-import { logger } from '../../../platform/logger.ts';
-import type { Harness, HarnessEvent, HarnessSession, ResumeState } from '../../harness.interface.ts';
+import type { Harness, HarnessSession } from '../../harness.interface.ts';
 import { type CodexHarnessOptions, codexOptionsIn } from './codex-options.ts';
-import { codexResumeDataSchema, createCodexEventReader } from './codex-reader.ts';
-
-/** A session with Codex, which starts once its events are read: what it does as the thread shows it, and its messages. */
-function sessionOf(options: QueryOptions, resumeFrom: ResumeState | undefined): HarnessSession {
-  const resumed = codexResumeDataSchema.safeParse(resumeFrom?.data).data;
-  // Messages wait in the query while a turn is under way.
-  const prompts = new AsyncQueue<string>();
-  const running = query({ prompt: prompts, options: { ...options, resume: resumed?.threadId } });
-
-  async function* run(): AsyncGenerator<HarnessEvent, void> {
-    const read = createCodexEventReader(resumed);
-    for await (const event of running) {
-      // Such as a sandbox it runs without what it needs, which would otherwise go unsaid.
-      if (event.method === 'configWarning') {
-        logger.warn({ summary: event.params.summary, details: event.params.details }, 'codex config warning');
-      }
-      yield* read(event);
-    }
-  }
-
-  return {
-    events: run(),
-    prompt(content) {
-      prompts.push(content);
-    },
-    async interrupt() {
-      const { commandErrors } = await running.interrupt();
-      for (const err of commandErrors) {
-        logger.warn({ err }, 'codex command did not stop');
-      }
-    },
-    close() {
-      prompts.close();
-      // The session ends at once, as Claude's does; this settles once Codex's process has ended.
-      return running.close();
-    }
-  };
-}
+import { CodexSession } from './codex-session.ts';
 
 /**
  * Runs Codex agents, each in a folder of its own and in Codex's own sandbox, through `@cortex/codex-agent`: one app server for each
@@ -63,6 +24,6 @@ export class CodexHarness implements Harness {
   }
 
   start({ profile, cwd, resumeFrom }: Parameters<Harness['start']>[0]): HarnessSession {
-    return sessionOf(codexOptionsIn(cwd, { home: this.#home, ...this.#options }, profile), resumeFrom);
+    return new CodexSession(codexOptionsIn(cwd, { home: this.#home, ...this.#options }, profile), resumeFrom);
   }
 }

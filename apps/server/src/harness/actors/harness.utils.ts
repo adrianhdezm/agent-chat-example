@@ -1,13 +1,12 @@
-import { assign, fromCallback, sendParent, sendTo, setup } from 'xstate';
+import { fromCallback } from 'xstate';
 
 import type { HarnessId } from '@cortex/protocol';
 
-import { machineTypes } from '../../platform/lib/machine-types.ts';
 import type { PendingWork } from '../../platform/lib/pending-work.ts';
 import { logger } from '../../platform/logger.ts';
-import { AGENT_STOPPED_MESSAGE, IDLE_SESSION_MS, START_FAILED_MESSAGE, TURN_BEGINS } from '../harness.constants.ts';
+import { AGENT_STOPPED_MESSAGE, START_FAILED_MESSAGE, TURN_BEGINS } from '../harness.constants.ts';
 import type { Harness, HarnessEvent, HarnessFailure, HarnessSession, SessionStart } from '../harness.interface.ts';
-import type { HarnessCommand, HarnessContext, HarnessMachineEvent } from './harness.context.ts';
+import type { HarnessCommand } from './harness.context.ts';
 
 /**
  * Turns a session's method calls and the loop over its events into events, so that a machine can run it. Each session's close goes
@@ -75,29 +74,6 @@ export function sessionFor(harnesses: ReadonlyMap<HarnessId, Harness>, closing: 
         })
       );
     };
-  });
-}
-
-/** What a harness is given when it is made. */
-export interface HarnessDeps {
-  readonly session: ReturnType<typeof sessionFor>;
-}
-
-/** The session the machine runs, what it passes on, and the stop it keeps for a turn that has not begun. */
-export function harnessSetup({ session }: HarnessDeps) {
-  return setup({
-    types: machineTypes<{ input: SessionStart; context: HarnessContext; events: HarnessMachineEvent }>(),
-    actors: { session },
-    actions: {
-      // By id is safe here: an invoked child is there for as long as this machine is.
-      forwardToSession: sendTo('session', ({ event }) => event),
-      interruptSession: sendTo('session', { type: 'interrupt' }),
-      forwardToThread: sendParent(({ event }) => event),
-      keepInterrupt: assign({ interruptKept: true }),
-      dropInterrupt: assign({ interruptKept: false })
-    },
-    guards: { isInterruptKept: ({ context }) => context.interruptKept },
-    delays: { IDLE_SESSION: IDLE_SESSION_MS }
   });
 }
 

@@ -7,7 +7,7 @@ import {
   type ThreadToolCallModel,
   threadToolCall
 } from './thread-tool-call.schema.ts';
-import { takeSeq } from './thread.dao.ts';
+import { ThreadDao } from './thread.dao.ts';
 
 export class ThreadToolCallDao {
   readonly #db: DbClient;
@@ -25,7 +25,7 @@ export class ThreadToolCallDao {
   create(input: CreateThreadToolCallInput): ThreadToolCallModel {
     return this.#db.transaction((tx) => {
       const { threadId } = input;
-      const seq = takeSeq(tx, threadId);
+      const seq = ThreadDao.takeSeq(tx, threadId);
       return tx
         .insert(threadToolCall)
         .values({ ...input, seq })

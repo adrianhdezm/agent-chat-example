@@ -15,29 +15,29 @@ import {
 
 type Transaction = Parameters<Parameters<DbClient['transaction']>[0]>[0];
 
-/**
- * Takes the next place among what is kept of the thread, in the transaction that keeps it, so that messages, turns and tool calls
- * share one order. Throws `NotFoundError` when there is no such thread.
- */
-export function takeSeq(tx: Transaction, threadId: string): number {
-  // Drizzle types `get()` here as always finding a row; the first of `all()` is typed as it is.
-  const [row] = tx
-    .update(thread)
-    .set({ lastSeq: sql`${thread.lastSeq} + 1` })
-    .where(eq(thread.id, threadId))
-    .returning({ seq: thread.lastSeq })
-    .all();
-  if (!row) {
-    throw new NotFoundError('Thread', threadId);
-  }
-  return row.seq;
-}
-
 export class ThreadDao implements Dao<ThreadModel, CreateThreadInput, UpdateThreadInput> {
   readonly #db: DbClient;
 
   constructor(db: DbClient) {
     this.#db = db;
+  }
+
+  /**
+   * Takes the next place among what is kept of the thread, in the transaction that keeps it, so that messages, turns and tool calls
+   * share one order. The DAOs of those call it. Throws `NotFoundError` when there is no such thread.
+   */
+  static takeSeq(tx: Transaction, threadId: string): number {
+    // Drizzle types `get()` here as always finding a row; the first of `all()` is typed as it is.
+    const [row] = tx
+      .update(thread)
+      .set({ lastSeq: sql`${thread.lastSeq} + 1` })
+      .where(eq(thread.id, threadId))
+      .returning({ seq: thread.lastSeq })
+      .all();
+    if (!row) {
+      throw new NotFoundError('Thread', threadId);
+    }
+    return row.seq;
   }
 
   get({ id }: IdInput): ThreadModel | null {

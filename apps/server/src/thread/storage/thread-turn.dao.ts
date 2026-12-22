@@ -2,7 +2,7 @@ import { asc, eq, sql } from 'drizzle-orm';
 
 import type { DbClient } from '../../platform/database/client.ts';
 import { type CreateThreadTurnInput, type ThreadTurnModel, threadTurn } from './thread-turn.schema.ts';
-import { takeSeq } from './thread.dao.ts';
+import { ThreadDao } from './thread.dao.ts';
 import { thread } from './thread.schema.ts';
 
 export class ThreadTurnDao {
@@ -21,7 +21,7 @@ export class ThreadTurnDao {
   create(input: CreateThreadTurnInput): ThreadTurnModel {
     return this.#db.transaction((tx) => {
       const { threadId } = input;
-      const seq = takeSeq(tx, threadId);
+      const seq = ThreadDao.takeSeq(tx, threadId);
       const row = tx
         .insert(threadTurn)
         .values({ ...input, seq })

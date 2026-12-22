@@ -1,5 +1,6 @@
 import { defineConfig } from 'eslint/config';
 
+import { restrictedSyntax } from '@cortex/eslint-config/base';
 import { nodeConfig } from '@cortex/eslint-config/node';
 
 // Everything else works with Harness and HarnessSession, so it can be tested without an SDK or credentials.
@@ -78,6 +79,21 @@ const sideEffect = {
   message: "A helper is pure functions over its domain's data: it runs no machine, answers no request, and reads no file."
 };
 
+// A file is one concept: one function or one class. A piece of it is written where it is used, or is a concept with a file of its own.
+const FUNCTION = ':matches(ArrowFunctionExpression, FunctionExpression)';
+const EXPORTED = `:matches(${[
+  'ExportNamedDeclaration[declaration.type="FunctionDeclaration"]',
+  'ExportNamedDeclaration[declaration.type="ClassDeclaration"]',
+  'ExportNamedDeclaration[declaration.declarations.0.init.type=/^(Arrow)?FunctionExpression$/]'
+].join(', ')})`;
+const ONE_CONCEPT =
+  'A file holds one function or one class. Write this where it is used, or give it a file of its own: only a .utils.ts, a .helper.ts and a .mapper.ts hold several.';
+const oneConcept = [
+  { selector: 'Program > FunctionDeclaration, Program > ClassDeclaration', message: ONE_CONCEPT },
+  { selector: `Program > VariableDeclaration > VariableDeclarator > ${FUNCTION}`, message: ONE_CONCEPT },
+  { selector: `Program > ${EXPORTED} ~ ${EXPORTED}`, message: ONE_CONCEPT }
+];
+
 /**
  * @param {...{ group: string[]; message: string; allowTypeImports?: boolean }} patterns
  * @returns {import('eslint').Linter.RulesRecord}
@@ -86,6 +102,17 @@ const restrict = (...patterns) => ({ 'no-restricted-imports': ['error', { patter
 
 export default defineConfig([
   nodeConfig(import.meta.dirname),
+  {
+    // main.ts is the script that starts the server, and the other three are files whose meaning is to hold several functions.
+    files: ['src/**/*.ts'],
+    ignores: ['src/main.ts', '**/*.utils.ts', '**/*.helper.ts', '**/*.mapper.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...restrictedSyntax, ...oneConcept] }
+  },
+  {
+    // A statechart is one declaration, read from top to bottom: cutting it up to stay short would hide it.
+    files: ['src/**/*.actor.ts'],
+    rules: { 'max-lines-per-function': 'off' }
+  },
   {
     // Every handler is `async` for one shape, whether or not it awaits.
     files: ['**/*.controller.ts'],

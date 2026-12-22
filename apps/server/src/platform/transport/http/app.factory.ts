@@ -3,7 +3,7 @@ import createError from 'http-errors';
 import { pinoHttp } from 'pino-http';
 
 import { logger } from '../../logger.ts';
-import { localOnlyGuard } from '../guards/local-only.guard.ts';
+import { LocalOnlyGuard } from '../guards/local-only.guard.ts';
 import type { Controller } from './controller.interface.ts';
 import { HealthController } from './health.controller.ts';
 import type { HealthIndicator } from './health.interface.ts';
@@ -27,7 +27,7 @@ export function createApp({ controllers, healthIndicators, webRoot }: AppOptions
   const app = express();
 
   app.use(pinoHttp({ logger }));
-  app.use(localOnlyGuard);
+  app.use(new LocalOnlyGuard().handle);
   app.use(express.json());
 
   for (const controller of [new HealthController(healthIndicators), ...controllers]) {

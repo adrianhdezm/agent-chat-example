@@ -12,20 +12,17 @@ export interface CodexHarnessOptions extends Pick<QueryOptions, 'apiKey' | 'gate
   readonly defaultModel?: string | undefined;
 }
 
-/** The variables of the server without its keys: Codex is given its own as an option. */
-function environmentWithoutKeys(): Record<string, string> {
-  const keys: readonly string[] = CREDENTIAL_VARIABLES;
-  return Object.fromEntries(
-    Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined && !keys.includes(entry[0]))
-  );
-}
-
 /** Where a session runs and what it can do: the same for a session that continues another. `home` is where Codex keeps everything. */
 export function codexOptionsIn(
   cwd: string,
   { home, apiKey, gateway, codexPath, privatePaths = [], defaultModel = DEFAULT_MODEL }: CodexHarnessOptions & { readonly home: string },
   { model, instructions }: AgentProfile
 ): QueryOptions {
+  // The variables of the server without its keys: Codex is given its own as an option.
+  const keys: readonly string[] = CREDENTIAL_VARIABLES;
+  const environment = Object.fromEntries(
+    Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined && !keys.includes(entry[0]))
+  );
   return {
     cwd,
     model: model ?? defaultModel,
@@ -37,7 +34,7 @@ export function codexOptionsIn(
     gateway,
     permissions: { privatePaths },
     config: CONFIG,
-    env: { ...environmentWithoutKeys(), ...SANDBOX_VARIABLES, CODEX_HOME: home },
+    env: { ...environment, ...SANDBOX_VARIABLES, CODEX_HOME: home },
     codexPath
   };
 }

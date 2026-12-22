@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import type { CodexEvent } from '@cortex/codex-agent';
 
-import { type CodexResumeData, createCodexEventReader } from '../../../../../src/harness/adapters/codex/codex-reader.ts';
+import { CodexEventReader, type CodexResumeData } from '../../../../../src/harness/adapters/codex/codex-reader.ts';
 import type { HarnessEvent } from '../../../../../src/harness/harness.interface.ts';
 
 /** Reads events with only the fields the helper uses, in order, with one reader. */
 function read(resumed: CodexResumeData | undefined, ...events: [string, Record<string, unknown>][]): HarnessEvent[] {
-  const reader = createCodexEventReader(resumed);
-  return events.flatMap(([method, params]) => reader({ method, params } as unknown as CodexEvent));
+  const reader = new CodexEventReader(resumed);
+  return events.flatMap(([method, params]) => reader.read({ method, params } as unknown as CodexEvent));
 }
 
 const noTokens = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };

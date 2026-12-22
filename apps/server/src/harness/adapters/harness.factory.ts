@@ -14,15 +14,6 @@ export interface HarnessSettings extends HarnessConfig {
   readonly appFiles: readonly string[];
 }
 
-/**
- * What agents are kept from reading: the files of the app, and what the other harness keeps. Of its own folder Codex needs some to run
- * commands, so only the login and the transcripts in it are private.
- */
-function privatePaths({ appFiles, harnessHome }: HarnessSettings): Record<HarnessId, string[]> {
-  const { claude, codex } = harnessHome;
-  return { claude: [...appFiles, codex], codex: [...appFiles, claude, path.join(codex, 'auth.json'), path.join(codex, 'sessions')] };
-}
-
 /** The harnesses this server can run, as it has their credentials, and the one whose built-in agent a new thread is with. */
 export interface AvailableHarnesses {
   readonly harnesses: ReadonlyMap<HarnessId, Harness>;
@@ -34,8 +25,13 @@ export interface AvailableHarnesses {
  * credentials themselves; checking here leaves out a harness that could only fail, and fails at start when none can run.
  */
 export function harnessesFrom(settings: HarnessSettings): AvailableHarnesses {
-  const { harnessHome, claude, codex } = settings;
-  const kept = privatePaths(settings);
+  const { appFiles, harnessHome, claude, codex } = settings;
+  // What agents are kept from reading: the files of the app, and what the other harness keeps. Of its own folder Codex needs some
+  // to run commands, so only the login and the transcripts in it are private.
+  const kept: Record<HarnessId, string[]> = {
+    claude: [...appFiles, harnessHome.codex],
+    codex: [...appFiles, harnessHome.claude, path.join(harnessHome.codex, 'auth.json'), path.join(harnessHome.codex, 'sessions')]
+  };
   const hasCredentials: Record<HarnessId, () => boolean> = {
     claude: () => claude.hasCredentials,
     // Or what `codex login` keeps there, for a ChatGPT plan.

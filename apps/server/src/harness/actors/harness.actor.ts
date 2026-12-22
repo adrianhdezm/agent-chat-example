@@ -1,4 +1,15 @@
-import { type HarnessDeps, harnessSetup, turnBegins } from './harness.utils.ts';
+import { assign, sendParent, sendTo, setup } from 'xstate';
+
+import { machineTypes } from '../../platform/lib/machine-types.ts';
+import { IDLE_SESSION_MS } from '../harness.constants.ts';
+import type { SessionStart } from '../harness.interface.ts';
+import type { HarnessContext, HarnessMachineEvent } from './harness.context.ts';
+import { type sessionFor, turnBegins } from './harness.utils.ts';
+
+/** What a harness is given when it is made. */
+export interface HarnessMachineOptions {
+  readonly session: ReturnType<typeof sessionFor>;
+}
 
 /**
  * One agent's session, for as long as it is kept. `ready` between turns, it stops itself after `IDLE_SESSION_MS` there, which its
@@ -6,9 +17,21 @@ import { type HarnessDeps, harnessSetup, turnBegins } from './harness.utils.ts';
  * a turn that has not begun, so a stop asked for in `starting` is kept, and asked of the session as the turn begins. Everything the
  * agent does goes to the thread as it is.
  */
-export function createHarnessMachine(deps: HarnessDeps) {
-  const machine = harnessSetup(deps);
-  return machine.createMachine({
+export function createHarnessMachine({ session }: HarnessMachineOptions) {
+  return setup({
+    types: machineTypes<{ input: SessionStart; context: HarnessContext; events: HarnessMachineEvent }>(),
+    actors: { session },
+    actions: {
+      // By id is safe here: an invoked child is there for as long as this machine is.
+      forwardToSession: sendTo('session', ({ event }) => event),
+      interruptSession: sendTo('session', { type: 'interrupt' }),
+      forwardToThread: sendParent(({ event }) => event),
+      keepInterrupt: assign({ interruptKept: true }),
+      dropInterrupt: assign({ interruptKept: false })
+    },
+    guards: { isInterruptKept: ({ context }) => context.interruptKept },
+    delays: { IDLE_SESSION: IDLE_SESSION_MS }
+  }).createMachine({
     context: ({ input }) => ({ start: input, interruptKept: false }),
     invoke: { id: 'session', src: 'session', input: ({ context }) => context.start },
     initial: 'ready',

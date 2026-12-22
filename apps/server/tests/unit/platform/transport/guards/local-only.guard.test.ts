@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { isLocalRequest } from '../../../../../src/platform/transport/guards/local-only.guard.ts';
+import { LocalOnlyGuard } from '../../../../../src/platform/transport/guards/local-only.guard.ts';
 
 describe('local-only.guard', () => {
+  const guard = new LocalOnlyGuard();
+
   it.each([
     ['no origin, as curl sends', { host: 'localhost:3001' }],
     ['the dev server as origin', { host: '127.0.0.1:3001', origin: 'http://localhost:5173' }],
     ['an IPv6 host', { host: '[::1]:3001', origin: 'http://[::1]:3001' }]
   ])('accepts %s', (_case, headers) => {
-    expect(isLocalRequest(headers)).toBe(true);
+    expect(guard.canActivate(headers)).toBe(true);
   });
 
   it.each([
@@ -18,6 +20,6 @@ describe('local-only.guard', () => {
     ['a foreign host that resolves here', { host: 'evil.example:3001' }],
     ['no host', {}]
   ])('rejects %s', (_case, headers) => {
-    expect(isLocalRequest(headers)).toBe(false);
+    expect(guard.canActivate(headers)).toBe(false);
   });
 });
