@@ -82,7 +82,7 @@ async function answerClaude(request: ClaudeRequest, res: ServerResponse, send: S
       send('content_block_delta', { index: 0, delta: { type: 'text_delta', text } });
     });
   } else {
-    const input = { command: answer.command, description: 'Run the command' };
+    const input = { command: answer.command, description: 'Run the command', run_in_background: answer.isLeftRunning };
     send('content_block_start', {
       index: 0,
       content_block: { type: 'tool_use', id: `toolu_${randomUUID()}`, name: 'Bash', input: {} }

@@ -132,4 +132,5 @@ The schemas are in [packages/protocol/src](packages/protocol/src).
 - Tool calls are kept with what the agent gave the tool and whether it failed, not with what the tool answered, which the page never shows.
 - A message sent while the agent works waits for its turn, and cannot be taken back.
 - There are no accounts: whoever uses this machine's browser sees every thread.
+- Stop ends the turn and the commands it started, also those in the background. What an earlier turn left running goes on.
 - A thread's agent process stops after 30 minutes without a turn, and with it whatever it left running in the background, such as a dev server; the next message starts it again where it left off.
