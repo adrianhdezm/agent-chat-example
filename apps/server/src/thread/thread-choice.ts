@@ -1,7 +1,7 @@
 import { HARNESS_NAME, type HarnessId } from '@cortex/protocol';
 
-import type { AgentService } from '../agent/agent.service.ts';
-import type { Harness } from '../harness/harness.ts';
+import type { AgentService } from '../agent/index.ts';
+import type { Harness } from '../harness/index.ts';
 import type { ThreadRow } from './storage/thread.schema.ts';
 import { toThreadAgentColumns } from './thread-row.ts';
 

@@ -2,8 +2,7 @@ import { assertEvent, setup } from 'xstate';
 
 import { HARNESS_NAME, type HarnessId, type ServerEvent } from '@cortex/protocol';
 
-import type { HarnessMachine, SessionStart } from '../harness/harness.actor.ts';
-import type { Harness } from '../harness/harness.ts';
+import type { Harness, HarnessMachine, SessionStart } from '../harness/index.ts';
 import { logger } from '../platform/logger.ts';
 import { machineTypes } from '../platform/machine-types.ts';
 import { toAgentProfile } from './agent-profile.ts';

@@ -1,7 +1,7 @@
 import { type HarnessId, type ServerEvent, type Thread, type ThreadMessage, type Turn, harnessIdSchema } from '@cortex/protocol';
 
-import type { AgentService } from '../agent/agent.service.ts';
-import type { HarnessChoice, JsonValue } from '../harness/harness.ts';
+import type { AgentService } from '../agent/index.ts';
+import type { HarnessChoice, JsonValue } from '../harness/index.ts';
 import { ConflictError } from '../platform/errors/conflict-error.ts';
 import { NotFoundError } from '../platform/errors/not-found-error.ts';
 import { logger } from '../platform/logger.ts';

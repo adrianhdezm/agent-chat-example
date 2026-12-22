@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import type { HarnessId } from '@cortex/protocol';
 
-import { BUILT_IN_AGENT_ID } from '../../agent/agent.schema.ts';
+import { BUILT_IN_AGENT_ID } from '../../agent/index.ts';
 
 export const thread = sqliteTable('threads', {
   id: text('id')
