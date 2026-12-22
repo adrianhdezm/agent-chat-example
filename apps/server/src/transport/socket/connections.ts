@@ -13,12 +13,12 @@ export class Connections {
   }
 
   /** Tells one client; one that has gone is told nothing. */
-  tell(connectionId: string, event: ServerEvent): void {
+  notify(connectionId: string, event: ServerEvent): void {
     this.#sends.get(connectionId)?.(event);
   }
 
   /** Tells every client. */
-  tellAll(event: ServerEvent): void {
+  broadcast(event: ServerEvent): void {
     for (const send of this.#sends.values()) {
       send(event);
     }

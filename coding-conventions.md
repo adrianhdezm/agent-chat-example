@@ -441,7 +441,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A contract is beside what calls it**, and what implements it imports it as a type: `Controller` and `HealthIndicator` beside
   `createApp`, `Gateway` beside the socket server, `Dao` in `database/`.
 - **Below its ways in, a domain knows nothing of how requests come in.** Only a `.controller.ts`, a `.gateway.ts` and `main.ts` import
-  `transport/`, which lint holds. What a service needs of it is an argument, which `main.ts` connects, as the `tell` that
+  `transport/`, which lint holds. What a service needs of it is an argument, which `main.ts` connects, as the `notify` that
   `ThreadService` is given for telling a client.
 - **The root of a domain is its door, and the rest is in a folder for its concept**, the same in every domain. The root has the
   `.controller`, `.gateway`, `.service`, `.interface`, `.constants` and `.config` files. A domain has only the folders it has something
@@ -506,7 +506,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   the facts of what it did. A test of the registry itself starts its own. It
   starts a thread actor with the first command for a thread, forwards each event to the thread it names, and forgets the actor once
   it ends itself, which a thread does once it has no harness, nobody follows it and no message waits. A thread knows a client by
-  the id of its connection, and tells it with the `tell` that `ThreadService` is given. `main.ts` connects that to
+  the id of its connection, and tells it with the `notify` that `ThreadService` is given. `main.ts` connects that to
   `transport/socket/connections.ts`, which the socket server fills.
 - **What can be refused is refused before an event is sent**, by an ordinary throw: a thread that is gone, one the client does not
   follow, an agent the thread cannot change to. `ThreadGateway` knows which thread a client follows, and `ThreadService` the rest. So a command that reaches a machine is acted on or ignored, never refused.

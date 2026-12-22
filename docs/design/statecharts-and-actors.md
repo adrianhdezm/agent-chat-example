@@ -84,7 +84,7 @@ it. A fact says what happened and cannot be refused.
 | registry        | listeners | `threads_changed`                    | fact    | nothing                                   |
 
 The commands are the clients': `ThreadGateway` takes them from the socket and calls `ThreadService`, which sends them on. A thread actor
-reaches a browser through a dependency, `tell(connectionId, event)`, with the `ServerEvent` the protocol has. What can be refused is
+reaches a browser through a dependency, `notify(connectionId, event)`, with the `ServerEvent` the protocol has. What can be refused is
 refused before an event is sent, by a throw the socket server turns into `command_rejected`: a thread that is gone, one the client does
 not follow, and an agent the thread cannot change to.
 

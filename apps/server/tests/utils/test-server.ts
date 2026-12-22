@@ -31,10 +31,10 @@ export async function startTestServer(): Promise<TestServer> {
   const removedFolders: string[] = [];
   const { agentService, threads: threadService, connections } = startThreadServices(daos, harnesses, fakeWorkspace(removedFolders));
   threadService.onThreadsChange(() => {
-    connections.tellAll({ type: 'threads_changed' });
+    connections.broadcast({ type: 'threads_changed' });
   });
   agentService.onAgentsChange(() => {
-    connections.tellAll({ type: 'agents_changed' });
+    connections.broadcast({ type: 'agents_changed' });
   });
   const app = createApp({
     controllers: [new HarnessController(harnesses), new AgentController(agentService), new ThreadController(threadService)],

@@ -52,15 +52,15 @@ const threadService = new ThreadService({
   agentService,
   harnessService,
   workspaceService: new WorkspaceService(config.workspace),
-  tell: (connectionId, event) => {
-    connections.tell(connectionId, event);
+  notify: (connectionId, event) => {
+    connections.notify(connectionId, event);
   }
 });
 threadService.onThreadsChange(() => {
-  connections.tellAll({ type: 'threads_changed' });
+  connections.broadcast({ type: 'threads_changed' });
 });
 agentService.onAgentsChange(() => {
-  connections.tellAll({ type: 'agents_changed' });
+  connections.broadcast({ type: 'agents_changed' });
 });
 threadService.start();
 

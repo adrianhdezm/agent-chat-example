@@ -20,7 +20,7 @@ export interface ThreadDeps {
   readonly harnesses: HarnessService;
   readonly workspace: Workspace;
   /** Tells one client, by the id of its connection. */
-  readonly tell: (connectionId: string, event: ServerEvent) => void;
+  readonly notify: (connectionId: string, event: ServerEvent) => void;
 }
 
 /** What a thread machine runs and checks, before its actions. */
@@ -46,14 +46,14 @@ function isForgotten(threads: ThreadService, { harness, threadId }: ThreadContex
 }
 
 /** Tells every client that follows the thread. */
-function tellAll({ tell }: ThreadDeps, { subscribers }: ThreadContext, event: ServerEvent): void {
+function notifySubscribers({ notify }: ThreadDeps, { subscribers }: ThreadContext, event: ServerEvent): void {
   for (const connectionId of subscribers) {
-    tell(connectionId, event);
+    notify(connectionId, event);
   }
 }
 
 /** Who follows the thread, and what one that comes is told. */
-function subscriberActions(base: ThreadSetup, { threads, tell }: ThreadDeps) {
+function subscriberActions(base: ThreadSetup, { threads, notify }: ThreadDeps) {
   return {
     addSubscriber: base.assign({
       subscribers: ({ context, event }) => {
@@ -70,7 +70,7 @@ function subscriberActions(base: ThreadSetup, { threads, tell }: ThreadDeps) {
     /** The messages, turns and tool calls so far, whether the agent is working, its reply so far and the messages that wait. */
     tellSnapshot: base.createAction(({ context: { threadId, partialReply, queue }, event, self }) => {
       assertEvent(event, 'subscribe');
-      tell(event.connectionId, {
+      notify(event.connectionId, {
         type: 'subscribed',
         threadId,
         ...threads.history(threadId),
@@ -105,7 +105,7 @@ function messageActions(base: ThreadSetup, deps: ThreadDeps) {
     saveUserMessage: base.createAction(({ context }) => {
       const { pending, threadId } = context;
       if (pending) {
-        tellAll(deps, context, threads.addMessage(threadId, 'user', pending.content, pending.commandId));
+        notifySubscribers(deps, context, threads.addMessage(threadId, 'user', pending.content, pending.commandId));
       }
     }),
     queueMessage: base.assign(({ context, event }) =>
@@ -113,19 +113,24 @@ function messageActions(base: ThreadSetup, deps: ThreadDeps) {
     ),
     tellQueued: base.createAction(({ context, event }) => {
       assertEvent(event, 'send');
-      tellAll(deps, context, { type: 'message_queued', threadId: context.threadId, content: event.content, commandId: event.commandId });
+      notifySubscribers(deps, context, {
+        type: 'message_queued',
+        threadId: context.threadId,
+        content: event.content,
+        commandId: event.commandId
+      });
     }),
     /** Saves the reply so far, and what waited for it: said all the same, though the agent will not finish the one or answer the other. */
     saveUnfinished: base.enqueueActions(({ context, enqueue }) => {
       const { partialReply, queue, threadId } = context;
       if (partialReply.trim() !== '') {
         enqueue(() => {
-          tellAll(deps, context, threads.addMessage(threadId, 'assistant', partialReply));
+          notifySubscribers(deps, context, threads.addMessage(threadId, 'assistant', partialReply));
         });
       }
       for (const { content, commandId } of queue) {
         enqueue(() => {
-          tellAll(deps, context, threads.addMessage(threadId, 'user', content, commandId));
+          notifySubscribers(deps, context, threads.addMessage(threadId, 'user', content, commandId));
         });
       }
       enqueue.assign({ partialReply: '', queue: [] });
@@ -143,7 +148,7 @@ function replyActions(base: ThreadSetup, deps: ThreadDeps) {
       const reply = context.partialReply + event.text;
       if (reply.trim() !== '') {
         const wasShown = context.partialReply.trim() !== '';
-        tellAll(deps, context, { type: 'message_delta', threadId: context.threadId, text: wasShown ? event.text : reply });
+        notifySubscribers(deps, context, { type: 'message_delta', threadId: context.threadId, text: wasShown ? event.text : reply });
       }
     }),
     addToReply: base.assign(({ context, event }) =>
@@ -152,21 +157,21 @@ function replyActions(base: ThreadSetup, deps: ThreadDeps) {
     clearReply: base.assign({ partialReply: '' }),
     saveReply: base.createAction(({ context, event }) => {
       assertEvent(event, 'text');
-      tellAll(deps, context, threads.addMessage(context.threadId, 'assistant', event.text));
+      notifySubscribers(deps, context, threads.addMessage(context.threadId, 'assistant', event.text));
     }),
     saveToolStart: base.createAction(({ context, event }) => {
       assertEvent(event, 'tool_started');
       const { toolUseId, toolName, nativeToolName, toolInput } = event;
-      tellAll(deps, context, threads.startTool(context.threadId, { toolUseId, toolName, nativeToolName, toolInput }));
+      notifySubscribers(deps, context, threads.startTool(context.threadId, { toolUseId, toolName, nativeToolName, toolInput }));
     }),
     saveToolEnd: base.createAction(({ context, event }) => {
       assertEvent(event, 'tool_finished');
-      tellAll(deps, context, threads.finishTool(context.threadId, event.toolUseId, event.isError));
+      notifySubscribers(deps, context, threads.finishTool(context.threadId, event.toolUseId, event.isError));
     }),
     tellTrouble: base.createAction(({ context, event }) => {
       assertEvent(event, 'trouble');
       logger.warn({ threadId: context.threadId, trouble: event.message }, 'agent is held up');
-      tellAll(deps, context, { type: 'agent_trouble', threadId: context.threadId, message: event.message });
+      notifySubscribers(deps, context, { type: 'agent_trouble', threadId: context.threadId, message: event.message });
     })
   };
 }
@@ -176,7 +181,7 @@ function turnActions(base: ThreadSetup, deps: ThreadDeps) {
   const { threads } = deps;
   return {
     saveTurnStarted: base.createAction(({ context }) => {
-      tellAll(deps, context, threads.startTurn(context.threadId));
+      notifySubscribers(deps, context, threads.startTurn(context.threadId));
     }),
     /** Has the registry say the list of threads changed, once this step is done. */
     sendStatusChanged: base.enqueueActions(({ context, enqueue }) => {
@@ -184,7 +189,7 @@ function turnActions(base: ThreadSetup, deps: ThreadDeps) {
     }),
     saveTurnResult: base.createAction(({ context, event }) => {
       assertEvent(event, 'turn_ended');
-      tellAll(deps, context, threads.endTurn(context.threadId, event.turn));
+      notifySubscribers(deps, context, threads.endTurn(context.threadId, event.turn));
     }),
     /** Ends the turn, seen by whoever follows the thread now. */
     finishWork: base.createAction(({ context }) => {
@@ -192,15 +197,15 @@ function turnActions(base: ThreadSetup, deps: ThreadDeps) {
     }),
     tellFailure: base.createAction(({ context, event }) => {
       assertEvent(event, ['harness_failed', 'harness_missing']);
-      tellAll(deps, context, { type: 'agent_failed', threadId: context.threadId, message: event.message });
+      notifySubscribers(deps, context, { type: 'agent_failed', threadId: context.threadId, message: event.message });
     }),
     /** The agent refused to stop, or did not in time, which ends it. */
     tellStopFailure: base.createAction(({ context, event }) => {
       const message = event.type === 'interrupt_failed' ? STOP_FAILED_MESSAGE : STOP_TIMEOUT_MESSAGE;
-      tellAll(deps, context, { type: 'agent_failed', threadId: context.threadId, message });
+      notifySubscribers(deps, context, { type: 'agent_failed', threadId: context.threadId, message });
     }),
     tellDeleted: base.createAction(({ context }) => {
-      tellAll(deps, context, { type: 'thread_deleted', threadId: context.threadId });
+      notifySubscribers(deps, context, { type: 'thread_deleted', threadId: context.threadId });
     }),
     checkIdle: base.raise({ type: 'check_idle' })
   };
@@ -223,7 +228,7 @@ function startPending(base: ThreadSetup, deps: ThreadDeps) {
     }
     if (pending.isForgotten) {
       enqueue(() => {
-        tellAll(deps, context, { type: 'agent_reset', threadId, message: RESET_MESSAGE });
+        notifySubscribers(deps, context, { type: 'agent_reset', threadId, message: RESET_MESSAGE });
       });
     }
     if (running) {
@@ -291,7 +296,7 @@ function harnessActions(base: ThreadSetup, deps: ThreadDeps) {
       }
     }),
     tellReset: base.createAction(({ context }) => {
-      tellAll(deps, context, threads.resetSession(context.threadId, RESET_MESSAGE));
+      notifySubscribers(deps, context, threads.resetSession(context.threadId, RESET_MESSAGE));
     }),
     // Unhandled, its error would stop the thread too.
     failHarness: base.raise({ type: 'harness_failed', message: AGENT_STOPPED_MESSAGE })

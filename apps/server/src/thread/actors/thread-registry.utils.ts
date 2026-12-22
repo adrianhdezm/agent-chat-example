@@ -13,7 +13,7 @@ import type { ThreadEvent } from './thread.context.ts';
 export interface RegistryDeps {
   readonly threadMachine: ThreadMachine;
   /** Tells one client, by the id of its connection. */
-  readonly tell: (connectionId: string, event: ServerEvent) => void;
+  readonly notify: (connectionId: string, event: ServerEvent) => void;
 }
 
 /** What a command or fact asks of the thread it names, as that thread takes it. */
@@ -61,7 +61,7 @@ export function registrySetup({ threadMachine }: Pick<RegistryDeps, 'threadMachi
 export type RegistrySetup = ReturnType<typeof registrySetup>;
 
 /** What the registry does with its threads: it starts, forwards, closes and forgets, and says when the list has changed. */
-export function registryActions(base: RegistrySetup, { tell }: RegistryDeps) {
+export function registryActions(base: RegistrySetup, { notify }: RegistryDeps) {
   return {
     startThread: base.assign({
       threads: ({ context, event, spawn }) => {
@@ -113,7 +113,7 @@ export function registryActions(base: RegistrySetup, { tell }: RegistryDeps) {
       const thread = threadId === undefined ? undefined : context.threads[threadId];
       logger.error({ err: 'error' in event ? event.error : undefined, threadId }, 'live thread failed');
       for (const connectionId of thread?.getSnapshot().context.subscribers ?? []) {
-        tell(connectionId, { type: 'agent_failed', threadId: threadId ?? '', message: AGENT_STOPPED_MESSAGE });
+        notify(connectionId, { type: 'agent_failed', threadId: threadId ?? '', message: AGENT_STOPPED_MESSAGE });
       }
     })
   };

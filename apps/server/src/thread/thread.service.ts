@@ -51,7 +51,7 @@ export interface ThreadServiceDeps {
   readonly harnessService: HarnessService;
   readonly workspaceService: Workspace;
   /** Tells one client what happens in a thread it follows, by the id of its connection. How it reaches the client is not the threads' to know. */
-  readonly tell: (connectionId: string, event: ServerEvent) => void;
+  readonly notify: (connectionId: string, event: ServerEvent) => void;
 }
 
 type Event<T extends ServerEvent['type']> = Extract<ServerEvent, { type: T }>;
@@ -76,7 +76,7 @@ export class ThreadService {
   /** The live threads. */
   readonly #registry: ThreadRegistry;
 
-  constructor({ db, agentService, harnessService, workspaceService, tell }: ThreadServiceDeps) {
+  constructor({ db, agentService, harnessService, workspaceService, notify }: ThreadServiceDeps) {
     this.#daos = {
       threadDao: new ThreadDao(db),
       threadMessageDao: new ThreadMessageDao(db),
@@ -88,8 +88,8 @@ export class ThreadService {
     this.#harnessService = harnessService;
     this.#workspaceService = workspaceService;
     // The machines save through this service, which they call only once the registry has started.
-    const threadMachine = createThreadMachine({ threads: this, harnesses: harnessService, workspace: workspaceService, tell });
-    this.#registry = createActor(createRegistryMachine({ threadMachine, tell }));
+    const threadMachine = createThreadMachine({ threads: this, harnesses: harnessService, workspace: workspaceService, notify });
+    this.#registry = createActor(createRegistryMachine({ threadMachine, notify }));
   }
 
   /** Lets threads go live, and ends the turns that were under way when the server last stopped. Called once, before anyone opens a thread. */

@@ -80,8 +80,8 @@ export function startThreadServices({ db }: TestDb, harnessService: HarnessServi
     agentService,
     harnessService,
     workspaceService,
-    tell: (connectionId, event) => {
-      connections.tell(connectionId, event);
+    notify: (connectionId, event) => {
+      connections.notify(connectionId, event);
     }
   });
   threads.start();
