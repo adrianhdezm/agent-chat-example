@@ -1,10 +1,11 @@
 import type { Agent, HarnessId, NewAgent } from '@cortex/protocol';
 
+import type { DbClient } from '../platform/database/client.ts';
 import { ConflictError } from '../platform/errors/conflict-error.ts';
 import { NotFoundError } from '../platform/errors/not-found-error.ts';
 import { toAgent } from './agent-row.ts';
-import type { AgentDao } from './agent.dao.ts';
-import { BUILT_IN_AGENT_ID } from './agent.schema.ts';
+import { AgentDao } from './agent.dao.ts';
+import { BUILT_IN_AGENT_ID } from './agent.interface.ts';
 import { Emitter } from './emitter.ts';
 
 /** What the server connects the agents to. */
@@ -19,8 +20,8 @@ export class AgentService {
   readonly #beforeDelete: AgentHooks['beforeDelete'];
   readonly #changes = new Emitter();
 
-  constructor(agentDao: AgentDao, { beforeDelete }: AgentHooks) {
-    this.#agentDao = agentDao;
+  constructor(db: DbClient, { beforeDelete }: AgentHooks) {
+    this.#agentDao = new AgentDao(db);
     this.#beforeDelete = beforeDelete;
   }
 

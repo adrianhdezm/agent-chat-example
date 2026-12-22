@@ -2,7 +2,7 @@ import type { ActorRefFrom } from 'xstate';
 
 import type { QueuedMessage, ThreadAgent } from '@cortex/protocol';
 
-import type { HarnessEvent, HarnessFailure, HarnessMachine } from '../harness/index.ts';
+import type { HarnessEvent, HarnessFailure, HarnessService } from '../harness/index.ts';
 
 /** A message on its way to the agent, and whether the agent will not know what was said before it. */
 export interface Pending extends QueuedMessage {
@@ -12,7 +12,7 @@ export interface Pending extends QueuedMessage {
 export interface ThreadContext {
   readonly threadId: string;
   /** The harness actor, while one is up. */
-  readonly harness: ActorRefFrom<HarnessMachine> | undefined;
+  readonly harness: ActorRefFrom<HarnessService['machine']> | undefined;
   /** The agent the harness was started for. */
   readonly sessionAgent: ThreadAgent | undefined;
   /** The agent that is finishing a turn after the thread was moved to another one. */

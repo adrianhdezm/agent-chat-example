@@ -2,9 +2,9 @@ import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 
-import { AgentController, createAgentService } from './agent/index.ts';
+import { AgentController, AgentService } from './agent/index.ts';
 import { readConfig } from './config.ts';
-import { HarnessController, chooseHarnesses } from './harness/index.ts';
+import { HarnessController, HarnessService } from './harness/index.ts';
 import { applyMigrations, createDbClient } from './platform/database/client.ts';
 import { createApp } from './platform/http/app.ts';
 import { closeServer } from './platform/http/close-server.ts';
@@ -26,17 +26,17 @@ mkdirSync(path.dirname(databaseFile), { recursive: true });
 const { sqlite, db } = createDbClient(databaseFile);
 applyMigrations(db);
 
-const choice = chooseHarnesses({
+const harnesses = HarnessService.fromSettings({
   ...config,
   // The keys, and the threads.
   appFiles: [path.join(config.root, '.env'), databaseFile, `${databaseFile}-wal`, `${databaseFile}-shm`]
 });
-logger.info(`Harnesses: ${[...choice.harnesses.keys()].join(', ')}; new threads run on ${choice.defaultHarness}`);
+logger.info(`Harnesses: ${harnesses.list().join(', ')}; new threads run on ${harnesses.defaultHarness}`);
 logger.info(`Threads work in ${config.workspace}`);
 logger.info(`Claude keeps its files in ${harnessHome.claude}, Codex in ${harnessHome.codex}`);
 
 const connections = new Connections();
-const agents = createAgentService(db, {
+const agents = new AgentService(db, {
   // First, so that no thread is left with an agent that is gone.
   beforeDelete: (agentId) => {
     threads.service.moveToBuiltIn(agentId);
@@ -45,7 +45,7 @@ const agents = createAgentService(db, {
 const threads = startThreads({
   db,
   agents,
-  choice,
+  harnesses,
   workspace: new WorkspaceService(config.workspace),
   tell: (connectionId, event) => {
     connections.tell(connectionId, event);
@@ -60,7 +60,7 @@ agents.onAgentsChange(() => {
 
 const controllers = [
   new HealthController(db),
-  new HarnessController(choice),
+  new HarnessController(harnesses),
   new AgentController(agents),
   new ThreadController(threads.service)
 ];

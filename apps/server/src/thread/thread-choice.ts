@@ -1,7 +1,7 @@
-import { HARNESS_NAME, type HarnessId } from '@cortex/protocol';
+import { HARNESS_NAME } from '@cortex/protocol';
 
 import type { AgentService } from '../agent/index.ts';
-import type { Harness } from '../harness/index.ts';
+import type { HarnessService } from '../harness/index.ts';
 import type { ThreadRow } from './storage/thread.schema.ts';
 import { toThreadAgentColumns } from './thread-row.ts';
 
@@ -18,7 +18,7 @@ export interface SendOptions extends ThreadChoice {
 /** What there is to choose from. */
 interface Choices {
   readonly agents: AgentService;
-  readonly harnesses: ReadonlyMap<HarnessId, Harness>;
+  readonly harnesses: HarnessService;
 }
 
 type ChosenColumns = Partial<ReturnType<typeof toThreadAgentColumns>>;

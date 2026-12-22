@@ -1,7 +1,7 @@
 import type { ServerEvent } from '@cortex/protocol';
 
-import { createAgentService } from '../../src/agent/index.ts';
-import type { HarnessChoice } from '../../src/harness/index.ts';
+import { AgentService } from '../../src/agent/index.ts';
+import type { HarnessService } from '../../src/harness/index.ts';
 import { Connections } from '../../src/platform/socket/connections.ts';
 import { startThreads } from '../../src/thread/index.ts';
 import type { SendOptions } from '../../src/thread/thread-choice.ts';
@@ -78,9 +78,9 @@ export class TestThread {
 }
 
 /** The agents and the threads, started as `main.ts` starts them, on the harnesses and the workspace of a test. */
-export function startThreadServices({ db }: TestDb, choice: HarnessChoice, workspace: Workspace) {
+export function startThreadServices({ db }: TestDb, harnesses: HarnessService, workspace: Workspace) {
   const connections = new Connections();
-  const agentService = createAgentService(db, {
+  const agentService = new AgentService(db, {
     beforeDelete: (agentId) => {
       service.moveToBuiltIn(agentId);
     }
@@ -88,7 +88,7 @@ export function startThreadServices({ db }: TestDb, choice: HarnessChoice, works
   const { service, registry, gateway, close } = startThreads({
     db,
     agents: agentService,
-    choice,
+    harnesses,
     workspace,
     tell: (connectionId, event) => {
       connections.tell(connectionId, event);

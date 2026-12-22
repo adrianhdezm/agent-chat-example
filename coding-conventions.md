@@ -147,7 +147,7 @@ errors:  thrown ─► notFoundHandler ─► httpExceptionFilter ─► { statu
 | gateway    | `thread/thread.gateway.ts`               | a class with a method per command type of the socket   | reach a dependency except through its constructor       |
 | middleware | `platform/http/<name>.middleware.ts`     | what each request goes through, as `notFoundHandler`   | call a DAO                                              |
 | filter     | `platform/http/http-exception.filter.ts` | `httpExceptionFilter`: what is thrown, as an answer    | call a DAO                                              |
-| service    | `<domain>/<name>.service.ts`             | built once, by its domain; see the server's folders    | be built anywhere else                                  |
+| service    | `<domain>/<name>.service.ts`             | built once, as the server starts                       | be built anywhere else                                  |
 | actor      | `<domain>/<entity>.actor.ts`             | the running state of one entity                        | import an SDK, the database, or a service but as a type |
 
 ### Controllers and errors
@@ -330,7 +330,7 @@ Rules beyond the house ones, for every package:
 Boundaries, enforced in the package's `eslint.config.js`:
 
 - **In `apps/server`, only `harness/claude/` and `harness/codex/` import that harness's SDK**: the Claude Agent SDK, `@cortex/codex-agent`.
-  An actor imports a service only as a type, and so does everything else but the file of its domain that builds it: `create-agent-service.ts`, `choose-harnesses.ts`, `start-threads.ts`. Only the DAOs, the schemas and
+  An actor imports a service only as a type, and so does everything else but what builds it: `main.ts`, and `start-threads.ts` for the threads. Only the DAOs, the schemas and
   `platform/database/` import Drizzle and SQLite, besides the health probe's `select 1`, and they import nothing of actors, services or harnesses.
 - **In `apps/web`, nothing uses `dangerouslySetInnerHTML`** (`react/no-danger`): the agent's text is untrusted. It is shown only
   through `components/markdown.tsx`, which builds React elements: HTML in it stays text, so never add `rehype-raw`, and an image
@@ -446,7 +446,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   XState's `emit`, which a listener hears with `actor.on`.
 - **An actor holds the running state of one entity**, as an XState machine: `<entity>.actor.ts` exports the function that
   makes its machine: `createRegistryMachine` in `thread-registry.actor.ts`, `createThreadMachine` in `thread.actor.ts` and
-  `createHarnessMachine` in `harness.actor.ts`, each made once by `startThreads`. A machine is
+  `createHarnessMachine` in `harness.actor.ts`, each made once: the first two by `startThreads`, the last by `HarnessService`. A machine is
   given what it uses when it is made, and imports no SDK, no database driver, and services only as types. It handles one event at a
   time, which is why the DAOs are synchronous, and it reads and writes only through its service. Where it is is its state, never a
   set of flags. The plan these follow is `docs/design/statecharts-and-actors.md`.
@@ -504,10 +504,10 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 ### The agent
 
-- **Each harness is a service, its options and a reader**, laid out alike: `harness/<harness>/<harness>-harness.ts` has a `sessionOf` that
+- **Each harness is a class, its options and a reader**, laid out alike: `harness/<harness>/<harness>-harness.ts` has a `sessionOf` that
   turns a query of its SDK into a `HarnessSession`, and the `<Harness>Harness` class that starts one. `<harness>-options.ts` says what a
   session runs with, and another file reads what the SDK says into `HarnessEvent`s. Only these import its SDK. Everything else sees
-  `Harness` and `HarnessSession`, so tests drive a `fakeHarness` and need no credentials. The Codex service is tested through its
+  `Harness` and `HarnessSession`, so tests drive a `fakeHarness` and need no credentials. The Codex harness is tested through its
   package against its fake `codex app-server`, `@cortex/codex-agent/fake-codex`, which answers as the real one does: check the real one
   before changing it.
 - **The machine's own agent settings stay out of the threads**: each harness has a home of the app's own, `data/claude/` and
@@ -517,7 +517,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   the real Codex: after an update it can ignore a setting without a word. Claude's is set in `harness/claude/claude-options.ts`, with a
   rule for its file tools, which the sandbox does not cover. What every command needs to work in one is in `SANDBOX_VARIABLES`. A login the server gets in a new variable goes in
   `CREDENTIAL_VARIABLES`, and a file an agent must not read in the `appFiles` that `main.ts` gives
-  `chooseHarnesses`, or in `privatePaths` in `harness/choose-harnesses.ts` when it is a harness's own.
+  `HarnessService.fromSettings`, or in `privatePaths` in `harness/harness-settings.ts` when it is a harness's own.
 - **Commands have no network**, and cannot open a port or reach this machine's: the server asks for no login. The agents' own web
   tools are not commands, and work.
 - **What both sandboxes were found to do**, on macOS, for when commands are to reach more:
@@ -527,14 +527,14 @@ Boundaries, enforced in the package's `eslint.config.js`:
   - `gh`, and other programs written in Go, need `com.apple.trustd.agent` in Claude's `allowMachLookup` to check certificates.
   - The server must not run `git` with the `.git` of a folder an agent can write in: its settings and hooks name programs to run.
 - **An agent is a harness with a model and instructions of its own**, a row in `agents`. Each harness has a built-in one, which the
-  migration added with the ids in `BUILT_IN_AGENT_ID`.
+  migration added with the ids in `BUILT_IN_AGENT_ID`, in `agent.interface.ts`.
 - **Each thread works in a folder of its own**, named for its id, in `data/workspace/`. `Workspace` in `thread/workspace.service.ts` is the only way to
   it: it is made when the thread's first session starts, and removed with the thread. It never changes, as Claude finds what was said
   by where it worked.
 - **A thread copies its agent into its own row** with its first message, which can name one, and runs on the copy: an agent that is
   changed changes no thread. A harness gets the copy as an `AgentProfile`. The threads of one that is deleted go on with the
   built-in agent of the harness they run on, in a new session: the old one would stay the agent it began with.
-- **The server runs the harnesses it has credentials for**, as `chooseHarnesses` finds them. Everything an agent is told,
+- **The server runs the harnesses it has credentials for**, as `harness/harness-settings.ts` finds them. `HarnessService` says which, and has the machine of a session: nothing outside `harness/` holds a `Harness`. Everything an agent is told,
   its instructions or the default ones and what its commands cannot reach, is in `thread/agent-profile.ts`.
 - **A thread's session is continued, not replayed**: the harness gives a `ResumeState` as soon as it knows one, the thread machine
   saves it in `thread_sessions` at once, and the next session starts from it. The state is opaque outside its harness and never

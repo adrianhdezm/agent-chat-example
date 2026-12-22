@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { BUILT_IN_AGENT_ID } from '../../src/agent/agent.schema.ts';
+import { BUILT_IN_AGENT_ID } from '../../src/agent/agent.interface.ts';
 import { AgentService } from '../../src/agent/agent.service.ts';
 import { ConflictError } from '../../src/platform/errors/conflict-error.ts';
 import { type TestDb, createTestDb } from '../utils/test-db.ts';
@@ -18,7 +18,7 @@ describe('agent.service', () => {
 
   it('calls beforeDelete while the agent is still there, then deletes it', () => {
     const found: (string | undefined)[] = [];
-    const agents = new AgentService(daos.agentDao, { beforeDelete: (id) => found.push(agents.find(id)?.name) });
+    const agents = new AgentService(daos.db, { beforeDelete: (id) => found.push(agents.find(id)?.name) });
     const { id } = agents.create(writer);
 
     agents.delete(id);
@@ -29,7 +29,7 @@ describe('agent.service', () => {
 
   it('keeps the agent, and says nothing changed, when beforeDelete throws', () => {
     // Arrange
-    const agents = new AgentService(daos.agentDao, {
+    const agents = new AgentService(daos.db, {
       beforeDelete: () => {
         throw new Error('not moved');
       }
@@ -48,7 +48,7 @@ describe('agent.service', () => {
 
   it('does not call beforeDelete for a built-in agent, which it refuses to delete', () => {
     const beforeDelete = vi.fn();
-    const agents = new AgentService(daos.agentDao, { beforeDelete });
+    const agents = new AgentService(daos.db, { beforeDelete });
 
     expect(() => {
       agents.delete(BUILT_IN_AGENT_ID.claude);

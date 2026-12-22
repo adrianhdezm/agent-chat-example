@@ -1,7 +1,7 @@
 import { type HarnessId, type ServerEvent, type Thread, type ThreadMessage, type Turn, harnessIdSchema } from '@cortex/protocol';
 
 import type { AgentService } from '../agent/index.ts';
-import type { HarnessChoice, JsonValue } from '../harness/index.ts';
+import type { HarnessService, JsonValue } from '../harness/index.ts';
 import { ConflictError } from '../platform/errors/conflict-error.ts';
 import { NotFoundError } from '../platform/errors/not-found-error.ts';
 import { logger } from '../platform/logger.ts';
@@ -35,7 +35,7 @@ export interface ThreadServiceDeps {
   readonly agents: AgentService;
   /** The registry is built after the service, as its threads use it: it is read only once both are. */
   readonly registry: () => ThreadRegistry;
-  readonly choice: HarnessChoice;
+  readonly harnesses: HarnessService;
   readonly workspace: Workspace;
 }
 
@@ -57,14 +57,14 @@ export class ThreadService {
   readonly #daos: ThreadDaos;
   readonly #agents: AgentService;
   readonly #registry: () => ThreadRegistry;
-  readonly #choice: HarnessChoice;
+  readonly #harnesses: HarnessService;
   readonly #workspace: Workspace;
 
-  constructor({ daos, agents, registry, choice, workspace }: ThreadServiceDeps) {
+  constructor({ daos, agents, registry, harnesses, workspace }: ThreadServiceDeps) {
     this.#daos = daos;
     this.#agents = agents;
     this.#registry = registry;
-    this.#choice = choice;
+    this.#harnesses = harnesses;
     this.#workspace = workspace;
   }
 
@@ -88,7 +88,7 @@ export class ThreadService {
   }
 
   create(title?: string): Thread {
-    const agent = this.#agents.builtIn(this.#choice.defaultHarness);
+    const agent = this.#agents.builtIn(this.#harnesses.defaultHarness);
     const input = { title: title ?? DEFAULT_TITLE, hasOwnTitle: title !== undefined, ...toThreadAgentColumns(agent) };
     const thread = this.#describe(this.#daos.threadDao.create(input));
     this.#registry().send({ type: 'thread_created', threadId: thread.id });
@@ -112,9 +112,7 @@ export class ThreadService {
       throw new NotFoundError('Thread', threadId);
     }
     const isSaid = this.hasMessages(threadId);
-    const chosen = isSaid
-      ? refuseOther(thread, choice)
-      : chooseFor(thread, choice, { agents: this.#agents, harnesses: this.#choice.harnesses });
+    const chosen = isSaid ? refuseOther(thread, choice) : chooseFor(thread, choice, { agents: this.#agents, harnesses: this.#harnesses });
     if (typeof chosen === 'string') {
       throw new ConflictError(chosen);
     }

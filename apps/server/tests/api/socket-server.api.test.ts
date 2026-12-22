@@ -4,7 +4,7 @@ import { WebSocket } from 'ws';
 
 import { threadSchema } from '@cortex/protocol';
 
-import { BUILT_IN_AGENT_ID } from '../../src/agent/agent.schema.ts';
+import { BUILT_IN_AGENT_ID } from '../../src/agent/agent.interface.ts';
 import { turnEnded } from '../utils/fake-harness.ts';
 import { TestClient } from '../utils/test-client.ts';
 import { seedThread } from '../utils/test-db.ts';

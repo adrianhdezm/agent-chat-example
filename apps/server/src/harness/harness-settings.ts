@@ -6,7 +6,7 @@ import { logger } from '../platform/logger.ts';
 import { ClaudeHarness } from './claude/claude-harness.ts';
 import { CodexHarness } from './codex/codex-harness.ts';
 import type { CodexHarnessOptions } from './codex/codex-options.ts';
-import type { Harness, HarnessChoice } from './harness.interface.ts';
+import type { Harness } from './harness.interface.ts';
 
 /** What the harnesses are set up with. */
 export interface HarnessSettings {
@@ -29,11 +29,17 @@ function privatePaths({ appFiles, harnessHome }: HarnessSettings): Record<Harnes
   return { claude: [...appFiles, codex], codex: [...appFiles, claude, path.join(codex, 'auth.json'), path.join(codex, 'sessions')] };
 }
 
+/** The harnesses this server can run, as it has their credentials, and the one whose built-in agent a new thread is with. */
+export interface AvailableHarnesses {
+  readonly harnesses: ReadonlyMap<HarnessId, Harness>;
+  readonly defaultHarness: HarnessId;
+}
+
 /**
  * The harnesses with their credentials, and the default one, which must be one of them, or else the first. The SDKs read the
  * credentials themselves; checking here leaves out a harness that could only fail, and fails at start when none can run.
  */
-export function chooseHarnesses(settings: HarnessSettings): HarnessChoice {
+export function harnessesFrom(settings: HarnessSettings): AvailableHarnesses {
   const { harnessHome, claude, codex } = settings;
   const kept = privatePaths(settings);
   const hasCredentials: Record<HarnessId, () => boolean> = {
