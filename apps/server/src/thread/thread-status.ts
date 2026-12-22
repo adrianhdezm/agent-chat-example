@@ -1,6 +1,6 @@
 import type { ThreadStatus } from '@cortex/protocol';
 
-import type { ThreadModel } from './storage/thread.model.ts';
+import type { ThreadModel } from './storage/thread.schema.ts';
 
 const TITLE_LENGTH = 50;
 

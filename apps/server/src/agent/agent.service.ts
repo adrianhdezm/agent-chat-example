@@ -6,7 +6,7 @@ import { NotFoundError } from '../platform/errors/not-found-error.ts';
 import { BUILT_IN_AGENT_ID } from './agent.interface.ts';
 import { Emitter } from './emitter.ts';
 import { AgentDao } from './storage/agent.dao.ts';
-import { toAgent } from './storage/agent.model.ts';
+import { toAgent } from './storage/agent.mapper.ts';
 
 /** What the server connects the agents to. */
 export interface AgentHooks {

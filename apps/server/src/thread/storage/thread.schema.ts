@@ -65,3 +65,12 @@ export const updateThreadInputSchema = createUpdateSchema(thread, { title: z.str
   })
   .extend({ id: z.uuid() })
   .strict();
+
+/** A thread, as it is saved. */
+export type ThreadModel = z.infer<typeof selectThreadSchema>;
+export type ThreadIdInput = z.infer<typeof threadIdInputSchema>;
+export type CreateThreadInput = z.infer<typeof createThreadInputSchema>;
+/** What a thread has of its agent. */
+export type ThreadAgentInput = Pick<CreateThreadInput, 'agentId' | 'agentName' | 'harness' | 'model' | 'instructions'>;
+export type ThreadOfAgentInput = Pick<ThreadModel, 'agentId' | 'harness'>;
+export type UpdateThreadInput = z.infer<typeof updateThreadInputSchema>;

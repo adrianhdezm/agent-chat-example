@@ -1,5 +1,5 @@
 import type { AgentProfile } from '../harness/harness.interface.ts';
-import type { ThreadModel } from './storage/thread.model.ts';
+import type { ThreadModel } from './storage/thread.schema.ts';
 
 /** What an agent without instructions of its own is told about its work, whichever harness runs it. */
 export const AGENT_INSTRUCTIONS = `You are a helpful AI assistant. You can help users with a wide variety of tasks including:

@@ -8,7 +8,7 @@ import { logger } from '../platform/logger.ts';
 import { machineTypes } from '../platform/machine-types.ts';
 import { toAgentProfile } from './agent-profile.ts';
 import type { ThreadContext, ThreadEvent } from './live-thread.ts';
-import { toThreadAgent } from './storage/thread.model.ts';
+import { toThreadAgent } from './storage/thread.mapper.ts';
 import type { ThreadService } from './thread.service.ts';
 import type { Workspace } from './workspace.service.ts';
 

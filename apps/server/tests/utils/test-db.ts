@@ -5,7 +5,7 @@ import { ThreadSessionDao } from '../../src/thread/storage/thread-session.dao.ts
 import { ThreadToolCallDao } from '../../src/thread/storage/thread-tool-call.dao.ts';
 import { ThreadTurnDao } from '../../src/thread/storage/thread-turn.dao.ts';
 import { ThreadDao } from '../../src/thread/storage/thread.dao.ts';
-import type { ThreadModel } from '../../src/thread/storage/thread.model.ts';
+import type { ThreadModel } from '../../src/thread/storage/thread.schema.ts';
 import type { ThreadDaos } from '../../src/thread/thread.service.ts';
 
 export interface TestDb extends ThreadDaos {

@@ -4,8 +4,14 @@ import type { DbClient } from '../../platform/database/client.ts';
 import type { Dao, IdInput } from '../../platform/database/dao.ts';
 import { NotFoundError } from '../../platform/errors/not-found-error.ts';
 import { threadSession } from './thread-session.schema.ts';
-import type { CreateThreadInput, ThreadAgentInput, ThreadModel, ThreadOfAgentInput, UpdateThreadInput } from './thread.model.ts';
-import { thread } from './thread.schema.ts';
+import {
+  type CreateThreadInput,
+  type ThreadAgentInput,
+  type ThreadModel,
+  type ThreadOfAgentInput,
+  type UpdateThreadInput,
+  thread
+} from './thread.schema.ts';
 
 type Transaction = Parameters<Parameters<DbClient['transaction']>[0]>[0];
 

@@ -424,7 +424,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   whose files anyone may import. Where one that may not know another needs something of it, `main.ts` passes it in, as `beforeDelete` to the agents. Tests
   import any file.
 - **A file is named for what it does**, with a suffix when it has a role that a lint rule or a reader needs: `.controller`, `.gateway`,
-  `.service`, `.actor`, `.dao`, `.model`, `.schema`, `.interface`, `.middleware`, `.filter`. The names are those of NestJS where it has one. There is no folder and no suffix for helpers or types.
+  `.service`, `.actor`, `.dao`, `.mapper`, `.schema`, `.interface`, `.middleware`, `.filter`. The names are those of NestJS where it has one. There is no folder and no suffix for helpers or types.
 - **A subfolder is for a group that is read together**, as `harness/codex/`. What a domain saves is always in its `storage/`, also when it is one entity.
 - **What one domain uses is in that domain, however general it looks**, as `AsyncQueue` in `harness/`. It moves to `platform/` once a
   second one needs it.
@@ -486,9 +486,10 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 ### The database
 
-- **Drizzle on SQLite, through `better-sqlite3`.** Each entity that is saved has three files, in the `storage/` of its domain. `<entity>.schema.ts` has its table
-  and `drizzle-zod` schemas, and `drizzle-kit` finds it by its suffix. `<entity>.model.ts` has the types inferred from them, `<Entity>Model` for one as it is
-  saved and one for each input, and what turns a model into what the protocol sends, as `toThread`. `<entity>.dao.ts` is one class, with queries only.
+- **Drizzle on SQLite, through `better-sqlite3`.** Each entity that is saved has up to three files, in the `storage/` of its domain. `<entity>.schema.ts` has its table,
+  its `drizzle-zod` schemas and the types inferred from them, `<Entity>Model` for one as it is saved and one for each input; `drizzle-kit` finds it by its
+  suffix. `<entity>.dao.ts` is one class, with queries only. `<entity>.mapper.ts` has functions named `to<Shape>` that turn what is saved into what the protocol
+  sends, as `toThread`, or into what is saved, as `toThreadAgentInput`; one that is never sent, as a session, has no mapper.
 - **DAOs are synchronous**, unlike the Drizzle doc's contract: better-sqlite3 is, and a live thread relies on each write being done
   before it handles the agent's next event. A DAO that misses a row throws `NotFoundError`.
 - **Migrations only**: `pnpm --filter server db:generate --name <name>` writes one from the schema files, and it is committed.

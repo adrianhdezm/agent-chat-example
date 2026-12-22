@@ -1,5 +1,6 @@
 import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { createInsertSchema, createSelectSchema } from 'drizzle-zod';
+import type { z } from 'zod';
 
 import type { TurnOutcome } from '@cortex/protocol';
 
@@ -34,3 +35,7 @@ export const selectThreadTurnSchema = createSelectSchema(threadTurn);
 export const createThreadTurnInputSchema = createInsertSchema(threadTurn)
   .pick({ threadId: true, outcome: true, durationMs: true, inputTokens: true, cachedInputTokens: true, outputTokens: true })
   .strict();
+
+/** A turn of a thread, as it is saved. */
+export type ThreadTurnModel = z.infer<typeof selectThreadTurnSchema>;
+export type CreateThreadTurnInput = z.infer<typeof createThreadTurnInputSchema>;

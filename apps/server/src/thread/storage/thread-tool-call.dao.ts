@@ -1,8 +1,7 @@
 import { and, asc, desc, eq } from 'drizzle-orm';
 
 import type { DbClient } from '../../platform/database/client.ts';
-import type { CreateThreadToolCallInput, ThreadToolCallModel } from './thread-tool-call.model.ts';
-import { threadToolCall } from './thread-tool-call.schema.ts';
+import { type CreateThreadToolCallInput, type ThreadToolCallModel, threadToolCall } from './thread-tool-call.schema.ts';
 import { takeSeq } from './thread.dao.ts';
 
 export interface FinishThreadToolCallInput {

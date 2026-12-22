@@ -19,12 +19,13 @@ import { NotFoundError } from '../platform/errors/not-found-error.ts';
 import { logger } from '../platform/logger.ts';
 import type { Connections } from '../platform/socket/connections.ts';
 import { ThreadMessageDao } from './storage/thread-message.dao.ts';
-import { toThreadMessage } from './storage/thread-message.model.ts';
+import { toThreadMessage } from './storage/thread-message.mapper.ts';
 import { ThreadSessionDao } from './storage/thread-session.dao.ts';
 import { ThreadToolCallDao } from './storage/thread-tool-call.dao.ts';
 import { ThreadTurnDao } from './storage/thread-turn.dao.ts';
 import { ThreadDao } from './storage/thread.dao.ts';
-import { type ThreadModel, toThread, toThreadAgentColumns } from './storage/thread.model.ts';
+import { toThread, toThreadAgentInput } from './storage/thread.mapper.ts';
+import type { ThreadModel } from './storage/thread.schema.ts';
 import { type ThreadChoice, chooseFor, refuseOther } from './thread-choice.ts';
 import { historyOf } from './thread-history.ts';
 import { type ThreadRegistry, createRegistryMachine, isRunning, leavingAgentOf } from './thread-registry.actor.ts';
@@ -170,7 +171,7 @@ export class ThreadService {
 
   create(title?: string): Thread {
     const agent = this.#agentService.builtIn(this.#harnessService.defaultHarness);
-    const input = { title: title ?? DEFAULT_TITLE, hasOwnTitle: title !== undefined, ...toThreadAgentColumns(agent) };
+    const input = { title: title ?? DEFAULT_TITLE, hasOwnTitle: title !== undefined, ...toThreadAgentInput(agent) };
     const thread = this.#describe(this.#daos.threadDao.create(input));
     this.#registry.send({ type: 'thread_created', threadId: thread.id });
     return thread;
@@ -189,7 +190,7 @@ export class ThreadService {
    */
   moveToBuiltIn(agentId: string): void {
     const moved = harnessIdSchema.options.flatMap((harness) =>
-      this.#daos.threadDao.replaceAgent({ agentId, harness }, toThreadAgentColumns(this.#agentService.builtIn(harness)))
+      this.#daos.threadDao.replaceAgent({ agentId, harness }, toThreadAgentInput(this.#agentService.builtIn(harness)))
     );
     if (moved.length > 0) {
       this.#registry.send({ type: 'agent_replaced', threadIds: moved });

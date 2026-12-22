@@ -28,7 +28,7 @@ const serviceImport = {
 
 const savedOnly = {
   group: ['**/*.actor.ts', '**/*.service.ts', '**/harness/**'],
-  message: 'The DAOs, schemas and models are only what is saved: they know nothing of actors, services or harnesses.'
+  message: 'The DAOs, schemas and mappers are only what is saved: they know nothing of actors, services or harnesses.'
 };
 
 const DOMAINS = '(?:agent|harness|thread)';
@@ -93,7 +93,7 @@ export default defineConfig([
     // The two ways in read and change what is saved through the entity services, which keep its rules and tell the clients.
     files: ['src/**/*.controller.ts', 'src/**/*.gateway.ts'],
     rules: restrict(...sdkImport, dbImport, serviceImport, {
-      group: ['**/*.dao.ts', '**/*.schema.ts', '**/*.model.ts', '**/*.actor.ts', '**/platform/database/**'],
+      group: ['**/*.dao.ts', '**/*.schema.ts', '**/*.mapper.ts', '**/*.actor.ts', '**/platform/database/**'],
       message: 'Controllers and gateways go through the entity services, never a DAO or an actor.'
     })
   },
@@ -113,7 +113,7 @@ export default defineConfig([
     rules: restrict(...sdkImport, savedOnly)
   },
   {
-    files: ['src/**/*.model.ts'],
+    files: ['src/**/*.mapper.ts'],
     rules: restrict(...sdkImport, dbImport, savedOnly)
   }
 ]);

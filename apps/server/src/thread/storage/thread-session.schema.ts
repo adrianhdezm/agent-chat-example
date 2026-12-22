@@ -1,5 +1,6 @@
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { type Json, createInsertSchema, createSelectSchema } from 'drizzle-zod';
+import type { z } from 'zod';
 
 import type { HarnessId } from '@cortex/protocol';
 
@@ -20,3 +21,7 @@ export const selectThreadSessionSchema = createSelectSchema(threadSession);
 export const saveThreadSessionInputSchema = createInsertSchema(threadSession)
   .pick({ threadId: true, harness: true, resumeState: true })
   .strict();
+
+/** The session a thread can continue, as it is saved. */
+export type ThreadSessionModel = z.infer<typeof selectThreadSessionSchema>;
+export type SaveThreadSessionInput = z.infer<typeof saveThreadSessionInputSchema>;
