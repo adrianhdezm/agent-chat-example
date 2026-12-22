@@ -32,6 +32,7 @@ export function createHarnessMachine({ session }: HarnessMachineOptions) {
     guards: { isInterruptKept: ({ context }) => context.interruptKept },
     delays: { IDLE_SESSION: IDLE_SESSION_MS }
   }).createMachine({
+    id: 'harness',
     context: ({ input }) => ({ start: input, interruptKept: false }),
     invoke: { id: 'session', src: 'session', input: ({ context }) => context.start },
     initial: 'ready',

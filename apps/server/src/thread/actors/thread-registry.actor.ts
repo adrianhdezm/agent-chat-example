@@ -91,6 +91,7 @@ export function createRegistryMachine({ threadMachine, notify }: RegistryMachine
       }
     }
   }).createMachine({
+    id: 'registry',
     context: { threads: {} },
     initial: 'running',
     states: {
