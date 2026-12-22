@@ -8,7 +8,7 @@ if (!url) {
 
 export default defineConfig({
   dialect: 'sqlite',
-  schema: './src/db/schemas/*.schema.ts',
+  schema: './src/**/*.schema.ts',
   out: './db/migrations',
   // From the repository root, as the server reads it; drizzle-kit runs in this package's folder.
   dbCredentials: { url: path.resolve('../..', url) },

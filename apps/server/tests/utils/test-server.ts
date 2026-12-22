@@ -1,9 +1,9 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { createApp } from '../../src/app.ts';
-import { AgentService } from '../../src/services/agent.service.ts';
-import { createSocketServer } from '../../src/socket-server.ts';
+import { AgentService } from '../../src/agent/agent.service.ts';
+import { createApp } from '../../src/platform/http/app.ts';
+import { createSocketServer } from '../../src/platform/socket/socket-server.ts';
 import { type FakeHarnessSession, fakeChoice } from './fake-harness.ts';
 import { fakeWorkspace } from './fake-workspace.ts';
 import { type TestDb, createTestDb } from './test-db.ts';

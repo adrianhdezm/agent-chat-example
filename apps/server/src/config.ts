@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { type HarnessId, harnessIdSchema } from '@cortex/protocol';
 
-import { resolveFolder } from './helpers/folder.helper.ts';
+import { resolveFolder } from './platform/folder.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 

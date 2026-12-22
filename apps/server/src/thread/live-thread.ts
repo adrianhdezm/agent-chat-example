@@ -1,0 +1,45 @@
+import type { ActorRefFrom } from 'xstate';
+
+import type { QueuedMessage, ThreadAgent } from '@cortex/protocol';
+
+import type { HarnessFailure, HarnessMachine } from '../harness/harness.actor.ts';
+import type { HarnessEvent } from '../harness/harness.ts';
+
+/** A message on its way to the agent, and whether the agent will not know what was said before it. */
+export interface Pending extends QueuedMessage {
+  readonly isForgotten: boolean;
+}
+
+export interface ThreadContext {
+  readonly threadId: string;
+  /** The harness actor, while one is up. */
+  readonly harness: ActorRefFrom<HarnessMachine> | undefined;
+  /** The agent the harness was started for. */
+  readonly sessionAgent: ThreadAgent | undefined;
+  /** The agent that is finishing a turn after the thread was moved to another one. */
+  readonly leavingAgent: ThreadAgent | undefined;
+  readonly pending: Pending | undefined;
+  /**
+   * Messages that wait for the agent's turn to end, each then saved and given a turn of its own. The agent does not have them yet: it
+   * would answer one within the turn it is on. Saved at once, they would come before the reply they wait for.
+   */
+  readonly queue: readonly QueuedMessage[];
+  /** What the agent has written so far of the reply it is writing, empty between replies. */
+  readonly partialReply: string;
+  /** The ids of the connections that follow the thread, each told every event. */
+  readonly subscribers: readonly string[];
+}
+
+export type ThreadEvent =
+  | { readonly type: 'subscribe'; readonly connectionId: string }
+  | { readonly type: 'unsubscribe'; readonly connectionId: string }
+  | { readonly type: 'send'; readonly content: string; readonly commandId: string }
+  | { readonly type: 'stop' }
+  | { readonly type: 'agent_replaced' }
+  | { readonly type: 'thread_deleted' }
+  | { readonly type: 'close' }
+  | { readonly type: 'harness_missing'; readonly message: string }
+  /** Raised when something may have left the thread with nothing to do. */
+  | { readonly type: 'check_idle' }
+  | HarnessEvent
+  | HarnessFailure;

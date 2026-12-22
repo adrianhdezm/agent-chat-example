@@ -5,18 +5,18 @@ import { nodeConfig } from '@cortex/eslint-config/node';
 // Everything else works with Harness and HarnessSession, so it can be tested without an SDK or credentials.
 const claudeSdkImport = {
   group: ['@anthropic-ai/claude-agent-sdk'],
-  message: 'Only claude-harness.service.ts and the claude-*.helper.ts files know the SDK; use Harness in models/harness.model.ts.'
+  message: 'Only harness/claude/ knows the SDK; use Harness in harness/harness.ts.'
 };
 const codexSdkImport = {
   group: ['@cortex/codex-agent', '@openai/codex', '@openai/codex-sdk'],
-  message: 'Only codex-harness.service.ts and the codex-*.helper.ts files know @cortex/codex-agent; use Harness in models/harness.model.ts.'
+  message: 'Only harness/codex/ knows @cortex/codex-agent; use Harness in harness/harness.ts.'
 };
 const sdkImport = [claudeSdkImport, codexSdkImport];
 
 // The rest reads and writes through the DAOs, so how rows are kept can change in one place.
 const dbImport = {
   group: ['better-sqlite3', 'drizzle-orm', 'drizzle-orm/*', 'drizzle-zod'],
-  message: 'Only db/ and daos/ know Drizzle and SQLite; use the DAOs on the AppContext.'
+  message: 'Only the DAOs, the schemas and platform/database/ know Drizzle and SQLite; use the services on the AppContext.'
 };
 
 // Services depend on each other only by type: server.ts builds each once and passes it to those that use it.
@@ -36,7 +36,7 @@ export default defineConfig([
   nodeConfig(import.meta.dirname),
   {
     // Every handler is `async` for one shape, whether or not it awaits.
-    files: ['**/*.controller.ts'],
+    files: ['**/*.routes.ts'],
     rules: { '@typescript-eslint/require-await': 'off' }
   },
   // Each of the next replaces the rule for its files, so they repeat the patterns that still hold there.
@@ -51,37 +51,37 @@ export default defineConfig([
     rules: restrict(...sdkImport, dbImport)
   },
   {
-    files: ['src/services/claude-harness.service.ts', 'src/helpers/claude-*.helper.ts'],
+    files: ['src/harness/claude/**/*.ts'],
     rules: restrict(codexSdkImport, dbImport, serviceImport)
   },
   {
-    files: ['src/services/codex-harness.service.ts', 'src/helpers/codex-*.helper.ts'],
+    files: ['src/harness/codex/**/*.ts'],
     rules: restrict(claudeSdkImport, dbImport, serviceImport)
   },
   {
     // The two ways in read and change what is saved through the entity services, which keep its rules and tell the clients.
-    files: ['src/controllers/**/*.ts', 'src/commands/**/*.ts'],
+    files: ['src/**/*.routes.ts', 'src/**/*.commands.ts'],
     rules: restrict(...sdkImport, dbImport, serviceImport, {
-      group: ['**/daos/**', '**/db/**'],
-      message: 'Controllers and commands go through the entity services on the AppContext, never a DAO.'
+      group: ['**/*.dao.ts', '**/*.schema.ts', '**/platform/database/**'],
+      message: 'Routes and commands go through the entity services on the AppContext, never a DAO.'
     })
   },
   {
     // The health probe asks the database itself whether it answers.
-    files: ['src/controllers/health.controller.ts'],
+    files: ['src/platform/http/health.routes.ts'],
     rules: restrict(...sdkImport, serviceImport)
   },
   {
     // An actor is given what it uses, by type: `server.ts` passes in ThreadService and the harnesses, so tests can give fakes.
-    files: ['src/actors/**/*.ts'],
+    files: ['src/**/*.actor.ts'],
     rules: restrict(...sdkImport, dbImport, serviceImport)
   },
   {
     // How threads are saved can change without touching what runs them.
-    files: ['src/db/**/*.ts', 'src/daos/**/*.ts'],
+    files: ['src/**/*.dao.ts', 'src/**/*.schema.ts', 'src/platform/database/**/*.ts'],
     rules: restrict(...sdkImport, {
-      group: ['**/actors/**', '**/services/**', '**/harness.model.ts'],
-      message: 'db/ and daos/ are only what is saved: they know nothing of actors, services or agents.'
+      group: ['**/*.actor.ts', '**/*.service.ts', '**/harness/**'],
+      message: 'The DAOs and schemas are only what is saved: they know nothing of actors, services or harnesses.'
     })
   }
 ]);

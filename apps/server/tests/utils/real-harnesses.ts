@@ -5,9 +5,9 @@ import { vi } from 'vitest';
 
 import type { HarnessId } from '@cortex/protocol';
 
-import type { Harness } from '../../src/models/harness.model.ts';
-import { ClaudeHarnessService } from '../../src/services/claude-harness.service.ts';
-import { CodexHarnessService } from '../../src/services/codex-harness.service.ts';
+import { ClaudeHarnessService } from '../../src/harness/claude/claude-harness.service.ts';
+import { CodexHarnessService } from '../../src/harness/codex/codex-harness.service.ts';
+import type { Harness } from '../../src/harness/harness.ts';
 
 const FAKE_CODEX = fileURLToPath(import.meta.resolve('@cortex/codex-agent/fake-codex'));
 
