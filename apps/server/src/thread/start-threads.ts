@@ -3,7 +3,7 @@ import { createActor, toPromise } from 'xstate';
 import type { ServerEvent } from '@cortex/protocol';
 
 import type { AgentService } from '../agent/index.ts';
-import { type HarnessChoice, createHarnessRunner } from '../harness/index.ts';
+import type { HarnessService } from '../harness/index.ts';
 import type { DbClient } from '../platform/database/client.ts';
 import { ThreadMessageDao } from './storage/thread-message.dao.ts';
 import { ThreadSessionDao } from './storage/thread-session.dao.ts';
@@ -20,7 +20,7 @@ import type { Workspace } from './workspace.service.ts';
 export interface ThreadsDeps {
   readonly db: DbClient;
   readonly agents: AgentService;
-  readonly choice: HarnessChoice;
+  readonly harnesses: HarnessService;
   readonly workspace: Workspace;
   /** Tells one client, by the id of its connection. */
   readonly tell: (connectionId: string, event: ServerEvent) => void;
@@ -38,7 +38,7 @@ export interface Threads {
 }
 
 /** Builds the threads and starts their registry, and ends the turns that were under way when the server last stopped. */
-export function startThreads({ db, agents, choice, workspace, tell }: ThreadsDeps): Threads {
+export function startThreads({ db, agents, harnesses, workspace, tell }: ThreadsDeps): Threads {
   const daos = {
     threadDao: new ThreadDao(db),
     threadMessageDao: new ThreadMessageDao(db),
@@ -47,10 +47,8 @@ export function startThreads({ db, agents, choice, workspace, tell }: ThreadsDep
     threadSessionDao: new ThreadSessionDao(db)
   };
   // The service and the registry need each other: the service reads the registry only once both are built.
-  const service = new ThreadService({ daos, agents, registry: () => registry, choice, workspace });
-  const { harnesses } = choice;
-  const runner = createHarnessRunner(harnesses);
-  const threadMachine = createThreadMachine({ threads: service, harnesses, workspace, tell, harnessMachine: runner.machine });
+  const service = new ThreadService({ daos, agents, registry: () => registry, harnesses, workspace });
+  const threadMachine = createThreadMachine({ threads: service, harnesses, workspace, tell });
   const registry = createActor(createRegistryMachine({ threadMachine, tell })).start();
   service.endInterruptedTurns();
   return {
@@ -60,7 +58,7 @@ export function startThreads({ db, agents, choice, workspace, tell }: ThreadsDep
     close: async () => {
       registry.send({ type: 'close' });
       await toPromise(registry);
-      await runner.settled();
+      await harnesses.settled();
     }
   };
 }

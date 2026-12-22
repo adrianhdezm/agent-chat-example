@@ -1,8 +1,8 @@
 import { assertEvent, setup } from 'xstate';
 
-import { HARNESS_NAME, type HarnessId, type ServerEvent } from '@cortex/protocol';
+import { HARNESS_NAME, type ServerEvent } from '@cortex/protocol';
 
-import type { Harness, HarnessMachine, SessionStart } from '../harness/index.ts';
+import type { HarnessService, SessionStart } from '../harness/index.ts';
 import { logger } from '../platform/logger.ts';
 import { machineTypes } from '../platform/machine-types.ts';
 import { toAgentProfile } from './agent-profile.ts';
@@ -21,17 +21,16 @@ const STOP_TIMEOUT_MESSAGE = 'The agent did not stop in time, so it was ended. Y
 /** What a thread machine is given when it is made. */
 export interface ThreadDeps {
   readonly threads: ThreadService;
-  readonly harnesses: ReadonlyMap<HarnessId, Harness>;
+  readonly harnesses: HarnessService;
   readonly workspace: Workspace;
   /** Tells one client, by the id of its connection. */
   readonly tell: (connectionId: string, event: ServerEvent) => void;
-  readonly harnessMachine: HarnessMachine;
 }
 
-function threadSetup({ harnessMachine }: Pick<ThreadDeps, 'harnessMachine'>) {
+function threadSetup({ harnesses }: Pick<ThreadDeps, 'harnesses'>) {
   return setup({
     types: machineTypes<{ input: { threadId: string }; context: ThreadContext; events: ThreadEvent }>(),
-    actors: { harness: harnessMachine },
+    actors: { harness: harnesses.machine },
     guards: {
       hasHarness: ({ context }) => context.harness !== undefined,
       hasQueued: ({ context }) => context.queue.length > 0,
@@ -219,8 +218,7 @@ function startPending(base: ThreadSetup, deps: ThreadDeps) {
       return;
     }
     const thread = threads.row(threadId);
-    const harness = thread && harnesses.get(thread.harness);
-    if (!harness) {
+    if (!thread || !harnesses.has(thread.harness)) {
       const message = `This thread runs on ${thread ? HARNESS_NAME[thread.harness] : 'a harness'}, which is not set up on this server.`;
       enqueue.assign({ pending: undefined });
       enqueue.raise({ type: 'harness_missing', message });
@@ -236,12 +234,12 @@ function startPending(base: ThreadSetup, deps: ThreadDeps) {
     }
     // Continues the saved session when there is one of this harness.
     const saved = threads.savedSession(threadId);
-    const resumeFrom = saved?.harness === harness.id ? { resumeFrom: { harness: saved.harness, data: saved.resumeState } } : {};
+    const resumeFrom = saved?.harness === thread.harness ? { resumeFrom: { harness: saved.harness, data: saved.resumeState } } : {};
     enqueue.assign({
       harness: ({ spawn }) => {
         const start: SessionStart = {
           threadId,
-          harnessId: harness.id,
+          harnessId: thread.harness,
           profile: toAgentProfile(thread),
           cwd: workspace.open(threadId),
           ...resumeFrom

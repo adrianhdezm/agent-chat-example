@@ -54,12 +54,6 @@ export interface HarnessSession {
   close(): Promise<void>;
 }
 
-/** The harnesses this server can run, as it has their credentials, and the one whose built-in agent a new thread is with. */
-export interface HarnessChoice {
-  readonly harnesses: ReadonlyMap<HarnessId, Harness>;
-  readonly defaultHarness: HarnessId;
-}
-
 /** What makes one agent of a harness differ from another. */
 export interface AgentProfile {
   /** As the harness names it; null for the harness's default. */

@@ -63,8 +63,8 @@ export default defineConfig([
     rules: restrict(...sdkImport, dbImport, serviceImport)
   },
   {
-    // What builds the services of each domain, and the doors that hand them out.
-    files: ['src/agent/create-agent-service.ts', 'src/thread/start-threads.ts', 'src/*/index.ts'],
+    // What builds the thread service, and the doors that hand the services out.
+    files: ['src/thread/start-threads.ts', 'src/*/index.ts'],
     rules: restrict(...sdkImport, dbImport)
   },
   {

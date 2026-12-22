@@ -3,6 +3,7 @@ import { expect, vi } from 'vitest';
 import type { ServerEvent } from '@cortex/protocol';
 
 import type { Harness } from '../../src/harness/harness.interface.ts';
+import { HarnessService } from '../../src/harness/harness.service.ts';
 import { fakeHarness } from './fake-harness.ts';
 import { fakeWorkspace } from './fake-workspace.ts';
 import { type TestDb, createTestDb, seedThread } from './test-db.ts';
@@ -32,8 +33,11 @@ export function setUp({ start, title, isAlone = false }: { start?: Harness['star
   const daos = testDb();
   const thread = seedThread(daos, title);
   const { agents, harness } = fakeHarness();
-  const harnesses = new Map([[harness.id, start ? { ...harness, start } : harness]]);
-  const services = startThreadServices(daos, { harnesses, defaultHarness: harness.id }, fakeWorkspace());
+  const harnesses = new HarnessService({
+    harnesses: new Map([[harness.id, start ? { ...harness, start } : harness]]),
+    defaultHarness: harness.id
+  });
+  const services = startThreadServices(daos, harnesses, fakeWorkspace());
   const liveThread = services.open(thread.id);
   const statuses: string[] = [];
   liveThread.onStatusChange(() => statuses.push(liveThread.status));

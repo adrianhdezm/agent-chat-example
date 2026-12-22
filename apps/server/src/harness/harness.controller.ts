@@ -3,14 +3,14 @@ import type { Express, RequestHandler } from 'express';
 import { type Harnesses, harnessIdSchema } from '@cortex/protocol';
 
 import type { Controller } from '../platform/http/controller.interface.ts';
-import type { HarnessChoice } from './harness.interface.ts';
+import type { HarnessService } from './harness.service.ts';
 
 /** The route that says which harnesses this server can run. */
 export class HarnessController implements Controller {
-  readonly #choice: HarnessChoice;
+  readonly #harnessService: HarnessService;
 
-  constructor(choice: HarnessChoice) {
-    this.#choice = choice;
+  constructor(harnessService: HarnessService) {
+    this.#harnessService = harnessService;
   }
 
   addRoutes(app: Express): void {
@@ -18,8 +18,8 @@ export class HarnessController implements Controller {
   }
 
   readonly #listHarnesses: RequestHandler = async (req, res) => {
-    const { harnesses, defaultHarness } = this.#choice;
-    const body: Harnesses = { harnesses: harnessIdSchema.options.map((id) => ({ id, isAvailable: harnesses.has(id) })), defaultHarness };
+    const harnesses = harnessIdSchema.options.map((id) => ({ id, isAvailable: this.#harnessService.has(id) }));
+    const body: Harnesses = { harnesses, defaultHarness: this.#harnessService.defaultHarness };
     res.json(body);
   };
 }

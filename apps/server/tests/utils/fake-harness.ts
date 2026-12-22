@@ -1,14 +1,8 @@
 import type { HarnessId, TurnOutcome } from '@cortex/protocol';
 
 import { AsyncQueue } from '../../src/harness/async-queue.ts';
-import type {
-  AgentProfile,
-  Harness,
-  HarnessChoice,
-  HarnessEvent,
-  HarnessSession,
-  ResumeState
-} from '../../src/harness/harness.interface.ts';
+import type { AgentProfile, Harness, HarnessEvent, HarnessSession, ResumeState } from '../../src/harness/harness.interface.ts';
+import { HarnessService } from '../../src/harness/harness.service.ts';
 
 /** A session the test drives: it records what it continued and was sent, and yields what the test emits. */
 export class FakeHarnessSession implements HarnessSession {
@@ -77,18 +71,18 @@ export function fakeHarness(
 }
 
 /** Claude and Codex without their runtimes, Claude for new threads, and the sessions either started, in order. */
-export function fakeChoice(): { agents: FakeHarnessSession[]; choice: HarnessChoice } {
+export function fakeHarnesses(): { agents: FakeHarnessSession[]; harnesses: HarnessService } {
   const { agents, harness: claude } = fakeHarness('claude');
   const { harness: codex } = fakeHarness('codex', agents);
   return {
     agents,
-    choice: {
+    harnesses: new HarnessService({
       harnesses: new Map([
         ['claude', claude],
         ['codex', codex]
       ]),
       defaultHarness: 'claude'
-    }
+    })
   };
 }
 

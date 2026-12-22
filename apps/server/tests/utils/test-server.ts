@@ -7,7 +7,7 @@ import { createApp } from '../../src/platform/http/app.ts';
 import { HealthController } from '../../src/platform/http/health.controller.ts';
 import { createSocketServer } from '../../src/platform/socket/socket-server.ts';
 import { ThreadController } from '../../src/thread/thread.controller.ts';
-import { type FakeHarnessSession, fakeChoice } from './fake-harness.ts';
+import { type FakeHarnessSession, fakeHarnesses } from './fake-harness.ts';
 import { fakeWorkspace } from './fake-workspace.ts';
 import { type TestDb, createTestDb } from './test-db.ts';
 import { startThreadServices } from './thread-services.ts';
@@ -24,7 +24,7 @@ export interface TestServer {
 
 /** The real app and WebSocket server on an ephemeral port, with a database in memory and fake agents. */
 export async function startTestServer(): Promise<TestServer> {
-  const { agents, choice } = fakeChoice();
+  const { agents, harnesses } = fakeHarnesses();
   const daos = createTestDb();
   const removedFolders: string[] = [];
   const {
@@ -34,7 +34,7 @@ export async function startTestServer(): Promise<TestServer> {
     gateway,
     connections,
     close: closeThreads
-  } = startThreadServices(daos, choice, fakeWorkspace(removedFolders));
+  } = startThreadServices(daos, harnesses, fakeWorkspace(removedFolders));
   threadRegistry.on('threads_changed', () => {
     connections.tellAll({ type: 'threads_changed' });
   });
@@ -43,7 +43,7 @@ export async function startTestServer(): Promise<TestServer> {
   });
   const app = createApp([
     new HealthController(daos.db),
-    new HarnessController(choice),
+    new HarnessController(harnesses),
     new AgentController(agentService),
     new ThreadController(threadService)
   ]);
