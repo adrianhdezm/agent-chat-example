@@ -22,11 +22,6 @@ export interface RegistryMachineOptions {
  * has changed. At `close` it is `closing`: it takes no more commands, and is done once every thread has ended.
  */
 export function createRegistryMachine({ threadMachine, notify }: RegistryMachineOptions) {
-  // Unhandled, one thread's error would stop the registry and every thread under it.
-  const threadEndings = [
-    { guard: 'hasThreadEnded', actions: 'forgetThread' },
-    { guard: 'hasThreadFailed', actions: ['notifyThreadFailed', 'forgetThread'] }
-  ] as const;
   return setup({
     types: machineTypes<{ context: RegistryContext; events: RegistryEvent; emitted: RegistryEmitted }>(),
     actors: { thread: threadMachine },
@@ -96,12 +91,17 @@ export function createRegistryMachine({ threadMachine, notify }: RegistryMachine
       }
     }
   }).createMachine({
+    id: 'registry',
     context: { threads: {} },
     initial: 'running',
     states: {
       running: {
         on: {
-          '*': threadEndings,
+          // Unhandled, one thread's error would stop the registry and every thread under it.
+          '*': [
+            { guard: 'hasThreadEnded', actions: 'forgetThread' },
+            { guard: 'hasThreadFailed', actions: ['notifyThreadFailed', 'forgetThread'] }
+          ],
           thread_created: { actions: 'emitThreadsChanged' },
           thread_updated: { actions: 'emitThreadsChanged' },
           status_changed: { actions: 'emitThreadsChanged' },
@@ -118,7 +118,12 @@ export function createRegistryMachine({ threadMachine, notify }: RegistryMachine
       closing: {
         entry: 'closeAll',
         always: { guard: 'hasNoThreads', target: 'closed' },
-        on: { '*': threadEndings }
+        on: {
+          '*': [
+            { guard: 'hasThreadEnded', actions: 'forgetThread' },
+            { guard: 'hasThreadFailed', actions: ['notifyThreadFailed', 'forgetThread'] }
+          ]
+        }
       },
       closed: { type: 'final' }
     }

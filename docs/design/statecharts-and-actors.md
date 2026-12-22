@@ -60,7 +60,7 @@ stateDiagram-v2
 ```
 
 Both SDKs refuse an interrupt that comes before a turn has begun, which is why `starting` keeps one. What shows that a turn has begun
-is in `TURN_BEGINS`.
+is written out in `ready` and `starting`: the turn's start, a piece of text, the text whole, a tool starting, or trouble.
 
 ### Events
 
