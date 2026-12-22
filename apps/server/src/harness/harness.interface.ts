@@ -43,8 +43,9 @@ export interface HarnessSession {
   readonly events: AsyncIterable<HarnessEvent>;
   prompt(content: string): void;
   /**
-   * Ends the turn under way, with what it runs, as `stopped`. The session stays up and knows what was said. Only for a turn that has
-   * begun: one that was asked for and has not, a session may run all the same. `harness.actor.ts` holds such a stop back.
+   * Ends the turn under way, with what it runs, also in the background, as `stopped`. What an earlier turn left running goes on.
+   * The session stays up and knows what was said. Only for a turn that has begun: one that was asked for and has not, a session may
+   * run all the same. `harness.actor.ts` holds such a stop back.
    */
   interrupt(): Promise<void>;
   /**

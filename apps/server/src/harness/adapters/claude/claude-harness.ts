@@ -1,7 +1,9 @@
 import { type Options, type Query, type SDKUserMessage, getSessionInfo, query } from '@anthropic-ai/claude-agent-sdk';
 
+import { logger } from '../../../platform/logger.ts';
 import type { Harness, HarnessEvent, HarnessSession, ResumeState } from '../../harness.interface.ts';
 import { PromptQueue } from '../../prompt-queue.ts';
+import { BackgroundTasks } from './background-tasks.ts';
 import { type ClaudeResumeData, claudeResumeDataSchema, createHarnessEventReader } from './claude-message.ts';
 import { type ClaudeHarnessOptions, claudeOptionsIn } from './claude-options.ts';
 
@@ -19,6 +21,7 @@ async function findSession(resumeFrom: ResumeState | undefined, cwd: string | un
 function sessionOf(options: Options, resumeFrom: ResumeState | undefined): HarnessSession {
   // Messages wait here while the session to continue is looked up, then go to the SDK.
   const prompts = new PromptQueue<SDKUserMessage>();
+  const tasks = new BackgroundTasks();
   let running: Query | undefined;
   let isClosed = false;
 
@@ -34,7 +37,19 @@ function sessionOf(options: Options, resumeFrom: ResumeState | undefined): Harne
     running = started;
     const read = createHarnessEventReader(resumed);
     for await (const message of started) {
+      tasks.observe(message);
       yield* read(message);
+    }
+  }
+
+  /** Ends what the turn left running in the background, which an interrupt does not. */
+  async function stopTasks(query: Query): Promise<void> {
+    const outcomes = await Promise.allSettled(tasks.ofTurn().map((id) => query.stopTask(id)));
+    for (const outcome of outcomes) {
+      // Such as one that ended meanwhile.
+      if (outcome.status === 'rejected') {
+        logger.warn({ err: outcome.reason }, 'claude command did not stop');
+      }
     }
   }
 
@@ -45,7 +60,12 @@ function sessionOf(options: Options, resumeFrom: ResumeState | undefined): Harne
     },
     // Only a turn under way: the SDK drops an interrupt that comes before its turn's `init`, so the harness machine holds one back.
     async interrupt() {
-      await running?.interrupt();
+      if (!running) {
+        return;
+      }
+      // Before the turn ends: a message that waits starts the next one at once, and these would no longer be the latest turn's.
+      await stopTasks(running);
+      await running.interrupt();
     },
     close() {
       isClosed = true;

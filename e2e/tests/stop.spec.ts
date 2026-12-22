@@ -3,7 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { AGENTS, expect, main, openRow, queued, say, startThread, test, unique } from './utils/test.ts';
 
 /** Writes a line to a file every fifth of a second, for half a minute: the file says whether the command still runs. */
-const tickTo = (file: string) => `run: for i in $(seq 150); do echo tick >> ${file}; sleep 0.2; done`;
+const tickTo = (file: string) => `for i in $(seq 150); do echo tick >> ${file}; sleep 0.2; done`;
 
 test.describe('stop', () => {
   for (const agent of AGENTS) {
@@ -25,7 +25,7 @@ test.describe('stop', () => {
     test(`ends the command ${agent} runs, and gives a message that waited its turn`, async ({ app, page }) => {
       const file = unique('ticks');
       await startThread(page, agent);
-      await say(page, tickTo(file));
+      await say(page, `run: ${tickTo(file)}`);
       await expect.poll(() => app.readFromThread(file)).toContain('tick');
       await say(page, 'apples');
       await expect(queued(page)).toHaveCount(1);
@@ -37,6 +37,23 @@ test.describe('stop', () => {
       await sleep(1000);
       expect(app.readFromThread(file)).toBe(ticks);
       await expect(openRow(page)).toHaveAttribute('title', 'Waiting for you');
+    });
+
+    test(`ends the command ${agent} left running in the turn, and starts no other turn`, async ({ app, page }) => {
+      const file = unique('ticks');
+      await startThread(page, agent);
+      await say(page, `leave running: ${tickTo(file)} # then write slowly`);
+      await expect(main(page)).toContainText('word3 ');
+      await expect.poll(() => app.readFromThread(file)).toContain('tick');
+
+      await page.getByRole('button', { name: 'Stop' }).click();
+      await expect(main(page)).toContainText('Stopped');
+
+      const ticks = app.readFromThread(file);
+      await sleep(1000);
+      expect(app.readFromThread(file)).toBe(ticks);
+      await expect(openRow(page)).toHaveAttribute('title', 'Waiting for you');
+      await expect(main(page)).not.toContainText('word40');
     });
   }
 
