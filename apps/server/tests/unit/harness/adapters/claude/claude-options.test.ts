@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os';
 import { describe, expect, it } from 'vitest';
 
-import { claudeOptionsIn } from '../../../../src/harness/claude/claude-options.ts';
+import { claudeOptionsIn } from '../../../../../src/harness/adapters/claude/claude-options.ts';
 
 const cwd = '/app/data/workspace/a';
 const privatePaths = ['/app/.env'];

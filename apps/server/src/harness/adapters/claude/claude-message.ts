@@ -9,7 +9,7 @@ import { z } from 'zod';
 
 import { type CommonToolName, type TokenUsage, type TurnOutcome, tokenUsageSchema, toolInputSchema } from '@cortex/protocol';
 
-import type { HarnessEvent } from '../harness.interface.ts';
+import type { HarnessEvent } from '../../harness.interface.ts';
 import { NO_TOKENS, tokensSince } from '../token-usage.ts';
 
 /**

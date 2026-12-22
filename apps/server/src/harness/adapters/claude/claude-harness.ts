@@ -1,7 +1,7 @@
 import { type Options, type Query, type SDKUserMessage, getSessionInfo, query } from '@anthropic-ai/claude-agent-sdk';
 
+import type { Harness, HarnessEvent, HarnessSession, ResumeState } from '../../harness.interface.ts';
 import { AsyncQueue } from '../async-queue.ts';
-import type { Harness, HarnessEvent, HarnessSession, ResumeState } from '../harness.interface.ts';
 import { type ClaudeResumeData, claudeResumeDataSchema, createHarnessEventReader } from './claude-message.ts';
 import { type ClaudeHarnessOptions, claudeOptionsIn } from './claude-options.ts';
 

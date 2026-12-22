@@ -3,9 +3,9 @@ import path from 'node:path';
 import { type HarnessId, harnessIdSchema } from '@cortex/protocol';
 
 import { logger } from '../platform/logger.ts';
-import { ClaudeHarness } from './claude/claude-harness.ts';
-import { CodexHarness } from './codex/codex-harness.ts';
-import type { CodexHarnessOptions } from './codex/codex-options.ts';
+import { ClaudeHarness } from './adapters/claude/claude-harness.ts';
+import { CodexHarness } from './adapters/codex/codex-harness.ts';
+import type { CodexHarnessOptions } from './adapters/codex/codex-options.ts';
 import type { Harness } from './harness.interface.ts';
 
 /** What the harnesses are set up with. */

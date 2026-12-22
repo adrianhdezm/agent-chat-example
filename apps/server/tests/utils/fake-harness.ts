@@ -1,6 +1,6 @@
 import type { HarnessId, TurnOutcome } from '@cortex/protocol';
 
-import { AsyncQueue } from '../../src/harness/async-queue.ts';
+import { AsyncQueue } from '../../src/harness/adapters/async-queue.ts';
 import type { AgentProfile, Harness, HarnessEvent, HarnessSession, ResumeState } from '../../src/harness/harness.interface.ts';
 import { HarnessService } from '../../src/harness/harness.service.ts';
 
