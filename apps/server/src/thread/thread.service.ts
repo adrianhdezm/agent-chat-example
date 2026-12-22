@@ -10,8 +10,9 @@ import {
   harnessIdSchema
 } from '@cortex/protocol';
 
-import type { AgentService } from '../agent/index.ts';
-import type { HarnessService, JsonValue } from '../harness/index.ts';
+import type { AgentService } from '../agent/agent.service.ts';
+import type { JsonValue } from '../harness/harness.interface.ts';
+import type { HarnessService } from '../harness/harness.service.ts';
 import type { DbClient } from '../platform/database/client.ts';
 import { ConflictError } from '../platform/errors/conflict-error.ts';
 import { NotFoundError } from '../platform/errors/not-found-error.ts';

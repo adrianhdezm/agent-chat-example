@@ -2,9 +2,11 @@ import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 
-import { AgentController, AgentService } from './agent/index.ts';
+import { AgentController } from './agent/agent.controller.ts';
+import { AgentService } from './agent/agent.service.ts';
 import { readConfig } from './config.ts';
-import { HarnessController, HarnessService } from './harness/index.ts';
+import { HarnessController } from './harness/harness.controller.ts';
+import { HarnessService } from './harness/harness.service.ts';
 import { applyMigrations, createDbClient } from './platform/database/client.ts';
 import { createApp } from './platform/http/app.ts';
 import { closeServer } from './platform/http/close-server.ts';
@@ -12,7 +14,10 @@ import { HealthController } from './platform/http/health.controller.ts';
 import { logger } from './platform/logger.ts';
 import { Connections } from './platform/socket/connections.ts';
 import { createSocketServer } from './platform/socket/socket-server.ts';
-import { ThreadController, ThreadGateway, ThreadService, WorkspaceService } from './thread/index.ts';
+import { ThreadController } from './thread/thread.controller.ts';
+import { ThreadGateway } from './thread/thread.gateway.ts';
+import { ThreadService } from './thread/thread.service.ts';
+import { WorkspaceService } from './thread/workspace.service.ts';
 
 const HOST = '127.0.0.1';
 
