@@ -1,7 +1,7 @@
 import { type Options, type Query, type SDKUserMessage, getSessionInfo, query } from '@anthropic-ai/claude-agent-sdk';
 
 import { AsyncQueue } from '../async-queue.ts';
-import type { Harness, HarnessEvent, HarnessSession, ResumeState } from '../harness.ts';
+import type { Harness, HarnessEvent, HarnessSession, ResumeState } from '../harness.interface.ts';
 import { type ClaudeResumeData, claudeResumeDataSchema, createHarnessEventReader } from './claude-message.ts';
 import { type ClaudeHarnessOptions, claudeOptionsIn } from './claude-options.ts';
 
@@ -62,7 +62,7 @@ function sessionOf(options: Options, resumeFrom: ResumeState | undefined): Harne
  * A session that continues another reads what was said from the SDK's transcript, in `home` under `projects/`. That is a folder of
  * the app's own, rather than `~/.claude`.
  */
-export class ClaudeHarnessService implements Harness {
+export class ClaudeHarness implements Harness {
   readonly id = 'claude';
   readonly #options: ClaudeHarnessOptions;
 

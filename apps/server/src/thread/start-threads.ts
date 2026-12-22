@@ -12,7 +12,7 @@ import { ThreadTurnDao } from './storage/thread-turn.dao.ts';
 import { ThreadDao } from './storage/thread.dao.ts';
 import { type ThreadRegistry, createRegistryMachine } from './thread-registry.actor.ts';
 import { createThreadMachine } from './thread.actor.ts';
-import { ThreadCommands } from './thread.commands.ts';
+import { ThreadGateway } from './thread.gateway.ts';
 import { ThreadService } from './thread.service.ts';
 import type { Workspace } from './workspace.service.ts';
 
@@ -32,7 +32,7 @@ export interface Threads {
   /** The live ones. It says `threads_changed` when the list of threads has changed. */
   readonly registry: ThreadRegistry;
   /** What the clients ask of them over the socket. */
-  readonly commands: ThreadCommands;
+  readonly gateway: ThreadGateway;
   /** Keeps what was said and closes every live thread, and settles once the process of each agent has ended. */
   readonly close: () => Promise<void>;
 }
@@ -56,7 +56,7 @@ export function startThreads({ db, agents, choice, workspace, tell }: ThreadsDep
   return {
     service,
     registry,
-    commands: new ThreadCommands({ threads: service, registry }),
+    gateway: new ThreadGateway({ threads: service, registry }),
     close: async () => {
       registry.send({ type: 'close' });
       await toPromise(registry);

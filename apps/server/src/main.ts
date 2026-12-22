@@ -2,17 +2,17 @@ import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 
-import { addAgentRoutes, createAgentService } from './agent/index.ts';
+import { AgentController, createAgentService } from './agent/index.ts';
 import { readConfig } from './config.ts';
-import { addHarnessRoutes, chooseHarnesses } from './harness/index.ts';
+import { HarnessController, chooseHarnesses } from './harness/index.ts';
 import { applyMigrations, createDbClient } from './platform/database/client.ts';
 import { createApp } from './platform/http/app.ts';
 import { closeServer } from './platform/http/close-server.ts';
-import { addHealthRoutes } from './platform/http/health.routes.ts';
+import { HealthController } from './platform/http/health.controller.ts';
 import { logger } from './platform/logger.ts';
 import { Connections } from './platform/socket/connections.ts';
 import { createSocketServer } from './platform/socket/socket-server.ts';
-import { WorkspaceService, addThreadRoutes, startThreads } from './thread/index.ts';
+import { ThreadController, WorkspaceService, startThreads } from './thread/index.ts';
 
 const HOST = '127.0.0.1';
 
@@ -58,14 +58,15 @@ agents.onAgentsChange(() => {
   connections.tellAll({ type: 'agents_changed' });
 });
 
-const app = createApp((routes) => {
-  addHealthRoutes(routes, db);
-  addHarnessRoutes(routes, choice);
-  addAgentRoutes(routes, agents);
-  addThreadRoutes(routes, threads.service);
-}, config.webRoot);
+const controllers = [
+  new HealthController(db),
+  new HarnessController(choice),
+  new AgentController(agents),
+  new ThreadController(threads.service)
+];
+const app = createApp(controllers, config.webRoot);
 const server = createServer(app);
-const socketServer = createSocketServer(server, { connections, commands: threads.commands });
+const socketServer = createSocketServer(server, { connections, gateway: threads.gateway });
 
 server.listen(config.port, HOST, () => {
   logger.info(`Server running at http://localhost:${String(config.port)}`);

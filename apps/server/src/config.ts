@@ -38,7 +38,7 @@ export interface CodexGatewaySetting {
   readonly name: string;
 }
 
-/** What the server is set up with, read from the environment once, as `server.ts` starts. */
+/** What the server is set up with, read from the environment once, as `main.ts` starts. */
 export interface Config {
   readonly root: string;
   readonly port: number;

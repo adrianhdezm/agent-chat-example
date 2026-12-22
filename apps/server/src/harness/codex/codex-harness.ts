@@ -2,7 +2,7 @@ import { type QueryOptions, hasCredentials, query } from '@cortex/codex-agent';
 
 import { logger } from '../../platform/logger.ts';
 import { AsyncQueue } from '../async-queue.ts';
-import type { Harness, HarnessEvent, HarnessSession, ResumeState } from '../harness.ts';
+import type { Harness, HarnessEvent, HarnessSession, ResumeState } from '../harness.interface.ts';
 import { codexResumeDataSchema, createCodexEventReader } from './codex-event.ts';
 import { type CodexHarnessOptions, codexOptionsIn } from './codex-options.ts';
 
@@ -49,7 +49,7 @@ function sessionOf(options: QueryOptions, resumeFrom: ResumeState | undefined): 
  * exist, and is a folder of the app's own rather than `~/.codex`: that keeps the machine's own Codex settings, MCP servers, hooks and
  * AGENTS.md out of the threads.
  */
-export class CodexHarnessService implements Harness {
+export class CodexHarness implements Harness {
   /** Whether Codex can log in from `home`: with the key or gateway given, or with what `codex login` keeps there. */
   static readonly hasCredentials = hasCredentials;
 

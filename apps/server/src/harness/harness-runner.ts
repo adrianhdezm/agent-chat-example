@@ -1,7 +1,7 @@
 import type { HarnessId } from '@cortex/protocol';
 
 import { type HarnessMachine, createHarnessMachine, sessionFor } from './harness.actor.ts';
-import type { Harness } from './harness.ts';
+import type { Harness } from './harness.interface.ts';
 import { PendingWork } from './pending-work.ts';
 
 /** What runs the sessions of the harnesses. */

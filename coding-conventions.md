@@ -129,39 +129,40 @@ alike. The code follows every rule here; a change that breaks one changes this f
 
 ```
 request ─► request log ─► local only ─► express.json() ─► route ─► handler ─► entity service
-errors:  thrown ─► notFoundHandler ─► errorHandler ─► { status: 'error', message }
+errors:  thrown ─► notFoundHandler ─► httpExceptionFilter ─► { status: 'error', message }
 ```
 
-- **`server.ts` is the composition root**: it builds each domain and connects them, starts the listener and shuts down cleanly: the thread registry
+- **`main.ts` is the composition root**: it builds each domain and connects them, starts the listener and shuts down cleanly: the thread registry
   closes every live thread, keeping what was said, and the server waits for each agent's process to end before it closes the
   database. `config.ts` reads the
   environment, once, into a typed `Config`; nothing else reads it.
-- **`app.ts` is a pure factory**: it is given a function that adds the routes, handlers mount directly on the app
+- **`app.ts` is a pure factory**: it is given the controllers, which add the routes; handlers mount directly on the app
   (no routers), and nothing in it reads the environment.
 
 ### Building blocks
 
-| Block      | Lives in                             | Is                                                                             | Must not                                                |
-| ---------- | ------------------------------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------- |
-| routes     | `<domain>/<domain>.routes.ts`        | one `(service) => async (req, res)` per route, and the function that adds them | reach a dependency except through its argument          |
-| commands   | `thread/thread.commands.ts`          | `ThreadCommands`, with a method per command type                               | reach a dependency except through its constructor       |
-| middleware | `platform/http/<name>.middleware.ts` | `errorHandler` (terminal) and `notFoundHandler`                                | call a DAO                                              |
-| service    | `<domain>/<name>.service.ts`         | built once, by its domain; see the server's folders                            | be built anywhere else                                  |
-| actor      | `<domain>/<entity>.actor.ts`         | the running state of one entity                                                | import an SDK, the database, or a service but as a type |
+| Block      | Lives in                                 | Is                                                     | Must not                                                |
+| ---------- | ---------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------- |
+| controller | `<domain>/<domain>.controller.ts`        | a class with a handler per route, and `addRoutes(app)` | reach a dependency except through its constructor       |
+| gateway    | `thread/thread.gateway.ts`               | a class with a method per command type of the socket   | reach a dependency except through its constructor       |
+| middleware | `platform/http/<name>.middleware.ts`     | what each request goes through, as `notFoundHandler`   | call a DAO                                              |
+| filter     | `platform/http/http-exception.filter.ts` | `httpExceptionFilter`: what is thrown, as an answer    | call a DAO                                              |
+| service    | `<domain>/<name>.service.ts`             | built once, by its domain; see the server's folders    | be built anywhere else                                  |
+| actor      | `<domain>/<entity>.actor.ts`             | the running state of one entity                        | import an SDK, the database, or a service but as a type |
 
-### Handlers and errors
+### Controllers and errors
 
-- **Every handler has one shape**: `(service): RequestHandler => async (req, res)` that parses, calls an entity service and answers. Express 5
-  passes what an async handler throws to `errorHandler`, so a handler has no `try`.
+- **A controller is a class with an `addRoutes(app)`**, and every handler of it has one shape: `readonly #<name>: RequestHandler = async (req, res)` that parses, calls an entity service and answers. Express 5
+  passes what an async handler throws to `httpExceptionFilter`, so a handler has no `try`.
 - **Every input is validated inline with `safeParse`**; a failure throws `createError(400, …, { expose: true, cause })`.
   There are no shared validation helpers, so each handler shows every error it can produce.
 - **What fails below a handler throws**: an entity service throws `NotFoundError` or `ConflictError`, and never says so in what
-  it returns. `errorHandler` maps them, to a 404 and a 409, and writes `{ status: 'error', message }`, the message only when the
+  it returns. `httpExceptionFilter` maps them, to a 404 and a 409, and writes `{ status: 'error', message }`, the message only when the
   error is exposed. The socket server maps the same two to a `command_rejected`, and anything else to a reason that says nothing.
-- **Routes and commands reach only the entity services**: they import no DAO, which lint holds. The health probe is the one
+- **Controllers and gateways reach only the entity services**: they import no DAO, which lint holds. The health probe is the one
   that asks the database itself.
-- **Naming**: handlers are verb + resource (`listEntities`, `getEntity`), never `entityController`; middlewares end in
-  `Handler`. Files are named for the domain, with the role as suffix (`thread/thread.routes.ts`).
+- **Naming**: handlers are verb + resource (`listEntities`, `getEntity`), in an `EntityController`; middlewares end in
+  `Handler`. Files are named for the domain, with the role as suffix (`thread/thread.controller.ts`).
 
 ### Testing the API
 
@@ -195,7 +196,7 @@ errors:  thrown ─► notFoundHandler ─► errorHandler ─► { status: 'err
 ## Express + Pino
 
 - **Every request is logged by `pino-http`**, the first middleware, on the one logger.
-- **Errors are logged once, by `errorHandler`, through `req.log`**: 5xx at `error`, 4xx at `warn`.
+- **Errors are logged once, by `httpExceptionFilter`, through `req.log`**: 5xx at `error`, 4xx at `warn`.
 
 ## ESLint
 
@@ -231,7 +232,7 @@ errors:  thrown ─► notFoundHandler ─► errorHandler ─► { status: 'err
 
 ### Writing a test
 
-- **One top-level `describe` per file, named for the module under test** (`describe('entity.routes')`,
+- **One top-level `describe` per file, named for the module under test** (`describe('entity.controller')`,
   `describe('cn')`); nested `describe`s group functions or behaviours, and hooks sit inside the top-level one.
 - **`it` takes the behaviour sentence**: `it('forwards a 400 for an unknown param without reaching the DAO')`.
 - **`// Arrange`, `// Act`, `// Assert` comments** once a phase has more than one line.
@@ -415,13 +416,13 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 - **`src/` has a folder for each domain**, which holds all of its parts, whatever their role: `agent/` is who a thread can be with,
   `harness/` what runs an agent, `thread/` a thread, saved and live, and its folder on disk. `platform/` is what they stand on: HTTP, the
-  socket, the database, the log. `server.ts` builds them all. `docs/design/server-domains.md` says why it is so.
+  socket, the database, the log. `main.ts` builds them all. `docs/design/server-domains.md` says why it is so.
 - **Each domain has an `index.ts`, and the rest of `src/` imports only that**: what it does not export is private. `thread/` may import
   `agent/` and `harness/`, which import no other domain, and neither does `platform/`. `platform/` has no `index.ts`: import the file you
-  need. Where one that may not know another needs something of it, `server.ts` passes it in, as `beforeDelete` to the agents. Tests
+  need. Where one that may not know another needs something of it, `main.ts` passes it in, as `beforeDelete` to the agents. Tests
   import any file.
-- **A file is named for what it does**, with a suffix when it has a role that a lint rule or a reader needs: `.routes`, `.commands`,
-  `.service`, `.actor`, `.dao`, `.schema`, `.middleware`. There is no folder and no suffix for helpers or types.
+- **A file is named for what it does**, with a suffix when it has a role that a lint rule or a reader needs: `.controller`, `.gateway`,
+  `.service`, `.actor`, `.dao`, `.schema`, `.interface`, `.middleware`, `.filter`. The names are those of NestJS where it has one. There is no folder and no suffix for helpers or types.
 - **A subfolder is for a group that is read together**, as `harness/codex/` and `thread/storage/`.
 - **What one domain uses is in that domain, however general it looks**, as `AsyncQueue` in `harness/`. It moves to `platform/` once a
   second one needs it.
@@ -429,15 +430,15 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `thread.service.ts` holds `ThreadService`, and nothing else is exported from it but its types.
 - **A service is a long-lived object that is built once**, as the server starts, and holds no state of one entity: a method names the entity it
   is about. Each has one job, of two kinds:
-  - **An outbound service** connects the server to something outside it, as `claude-harness.service.ts` does to Claude; the rest
-    sees it through its interface, as `Harness` in `harness/harness.ts`.
+  - **An outbound service** connects the server to something outside it, as `claude-harness.ts` does to Claude; the rest
+    sees it through its interface, as `Harness` in `harness/harness.interface.ts`.
   - **An entity service** keeps an entity's rules and records, and is the only way to read or change it: `AgentService` and
     `ThreadService`. A method does its work and returns or throws, as a machine cannot answer. `AgentService` says what changed
     with `onAgentsChange`; `ThreadService` tells the thread registry what it did, `thread_created` and the like, and the registry
     says the list changed. The thread machine reads and writes through `ThreadService` too, and there each write gives back the
     event that says what was saved, so that the machine tells nothing that is not saved.
 - **A service imports another only as a type**: it takes it in its constructor. Services depend on
-  each other one way: `ThreadService` on `AgentService`, which knows nothing of threads: `server.ts` gives it a `beforeDelete` that
+  each other one way: `ThreadService` on `AgentService`, which knows nothing of threads: `main.ts` gives it a `beforeDelete` that
   moves the threads of an agent to the built-in one. `ThreadService` and the thread registry need each other, as the registry's
   machines save through the service: `startThreads` builds the service first and gives it `() => registry`, which it calls only once both
   are built. The server and the tests both start the threads through it.
@@ -470,9 +471,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `Request`. A harness's readers may keep state for its session. `<entity>-row.ts` only maps rows to what the protocol sends.
 - **Tests have a folder for each folder of `src/`** they test, as `tests/thread/`, plus `tests/api/` for the routes and the socket
   and `tests/utils/` for what they share.
-- **`app.ts` builds the HTTP side and `socket-server.ts` the WebSocket side, alike**; `server.ts` starts both, and
-  gives them what they need of the domains. `<domain>.routes.ts` adds its routes to the app; `socket-server.ts` parses each command, hands it to
-  `ThreadCommands` with the id of the client's connection, and turns what it throws into a `command_rejected`.
+- **`app.ts` builds the HTTP side and `socket-server.ts` the WebSocket side, alike**; `main.ts` starts both, and
+  gives them what they need of the domains. a controller adds its routes to the app; `socket-server.ts` parses each command, hands it to
+  `ThreadGateway` with the id of the client's connection, and turns what it throws into a `command_rejected`.
 - **The DAOs and schemas are what is saved, the actors what is running**: a live thread has the agent and the clients that follow
   it, and saves what is said through `ThreadService`. The saved side knows nothing of actors, services or agents.
 - **Create, change and delete an agent through `AgentService`**, for the same reason as a thread through `ThreadService`, below. It
@@ -488,7 +489,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
   before it handles the agent's next event. A DAO that misses a row throws `NotFoundError`.
 - **Migrations only**: `pnpm --filter server db:generate --name <name>` writes one from the schema files, and it is committed.
   The server applies what the database lacks when it starts; `db:migrate` does the same without starting it. There is no
-  `db:push`, and a merged migration is never edited. The app is experimental, so old data need not go on working: the migrations can
+  `db:push`, and a merged migration is never edited. **Read what was generated before you commit it**: one that builds `threads` again, as
+  changing a column of it does, deletes every message, turn, tool call and session. It drops the old table in a transaction, where
+  its own `PRAGMA foreign_keys=OFF` does nothing. The app is experimental, so old data need not go on working: the migrations can
   be replaced by a single new one instead, and a database from before is then deleted by hand.
 - **`DATABASE_URL` is the file's path from the repository root**, as every folder in `.env` is; `data/`, where all of them are by
   default, is git-ignored.
@@ -501,8 +504,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 ### The agent
 
-- **Each harness is a service, its options and a reader**, laid out alike: `harness/<harness>/<harness>-harness.service.ts` has a `sessionOf` that
-  turns a query of its SDK into a `HarnessSession`, and the `<Harness>HarnessService` class that starts one. `<harness>-options.ts` says what a
+- **Each harness is a service, its options and a reader**, laid out alike: `harness/<harness>/<harness>-harness.ts` has a `sessionOf` that
+  turns a query of its SDK into a `HarnessSession`, and the `<Harness>Harness` class that starts one. `<harness>-options.ts` says what a
   session runs with, and another file reads what the SDK says into `HarnessEvent`s. Only these import its SDK. Everything else sees
   `Harness` and `HarnessSession`, so tests drive a `fakeHarness` and need no credentials. The Codex service is tested through its
   package against its fake `codex app-server`, `@cortex/codex-agent/fake-codex`, which answers as the real one does: check the real one
@@ -513,7 +516,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Commands run in a sandbox, without the keys.** Codex's is set in `permissions.ts` of `@cortex/codex-agent`, which a test tries with
   the real Codex: after an update it can ignore a setting without a word. Claude's is set in `harness/claude/claude-options.ts`, with a
   rule for its file tools, which the sandbox does not cover. What every command needs to work in one is in `SANDBOX_VARIABLES`. A login the server gets in a new variable goes in
-  `CREDENTIAL_VARIABLES`, and a file an agent must not read in the `appFiles` that `server.ts` gives
+  `CREDENTIAL_VARIABLES`, and a file an agent must not read in the `appFiles` that `main.ts` gives
   `chooseHarnesses`, or in `privatePaths` in `harness/choose-harnesses.ts` when it is a harness's own.
 - **Commands have no network**, and cannot open a port or reach this machine's: the server asks for no login. The agents' own web
   tools are not commands, and work.
@@ -570,7 +573,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   everything, and paging waits until there are too many threads to load at once.
 - **A thread is read over the WebSocket only**: its `subscribed` has what was said, the turns and the tool calls, and what follows
   adds to it. There is no route that reads one thread, so the two never disagree on what a thread holds.
-- **Handlers, commands and middlewares have no unit tests with a mock request and response**: the API tests run them for real, as fast.
+- **Controllers, gateways and middlewares have no unit tests with a mock request and response**: the API tests run them for real, as fast.
   So a new route gets its happy path and each error it can answer in its resource's API test. Unit tests are for what has logic
   of its own, such as the thread machines and `ThreadService`; their tests drive a thread as the commands do, through
   `tests/utils/thread-services.ts`. Each DAO has a suite beside its domain's other tests, and the API and live-thread

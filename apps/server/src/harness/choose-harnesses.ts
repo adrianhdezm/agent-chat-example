@@ -3,10 +3,10 @@ import path from 'node:path';
 import { type HarnessId, harnessIdSchema } from '@cortex/protocol';
 
 import { logger } from '../platform/logger.ts';
-import { ClaudeHarnessService } from './claude/claude-harness.service.ts';
-import { CodexHarnessService } from './codex/codex-harness.service.ts';
+import { ClaudeHarness } from './claude/claude-harness.ts';
+import { CodexHarness } from './codex/codex-harness.ts';
 import type { CodexHarnessOptions } from './codex/codex-options.ts';
-import type { Harness, HarnessChoice } from './harness.ts';
+import type { Harness, HarnessChoice } from './harness.interface.ts';
 
 /** What the harnesses are set up with. */
 export interface HarnessSettings {
@@ -39,12 +39,12 @@ export function chooseHarnesses(settings: HarnessSettings): HarnessChoice {
   const hasCredentials: Record<HarnessId, () => boolean> = {
     claude: () => claude.hasCredentials,
     // Or what `codex login` keeps there, for a ChatGPT plan.
-    codex: () => CodexHarnessService.hasCredentials(harnessHome.codex, { apiKey: codex.apiKey, gateway: codex.gateway })
+    codex: () => CodexHarness.hasCredentials(harnessHome.codex, { apiKey: codex.apiKey, gateway: codex.gateway })
   };
   const start: Record<HarnessId, () => Harness> = {
-    claude: () => new ClaudeHarnessService(harnessHome.claude, { privatePaths: kept.claude, defaultModel: claude.defaultModel }),
+    claude: () => new ClaudeHarness(harnessHome.claude, { privatePaths: kept.claude, defaultModel: claude.defaultModel }),
     codex: () =>
-      new CodexHarnessService(harnessHome.codex, {
+      new CodexHarness(harnessHome.codex, {
         privatePaths: kept.codex,
         defaultModel: codex.defaultModel,
         apiKey: codex.apiKey,

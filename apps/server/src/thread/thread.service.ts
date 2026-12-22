@@ -46,7 +46,7 @@ type ThreadHistory = Pick<Event<'subscribed'>, 'messages' | 'turns' | 'toolCalls
 /**
  * The record of the threads: the only way to read or write one, for the routes and for the thread machines alike.
  *
- * What the routes and commands call does its work, tells the registry what it did, and returns or throws; the registry, a machine,
+ * What the controller and the gateway call does its work, tells the registry what it did, and returns or throws; the registry, a machine,
  * takes it from there, and says when the list changed. What only a live thread knows, whether its agent works and which agent ends a
  * turn, it reads from the registry.
  *

@@ -15,7 +15,7 @@ function toHttpError(err: unknown): createError.HttpError | undefined {
   return err instanceof ConflictError ? createError(409, err.message, { expose: true, cause: err }) : undefined;
 }
 
-export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, next) => {
+export const httpExceptionFilter: ErrorRequestHandler = (err: unknown, req, res, next) => {
   if (res.headersSent) {
     next(err);
     return;

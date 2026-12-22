@@ -66,7 +66,7 @@ export class RunningApp {
   }
 
   async start(): Promise<void> {
-    const server = spawn(process.execPath, ['src/server.ts'], { cwd: path.join(ROOT, 'apps/server'), env: this.#env });
+    const server = spawn(process.execPath, ['src/main.ts'], { cwd: path.join(ROOT, 'apps/server'), env: this.#env });
     this.#server = server;
     for (const output of [server.stdout, server.stderr]) {
       output.on('data', (chunk: Buffer) => {

@@ -1,6 +1,6 @@
 # The server in the concepts of NestJS
 
-**Status:** proposed.
+**Status:** step 1 is built.
 
 `server-domains.md` gave the server a folder for each domain. This is the plan for what is in them: the concepts and names of
 [NestJS](https://docs.nestjs.com), without the framework. It replaces rule 1 of that document, the `index.ts` of each domain, and
