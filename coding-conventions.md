@@ -128,7 +128,7 @@ alike. The code follows every rule here; a change that breaks one changes this f
 ### Architecture
 
 ```
-request ─► request log ─► localOnlyGuard ─► express.json() ─► route ─► handler ─► entity service
+request ─► request log ─► LocalOnlyGuard ─► express.json() ─► route ─► handler ─► entity service
 errors:  thrown, or no route took the request ─► httpExceptionFilter ─► { status: 'error', message }
 ```
 
@@ -466,10 +466,16 @@ Boundaries, enforced in the package's `eslint.config.js`:
   domain, nothing else of `platform/` and no package of the app, which lint holds, so a file there could be copied to another project as
   it is. What knows the project and no domain is in the rest of `platform/`, and what knows a domain is in that domain, also when a
   second one uses it through its door.
+- **A file is one concept: one function or one class.** A piece of it is written where it is used. In this order: what is used once
+  is inline; what is a concept of its own has a file of its own, or is a private method when its owner is a class; what one owner uses
+  several times is in its `.utils.ts`. Only a `.utils.ts`, a `.helper.ts` and a `.mapper.ts` hold several functions, as that is what
+  they are, and `main.ts` is the script that starts the server. Values and types beside the one function are fine. Lint refuses a
+  private function at the top of a file, and a second exported function or class.
 - **An actor is three files**, which import one way: the context, then the utils, then the actor. `<actor>.context.ts` has the types of
   its input, its context and its events. `<actor>.utils.ts` has what the machine is put together from: its setup, its actions, and an
-  actor it invokes, as `sessionFor` in `harness.utils.ts`. `<actor>.actor.ts` has its states and the function that makes it, and what
-  reads a running one, as `isRunning` in `thread-registry.actor.ts`.
+  actor it invokes, as `sessionFor` in `harness.utils.ts`. `<actor>.actor.ts` is the one function that makes the machine, with every
+  state in it: a statechart is one declaration, read from top to bottom, so the limit on a function's length is off for these files.
+  What only a running machine knows is read by the service that owns it, as `ThreadService` reads whether a thread is on a turn.
 - **A helper is pure**: it works out its answer from what it is given, as `threadStatus` and `tokensSince`, and may ask a service it is
   handed, as `chooseFor`. It runs no machine, answers no request, reads no file and writes no log, which lint holds.
 - **Every constant of a concept is in its one `.constants.ts`**: `agent.constants.ts`, `harness.constants.ts`, `thread.constants.ts`,
@@ -511,8 +517,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **What can be refused is refused before an event is sent**, by an ordinary throw: a thread that is gone, one the client does not
   follow, an agent the thread cannot change to. `ThreadGateway` knows which thread a client follows, and `ThreadService` the rest. So a command that reaches a machine is acted on or ignored, never refused.
 - **A machine's context is plain data, and its services are not in it.** `types` comes from `machineTypes<…>()` in
-  `platform/lib/machine-types.ts`, the one place XState's `{} as` is written. The machine is split with its setup's own
-  `extend`, `createAction` and `createStateConfig`, so each part keeps its types.
+  `platform/lib/machine-types.ts`, the one place XState's `{} as` is written. Its actions are made with its setup's own
+  `extend` and `createAction`, so each keeps its types.
 - **What XState does that one would not guess**, checked on the exact version `apps/server` pins, so an upgrade checks it again
   (`docs/design/statecharts-and-actors.md` lists it all): a parent sends to a child
   through its reference in context, never by its id, which stops the sender when there is no such child, and from
@@ -523,7 +529,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   own in `platform/errors/`. What a domain or another folder implements is an `.interface.ts` beside what asks for it: `Controller` and `HealthIndicator` in
   `platform/transport/http/`, `Gateway` in `platform/transport/socket/` and `Dao` in `platform/database/`.
   What others may know of a domain is in its `.interface.ts`, and what a machine holds and hears in its `.context.ts`.
-- **A harness's readers may keep state for its session**; nothing else without a suffix does, and none takes an Express `Request`.
+- **What keeps state for one session or one request is a class**, as a harness's session and its reader; a plain function keeps none,
+  and none takes an Express `Request`.
 - **The server's tests are in three folders**: `tests/unit/` for one file of `src/` at a time, in the same folders as there, as
   `tests/unit/thread/actors/`; `tests/api/` for the routes and the socket of the whole server; and `tests/utils/` for what they share.
   A unit test may still use the real database in memory, or a real SDK.
@@ -557,7 +564,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **`DATABASE_URL` is the file's path from the repository root**, as every folder in `.env` is; `data/`, where all of them are by
   default, is git-ignored.
 - **What is kept of a thread shares one order**: a message, the end of a turn and a tool call each take a `seq` from the thread's
-  `last_seq`, in the transaction that keeps them, through `takeSeq` in `thread.dao.ts`. It orders them among each other, as two can
+  `last_seq`, in the transaction that keeps them, through `ThreadDao.takeSeq`. It orders them among each other, as two can
   share a millisecond, and the client puts a thread back together by it alone.
 - **A turn under way is marked on its thread**, `active_turn_started_at`, until it ends. At start, before it listens, the server
   ends each marked turn as `interrupted`: no agent runs it any longer. A thread is `finished` while its `last_finished_at` is
@@ -568,9 +575,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **`harness/adapters/` is what fits each SDK to `Harness`**, a folder for each. What only one needs is in its folder, and
   what both need is in `harness/`: a constant in `harness.constants.ts`, a pure function in `helpers/`, as `tokensSince`. Only
   `adapters/harness.factory.ts` builds one, from the settings: it leaves out a harness without credentials.
-- **Each harness is a class, its options and a reader**, laid out alike: `harness/adapters/<harness>/<harness>-harness.ts` has a `sessionOf` that
-  turns a query of its SDK into a `HarnessSession`, and the `<Harness>Harness` class that starts one. `<harness>-options.ts` says what a
-  session runs with, `<harness>-reader.ts` reads what the SDK says into `HarnessEvent`s, and `<harness>.constants.ts` has its model, its tools and its settings. Only these import its SDK. Everything else sees
+- **Each harness is five files, laid out alike**, each one class or one function: `harness/adapters/<harness>/<harness>-harness.ts` has the
+  `<Harness>Harness` class that starts a session, and `<harness>-session.ts` the `<Harness>Session` that turns a query of its SDK into a
+  `HarnessSession`. `<harness>-options.ts` says what a session runs with, `<harness>-reader.ts` has the `<Harness>EventReader` that reads what
+  the SDK says into `HarnessEvent`s, and `<harness>.constants.ts` has its model, its tools and its settings. What only one needs is beside
+  them, as Codex's `codex-item-reader.ts`. Only these import its SDK. Everything else sees
   `Harness` and `HarnessSession`, so tests drive a `fakeHarness` and need no credentials. The Codex harness is tested through its
   package against its fake `codex app-server`, `@cortex/codex-agent/fake-codex`, which answers as the real one does: check the real one
   before changing it.
@@ -628,7 +637,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Tools go by their common name** (`CommonToolName` in the protocol) wherever one fits, and by the harness's own otherwise; each
   harness's reader names both, and the client keys its summaries, icons and labels by the name it gets. A tool's input keeps its
   harness's own shape; only the shell that Codex wraps its commands in is taken off. A new common name goes in the protocol, then in each harness's reader and in the client.
-- **Requests are checked with `isLocalRequest`**, in `platform/transport/guards/local-only.guard.ts`, HTTP and WebSocket alike. The agent has Bash, so a website that could
+- **Requests are checked by `LocalOnlyGuard`**, in `platform/transport/guards/local-only.guard.ts`, HTTP and WebSocket alike. The agent has Bash, so a website that could
   open the socket could run commands. Never add `cors()` or listen on another address without adding authentication.
 
 ### Departures from the sections above
@@ -649,4 +658,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **One `.prettierrc` at the root** formats the whole repo.
 - **Complexity warns at 15, not 10**: ESLint counts every case, `??` and `?.`, so a flat `switch` passes 10 while it is the
   easiest form to read. Split a function by meaning, never only to bring the count down.
+- **On the server, a size limit that fires is not answered by a private function beside the one that grew**, which Code style above
+  would allow. A file is one concept there, so what is cut out is a concept with a file of its own, or the limit is wrong for that
+  kind of file and is changed in `eslint.config.js` with the reason, as for the machines.
 - **ESLint stays on major 9** until `eslint-plugin-react` and `eslint-plugin-jsx-a11y` accept 10.

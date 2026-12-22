@@ -1,5 +1,6 @@
 import { AgentDao } from '../../src/agent/storage/agent.dao.ts';
-import { type DbClient, applyMigrations, createDbClient } from '../../src/platform/database/client.ts';
+import { type DbClient, createDbClient } from '../../src/platform/database/client.ts';
+import { applyMigrations } from '../../src/platform/database/migrations.ts';
 import { ThreadMessageDao } from '../../src/thread/storage/thread-message.dao.ts';
 import { ThreadSessionDao } from '../../src/thread/storage/thread-session.dao.ts';
 import { ThreadToolCallDao } from '../../src/thread/storage/thread-tool-call.dao.ts';

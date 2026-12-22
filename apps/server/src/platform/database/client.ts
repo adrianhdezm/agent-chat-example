@@ -1,8 +1,5 @@
 import Database from 'better-sqlite3';
 import { type BetterSQLite3Database, drizzle } from 'drizzle-orm/better-sqlite3';
-import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
-
-import { MIGRATIONS_FOLDER } from './database.constants.ts';
 
 export type DbClient = BetterSQLite3Database;
 
@@ -13,9 +10,4 @@ export function createDbClient(filename: string): { sqlite: Database.Database; d
   // SQLite ignores `on delete cascade` without it, and it holds for one connection only.
   sqlite.pragma('foreign_keys = ON');
   return { sqlite, db: drizzle(sqlite) };
-}
-
-/** Applies the migrations in `db/migrations/` that the database does not have yet. */
-export function applyMigrations(db: DbClient): void {
-  migrate(db, { migrationsFolder: MIGRATIONS_FOLDER, migrationsTable: '__migrations__' });
 }

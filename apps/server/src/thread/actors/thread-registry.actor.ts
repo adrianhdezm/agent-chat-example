@@ -47,14 +47,3 @@ export function createRegistryMachine(deps: RegistryDeps) {
 
 export type RegistryMachine = ReturnType<typeof createRegistryMachine>;
 export type ThreadRegistry = ActorRefFrom<RegistryMachine>;
-
-/** Whether the thread's agent is on a turn: only a live thread can be. */
-export function isRunning(registry: ThreadRegistry, threadId: string): boolean {
-  return registry.getSnapshot().context.threads[threadId]?.getSnapshot().matches('running') ?? false;
-}
-
-/** The agent on a turn of the thread, when the thread is with another one by now. */
-export function leavingAgentOf(registry: ThreadRegistry, threadId: string) {
-  const thread = registry.getSnapshot().context.threads[threadId]?.getSnapshot();
-  return thread?.matches('running') ? thread.context.leavingAgent : undefined;
-}

@@ -2,7 +2,7 @@ import { asc, eq } from 'drizzle-orm';
 
 import type { DbClient } from '../../platform/database/client.ts';
 import { type CreateThreadMessageInput, type ThreadMessageModel, threadMessage } from './thread-message.schema.ts';
-import { takeSeq } from './thread.dao.ts';
+import { ThreadDao } from './thread.dao.ts';
 import { thread } from './thread.schema.ts';
 
 export class ThreadMessageDao {
@@ -28,7 +28,7 @@ export class ThreadMessageDao {
   create(input: CreateThreadMessageInput): ThreadMessageModel {
     return this.#db.transaction((tx) => {
       const { threadId } = input;
-      const seq = takeSeq(tx, threadId);
+      const seq = ThreadDao.takeSeq(tx, threadId);
       const row = tx
         .insert(threadMessage)
         .values({ ...input, seq })

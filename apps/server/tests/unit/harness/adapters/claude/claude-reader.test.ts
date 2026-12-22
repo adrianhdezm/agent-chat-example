@@ -1,7 +1,7 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { describe, expect, it } from 'vitest';
 
-import { type ClaudeResumeData, createClaudeEventReader } from '../../../../../src/harness/adapters/claude/claude-reader.ts';
+import { ClaudeEventReader, type ClaudeResumeData } from '../../../../../src/harness/adapters/claude/claude-reader.ts';
 import type { HarnessEvent } from '../../../../../src/harness/harness.interface.ts';
 
 /** Reads messages with only the fields the helper uses, in order, with one reader; the SDK's carry many more. */
@@ -11,8 +11,8 @@ function read(...messages: Record<string, unknown>[]): HarnessEvent[] {
 
 /** Reads the messages of a session that continues another. */
 function readFrom(resumed: ClaudeResumeData | undefined, ...messages: Record<string, unknown>[]): HarnessEvent[] {
-  const reader = createClaudeEventReader(resumed);
-  return messages.flatMap((message) => reader(message as unknown as SDKMessage));
+  const reader = new ClaudeEventReader(resumed);
+  return messages.flatMap((message) => reader.read(message as unknown as SDKMessage));
 }
 
 const noTokens = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };

@@ -315,5 +315,3 @@ export function withActions(base: ThreadSetup, deps: ThreadDeps) {
     }
   });
 }
-
-export type ThreadActions = ReturnType<typeof withActions>;

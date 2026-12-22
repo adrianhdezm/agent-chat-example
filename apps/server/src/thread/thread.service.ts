@@ -17,7 +17,7 @@ import type { DbClient } from '../platform/database/client.ts';
 import { ConflictError } from '../platform/errors/conflict.error.ts';
 import { NotFoundError } from '../platform/errors/not-found.error.ts';
 import { logger } from '../platform/logger.ts';
-import { type ThreadRegistry, createRegistryMachine, isRunning, leavingAgentOf } from './actors/thread-registry.actor.ts';
+import { type ThreadRegistry, createRegistryMachine } from './actors/thread-registry.actor.ts';
 import { createThreadMachine } from './actors/thread.actor.ts';
 import { type ThreadChoice, chooseFor, refuseOther } from './helpers/thread-choice.helper.ts';
 import { threadStatus } from './helpers/thread-status.helper.ts';
@@ -298,8 +298,11 @@ export class ThreadService {
 
   /** A thread as the clients see it, with its status, and with the agent that is on a turn when that is another by now. */
   #describe(thread: ThreadModel): Thread {
-    const described = toThread(thread, threadStatus(thread, isRunning(this.#registry, thread.id)));
-    const leavingAgent = leavingAgentOf(this.#registry, thread.id);
+    // Only a live thread can be on a turn, and only the registry knows it.
+    const live = this.#registry.getSnapshot().context.threads[thread.id]?.getSnapshot();
+    const isWorking = live?.matches('running') ?? false;
+    const described = toThread(thread, threadStatus(thread, isWorking));
+    const leavingAgent = isWorking ? live?.context.leavingAgent : undefined;
     return leavingAgent ? { ...described, agent: leavingAgent } : described;
   }
 

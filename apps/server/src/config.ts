@@ -3,35 +3,11 @@ import path from 'node:path';
 
 import { harnessIdSchema } from '@cortex/protocol';
 
+import { requireEnv, setEnv } from './config.utils.ts';
 import type { HarnessConfig } from './harness/harness.config.ts';
 import { resolveFolder } from './platform/lib/folder.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
-
-/** A setting from `.env`; an empty value, as `.env.example` leaves the keys, is none. */
-function setEnv(name: string): string | undefined {
-  const value = process.env[name];
-  return value === '' ? undefined : value;
-}
-
-function requireEnv(name: string): string {
-  const value = setEnv(name);
-  if (value === undefined) {
-    throw new Error(`${name} is not set: copy .env.example to .env and fill it in`);
-  }
-  return value;
-}
-
-function findWebRoot(): string | undefined {
-  if (process.env.NODE_ENV !== 'production') {
-    return undefined;
-  }
-  const webRoot = path.join(ROOT, 'apps/web/dist');
-  if (!existsSync(webRoot)) {
-    throw new Error('The web client is not built: run pnpm build first');
-  }
-  return webRoot;
-}
 
 /** What the server is set up with, read from the environment once, as `main.ts` starts. What the harnesses take of it is theirs to say. */
 export interface Config extends HarnessConfig {
@@ -47,10 +23,16 @@ export interface Config extends HarnessConfig {
 export function readConfig(): Config {
   const codexBaseUrl = setEnv('CODEX_BASE_URL');
   const defaultHarness = setEnv('DEFAULT_HARNESS');
+  // The built client is served in production only; in development Vite serves it.
+  const isProduction = process.env.NODE_ENV === 'production';
+  const builtClient = path.join(ROOT, 'apps/web/dist');
+  if (isProduction && !existsSync(builtClient)) {
+    throw new Error('The web client is not built: run pnpm build first');
+  }
   return {
     root: ROOT,
     port: Number(requireEnv('PORT')),
-    webRoot: findWebRoot(),
+    webRoot: isProduction ? builtClient : undefined,
     databaseFile: path.resolve(ROOT, requireEnv('DATABASE_URL')),
     harnessHome: {
       claude: resolveFolder(ROOT, setEnv('CLAUDE_CONFIG_DIR') ?? 'data/claude'),
