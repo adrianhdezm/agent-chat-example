@@ -266,6 +266,29 @@ describe('socket-server', () => {
     });
   });
 
+  it('says a thread is gone also to a client that follows another, which goes on with that one', async () => {
+    // Arrange
+    const [followed, gone] = [seedThread(server.daos), seedThread(server.daos)];
+    server.daos.threadDao.delete({ id: gone.id });
+    const client = await TestClient.connect(server.wsUrl);
+    client.send({ type: 'subscribe', threadId: followed.id });
+
+    // Act
+    const subscribe = client.send({ type: 'subscribe', threadId: gone.id });
+    const send = client.send({ type: 'send', threadId: gone.id, content: 'hi' });
+    client.send({ type: 'send', threadId: followed.id, content: 'still here' });
+
+    // Assert
+    await vi.waitFor(() => {
+      expect(server.agents[0]?.sent).toEqual(['still here']);
+    });
+    const reason = 'This thread is gone. Start a new one to go on.';
+    expect(client.ofType('command_rejected')).toEqual([
+      { type: 'command_rejected', threadId: gone.id, commandId: subscribe, reason },
+      { type: 'command_rejected', threadId: gone.id, commandId: send, reason }
+    ]);
+  });
+
   it('refuses a connection from another site', async () => {
     const socket = new WebSocket(server.wsUrl, { origin: 'https://evil.example' });
 

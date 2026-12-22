@@ -7,6 +7,7 @@ import { createApp } from '../../src/platform/http/app.ts';
 import { HealthController } from '../../src/platform/http/health.controller.ts';
 import { createSocketServer } from '../../src/platform/socket/socket-server.ts';
 import { ThreadController } from '../../src/thread/thread.controller.ts';
+import { ThreadGateway } from '../../src/thread/thread.gateway.ts';
 import { type FakeHarnessSession, fakeHarnesses } from './fake-harness.ts';
 import { fakeWorkspace } from './fake-workspace.ts';
 import { type TestDb, createTestDb } from './test-db.ts';
@@ -27,15 +28,8 @@ export async function startTestServer(): Promise<TestServer> {
   const { agents, harnesses } = fakeHarnesses();
   const daos = createTestDb();
   const removedFolders: string[] = [];
-  const {
-    registry: threadRegistry,
-    agentService,
-    threads: threadService,
-    gateway,
-    connections,
-    close: closeThreads
-  } = startThreadServices(daos, harnesses, fakeWorkspace(removedFolders));
-  threadRegistry.on('threads_changed', () => {
+  const { agentService, threads: threadService, connections } = startThreadServices(daos, harnesses, fakeWorkspace(removedFolders));
+  threadService.onThreadsChange(() => {
     connections.tellAll({ type: 'threads_changed' });
   });
   agentService.onAgentsChange(() => {
@@ -48,7 +42,7 @@ export async function startTestServer(): Promise<TestServer> {
     new ThreadController(threadService)
   ]);
   const server = createServer(app);
-  const wss = createSocketServer(server, { connections, gateway });
+  const wss = createSocketServer(server, { connections, gateway: new ThreadGateway(threadService) });
   await new Promise<void>((resolve) => {
     server.listen(0, '127.0.0.1', resolve);
   });
@@ -60,7 +54,7 @@ export async function startTestServer(): Promise<TestServer> {
     agents,
     removedFolders,
     close: async () => {
-      await closeThreads();
+      await threadService.close();
       for (const client of wss.clients) {
         client.terminate();
       }

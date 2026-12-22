@@ -1,21 +1,34 @@
-import { type HarnessId, type ServerEvent, type Thread, type ThreadMessage, type Turn, harnessIdSchema } from '@cortex/protocol';
+import { createActor, toPromise } from 'xstate';
+
+import {
+  type HarnessId,
+  type QueuedMessage,
+  type ServerEvent,
+  type Thread,
+  type ThreadMessage,
+  type Turn,
+  harnessIdSchema
+} from '@cortex/protocol';
 
 import type { AgentService } from '../agent/index.ts';
 import type { HarnessService, JsonValue } from '../harness/index.ts';
+import type { DbClient } from '../platform/database/client.ts';
 import { ConflictError } from '../platform/errors/conflict-error.ts';
 import { NotFoundError } from '../platform/errors/not-found-error.ts';
 import { logger } from '../platform/logger.ts';
-import type { ThreadMessageDao } from './storage/thread-message.dao.ts';
-import type { ThreadSessionDao } from './storage/thread-session.dao.ts';
-import type { ThreadToolCallDao } from './storage/thread-tool-call.dao.ts';
-import type { ThreadTurnDao } from './storage/thread-turn.dao.ts';
-import type { ThreadDao } from './storage/thread.dao.ts';
+import type { Connections } from '../platform/socket/connections.ts';
+import { ThreadMessageDao } from './storage/thread-message.dao.ts';
+import { ThreadSessionDao } from './storage/thread-session.dao.ts';
+import { ThreadToolCallDao } from './storage/thread-tool-call.dao.ts';
+import { ThreadTurnDao } from './storage/thread-turn.dao.ts';
+import { ThreadDao } from './storage/thread.dao.ts';
 import type { ThreadRow } from './storage/thread.schema.ts';
 import { type ThreadChoice, chooseFor, refuseOther } from './thread-choice.ts';
 import { historyOf } from './thread-history.ts';
-import { type ThreadRegistry, isRunning, leavingAgentOf } from './thread-registry.actor.ts';
+import { type ThreadRegistry, createRegistryMachine, isRunning, leavingAgentOf } from './thread-registry.actor.ts';
 import { toThread, toThreadAgentColumns, toThreadMessage } from './thread-row.ts';
 import { threadStatus, titleFrom } from './thread-status.ts';
+import { createThreadMachine } from './thread.actor.ts';
 import type { Workspace } from './workspace.service.ts';
 
 const DEFAULT_TITLE = 'New Thread';
@@ -31,12 +44,12 @@ export interface ThreadDaos {
 
 /** What the service of the threads is built with. */
 export interface ThreadServiceDeps {
-  readonly daos: ThreadDaos;
-  readonly agents: AgentService;
-  /** The registry is built after the service, as its threads use it: it is read only once both are. */
-  readonly registry: () => ThreadRegistry;
-  readonly harnesses: HarnessService;
-  readonly workspace: Workspace;
+  readonly db: DbClient;
+  readonly agentService: AgentService;
+  readonly harnessService: HarnessService;
+  readonly workspaceService: Workspace;
+  /** The clients that the live threads tell what happens. */
+  readonly connections: Connections;
 }
 
 type Event<T extends ServerEvent['type']> = Extract<ServerEvent, { type: T }>;
@@ -44,28 +57,95 @@ type ToolStarted = Omit<Event<'tool_started'>, 'type' | 'threadId' | 'seq'>;
 type ThreadHistory = Pick<Event<'subscribed'>, 'messages' | 'turns' | 'toolCalls'>;
 
 /**
- * The record of the threads: the only way to read or write one, for the routes and for the thread machines alike.
+ * The threads, saved and live: the only way to read, change or drive one, for the controller, the gateway and the thread machines alike.
  *
- * What the controller and the gateway call does its work, tells the registry what it did, and returns or throws; the registry, a machine,
+ * What the controller and the gateway call refuses what it can by a throw, does its work and tells the registry; the registry, a machine,
  * takes it from there, and says when the list changed. What only a live thread knows, whether its agent works and which agent ends a
- * turn, it reads from the registry.
+ * turn, it reads from the registry. The registry is the service's own: nobody else sends to it.
  *
  * What a thread machine calls, as its turns go, gives back with each write the event that says what was saved, for the machine to
  * tell its clients, so that nobody is told what is not saved.
  */
 export class ThreadService {
   readonly #daos: ThreadDaos;
-  readonly #agents: AgentService;
-  readonly #registry: () => ThreadRegistry;
-  readonly #harnesses: HarnessService;
-  readonly #workspace: Workspace;
+  readonly #agentService: AgentService;
+  readonly #harnessService: HarnessService;
+  readonly #workspaceService: Workspace;
+  /** The live threads. */
+  readonly #registry: ThreadRegistry;
 
-  constructor({ daos, agents, registry, harnesses, workspace }: ThreadServiceDeps) {
-    this.#daos = daos;
-    this.#agents = agents;
-    this.#registry = registry;
-    this.#harnesses = harnesses;
-    this.#workspace = workspace;
+  constructor({ db, agentService, harnessService, workspaceService, connections }: ThreadServiceDeps) {
+    this.#daos = {
+      threadDao: new ThreadDao(db),
+      threadMessageDao: new ThreadMessageDao(db),
+      threadTurnDao: new ThreadTurnDao(db),
+      threadToolCallDao: new ThreadToolCallDao(db),
+      threadSessionDao: new ThreadSessionDao(db)
+    };
+    this.#agentService = agentService;
+    this.#harnessService = harnessService;
+    this.#workspaceService = workspaceService;
+    const tell = (connectionId: string, event: ServerEvent): void => {
+      connections.tell(connectionId, event);
+    };
+    // The machines save through this service, which they call only once the registry has started.
+    const threadMachine = createThreadMachine({ threads: this, harnesses: harnessService, workspace: workspaceService, tell });
+    this.#registry = createActor(createRegistryMachine({ threadMachine, tell }));
+  }
+
+  /** Lets threads go live, and ends the turns that were under way when the server last stopped. Called once, before anyone opens a thread. */
+  start(): void {
+    this.#registry.start();
+    this.#endInterruptedTurns();
+  }
+
+  /** Keeps what was said and closes every live thread, and settles once the process of each agent has ended. */
+  async close(): Promise<void> {
+    this.#registry.send({ type: 'close' });
+    await toPromise(this.#registry);
+    await this.#harnessService.settled();
+  }
+
+  /** Calls the listener when the list of threads has changed, or the status of one in it. */
+  onThreadsChange(listener: () => void): void {
+    this.#registry.on('threads_changed', listener);
+  }
+
+  /** Has the client follow the thread: it is sent the thread as it is, also when it follows it already, then every new event. */
+  subscribe(threadId: string, connectionId: string): void {
+    this.requireThread(threadId);
+    this.#registry.send({ type: 'subscribe', threadId, connectionId });
+  }
+
+  unsubscribe(threadId: string, connectionId: string): void {
+    // Once the server stops, the registry is done and nobody is followed.
+    if (this.#registry.getSnapshot().status === 'active') {
+      this.#registry.send({ type: 'unsubscribe', threadId, connectionId });
+    }
+  }
+
+  /**
+   * Gives the thread's agent a message, which can choose the agent while nothing has been said in the thread. Throws `ConflictError`,
+   * which says why, when it cannot; then nothing changes and nothing is sent.
+   */
+  send(threadId: string, { content, commandId, agentId }: QueuedMessage & ThreadChoice): void {
+    this.#choose(this.requireThread(threadId), { agentId });
+    this.#registry.send({ type: 'send', threadId, content, commandId });
+  }
+
+  /** Stops the turn under way. Its `turn_ended` tells everyone that it has. */
+  stop(threadId: string): void {
+    this.requireThread(threadId);
+    this.#registry.send({ type: 'stop', threadId });
+  }
+
+  /** The thread as it is saved. Throws `ConflictError`, for a client that has it open still, when it is gone. */
+  requireThread(threadId: string): ThreadRow {
+    const thread = this.row(threadId);
+    if (!thread) {
+      throw new ConflictError('This thread is gone. Start a new one to go on.');
+    }
+    return thread;
   }
 
   /** Every thread, the most recently active first. */
@@ -88,50 +168,18 @@ export class ThreadService {
   }
 
   create(title?: string): Thread {
-    const agent = this.#agents.builtIn(this.#harnesses.defaultHarness);
+    const agent = this.#agentService.builtIn(this.#harnessService.defaultHarness);
     const input = { title: title ?? DEFAULT_TITLE, hasOwnTitle: title !== undefined, ...toThreadAgentColumns(agent) };
     const thread = this.#describe(this.#daos.threadDao.create(input));
-    this.#registry().send({ type: 'thread_created', threadId: thread.id });
+    this.#registry.send({ type: 'thread_created', threadId: thread.id });
     return thread;
   }
 
   /** Deletes the thread for good, with its files, and stops its agent. Throws `NotFoundError` when there is no such thread. */
   delete(threadId: string): void {
     this.#daos.threadDao.delete({ id: threadId });
-    this.#registry().send({ type: 'thread_deleted', threadId });
+    this.#registry.send({ type: 'thread_deleted', threadId });
     void this.#removeFiles(threadId);
-  }
-
-  /**
-   * Gives the thread the agent a message chooses while nothing has been said in it, before the message goes to it. Throws
-   * `NotFoundError` when there is no such thread, and `ConflictError`, which says why, when it cannot; then nothing changes.
-   */
-  choose(threadId: string, choice: ThreadChoice): void {
-    const thread = this.#daos.threadDao.get({ id: threadId });
-    if (!thread) {
-      throw new NotFoundError('Thread', threadId);
-    }
-    const isSaid = this.hasMessages(threadId);
-    const chosen = isSaid ? refuseOther(thread, choice) : chooseFor(thread, choice, { agents: this.#agents, harnesses: this.#harnesses });
-    if (typeof chosen === 'string') {
-      throw new ConflictError(chosen);
-    }
-    if (chosen !== undefined && Object.keys(chosen).length > 0) {
-      this.#daos.threadDao.update({ id: threadId, ...chosen });
-      this.#registry().send({ type: 'thread_updated', threadId });
-    }
-  }
-
-  /**
-   * Ends, as `interrupted`, each turn that was under way when the server stopped: no agent runs it any longer. The thread then has
-   * news nobody has seen. Called once, at start, before anyone opens a thread.
-   */
-  endInterruptedTurns(): void {
-    const { threadDao, threadTurnDao } = this.#daos;
-    for (const { id } of threadDao.listWithActiveTurn()) {
-      threadTurnDao.create({ threadId: id, outcome: 'interrupted', durationMs: 0, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 });
-      threadDao.update({ id, lastFinishedAt: new Date() });
-    }
   }
 
   /**
@@ -140,10 +188,10 @@ export class ThreadService {
    */
   moveToBuiltIn(agentId: string): void {
     const moved = harnessIdSchema.options.flatMap((harness) =>
-      this.#daos.threadDao.replaceAgent({ agentId, harness }, toThreadAgentColumns(this.#agents.builtIn(harness)))
+      this.#daos.threadDao.replaceAgent({ agentId, harness }, toThreadAgentColumns(this.#agentService.builtIn(harness)))
     );
     if (moved.length > 0) {
-      this.#registry().send({ type: 'agent_replaced', threadIds: moved });
+      this.#registry.send({ type: 'agent_replaced', threadIds: moved });
     }
   }
 
@@ -218,17 +266,42 @@ export class ThreadService {
     return { type: 'agent_reset', threadId, message };
   }
 
+  /** Gives the thread the agent a message chooses while nothing has been said in it, or throws `ConflictError`. */
+  #choose(thread: ThreadRow, choice: ThreadChoice): void {
+    const chosen = this.hasMessages(thread.id)
+      ? refuseOther(thread, choice)
+      : chooseFor(thread, choice, { agents: this.#agentService, harnesses: this.#harnessService });
+    if (typeof chosen === 'string') {
+      throw new ConflictError(chosen);
+    }
+    if (chosen !== undefined && Object.keys(chosen).length > 0) {
+      this.#daos.threadDao.update({ id: thread.id, ...chosen });
+      this.#registry.send({ type: 'thread_updated', threadId: thread.id });
+    }
+  }
+
+  /**
+   * Ends, as `interrupted`, each turn that was under way when the server stopped: no agent runs it any longer. The thread then has
+   * news nobody has seen.
+   */
+  #endInterruptedTurns(): void {
+    const { threadDao, threadTurnDao } = this.#daos;
+    for (const { id } of threadDao.listWithActiveTurn()) {
+      threadTurnDao.create({ threadId: id, outcome: 'interrupted', durationMs: 0, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 });
+      threadDao.update({ id, lastFinishedAt: new Date() });
+    }
+  }
+
   /** A thread as the clients see it, with its status, and with the agent that is on a turn when that is another by now. */
   #describe(thread: ThreadRow): Thread {
-    const registry = this.#registry();
-    const described = toThread(thread, threadStatus(thread, isRunning(registry, thread.id)));
-    const leavingAgent = leavingAgentOf(registry, thread.id);
+    const described = toThread(thread, threadStatus(thread, isRunning(this.#registry, thread.id)));
+    const leavingAgent = leavingAgentOf(this.#registry, thread.id);
     return leavingAgent ? { ...described, agent: leavingAgent } : described;
   }
 
   async #removeFiles(threadId: string): Promise<void> {
     try {
-      await this.#workspace.remove(threadId);
+      await this.#workspaceService.remove(threadId);
     } catch (err) {
       logger.error({ err, threadId }, 'files not removed');
     }

@@ -19,11 +19,11 @@ const dbImport = {
   message: 'Only the DAOs, the schemas and platform/database/ know Drizzle and SQLite; use the services.'
 };
 
-// Services depend on each other only by type: each is built once, by the files named below, and passed to those that use it.
+// Services depend on each other only by type: each is built once, by main.ts, and passed to those that use it.
 const serviceImport = {
   group: ['**/*.service.ts'],
   allowTypeImports: true,
-  message: 'Take a service as an argument, and import it with `import type`: only what starts its domain builds it.'
+  message: 'Take a service as an argument, and import it with `import type`: only main.ts builds one.'
 };
 
 const DOMAINS = '(?:agent|harness|thread)';
@@ -63,8 +63,8 @@ export default defineConfig([
     rules: restrict(...sdkImport, dbImport, serviceImport)
   },
   {
-    // What builds the thread service, and the doors that hand the services out.
-    files: ['src/thread/start-threads.ts', 'src/*/index.ts'],
+    // The doors that hand the services out, for `main.ts` to build.
+    files: ['src/*/index.ts'],
     rules: restrict(...sdkImport, dbImport)
   },
   {
@@ -89,7 +89,7 @@ export default defineConfig([
     rules: restrict(...sdkImport, serviceImport)
   },
   {
-    // An actor is given what it uses, by type: `startThreads` passes in ThreadService and the harnesses, so tests can give fakes.
+    // An actor is given what it uses, by type: `ThreadService` passes in itself and the harnesses, so tests can give fakes.
     files: ['src/**/*.actor.ts'],
     rules: restrict(...sdkImport, dbImport, serviceImport)
   },

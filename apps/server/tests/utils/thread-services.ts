@@ -1,32 +1,25 @@
 import type { ServerEvent } from '@cortex/protocol';
 
-import { AgentService } from '../../src/agent/index.ts';
-import type { HarnessService } from '../../src/harness/index.ts';
+import { BUILT_IN_AGENT_ID } from '../../src/agent/agent.interface.ts';
+import { AgentService } from '../../src/agent/agent.service.ts';
+import type { HarnessService } from '../../src/harness/harness.service.ts';
 import { Connections } from '../../src/platform/socket/connections.ts';
-import { startThreads } from '../../src/thread/index.ts';
-import type { SendOptions } from '../../src/thread/thread-choice.ts';
-import type { ThreadRegistry } from '../../src/thread/thread-registry.actor.ts';
-import type { ThreadService } from '../../src/thread/thread.service.ts';
+import { ThreadService } from '../../src/thread/thread.service.ts';
 import type { Workspace } from '../../src/thread/workspace.service.ts';
 import type { TestDb } from './test-db.ts';
 
 /** Receives every event of the thread it is subscribed to. */
 export type Subscriber = (event: ServerEvent) => void;
 
-/** A live thread as a client drives it: what the socket commands do with it, without a socket. */
+/** A live thread as a client drives it: what `ThreadGateway` does with it, without a socket. */
 export class TestThread {
   readonly #threadId: string;
-  readonly #registry: ThreadRegistry;
   readonly #threads: ThreadService;
   readonly #connections: Connections;
   readonly #connectionIds = new Map<Subscriber, string>();
 
-  constructor(
-    threadId: string,
-    { registry, threads, connections }: { registry: ThreadRegistry; threads: ThreadService; connections: Connections }
-  ) {
+  constructor(threadId: string, { threads, connections }: { threads: ThreadService; connections: Connections }) {
     this.#threadId = threadId;
-    this.#registry = registry;
     this.#threads = threads;
     this.#connections = connections;
   }
@@ -37,78 +30,64 @@ export class TestThread {
 
   /** Calls the listener each time the list of threads may have changed, its status among it. */
   onStatusChange(listener: () => void): void {
-    this.#registry.on('threads_changed', listener);
+    this.#threads.onThreadsChange(listener);
   }
 
   subscribe(subscriber: Subscriber): void {
     const connectionId = crypto.randomUUID();
     this.#connectionIds.set(subscriber, connectionId);
     this.#connections.add(connectionId, subscriber);
-    this.#registry.send({ type: 'subscribe', threadId: this.#threadId, connectionId });
+    this.#threads.subscribe(this.#threadId, connectionId);
   }
 
   unsubscribe(subscriber: Subscriber): void {
     const connectionId = this.#connectionIds.get(subscriber);
     if (connectionId !== undefined) {
-      this.#registry.send({ type: 'unsubscribe', threadId: this.#threadId, connectionId });
+      this.#threads.unsubscribe(this.#threadId, connectionId);
       this.#connections.remove(connectionId);
     }
   }
 
-  /** As `ThreadGateway`: the agent it chooses is taken first, or it throws and nothing is sent. */
-  send(content: string, { commandId = crypto.randomUUID(), ...choice }: SendOptions = {}): void {
-    this.#threads.choose(this.#threadId, choice);
-    this.#registry.send({ type: 'send', threadId: this.#threadId, content, commandId });
+  send(content: string, { commandId = crypto.randomUUID(), agentId }: { commandId?: string; agentId?: string } = {}): void {
+    this.#threads.send(this.#threadId, { content, commandId, agentId });
   }
 
   stop(): Promise<void> {
-    this.#registry.send({ type: 'stop', threadId: this.#threadId });
+    this.#threads.stop(this.#threadId);
     return Promise.resolve();
   }
 
-  /** As `ThreadService.moveToBuiltIn` tells the registry, for this thread alone. */
+  /** As when its agent is deleted. It is with the built-in Claude, and goes on with the same, in a new session. */
   startAnew(): void {
-    this.#registry.send({ type: 'agent_replaced', threadIds: [this.#threadId] });
+    this.#threads.moveToBuiltIn(BUILT_IN_AGENT_ID.claude);
   }
 
-  /** As `ThreadService.delete` tells the registry, leaving the row. */
-  closeAsDeleted(): void {
-    this.#registry.send({ type: 'thread_deleted', threadId: this.#threadId });
+  delete(): void {
+    this.#threads.delete(this.#threadId);
   }
 }
 
 /** The agents and the threads, started as `main.ts` starts them, on the harnesses and the workspace of a test. */
-export function startThreadServices({ db }: TestDb, harnesses: HarnessService, workspace: Workspace) {
+export function startThreadServices({ db }: TestDb, harnessService: HarnessService, workspaceService: Workspace) {
   const connections = new Connections();
   const agentService = new AgentService(db, {
     beforeDelete: (agentId) => {
-      service.moveToBuiltIn(agentId);
+      threads.moveToBuiltIn(agentId);
     }
   });
-  const { service, registry, gateway, close } = startThreads({
-    db,
-    agents: agentService,
-    harnesses,
-    workspace,
-    tell: (connectionId, event) => {
-      connections.tell(connectionId, event);
-    }
-  });
+  const threads = new ThreadService({ db, agentService, harnessService, workspaceService, connections });
+  threads.start();
   // One front for each thread, as a client keeps one connection: it knows the connections it subscribed.
   const fronts = new Map<string, TestThread>();
   return {
-    registry,
     agentService,
-    threads: service,
-    gateway,
+    threads,
     connections,
-    close,
+    close: () => threads.close(),
     open: (threadId: string): TestThread => {
-      const front = fronts.get(threadId) ?? new TestThread(threadId, { registry, threads: service, connections });
+      const front = fronts.get(threadId) ?? new TestThread(threadId, { threads, connections });
       fronts.set(threadId, front);
       return front;
-    },
-    /** How many threads have an actor now. */
-    liveCount: () => Object.keys(registry.getSnapshot().context.threads).length
+    }
   };
 }

@@ -7,7 +7,7 @@ import { INTERRUPT_TIMEOUT_MS } from '../../src/thread/thread.actor.ts';
 import { turnEnded } from '../utils/fake-harness.ts';
 import { closeTestDbs, opened, setUp } from '../utils/thread-setup.ts';
 
-// Each case drives the thread as the socket commands do, through the registry, with a fake harness.
+// Each case drives the thread as the socket commands do, through `ThreadService`, with a fake harness.
 describe('thread.actor', () => {
   afterEach(closeTestDbs);
   afterEach(() => {
@@ -481,7 +481,7 @@ describe('thread.actor', () => {
     liveThread.send('one');
 
     // Act
-    liveThread.closeAsDeleted();
+    liveThread.delete();
 
     // Assert
     expect(events.at(-1)).toEqual({ type: 'thread_deleted', threadId });
