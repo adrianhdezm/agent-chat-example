@@ -457,7 +457,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A model is types and error classes**, one class to a file: `models/not-found-error.model.ts`. A constant goes in the helper
   that uses it, as `CREDENTIAL_VARIABLES` in `helpers/credentials.helper.ts`.
 - **A helper is plain functions, or a small general class** such as `AsyncQueue` or `Emitter`. A harness's helpers may keep state
-  for its session, as `TurnStopper` does. `<entity>-row.helper.ts` only maps rows to what the protocol sends.
+  for its session. `<entity>-row.helper.ts` only maps rows to what the protocol sends.
 - **Tests have a folder for each folder of `src/`** they test, as `tests/actors/`, plus `tests/api/` for the routes and the socket
   and `tests/utils/` for what they share.
 - **`app.ts` builds the HTTP side and `socket-server.ts` the WebSocket side, alike**; `server.ts` starts both with the same
@@ -535,8 +535,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
   message it answers; until then it is a `message_queued`. Given sooner, the SDK would answer it within the turn it is on.
 - **Stopping is not closing**: `interrupt` ends the turn and what it runs, and the agent goes on with the next message. Codex leaves
   the commands of an interrupted turn running, so `@cortex/codex-agent` ends each of them; one that an earlier turn left running stays.
-  The package also holds an interrupt back until Codex takes it, which is from the turn's `turn/started` on: the server only asks.
-  Claude's SDK drops an interrupt that comes before its turn's `init`, so `TurnStopper` in `claude-turn-stopper.helper.ts` holds it back.
+  Neither SDK stops a turn that has not begun: Codex refuses before its `turn/started`, and Claude's drops it before its `init`. So
+  a session's `interrupt` is only for a turn under way, and the harness machine keeps a stop asked for in `starting` until the turn
+  begins, for both alike. `tests/actors/harness.actor.test.ts` holds that to the real Claude Agent SDK and to Codex.
 - **A command can outlive its turn**, and Codex says when it ends. That belongs to no turn: the reader leaves it out, and a
   `tool_finished` never makes a thread `working`, as no `turn_ended` would follow.
 - **A new tool goes in `TOOLS`**, with the input that sums it up in the client's `helpers/tool-call.helper.ts` and its icon in

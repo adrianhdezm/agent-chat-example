@@ -132,14 +132,23 @@ describe('socket-server', () => {
     expect(client.ofType('message_added').map(({ message }) => message.role)).toEqual(['user']);
   });
 
-  it('interrupts the agent when a client asks to stop', async () => {
+  it('interrupts the agent when a client asks to stop, once its turn has begun', async () => {
+    // Arrange
     const { id: threadId } = seedThread(server.daos);
     const client = await TestClient.connect(server.wsUrl);
 
+    // Act
     client.send({ type: 'subscribe', threadId });
     client.send({ type: 'send', threadId, content: 'hi' });
     client.send({ type: 'stop', threadId });
+    await vi.waitFor(() => {
+      expect(server.agents).toHaveLength(1);
+    });
+    const interruptsBefore = server.agents[0]?.interrupts;
+    server.agents[0]?.emit({ type: 'turn_started' });
 
+    // Assert
+    expect(interruptsBefore).toBe(0);
     await vi.waitFor(() => {
       expect(server.agents[0]?.interrupts).toBe(1);
     });

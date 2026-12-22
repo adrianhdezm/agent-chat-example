@@ -42,7 +42,10 @@ export type HarnessEvent =
 export interface HarnessSession {
   readonly events: AsyncIterable<HarnessEvent>;
   prompt(content: string): void;
-  /** Ends the current turn, with what it runs, as `stopped`. The session stays up and knows what was said. */
+  /**
+   * Ends the turn under way, with what it runs, as `stopped`. The session stays up and knows what was said. Only for a turn that has
+   * begun: one that was asked for and has not, a session may run all the same. `harness.actor.ts` holds such a stop back.
+   */
   interrupt(): Promise<void>;
   /** Ends the session; what was said stays with the harness, for a later session to continue. */
   close(): void;

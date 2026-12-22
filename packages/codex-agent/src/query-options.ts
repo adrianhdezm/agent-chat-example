@@ -65,9 +65,9 @@ export interface Interrupted {
 /** A running Codex: what it does, as it does it, and ways to stop it. */
 export interface Query extends AsyncGenerator<CodexEvent, void> {
   /**
-   * Ends the turn under way as `interrupted`, with the commands it runs. The turn of a message that was given and has not begun is ended
-   * as soon as it does, also while Codex starts; it settles then. The thread goes on, as does a command that an earlier turn left
-   * running. Without a turn to end, it does nothing, and a later message is answered.
+   * Ends the turn under way as `interrupted`, with the commands it runs. The thread goes on, as does a command that an earlier turn
+   * left running. As the Claude Agent SDK's, it ends only a turn that has begun, which is from its `turn/started` on: without one, it
+   * does nothing, and a later message is answered.
    */
   interrupt(): Promise<Interrupted>;
   /**

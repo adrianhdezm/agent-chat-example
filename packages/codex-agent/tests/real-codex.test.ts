@@ -106,24 +106,23 @@ describe('the Codex @openai/codex installed', { timeout: 30_000 }, () => {
   });
 
   // Codex refuses to interrupt a turn between the answer to its start and its `turn/started`.
-  it('stops a turn that was asked to stop before it began, each time', async () => {
+  // What the harness machine relies on: it holds a stop back until it reads the turn's start, then asks.
+  it('stops a turn from its turn/started on, each time', async () => {
     const prompt = new AsyncQueue<string>();
     const running = query({ prompt, options: { cwd, env: env(), ...WITH_GATEWAY } });
     const statuses: string[] = [];
-    const say = () => {
-      prompt.push('hi');
-      return running.interrupt();
-    };
 
-    let stopped = say();
+    prompt.push('hi');
     for await (const event of running) {
+      if (event.method === 'turn/started') {
+        await running.interrupt();
+      }
       if (event.method === 'turn/completed') {
         statuses.push(event.params.turn.status);
-        await stopped;
         if (statuses.length === 3) {
           prompt.close();
         } else {
-          stopped = say();
+          prompt.push('hi');
         }
       }
     }
