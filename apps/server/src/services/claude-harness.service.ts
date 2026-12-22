@@ -3,7 +3,6 @@ import { type Options, type Query, type SDKUserMessage, getSessionInfo, query } 
 import { AsyncQueue } from '../helpers/async-queue.helper.ts';
 import { type ClaudeResumeData, claudeResumeDataSchema, createHarnessEventReader } from '../helpers/claude-message.helper.ts';
 import { type ClaudeHarnessOptions, claudeOptionsIn } from '../helpers/claude-options.helper.ts';
-import { TurnStopper } from '../helpers/claude-turn-stopper.helper.ts';
 import type { Harness, HarnessEvent, HarnessSession, ResumeState } from '../models/harness.model.ts';
 
 /**
@@ -20,7 +19,6 @@ async function findSession(resumeFrom: ResumeState | undefined, cwd: string | un
 function sessionOf(options: Options, resumeFrom: ResumeState | undefined): HarnessSession {
   // Messages wait here while the session to continue is looked up, then go to the SDK.
   const prompts = new AsyncQueue<SDKUserMessage>();
-  const stopper = new TurnStopper();
   let running: Query | undefined;
   let isClosed = false;
 
@@ -35,30 +33,23 @@ function sessionOf(options: Options, resumeFrom: ResumeState | undefined): Harne
     const started = query({ prompt: prompts, options: { ...options, resume: resumed?.sessionId } });
     running = started;
     const read = createHarnessEventReader(resumed);
-    try {
-      for await (const message of started) {
-        const events = read(message);
-        for (const event of events) {
-          stopper.observe(event, started);
-          yield event;
-        }
-      }
-    } finally {
-      stopper.close();
+    for await (const message of started) {
+      yield* read(message);
     }
   }
 
   return {
     events: run(),
     prompt(content) {
-      stopper.expectTurn();
       prompts.push({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null });
     },
-    interrupt: () => stopper.stop(running),
+    // Only a turn under way: the SDK drops an interrupt that comes before its turn's `init`, so the harness machine holds one back.
+    async interrupt() {
+      await running?.interrupt();
+    },
     close() {
       isClosed = true;
       prompts.close();
-      stopper.close();
       running?.close();
     }
   };

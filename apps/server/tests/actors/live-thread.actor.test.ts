@@ -422,8 +422,11 @@ describe('live-thread', () => {
 
   it('says so when the agent cannot be stopped', async () => {
     // Arrange
-    const { agents, threadId, events, liveThread } = setUp();
+    const { agents, threadId, events, lastEventIs, liveThread } = setUp();
     liveThread.send('one');
+    // A stop is asked of the agent once its turn has begun.
+    agents[0]?.emit({ type: 'text_delta', text: 'Thinking' });
+    await lastEventIs('message_delta');
     const agent = agents[0];
     if (agent) {
       agent.interrupt = () => Promise.reject(new Error('no answer'));

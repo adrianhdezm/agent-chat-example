@@ -21,11 +21,6 @@ export class TurnTracker {
     return this.#active;
   }
 
-  /** Whether a turn was asked for and has not begun. */
-  get isStarting(): boolean {
-    return this.#isStarting;
-  }
-
   observe(notification: ServerNotification): void {
     if (notification.method === 'turn/started') {
       this.#active = notification.params.turn.id;

@@ -295,7 +295,7 @@ describe('codex-harness.service', () => {
     ]);
   });
 
-  // What every session does about a stop is in harness-session.test.ts; these are what Codex leaves running.
+  // What every session does about a stop is in harness-session.test.ts and harness.actor.test.ts; these are what Codex leaves running.
   it.each([
     ['ends', 'hang on sleep'],
     ['cannot end', 'hang on stubborn sleep']
@@ -329,8 +329,8 @@ describe('codex-harness.service', () => {
     ]);
   });
 
-  // The message is one line to the app server, which can still be being written as the turn is stopped.
-  it('survives a stop while Codex is still given a long message', async () => {
+  // The message is one line to the app server, which can still be being written as a stop is asked for.
+  it('survives a stop while Codex is still given a long message, and stops the turn once it has begun', async () => {
     // Arrange
     const session = new CodexHarnessService(home, { codexPath: FAKE_CODEX }).start({
       cwd: folder,
@@ -341,6 +341,10 @@ describe('codex-harness.service', () => {
     // Act
     session.prompt(`hang ${'long '.repeat(200_000)}`);
     await new Promise((resolve) => setTimeout(resolve, 5));
+    await session.interrupt();
+    await vi.waitFor(() => {
+      expect(events.map(({ type }) => type)).toContain('turn_started');
+    });
     await session.interrupt();
     await turnsEnded(1);
     session.close();

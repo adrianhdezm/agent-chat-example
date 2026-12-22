@@ -3,9 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AsyncQueue } from '../src/async-queue.ts';
-import { CodexRpcError, query } from '../src/index.ts';
-import { FAKE_CODEX, readLog, start } from './utils/fake-query.ts';
+import { CodexRpcError } from '../src/index.ts';
+import { readLog, start } from './utils/fake-query.ts';
 
 describe('query, interrupted', () => {
   let folder: string;
@@ -45,41 +44,6 @@ describe('query, interrupted', () => {
     expect(entries().filter(({ kind }) => kind === 'process')).toHaveLength(1);
   });
 
-  it('stops a turn that was asked to stop while Codex had not yet answered its start', async () => {
-    const { prompt, running, events, done, turnsEnded } = start(folder);
-
-    prompt.push('hang, slow start');
-    await vi.waitFor(() => {
-      expect(requests('turn/start')).toHaveLength(1);
-    });
-    await running.interrupt();
-    await turnsEnded(1);
-    prompt.close();
-    await done;
-
-    expect(requests('turn/interrupt')).toHaveLength(1);
-    expect(events.at(-1)).toMatchObject({ method: 'turn/completed', params: { turn: { status: 'interrupted' } } });
-  });
-
-  it.each([
-    ['before Codex has started', 'hang'],
-    ['after its start was answered, and before it has begun', 'hang, late']
-  ])('stops a turn that was asked to stop %s, and only that one', async (_case, message) => {
-    const { prompt, running, events, done, turnsEnded } = start(folder);
-
-    prompt.push(message);
-    prompt.push('next');
-    const interrupted = await running.interrupt();
-    await turnsEnded(2);
-    prompt.close();
-    await done;
-
-    const statuses = events.flatMap((event) => (event.method === 'turn/completed' ? [event.params.turn.status] : []));
-    expect(interrupted).toEqual({ commandErrors: [] });
-    expect(statuses).toEqual(['interrupted', 'completed']);
-    expect(requests('turn/interrupt')).toHaveLength(1);
-  });
-
   it('stops nothing when there is no turn to stop, and answers the next message', async () => {
     const { prompt, running, events, done, turnsEnded } = start(folder);
 
@@ -96,44 +60,34 @@ describe('query, interrupted', () => {
     expect(requests('turn/interrupt')).toEqual([]);
   });
 
-  it('leaves the next turn alone when the one it was to stop has ended, and that was not read yet', async () => {
+  // The harness machine holds such a stop back until the turn has begun: Codex refuses it before, as Claude's SDK drops it.
+  it('stops nothing for a turn that was asked for and has not begun', async () => {
     // Arrange
-    const prompt = new AsyncQueue<string>();
-    const running = query({ prompt, options: { cwd: folder, codexPath: FAKE_CODEX } });
-    prompt.push('one');
-    prompt.push('two, late');
-    prompt.close();
-    const statuses: string[] = [];
-
-    // Act
-    for await (const event of running) {
-      if (event.method === 'turn/started' && statuses.length === 0) {
-        // Long enough for the first turn to end, and the second to be asked for.
-        await vi.waitFor(() => {
-          expect(requests('turn/start')).toHaveLength(2);
-        });
-        await running.interrupt();
-      }
-      if (event.method === 'turn/completed') {
-        statuses.push(event.params.turn.status);
-      }
-    }
-
-    // Assert
-    expect(statuses).toEqual(['completed', 'completed']);
-  });
-
-  it('settles an interrupt that waits for a turn when the query is closed, and one that comes after', async () => {
-    const { prompt, running, done } = start(folder);
+    const { prompt, running, events, done } = start(folder);
     prompt.push('hang, slow start');
-    const waiting = running.interrupt();
     await vi.waitFor(() => {
       expect(requests('turn/start')).toHaveLength(1);
     });
 
+    // Act
+    const interrupted = await running.interrupt();
+    await vi.waitFor(() => {
+      expect(events.map(({ method }) => method)).toContain('turn/started');
+    });
+    await running.close();
+    await done;
+
+    // Assert
+    expect(interrupted).toEqual({ commandErrors: [] });
+    expect(requests('turn/interrupt')).toEqual([]);
+  });
+
+  it('stops nothing once it is closed', async () => {
+    const { prompt, running, done } = start(folder);
+    prompt.push('hang');
+
     await running.close();
 
-    await expect(waiting).resolves.toEqual({ commandErrors: [] });
     await expect(running.interrupt()).resolves.toEqual({ commandErrors: [] });
     await done;
   });

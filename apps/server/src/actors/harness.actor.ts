@@ -1,4 +1,4 @@
-import { fromCallback, sendParent, sendTo, setup } from 'xstate';
+import { assign, fromCallback, sendParent, sendTo, setup } from 'xstate';
 
 import type { HarnessId } from '@cortex/protocol';
 
@@ -95,46 +95,71 @@ export interface HarnessDeps {
   readonly session: ReturnType<typeof sessionFor>;
 }
 
+/** What an agent does that shows a turn has begun, though the turn's own start did not come first. */
+const TURN_BEGINS = ['turn_started', 'text_delta', 'text', 'tool_started', 'trouble'] as const;
+
 /**
- * One agent's session, for as long as it is kept: `busy` while its agent works, `ready` between turns, and `stopped` once it has sat
- * ready for `IDLE_SESSION_MS`, which its thread hears as this actor being done. Everything the agent does goes to the thread as it is.
+ * One agent's session, for as long as it is kept. `ready` between turns, it stops itself after `IDLE_SESSION_MS` there, which its
+ * thread hears as this actor being done. A message makes it `starting` until its turn begins, then `running`. Both SDKs refuse to stop
+ * a turn that has not begun, so a stop asked for in `starting` is kept, and asked of the session as the turn begins. Everything the
+ * agent does goes to the thread as it is.
  */
 export function createHarnessMachine({ session }: HarnessDeps) {
-  return setup({
+  const machine = setup({
     types: machineTypes<{
       input: SessionStart;
-      context: { readonly start: SessionStart };
+      context: { readonly start: SessionStart; readonly interruptKept: boolean };
       events: HarnessCommand | HarnessEvent | HarnessFailure;
     }>(),
     actors: { session },
     actions: {
       // By id is safe here: an invoked child is there for as long as this machine is.
       forwardToSession: sendTo('session', ({ event }) => event),
-      forwardToThread: sendParent(({ event }) => event)
+      interruptSession: sendTo('session', { type: 'interrupt' }),
+      forwardToThread: sendParent(({ event }) => event),
+      keepInterrupt: assign({ interruptKept: true }),
+      dropInterrupt: assign({ interruptKept: false })
     },
+    guards: { isInterruptKept: ({ context }) => context.interruptKept },
     delays: { IDLE_SESSION: IDLE_SESSION_MS }
-  }).createMachine({
-    context: ({ input }) => ({ start: input }),
+  });
+  const turnBegins = <T>(transition: T) => Object.fromEntries(TURN_BEGINS.map((type) => [type, transition]));
+  return machine.createMachine({
+    context: ({ input }) => ({ start: input, interruptKept: false }),
     invoke: { id: 'session', src: 'session', input: ({ context }) => context.start },
     initial: 'ready',
     on: {
-      prompt: { target: '.busy', actions: 'forwardToSession' },
-      interrupt: { actions: 'forwardToSession' },
+      // A message given during a turn is the session's to take; the thread gives none then.
+      prompt: { actions: 'forwardToSession' },
       '*': { actions: 'forwardToThread' }
     },
     states: {
       ready: {
         after: { IDLE_SESSION: 'stopped' },
-        // Also a turn the agent begins unasked, as when a command it left running ends.
         on: {
-          turn_started: { target: 'busy', actions: 'forwardToThread' },
-          text_delta: { target: 'busy', actions: 'forwardToThread' },
-          text: { target: 'busy', actions: 'forwardToThread' },
-          tool_started: { target: 'busy', actions: 'forwardToThread' },
-          trouble: { target: 'busy', actions: 'forwardToThread' }
+          prompt: { target: 'starting', actions: 'forwardToSession' },
+          // Also a turn the agent begins unasked, as when a command it left running ends.
+          ...turnBegins({ target: 'running', actions: 'forwardToThread' })
         }
       },
-      busy: {
+      starting: {
+        on: {
+          interrupt: { actions: 'keepInterrupt' },
+          ...turnBegins([
+            { guard: 'isInterruptKept', target: 'interrupting', actions: ['forwardToThread', 'dropInterrupt'] },
+            { target: 'running', actions: 'forwardToThread' }
+          ]),
+          turn_ended: { target: 'ready', actions: ['forwardToThread', 'dropInterrupt'] }
+        }
+      },
+      running: {
+        on: {
+          interrupt: 'interrupting',
+          turn_ended: { target: 'ready', actions: 'forwardToThread' }
+        }
+      },
+      interrupting: {
+        entry: 'interruptSession',
         on: { turn_ended: { target: 'ready', actions: 'forwardToThread' } }
       },
       stopped: { type: 'final' }
