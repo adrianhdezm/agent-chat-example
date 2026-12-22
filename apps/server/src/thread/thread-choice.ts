@@ -1,9 +1,9 @@
 import { HARNESS_NAME, type HarnessId } from '@cortex/protocol';
 
-import { toThreadAgentColumns } from '../agent/agent-row.ts';
-import type { AgentDao } from '../agent/agent.dao.ts';
+import type { AgentService } from '../agent/agent.service.ts';
 import type { Harness } from '../harness/harness.ts';
 import type { ThreadRow } from './storage/thread.schema.ts';
+import { toThreadAgentColumns } from './thread-row.ts';
 
 /** What a thread's first message can choose. */
 export interface ThreadChoice {
@@ -17,7 +17,7 @@ export interface SendOptions extends ThreadChoice {
 
 /** What there is to choose from. */
 interface Choices {
-  readonly agentDao: AgentDao;
+  readonly agents: AgentService;
   readonly harnesses: ReadonlyMap<HarnessId, Harness>;
 }
 
@@ -27,11 +27,11 @@ type ChosenColumns = Partial<ReturnType<typeof toThreadAgentColumns>>;
  * What a thread that nothing has been said in is to keep of the agent chosen, as it is now; or why that cannot be. The one the thread
  * has already stays as it was copied.
  */
-export function chooseFor(thread: ThreadRow, { agentId }: ThreadChoice, { agentDao, harnesses }: Choices): ChosenColumns | string {
+export function chooseFor(thread: ThreadRow, { agentId }: ThreadChoice, { agents, harnesses }: Choices): ChosenColumns | string {
   if (agentId === undefined || agentId === thread.agentId) {
     return {};
   }
-  const agent = agentDao.get({ id: agentId });
+  const agent = agents.find(agentId);
   if (!agent) {
     return 'That agent is gone. Pick another one.';
   }

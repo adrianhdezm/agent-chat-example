@@ -417,8 +417,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 - **`src/` has a folder for each domain**, which holds all of its parts, whatever their role: `agent/` is who a thread can be with,
   `harness/` what runs an agent, `thread/` a thread, saved and live, and its folder on disk. `platform/` is what they stand on: HTTP, the
-  socket, the database, the log. `server.ts` builds them all. `docs/design/server-domains.md` is the plan, of which the first step
-  is done: `agent` and `thread` still import each other, and `platform/` still knows both.
+  socket, the database, the log. `server.ts` builds them all. `docs/design/server-domains.md` is the plan, of which the first
+  and second are done: `platform/` still knows the domains, and what a domain keeps private is not held by lint yet.
 - **A file is named for what it does**, with a suffix when it has a role that a lint rule or a reader needs: `.routes`, `.commands`,
   `.service`, `.actor`, `.dao`, `.schema`, `.middleware`. There is no folder and no suffix for helpers or types.
 - **A subfolder is for a group that is read together**, as `harness/codex/` and `thread/storage/`.
@@ -436,7 +436,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
     says the list changed. The thread machine reads and writes through `ThreadService` too, and there each write gives back the
     event that says what was saved, so that the machine tells nothing that is not saved.
 - **A service imports another only as a type**: it takes it in its constructor, and `server.ts` passes it in. Services depend on
-  each other one way: `AgentService` on `ThreadService`. `ThreadService` and the thread registry need each other, as the registry's
+  each other one way: `ThreadService` on `AgentService`, which knows nothing of threads: `server.ts` gives it a `beforeDelete` that
+  moves the threads of an agent to the built-in one. `ThreadService` and the thread registry need each other, as the registry's
   machines save through the service: the service is built first and given `() => threadRegistry`, which it calls only once both
   are built.
 - **What announces a change does it one way**: a service with an `Emitter` behind an `on<Thing>(listener)` method, a machine with

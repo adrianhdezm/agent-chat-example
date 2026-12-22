@@ -1,6 +1,6 @@
 # The server by domain
 
-**Status:** step 1 is built.
+**Status:** steps 1 and 2 are built.
 
 `apps/server/src` had a folder for each technical role: `controllers/`, `services/`, `actors/`, `daos/`, `models/`, `helpers/`.
 This is the plan to give it a folder for each thing the app is about instead, in steps that each leave the app working.
@@ -171,7 +171,7 @@ lost is one file that lists every route.
 by their suffix, `./src/**/*.schema.ts`.
 
 `thread.schema.ts` takes `BUILT_IN_AGENT_ID` for a column's default. By rule 1 it imports that from `agent/index.ts`, which makes
-`drizzle-kit` load the rest of `agent/` with it. Step 3 checks that `db:generate` still runs. If it does not, `agent.schema.ts` is
+`drizzle-kit` load the rest of `agent/` with it. Step 4 checks that `db:generate` still runs. If it does not, `agent.schema.ts` is
 the one file with an exception to rule 1.
 
 ### Starting the threads
@@ -216,15 +216,23 @@ Guarded by `agent.api.test.ts` and `thread.service.test.ts`. A new test holds th
 
 Done when nothing in `agent/` imports from `thread/`.
 
-### 3. `refactor(server): a door for each domain`
+### 3. `refactor(server): a platform that knows no domain`
 
-- Each domain gets its `index.ts`, and lint gets the rules above.
 - The routes, the socket server and the database client change as described. `AppContext`, `express.d.ts` and `schema.ts` go.
-- `chooseHarnesses` moves out of `server.ts`, and `startThreads` is written.
+- Lint holds that `platform/` imports no domain.
 
 Guarded by the API tests and the end-to-end tests, whose assertions do not change.
 
-Done when lint fails on an import of `thread/storage/` from `agent/`, and `platform/` imports no domain.
+Done when `platform/` imports no domain.
+
+### 4. `refactor(server): a door for each domain`
+
+- Each domain gets its `index.ts`, and lint gets the rest of the rules above.
+- `chooseHarnesses` moves out of `server.ts`, and `startThreads` is written.
+
+Guarded by the same tests as step 3.
+
+Done when lint fails on an import of `thread/storage/` from `agent/`.
 
 ## Conventions that change
 
@@ -240,8 +248,6 @@ These sections of `coding-conventions.md` come in part from the house docs, whic
 
 ## Open decisions
 
-- **Whether step 3 should be two pull requests**, the socket and the routes first and the `index.ts` files with lint second. It is
-  the step with the most logic in it.
 - **Whether the web client follows.** `apps/web/src` is by role too. It is suggested to wait until the server has lived with this.
 - **Where agents that talk to each other would go.** If an agent gets a running state of its own, its actor belongs in `agent/`. What
   passes between two threads would be a domain of its own. Nothing here has to be decided for that now.

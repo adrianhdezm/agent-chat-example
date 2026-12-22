@@ -1,9 +1,14 @@
-import type { Thread, ThreadAgent, ThreadMessage, ThreadStatus, ThreadToolCall, ThreadTurn } from '@cortex/protocol';
+import type { Agent, Thread, ThreadAgent, ThreadMessage, ThreadStatus, ThreadToolCall, ThreadTurn } from '@cortex/protocol';
 
 import type { ThreadMessageRow } from './storage/thread-message.schema.ts';
 import type { ThreadToolCallRow } from './storage/thread-tool-call.schema.ts';
 import type { ThreadTurnRow } from './storage/thread-turn.schema.ts';
 import type { ThreadRow } from './storage/thread.schema.ts';
+
+/** What a thread keeps of the agent it is with, from when it begins. */
+export function toThreadAgentColumns({ id, name, harness, model, instructions }: Agent) {
+  return { agentId: id, agentName: name, harness, model, instructions };
+}
 
 /** What says which agent a thread is with. */
 export function toThreadAgent({ agentId, agentName, harness }: Pick<ThreadRow, 'agentId' | 'agentName' | 'harness'>): ThreadAgent {

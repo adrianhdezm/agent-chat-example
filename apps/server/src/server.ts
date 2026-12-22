@@ -90,7 +90,6 @@ const { sqlite, db } = createDbClient(config.databaseFile);
 applyMigrations(db);
 
 const daos = {
-  agentDao: new AgentDao(db),
   threadDao: new ThreadDao(db),
   threadMessageDao: new ThreadMessageDao(db),
   threadTurnDao: new ThreadTurnDao(db),
@@ -102,8 +101,20 @@ logger.info(`Harnesses: ${[...harnesses.harnesses.keys()].join(', ')}; new threa
 logger.info(`Threads work in ${config.workspace}`);
 logger.info(`Claude keeps its files in ${config.harnessHome.claude}, Codex in ${config.harnessHome.codex}`);
 const workspaceService = new WorkspaceService(config.workspace);
+const agentService = new AgentService(new AgentDao(db), {
+  // First, so that no thread is left with an agent that is gone.
+  beforeDelete: (agentId) => {
+    threadService.moveToBuiltIn(agentId);
+  }
+});
 // The threads and their registry need each other: the service reads the registry only once both are built.
-const threadService = new ThreadService(daos, () => threadRegistry, harnesses, workspaceService);
+const threadService = new ThreadService({
+  daos,
+  agents: agentService,
+  registry: () => threadRegistry,
+  choice: harnesses,
+  workspace: workspaceService
+});
 const connections = new Connections();
 const tell = (connectionId: string, event: ServerEvent): void => {
   connections.tell(connectionId, event);
@@ -120,7 +131,6 @@ const threadMachine = createThreadMachine({
 });
 const threadRegistry = createActor(createRegistryMachine({ threadMachine, tell })).start();
 threadService.endInterruptedTurns();
-const agentService = new AgentService(daos.agentDao, threadService);
 const context = { db, harnesses, agentService, threadService, threadRegistry, connections };
 const server = createServer(createApp(context, config.webRoot));
 const socketServer = createSocketServer(server, context);

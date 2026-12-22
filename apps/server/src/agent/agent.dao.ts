@@ -53,7 +53,7 @@ export class AgentDao implements Dao<AgentRow, CreateAgentInput, UpdateAgentInpu
     return row;
   }
 
-  /** Deletes the agent. The threads with it are another's to move: `AgentService` does. */
+  /** Deletes the agent. What must happen first is `AgentService`'s to see to. */
   delete({ id }: IdInput): void {
     const { changes } = this.#db.delete(agent).where(eq(agent.id, id)).run();
     if (changes === 0) {
