@@ -129,7 +129,7 @@ alike. The code follows every rule here; a change that breaks one changes this f
 
 ```
 request ─► request log ─► localOnlyGuard ─► express.json() ─► route ─► handler ─► entity service
-errors:  thrown ─► notFoundHandler ─► httpExceptionFilter ─► { status: 'error', message }
+errors:  thrown, or no route took the request ─► httpExceptionFilter ─► { status: 'error', message }
 ```
 
 - **`main.ts` is the composition root**: it builds each domain and connects them, starts the listener and shuts down cleanly: `ThreadService`
@@ -145,7 +145,6 @@ errors:  thrown ─► notFoundHandler ─► httpExceptionFilter ─► { statu
 | ---------- | ------------------------------------------------------ | ------------------------------------------------------ | ------------------------------------------------------- |
 | controller | `<domain>/<domain>.controller.ts`                      | a class with a handler per route, and `addRoutes(app)` | reach a dependency except through its constructor       |
 | gateway    | `thread/thread.gateway.ts`                             | a class with a method per command type of the socket   | reach a dependency except through its constructor       |
-| middleware | `platform/http/<name>.middleware.ts`                   | what each request goes through, as `notFoundHandler`   | call a DAO                                              |
 | guard      | `platform/guards/<name>.guard.ts`                      | whether a request may come in, for HTTP and the socket | call a DAO                                              |
 | filter     | `platform/<transport>/<transport>-exception.filter.ts` | what is thrown, as an answer, for HTTP or the socket   | call a DAO                                              |
 | service    | `<domain>/<name>.service.ts`                           | built once, as the server starts                       | be built anywhere else                                  |
@@ -158,15 +157,21 @@ errors:  thrown ─► notFoundHandler ─► httpExceptionFilter ─► { statu
 - **Every input is validated inline with `safeParse`**; a failure throws `createError(400, …, { expose: true, cause })`.
   There are no shared validation helpers, so each handler shows every error it can produce.
 - **What fails below a handler throws**: an entity service throws `NotFoundError` or `ConflictError`, and never says so in what
-  it returns. `httpExceptionFilter` maps them, to a 404 and a 409, and writes `{ status: 'error', message }`, the message only when the
-  error is exposed. `socketExceptionFilter` maps the same two to a `command_rejected`, and anything else to a reason that says nothing.
-  What either tells the client is `clientMessageOf` in `platform/errors/client-message.ts`, so a refusal reads the same over both, and a
-  new error class is taught to answer there.
+  it returns. Both are an `AppError`, in `platform/errors/`: it says what kind of refusal it is, in words no transport owns, and what the
+  client may be told. Anything else that is thrown is a fault, and tells a client nothing.
+- **Each transport has one filter, and nothing else answers an error.** `httpExceptionFilter` answers an `AppError` with the status of
+  its kind, from `STATUS_OF_ERROR`, a 404 and a 409, and writes `{ status: 'error', message }`, the message only when the error is
+  exposed. `socketExceptionFilter` answers one with a `command_rejected` that says why, and anything else with a reason that says
+  nothing. A filter knows `AppError` and no class of it: a new kind does not compile until `STATUS_OF_ERROR` has its status.
+- **Code that only HTTP runs throws `http-errors`**, which carry their status: a controller its 400, the guard its 403, the health probe
+  its 503, and `app.factory.ts` a 404 for what no route took. The filter answers those as they are.
+- **There are no middleware files.** What Express calls a middleware is here a guard, a filter, or a line in `app.factory.ts`, which
+  mounts the request log and the body parser.
 - **Controllers and gateways reach only the entity services**: they import no DAO and no actor, which lint holds. The health probe is no exception: `platform/health/` has its controller and
   `HealthIndicator`, which says whether something the server stands on answers, and `platform/database/database.health.ts` is the one for
   the database. `main.ts` gives the controller its indicators.
-- **Naming**: handlers are verb + resource (`listEntities`, `getEntity`), in an `EntityController`; a middleware ends in
-  `Handler`, a guard in `Guard` and a filter in `Filter`. Files are named for the domain, with the role as suffix (`thread/thread.controller.ts`).
+- **Naming**: handlers are verb + resource (`listEntities`, `getEntity`), in an `EntityController`; a guard ends in
+  `Guard` and a filter in `Filter`. Files are named for the domain, with the role as suffix (`thread/thread.controller.ts`).
 
 ### Testing the API
 
@@ -439,7 +444,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   whose files anyone may import. Where one that may not know another needs something of it, `main.ts` passes it in, as `beforeDelete` to the agents. Tests
   import any file.
 - **A file is named for what it does, with a suffix for its role**: `.controller`, `.gateway`, `.service`, `.interface`, `.constants`,
-  `.config`, `.actor`, `.context`, `.utils`, `.helper`, `.dao`, `.mapper`, `.schema`, `.factory`, `.middleware`, `.guard`, `.filter`, `.health`, `.error`. The names are
+  `.config`, `.actor`, `.context`, `.utils`, `.helper`, `.dao`, `.mapper`, `.schema`, `.factory`, `.guard`, `.filter`, `.health`, `.error`. The names are
   those of NestJS where it has one. A file without a suffix is in `lib/`, in `platform/`, or a part of one adapter.
 - **`lib/` is what knows nothing of this project**: a small general class or function, in a file named for it. It imports no domain,
   nothing of `platform/` and no package of the app, which lint holds, so a file there could be copied to another project as it is. What
@@ -617,7 +622,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   everything, and paging waits until there are too many threads to load at once.
 - **A thread is read over the WebSocket only**: its `subscribed` has what was said, the turns and the tool calls, and what follows
   adds to it. There is no route that reads one thread, so the two never disagree on what a thread holds.
-- **Controllers, gateways and middlewares have no unit tests with a mock request and response**: the API tests run them for real, as fast.
+- **Controllers, gateways, guards and filters have no unit tests with a mock request and response**: the API tests run them for real, as fast.
   So a new route gets its happy path and each error it can answer in its resource's API test. Unit tests are for what has logic
   of its own, such as the thread machines and `ThreadService`; their tests drive a thread as `ThreadGateway` does, through
   `tests/utils/thread-services.ts`. Each DAO has a suite beside its domain's other tests, and the API and live-thread

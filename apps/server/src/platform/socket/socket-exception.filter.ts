@@ -1,6 +1,6 @@
 import type { ClientCommand, ServerEvent } from '@cortex/protocol';
 
-import { clientMessageOf } from '../errors/client-message.ts';
+import { AppError } from '../errors/app.error.ts';
 import { logger } from '../logger.ts';
 
 /**
@@ -8,7 +8,7 @@ import { logger } from '../logger.ts';
  * for anything else, which is logged instead.
  */
 export function socketExceptionFilter(err: unknown, command: ClientCommand): Extract<ServerEvent, { type: 'command_rejected' }> {
-  const reason = clientMessageOf(err);
+  const reason = err instanceof AppError ? err.clientMessage : undefined;
   if (reason === undefined) {
     logger.error({ err, command: command.type }, 'command failed');
   }

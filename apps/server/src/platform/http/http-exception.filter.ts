@@ -1,21 +1,18 @@
 import type { ErrorRequestHandler } from 'express';
 import createError from 'http-errors';
 
-import { clientMessageOf } from '../errors/client-message.ts';
-import { NotFoundError } from '../errors/not-found.error.ts';
+import { AppError } from '../errors/app.error.ts';
+import { STATUS_OF_ERROR } from '../platform.constants.ts';
 
-/** The HTTP error an error stands for: what the services throw to refuse is a 404 or a 409 that says why, and anything else a 500. */
+/** The HTTP error an error stands for: what HTTP code threw as it is, a refusal by its kind, and anything else a 500. */
 function toHttpError(err: unknown): createError.HttpError | undefined {
   if (createError.isHttpError(err)) {
     return err;
   }
-  const message = clientMessageOf(err);
-  if (message === undefined) {
-    return undefined;
-  }
-  return createError(err instanceof NotFoundError ? 404 : 409, message, { expose: true, cause: err });
+  return err instanceof AppError ? createError(STATUS_OF_ERROR[err.kind], err.clientMessage, { expose: true, cause: err }) : undefined;
 }
 
+/** Answers what was thrown, anywhere below the app: `{ status: 'error', message }`, the message only when the error is exposed. */
 export const httpExceptionFilter: ErrorRequestHandler = (err: unknown, req, res, next) => {
   if (res.headersSent) {
     next(err);
