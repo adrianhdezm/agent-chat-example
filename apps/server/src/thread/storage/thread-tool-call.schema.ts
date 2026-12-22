@@ -1,6 +1,5 @@
 import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { createInsertSchema, createSelectSchema } from 'drizzle-zod';
-import type { z } from 'zod';
 
 import { type ToolCallStatus, type ToolInput, toolInputSchema } from '@cortex/protocol';
 
@@ -35,6 +34,3 @@ export const selectThreadToolCallSchema = createSelectSchema(threadToolCall, { t
 export const createThreadToolCallInputSchema = createInsertSchema(threadToolCall, { toolInput: toolInputSchema })
   .pick({ threadId: true, toolUseId: true, toolName: true, nativeToolName: true, toolInput: true })
   .strict();
-
-export type ThreadToolCallRow = z.infer<typeof selectThreadToolCallSchema>;
-export type CreateThreadToolCallInput = z.infer<typeof createThreadToolCallInputSchema>;

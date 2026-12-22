@@ -39,7 +39,8 @@ build step. What it would give back is wiring, which is one short file here.
 
 A controller is a class, as a gateway and a service are, with an `addRoutes(app)` in place of the decorators.
 
-What NestJS has no word for stays as it is: `.actor.ts` for a machine, `.schema.ts` for a table.
+What NestJS has no word for stays as it is: `.actor.ts` for a machine, `.schema.ts` for a table and
+`.model.ts` for what is saved in one, with what turns it into what the protocol sends.
 
 What it has and we leave out:
 
@@ -70,7 +71,7 @@ src/
     agent.controller.ts
     agent.service.ts
     agent.interface.ts           BUILT_IN_AGENT_ID
-    agent.dao.ts  agent.schema.ts  agent-row.ts  emitter.ts
+    agent.dao.ts  agent.model.ts  agent.schema.ts  emitter.ts
 
   harness/
     harness.controller.ts
@@ -87,8 +88,8 @@ src/
     thread.service.ts
     workspace.service.ts
     thread.actor.ts  thread-registry.actor.ts  live-thread.ts
-    agent-profile.ts  thread-choice.ts  thread-history.ts  thread-row.ts  thread-status.ts
-    storage/
+    agent-profile.ts  thread-choice.ts  thread-history.ts  thread-status.ts
+    storage/                     a .dao.ts, .model.ts and .schema.ts for each table
 
   platform/
     http/                        http-exception.filter.ts in place of error.middleware.ts

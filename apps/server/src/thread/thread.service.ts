@@ -19,15 +19,15 @@ import { NotFoundError } from '../platform/errors/not-found-error.ts';
 import { logger } from '../platform/logger.ts';
 import type { Connections } from '../platform/socket/connections.ts';
 import { ThreadMessageDao } from './storage/thread-message.dao.ts';
+import { toThreadMessage } from './storage/thread-message.model.ts';
 import { ThreadSessionDao } from './storage/thread-session.dao.ts';
 import { ThreadToolCallDao } from './storage/thread-tool-call.dao.ts';
 import { ThreadTurnDao } from './storage/thread-turn.dao.ts';
 import { ThreadDao } from './storage/thread.dao.ts';
-import type { ThreadRow } from './storage/thread.schema.ts';
+import { type ThreadModel, toThread, toThreadAgentColumns } from './storage/thread.model.ts';
 import { type ThreadChoice, chooseFor, refuseOther } from './thread-choice.ts';
 import { historyOf } from './thread-history.ts';
 import { type ThreadRegistry, createRegistryMachine, isRunning, leavingAgentOf } from './thread-registry.actor.ts';
-import { toThread, toThreadAgentColumns, toThreadMessage } from './thread-row.ts';
 import { threadStatus, titleFrom } from './thread-status.ts';
 import { createThreadMachine } from './thread.actor.ts';
 import type { Workspace } from './workspace.service.ts';
@@ -141,8 +141,8 @@ export class ThreadService {
   }
 
   /** The thread as it is saved. Throws `ConflictError`, for a client that has it open still, when it is gone. */
-  requireThread(threadId: string): ThreadRow {
-    const thread = this.row(threadId);
+  requireThread(threadId: string): ThreadModel {
+    const thread = this.find(threadId);
     if (!thread) {
       throw new ConflictError('This thread is gone. Start a new one to go on.');
     }
@@ -164,7 +164,7 @@ export class ThreadService {
   }
 
   /** The thread as it is saved, with its agent's columns, or `null` when there is no such thread. */
-  row(threadId: string): ThreadRow | null {
+  find(threadId: string): ThreadModel | null {
     return this.#daos.threadDao.get({ id: threadId });
   }
 
@@ -213,7 +213,7 @@ export class ThreadService {
   /** Saves a message, with the `send` that said it; an untitled thread takes its title from the first user message. */
   addMessage(threadId: string, role: ThreadMessage['role'], content: string, commandId: string | null = null): Event<'message_added'> {
     const message = this.#daos.threadMessageDao.create({ threadId, role, content, commandId });
-    if (role === 'user' && this.row(threadId)?.hasOwnTitle === false) {
+    if (role === 'user' && this.find(threadId)?.hasOwnTitle === false) {
       this.#daos.threadDao.update({ id: threadId, title: titleFrom(content), hasOwnTitle: true });
     }
     return { type: 'message_added', threadId, message: toThreadMessage(message) };
@@ -249,7 +249,7 @@ export class ThreadService {
 
   /** Marks what the agent finished as seen, when it was not yet. Whether it was not. */
   markSeen(threadId: string): boolean {
-    const thread = this.row(threadId);
+    const thread = this.find(threadId);
     if (!thread || threadStatus(thread, false) !== 'finished') {
       return false;
     }
@@ -268,7 +268,7 @@ export class ThreadService {
   }
 
   /** Gives the thread the agent a message chooses while nothing has been said in it, or throws `ConflictError`. */
-  #choose(thread: ThreadRow, choice: ThreadChoice): void {
+  #choose(thread: ThreadModel, choice: ThreadChoice): void {
     const chosen = this.hasMessages(thread.id)
       ? refuseOther(thread, choice)
       : chooseFor(thread, choice, { agents: this.#agentService, harnesses: this.#harnessService });
@@ -294,7 +294,7 @@ export class ThreadService {
   }
 
   /** A thread as the clients see it, with its status, and with the agent that is on a turn when that is another by now. */
-  #describe(thread: ThreadRow): Thread {
+  #describe(thread: ThreadModel): Thread {
     const described = toThread(thread, threadStatus(thread, isRunning(this.#registry, thread.id)));
     const leavingAgent = leavingAgentOf(this.#registry, thread.id);
     return leavingAgent ? { ...described, agent: leavingAgent } : described;

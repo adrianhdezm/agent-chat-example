@@ -1,7 +1,0 @@
-import type { Agent } from '@cortex/protocol';
-
-import type { AgentRow } from './agent.schema.ts';
-
-export function toAgent({ id, name, harness, model, instructions, isBuiltIn, createdAt, updatedAt }: AgentRow): Agent {
-  return { id, name, harness, model, instructions, isBuiltIn, createdAt: createdAt.toISOString(), updatedAt: updatedAt.toISOString() };
-}

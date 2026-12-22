@@ -424,7 +424,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   whose files anyone may import. Where one that may not know another needs something of it, `main.ts` passes it in, as `beforeDelete` to the agents. Tests
   import any file.
 - **A file is named for what it does**, with a suffix when it has a role that a lint rule or a reader needs: `.controller`, `.gateway`,
-  `.service`, `.actor`, `.dao`, `.schema`, `.interface`, `.middleware`, `.filter`. The names are those of NestJS where it has one. There is no folder and no suffix for helpers or types.
+  `.service`, `.actor`, `.dao`, `.model`, `.schema`, `.interface`, `.middleware`, `.filter`. The names are those of NestJS where it has one. There is no folder and no suffix for helpers or types.
 - **A subfolder is for a group that is read together**, as `harness/codex/` and `thread/storage/`.
 - **What one domain uses is in that domain, however general it looks**, as `AsyncQueue` in `harness/`. It moves to `platform/` once a
   second one needs it.
@@ -471,7 +471,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A type is in the file that defines what it is about**, as `Workspace` in `workspace.service.ts`, and an error class in a file of its
   own in `platform/errors/`. A constant goes in the file that uses it, as `CREDENTIAL_VARIABLES` in `harness/credentials.ts`.
 - **A file without a suffix is plain functions, types, or a small general class** such as `AsyncQueue` or `Emitter`, and takes no Express
-  `Request`. A harness's readers may keep state for its session. `<entity>-row.ts` only maps rows to what the protocol sends.
+  `Request`. A harness's readers may keep state for its session.
 - **Tests have a folder for each folder of `src/`** they test, as `tests/thread/`, plus `tests/api/` for the routes and the socket
   and `tests/utils/` for what they share.
 - **`app.ts` builds the HTTP side and `socket-server.ts` the WebSocket side, alike**; `main.ts` starts both, and
@@ -486,8 +486,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 ### The database
 
-- **Drizzle on SQLite, through `better-sqlite3`.** `<resource>.schema.ts` has a table, its `drizzle-zod` inputs and the
-  types inferred from them; `drizzle-kit` finds it by its suffix; `<resource>.dao.ts`, beside it, is one class for it, with queries only.
+- **Drizzle on SQLite, through `better-sqlite3`.** Each entity that is saved has three files, side by side. `<entity>.schema.ts` has its table
+  and `drizzle-zod` schemas, and `drizzle-kit` finds it by its suffix. `<entity>.model.ts` has the types inferred from them, `<Entity>Model` for one as it is
+  saved and one for each input, and what turns a model into what the protocol sends, as `toThread`. `<entity>.dao.ts` is one class, with queries only.
 - **DAOs are synchronous**, unlike the Drizzle doc's contract: better-sqlite3 is, and a live thread relies on each write being done
   before it handles the agent's next event. A DAO that misses a row throws `NotFoundError`.
 - **Migrations only**: `pnpm --filter server db:generate --name <name>` writes one from the schema files, and it is committed.

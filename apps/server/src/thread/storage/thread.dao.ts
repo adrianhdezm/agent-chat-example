@@ -4,14 +4,8 @@ import type { DbClient } from '../../platform/database/client.ts';
 import type { Dao, IdInput } from '../../platform/database/dao.ts';
 import { NotFoundError } from '../../platform/errors/not-found-error.ts';
 import { threadSession } from './thread-session.schema.ts';
-import {
-  type CreateThreadInput,
-  type ThreadAgentInput,
-  type ThreadOfAgentInput,
-  type ThreadRow,
-  type UpdateThreadInput,
-  thread
-} from './thread.schema.ts';
+import type { CreateThreadInput, ThreadAgentInput, ThreadModel, ThreadOfAgentInput, UpdateThreadInput } from './thread.model.ts';
+import { thread } from './thread.schema.ts';
 
 type Transaction = Parameters<Parameters<DbClient['transaction']>[0]>[0];
 
@@ -33,32 +27,32 @@ export function takeSeq(tx: Transaction, threadId: string): number {
   return row.seq;
 }
 
-export class ThreadDao implements Dao<ThreadRow, CreateThreadInput, UpdateThreadInput> {
+export class ThreadDao implements Dao<ThreadModel, CreateThreadInput, UpdateThreadInput> {
   readonly #db: DbClient;
 
   constructor(db: DbClient) {
     this.#db = db;
   }
 
-  get({ id }: IdInput): ThreadRow | null {
+  get({ id }: IdInput): ThreadModel | null {
     return this.#db.select().from(thread).where(eq(thread.id, id)).get() ?? null;
   }
 
   /** Every thread, the most recently active first. */
-  listAll(): ThreadRow[] {
+  listAll(): ThreadModel[] {
     return this.#db.select().from(thread).orderBy(desc(thread.updatedAt), asc(thread.id)).all();
   }
 
   /** The threads whose agent was on a turn when the server stopped. */
-  listWithActiveTurn(): ThreadRow[] {
+  listWithActiveTurn(): ThreadModel[] {
     return this.#db.select().from(thread).where(isNotNull(thread.activeTurnStartedAt)).orderBy(asc(thread.id)).all();
   }
 
-  create(input: CreateThreadInput): ThreadRow {
+  create(input: CreateThreadInput): ThreadModel {
     return this.#db.insert(thread).values(input).returning().get();
   }
 
-  update({ id, ...changes }: UpdateThreadInput): ThreadRow {
+  update({ id, ...changes }: UpdateThreadInput): ThreadModel {
     // Drizzle types `get()` here as always finding a row; the first of `all()` is typed as it is.
     const [row] = this.#db.update(thread).set(changes).where(eq(thread.id, id)).returning().all();
     if (!row) {

@@ -42,7 +42,7 @@ export function setUp({ start, title, isAlone = false }: { start?: Harness['star
   const statuses: string[] = [];
   liveThread.onStatusChange(() => {
     // A thread that was deleted has none.
-    if (services.threads.row(thread.id)) {
+    if (services.threads.find(thread.id)) {
       statuses.push(liveThread.status);
     }
   });

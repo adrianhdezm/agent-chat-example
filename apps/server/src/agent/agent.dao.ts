@@ -3,21 +3,22 @@ import { asc, desc, eq, sql } from 'drizzle-orm';
 import type { DbClient } from '../platform/database/client.ts';
 import type { Dao, IdInput } from '../platform/database/dao.ts';
 import { NotFoundError } from '../platform/errors/not-found-error.ts';
-import { type AgentRow, type CreateAgentInput, type UpdateAgentInput, agent } from './agent.schema.ts';
+import type { AgentModel, CreateAgentInput, UpdateAgentInput } from './agent.model.ts';
+import { agent } from './agent.schema.ts';
 
-export class AgentDao implements Dao<AgentRow, CreateAgentInput, UpdateAgentInput> {
+export class AgentDao implements Dao<AgentModel, CreateAgentInput, UpdateAgentInput> {
   readonly #db: DbClient;
 
   constructor(db: DbClient) {
     this.#db = db;
   }
 
-  get({ id }: IdInput): AgentRow | null {
+  get({ id }: IdInput): AgentModel | null {
     return this.#db.select().from(agent).where(eq(agent.id, id)).get() ?? null;
   }
 
   /** The agent with that name, in any case: no two share one. */
-  getByName({ name }: { readonly name: string }): AgentRow | null {
+  getByName({ name }: { readonly name: string }): AgentModel | null {
     return (
       this.#db
         .select()
@@ -28,7 +29,7 @@ export class AgentDao implements Dao<AgentRow, CreateAgentInput, UpdateAgentInpu
   }
 
   /** Every agent, the built-in ones first, then by name. */
-  listAll(): AgentRow[] {
+  listAll(): AgentModel[] {
     return this.#db
       .select()
       .from(agent)
@@ -36,11 +37,11 @@ export class AgentDao implements Dao<AgentRow, CreateAgentInput, UpdateAgentInpu
       .all();
   }
 
-  create(input: CreateAgentInput): AgentRow {
+  create(input: CreateAgentInput): AgentModel {
     return this.#db.insert(agent).values(input).returning().get();
   }
 
-  update({ id, ...changes }: UpdateAgentInput): AgentRow {
+  update({ id, ...changes }: UpdateAgentInput): AgentModel {
     const [row] = this.#db
       .update(agent)
       .set({ ...changes, updatedAt: new Date() })

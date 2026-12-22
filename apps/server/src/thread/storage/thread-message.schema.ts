@@ -1,6 +1,5 @@
 import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { createInsertSchema, createSelectSchema } from 'drizzle-zod';
-import type { z } from 'zod';
 
 import type { ThreadMessage } from '@cortex/protocol';
 
@@ -32,6 +31,3 @@ export const selectThreadMessageSchema = createSelectSchema(threadMessage);
 export const createThreadMessageInputSchema = createInsertSchema(threadMessage)
   .pick({ threadId: true, role: true, content: true, commandId: true })
   .strict();
-
-export type ThreadMessageRow = z.infer<typeof selectThreadMessageSchema>;
-export type CreateThreadMessageInput = z.infer<typeof createThreadMessageInputSchema>;

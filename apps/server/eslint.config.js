@@ -26,6 +26,11 @@ const serviceImport = {
   message: 'Take a service as an argument, and import it with `import type`: only main.ts builds one.'
 };
 
+const savedOnly = {
+  group: ['**/*.actor.ts', '**/*.service.ts', '**/harness/**'],
+  message: 'The DAOs, schemas and models are only what is saved: they know nothing of actors, services or harnesses.'
+};
+
 const DOMAINS = '(?:agent|harness|thread)';
 /** A path through the folder of a domain, seen from outside it, to any file but those directly in it with one of the suffixes. */
 const allBut = (/** @type {string[]} */ ...suffixes) => `(?:^|/)${DOMAINS}/(?![^/]+\\.(?:${suffixes.join('|')})\\.ts$)`;
@@ -88,7 +93,7 @@ export default defineConfig([
     // The two ways in read and change what is saved through the entity services, which keep its rules and tell the clients.
     files: ['src/**/*.controller.ts', 'src/**/*.gateway.ts'],
     rules: restrict(...sdkImport, dbImport, serviceImport, {
-      group: ['**/*.dao.ts', '**/*.schema.ts', '**/*.actor.ts', '**/platform/database/**'],
+      group: ['**/*.dao.ts', '**/*.schema.ts', '**/*.model.ts', '**/*.actor.ts', '**/platform/database/**'],
       message: 'Controllers and gateways go through the entity services, never a DAO or an actor.'
     })
   },
@@ -102,12 +107,13 @@ export default defineConfig([
     files: ['src/**/*.actor.ts'],
     rules: restrict(...sdkImport, dbImport, serviceImport)
   },
+  // How threads are saved can change without touching what runs them.
   {
-    // How threads are saved can change without touching what runs them.
     files: ['src/**/*.dao.ts', 'src/**/*.schema.ts'],
-    rules: restrict(...sdkImport, {
-      group: ['**/*.actor.ts', '**/*.service.ts', '**/harness/**'],
-      message: 'The DAOs and schemas are only what is saved: they know nothing of actors, services or harnesses.'
-    })
+    rules: restrict(...sdkImport, savedOnly)
+  },
+  {
+    files: ['src/**/*.model.ts'],
+    rules: restrict(...sdkImport, dbImport, savedOnly)
   }
 ]);

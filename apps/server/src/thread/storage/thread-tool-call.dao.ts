@@ -1,7 +1,8 @@
 import { and, asc, desc, eq } from 'drizzle-orm';
 
 import type { DbClient } from '../../platform/database/client.ts';
-import { type CreateThreadToolCallInput, type ThreadToolCallRow, threadToolCall } from './thread-tool-call.schema.ts';
+import type { CreateThreadToolCallInput, ThreadToolCallModel } from './thread-tool-call.model.ts';
+import { threadToolCall } from './thread-tool-call.schema.ts';
 import { takeSeq } from './thread.dao.ts';
 
 export interface FinishThreadToolCallInput {
@@ -18,12 +19,12 @@ export class ThreadToolCallDao {
   }
 
   /** The thread's tool calls, in the order they started. */
-  listByThread({ threadId }: { readonly threadId: string }): ThreadToolCallRow[] {
+  listByThread({ threadId }: { readonly threadId: string }): ThreadToolCallModel[] {
     return this.#db.select().from(threadToolCall).where(eq(threadToolCall.threadId, threadId)).orderBy(asc(threadToolCall.seq)).all();
   }
 
   /** Adds a call that has started, after what is kept of the thread. */
-  create(input: CreateThreadToolCallInput): ThreadToolCallRow {
+  create(input: CreateThreadToolCallInput): ThreadToolCallModel {
     return this.#db.transaction((tx) => {
       const { threadId } = input;
       const seq = takeSeq(tx, threadId);
