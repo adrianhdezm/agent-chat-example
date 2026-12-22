@@ -41,9 +41,13 @@ export class FakeHarnessSession implements HarnessSession {
     }
   }
 
-  close(): void {
+  /** What `close` settles with: a test can hold it, as a process that takes time to end. */
+  closing: Promise<void> = Promise.resolve();
+
+  close(): Promise<void> {
     this.isClosed = true;
     this.#events.close();
+    return this.closing;
   }
 }
 

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ServerEvent } from '@cortex/protocol';
 
+import { INTERRUPT_TIMEOUT_MS } from '../../src/actors/thread.actor.ts';
 import type { HarnessEvent } from '../../src/models/harness.model.ts';
 import { turnEnded } from '../utils/fake-harness.ts';
 import { closeTestDbs, opened, setUp } from '../utils/thread-setup.ts';
@@ -9,6 +10,9 @@ import { closeTestDbs, opened, setUp } from '../utils/thread-setup.ts';
 // Each case drives the thread as the socket commands do, through the registry, with a fake harness.
 describe('thread.actor', () => {
   afterEach(closeTestDbs);
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('starts no agent until the first message', () => {
     const { agents, liveThread } = setUp();
@@ -83,7 +87,7 @@ describe('thread.actor', () => {
     liveThread.send('one');
     agents[0]?.emit({ type: 'text', text: 'Done.' }, turnEnded());
     await lastEventIs('turn_ended');
-    agents[0]?.close();
+    void agents[0]?.close();
     await lastEventIs('agent_failed');
 
     // Act
@@ -118,7 +122,7 @@ describe('thread.actor', () => {
     await lastEventIs('turn_ended');
     const answered = isWorking();
     liveThread.send('two');
-    agents[0]?.close();
+    void agents[0]?.close();
     await lastEventIs('agent_failed');
     const dead = isWorking();
 
@@ -162,7 +166,7 @@ describe('thread.actor', () => {
     liveThread.send('two');
     agents[0]?.emit({ type: 'text_delta', text: 'Half a' });
     await lastEventIs('message_delta');
-    agents[0]?.close();
+    void agents[0]?.close();
     await lastEventIs('agent_failed');
 
     expect(messagesOf(threadId).map(({ content }) => content)).toEqual(['one', 'Half a', 'two']);
@@ -175,7 +179,7 @@ describe('thread.actor', () => {
     agents[0]?.emit({ type: 'text', text: 'Done.' }, turnEnded());
     await lastEventIs('turn_ended');
     liveThread.send('two');
-    agents[0]?.close();
+    void agents[0]?.close();
     await lastEventIs('agent_failed');
 
     expect(statuses).toEqual(['working', 'waiting', 'working', 'waiting']);
@@ -246,14 +250,14 @@ describe('thread.actor', () => {
 
       // Act
       liveThread.send('one');
-      agents[0]?.close();
+      void agents[0]?.close();
       await statusIs('finished');
       liveThread.send('two');
       agents[1]?.emit(turnEnded());
       await statusIs('finished');
       opened(liveThread);
       const changes = statuses.length;
-      agents[1]?.close();
+      void agents[1]?.close();
       await vi.waitFor(() => {
         expect(statuses).toHaveLength(changes + 1);
       });
@@ -293,7 +297,7 @@ describe('thread.actor', () => {
     liveThread.send('two');
 
     // Act
-    agents[0]?.close();
+    void agents[0]?.close();
     await lastEventIs('agent_failed');
 
     // Assert
@@ -416,13 +420,42 @@ describe('thread.actor', () => {
     expect(events.at(-1)).toEqual({ type: 'agent_failed', threadId, message: 'The agent could not be stopped' });
   });
 
+  it('ends an agent that does not stop in time, keeps what it wrote, and starts another with the next message', async () => {
+    // Arrange
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { agents, events, lastEventIs, liveThread, messagesOf, threadId } = setUp();
+    liveThread.send('one');
+    agents[0]?.emit({ type: 'text_delta', text: 'Half a' });
+    await lastEventIs('message_delta');
+    await liveThread.stop();
+
+    // Act
+    vi.advanceTimersByTime(INTERRUPT_TIMEOUT_MS - 1);
+    const isClosedBefore = agents[0]?.isClosed;
+    vi.advanceTimersByTime(1);
+    const isWorking = opened(liveThread);
+    liveThread.send('two');
+
+    // Assert
+    expect(isClosedBefore).toBe(false);
+    expect(agents[0]?.isClosed).toBe(true);
+    expect(events).toContainEqual({
+      type: 'agent_failed',
+      threadId,
+      message: 'The agent did not stop in time, so it was ended. Your next message starts it again.'
+    });
+    expect(isWorking).toMatchObject({ isWorking: false });
+    expect(messagesOf(threadId).map(({ content }) => content)).toEqual(['one', 'Half a', 'two']);
+    expect(agents[1]?.sent).toEqual(['two']);
+  });
+
   it('says so when the agent dies, and starts another with the next message', async () => {
     // Arrange
     const { agents, lastEventIs, liveThread } = setUp();
     liveThread.send('one');
 
     // Act
-    agents[0]?.close();
+    void agents[0]?.close();
     await lastEventIs('agent_failed');
     liveThread.send('two');
 

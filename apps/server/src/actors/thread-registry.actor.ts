@@ -69,7 +69,11 @@ function registrySetup({ threadMachine }: Pick<RegistryDeps, 'threadMachine'>) {
       isLive: ({ context, event }) => {
         const threadId = threadIdOf(event);
         return threadId !== undefined && threadId in context.threads;
-      }
+      },
+      hasNoThreads: ({ context }) => Object.keys(context.threads).length === 0,
+      // XState's own events for a child that ended, or failed, named by the child's id.
+      hasThreadEnded: ({ event }) => event.type.startsWith('xstate.done.actor.'),
+      hasThreadFailed: ({ event }) => event.type.startsWith('xstate.error.actor.')
     }
   });
 }
@@ -141,28 +145,42 @@ function registryActions(base: RegistrySetup, { tell }: RegistryDeps) {
 /**
  * The live threads: an actor for each thread that someone has open or that is working, started by the first command for it and
  * forgotten once it ends itself. It decides nothing about a thread: it starts, forwards and stops, and says when the list of threads
- * has changed.
+ * has changed. At `close` it is `closing`: it takes no more commands, and is done once every thread has ended.
  */
 export function createRegistryMachine(deps: RegistryDeps) {
   const base = registrySetup(deps);
   const machine = base.extend({ actions: registryActions(base, deps) });
+  // Unhandled, one thread's error would stop the registry and every thread under it.
+  const threadEndings = [
+    { guard: 'hasThreadEnded', actions: 'forgetThread' },
+    { guard: 'hasThreadFailed', actions: ['tellThreadFailed', 'forgetThread'] }
+  ] as const;
   return machine.createMachine({
     context: { threads: {} },
-    on: {
-      thread_created: { actions: 'emitThreadsChanged' },
-      thread_updated: { actions: 'emitThreadsChanged' },
-      status_changed: { actions: 'emitThreadsChanged' },
-      thread_deleted: { actions: ['forward', 'emitThreadsChanged'] },
-      agent_replaced: { actions: ['replaceAgents', 'emitThreadsChanged'] },
-      subscribe: [{ guard: 'isLive', actions: 'forward' }, { actions: ['startThread', 'forward'] }],
-      send: [{ guard: 'isLive', actions: 'forward' }, { actions: ['startThread', 'forward'] }],
-      unsubscribe: { guard: 'isLive', actions: 'forward' },
-      stop: { guard: 'isLive', actions: 'forward' },
+    initial: 'running',
+    states: {
+      running: {
+        on: {
+          '*': threadEndings,
+          thread_created: { actions: 'emitThreadsChanged' },
+          thread_updated: { actions: 'emitThreadsChanged' },
+          status_changed: { actions: 'emitThreadsChanged' },
+          thread_deleted: { actions: ['forward', 'emitThreadsChanged'] },
+          agent_replaced: { actions: ['replaceAgents', 'emitThreadsChanged'] },
+          subscribe: [{ guard: 'isLive', actions: 'forward' }, { actions: ['startThread', 'forward'] }],
+          send: [{ guard: 'isLive', actions: 'forward' }, { actions: ['startThread', 'forward'] }],
+          unsubscribe: { guard: 'isLive', actions: 'forward' },
+          stop: { guard: 'isLive', actions: 'forward' },
+          close: 'closing'
+        }
+      },
       // The server stops: what was said is kept, and a turn under way stays marked so, for a restart to tell.
-      close: { actions: 'closeAll' },
-      'xstate.done.actor.*': { actions: 'forgetThread' },
-      // Unhandled, one thread's error would stop the registry and every thread under it.
-      'xstate.error.actor.*': { actions: ['tellThreadFailed', 'forgetThread'] }
+      closing: {
+        entry: 'closeAll',
+        always: { guard: 'hasNoThreads', target: 'closed' },
+        on: { '*': threadEndings }
+      },
+      closed: { type: 'final' }
     }
   });
 }

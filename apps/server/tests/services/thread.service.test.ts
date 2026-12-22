@@ -22,13 +22,13 @@ describe('thread.service and thread-registry.actor', () => {
   /** A server that starts on the database the last one left. */
   function startServer() {
     const { agents, choice } = fakeChoice();
-    const { registry, threads, open, liveCount } = startThreadServices(daos, choice, fakeWorkspace());
+    const { registry, threads, open, liveCount, closingSessions } = startThreadServices(daos, choice, fakeWorkspace());
     threads.endInterruptedTurns();
     const statusOf = (id: string) => threads.get(id).status;
     const closeAll = () => {
       registry.send({ type: 'close' });
     };
-    return { agents, registry, threads, open, liveCount, closeAll, statusOf };
+    return { agents, registry, threads, open, liveCount, closeAll, closingSessions, statusOf };
   }
 
   /** What a client that opens the thread is told first. */
@@ -211,6 +211,35 @@ describe('thread.service and thread-registry.actor', () => {
     await vi.waitFor(() => {
       expect(agentOf()).toBe('Claude');
     });
+  });
+
+  it('ends every live thread at close, and waits for each agent’s process to end', async () => {
+    // Arrange
+    const { agents, registry, threads, open, closeAll, closingSessions } = startServer();
+    const { id } = threads.create();
+    open(id).send('hi');
+    const ending = Promise.withResolvers<undefined>();
+    const agent = agents[0];
+    if (agent) {
+      agent.closing = ending.promise;
+    }
+    const settling = { isSettled: false };
+
+    // Act
+    closeAll();
+    const settled = closingSessions.settled().then(() => {
+      settling.isSettled = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const isSettledBefore = settling.isSettled;
+    ending.resolve(undefined);
+    await settled;
+
+    // Assert
+    expect(agent?.isClosed).toBe(true);
+    expect(registry.getSnapshot().status).toBe('done');
+    expect(isSettledBefore).toBe(false);
+    expect(settling.isSettled).toBe(true);
   });
 
   it('leaves alone the threads that were not working when the server stopped', () => {

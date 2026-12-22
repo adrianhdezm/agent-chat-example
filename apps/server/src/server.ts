@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
-import { createActor } from 'xstate';
+import { createActor, toPromise } from 'xstate';
 
 import { type HarnessId, type ServerEvent, harnessIdSchema } from '@cortex/protocol';
 
@@ -19,6 +19,7 @@ import { ThreadDao } from './daos/thread.dao.ts';
 import { applyMigrations, createDbClient } from './db/client.ts';
 import { closeServer } from './helpers/close-server.helper.ts';
 import { Connections } from './helpers/connections.helper.ts';
+import { PendingWork } from './helpers/pending-work.helper.ts';
 import { logger } from './logger.ts';
 import type { Harness, HarnessChoice } from './models/harness.model.ts';
 import { AgentService } from './services/agent.service.ts';
@@ -107,7 +108,9 @@ const connections = new Connections();
 const tell = (connectionId: string, event: ServerEvent): void => {
   connections.tell(connectionId, event);
 };
-const harnessMachine = createHarnessMachine({ session: sessionFor(harnesses.harnesses) });
+// The agents' processes that are ending, which the server waits for before it stops.
+const closingSessions = new PendingWork();
+const harnessMachine = createHarnessMachine({ session: sessionFor(harnesses.harnesses, closingSessions) });
 const threadMachine = createThreadMachine({
   live: liveThreadService,
   harnesses: harnesses.harnesses,
@@ -127,8 +130,11 @@ server.listen(config.port, HOST, () => {
   logger.info(`Server running at http://localhost:${String(config.port)}`);
 });
 
+/** Keeps what was said, waits for every agent's process to end, then closes the servers and the database. */
 async function shutDown(): Promise<void> {
   threadRegistry.send({ type: 'close' });
+  await toPromise(threadRegistry);
+  await closingSessions.settled();
   for (const client of socketServer.clients) {
     client.terminate();
   }

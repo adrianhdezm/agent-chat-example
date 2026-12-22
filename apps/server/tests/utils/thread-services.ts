@@ -6,6 +6,7 @@ import { createHarnessMachine, sessionFor } from '../../src/actors/harness.actor
 import { type ThreadRegistry, createRegistryMachine } from '../../src/actors/thread-registry.actor.ts';
 import { createThreadMachine } from '../../src/actors/thread.actor.ts';
 import { Connections } from '../../src/helpers/connections.helper.ts';
+import { PendingWork } from '../../src/helpers/pending-work.helper.ts';
 import type { SendOptions } from '../../src/helpers/thread-choice.helper.ts';
 import type { HarnessChoice } from '../../src/models/harness.model.ts';
 import type { ThreadDaos } from '../../src/models/thread-runtime.model.ts';
@@ -87,7 +88,8 @@ export function startThreadServices(daos: ThreadDaos, choice: HarnessChoice, wor
   const tell = (connectionId: string, event: ServerEvent): void => {
     connections.tell(connectionId, event);
   };
-  const harnessMachine = createHarnessMachine({ session: sessionFor(choice.harnesses) });
+  const closingSessions = new PendingWork();
+  const harnessMachine = createHarnessMachine({ session: sessionFor(choice.harnesses, closingSessions) });
   const threadMachine = createThreadMachine({ live, harnesses: choice.harnesses, workspace, tell, harnessMachine });
   const registry = createActor(createRegistryMachine({ threadMachine, tell })).start();
   const threads = new ThreadService(daos, registry, choice, workspace);
@@ -98,6 +100,7 @@ export function startThreadServices(daos: ThreadDaos, choice: HarnessChoice, wor
     registry,
     threads,
     connections,
+    closingSessions,
     open: (threadId: string): TestThread => {
       const front = fronts.get(threadId) ?? new TestThread(threadId, { registry, threads, connections });
       fronts.set(threadId, front);

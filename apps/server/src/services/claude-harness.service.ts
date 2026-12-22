@@ -51,6 +51,8 @@ function sessionOf(options: Options, resumeFrom: ResumeState | undefined): Harne
       isClosed = true;
       prompts.close();
       running?.close();
+      // The SDK ends its process without saying when it has.
+      return Promise.resolve();
     }
   };
 }

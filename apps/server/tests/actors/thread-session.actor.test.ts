@@ -34,7 +34,7 @@ describe('thread.actor, its session and its agent', () => {
       await lastEventIs('turn_ended');
 
       // Act
-      agents[0]?.close();
+      void agents[0]?.close();
       await lastEventIs('agent_failed');
       liveThread.send('two');
 
@@ -209,7 +209,7 @@ describe('thread.actor, its session and its agent', () => {
     it('is a folder of its own, the same for each session', async () => {
       const { agents, lastEventIs, liveThread, threadId } = setUp();
       liveThread.send('hi');
-      agents[0]?.close();
+      void agents[0]?.close();
       await lastEventIs('agent_failed');
 
       liveThread.send('more');

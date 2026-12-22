@@ -47,8 +47,11 @@ export interface HarnessSession {
    * begun: one that was asked for and has not, a session may run all the same. `harness.actor.ts` holds such a stop back.
    */
   interrupt(): Promise<void>;
-  /** Ends the session; what was said stays with the harness, for a later session to continue. */
-  close(): void;
+  /**
+   * Ends the session; what was said stays with the harness, for a later session to continue. Settles once the agent's process has
+   * ended, as far as its SDK says: the server waits for that before it stops.
+   */
+  close(): Promise<void>;
 }
 
 /** The harnesses this server can run, as it has their credentials, and the one whose built-in agent a new thread is with. */

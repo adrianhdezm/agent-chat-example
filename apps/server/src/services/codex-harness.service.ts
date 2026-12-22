@@ -37,8 +37,8 @@ function sessionOf(options: QueryOptions, resumeFrom: ResumeState | undefined): 
     },
     close() {
       prompts.close();
-      // It settles once Codex has ended; the session ends at once, as Claude's does.
-      void running.close();
+      // The session ends at once, as Claude's does; this settles once Codex's process has ended.
+      return running.close();
     }
   };
 }
