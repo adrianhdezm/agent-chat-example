@@ -1,10 +1,20 @@
 import { type ActorRefFrom, assign, enqueueActions, setup } from 'xstate';
 
+import type { ServerEvent } from '@cortex/protocol';
+
 import { AGENT_STOPPED_MESSAGE } from '../../harness/harness.constants.ts';
 import { machineTypes } from '../../platform/lib/machine-types.ts';
 import { logger } from '../../platform/logger.ts';
 import type { RegistryContext, RegistryEmitted, RegistryEvent } from './thread-registry.context.ts';
-import { type RegistryDeps, forThread, threadIdOf } from './thread-registry.utils.ts';
+import { forThread, threadIdOf } from './thread-registry.utils.ts';
+import type { ThreadMachine } from './thread.actor.ts';
+
+/** What the registry is given when it is made. */
+export interface RegistryDeps {
+  readonly threadMachine: ThreadMachine;
+  /** Tells one client, by the id of its connection. */
+  readonly notify: (connectionId: string, event: ServerEvent) => void;
+}
 
 /**
  * The live threads: an actor for each thread that someone has open or that is working, started by the first command for it and

@@ -1,16 +1,28 @@
 import { assertEvent, assign, enqueueActions, raise, setup } from 'xstate';
 
-import { HARNESS_NAME } from '@cortex/protocol';
+import { HARNESS_NAME, type ServerEvent } from '@cortex/protocol';
 
 import { AGENT_STOPPED_MESSAGE } from '../../harness/harness.constants.ts';
 import type { SessionStart } from '../../harness/harness.interface.ts';
+import type { HarnessService } from '../../harness/harness.service.ts';
 import { machineTypes } from '../../platform/lib/machine-types.ts';
 import { logger } from '../../platform/logger.ts';
 import { toAgentProfile } from '../helpers/agent-profile.helper.ts';
 import { toThreadAgent } from '../storage/thread.mapper.ts';
 import { INTERRUPT_TIMEOUT_MS, RESET_MESSAGE, STOP_FAILED_MESSAGE, STOP_TIMEOUT_MESSAGE } from '../thread.constants.ts';
+import type { ThreadService } from '../thread.service.ts';
+import type { Workspace } from '../workspace.service.ts';
 import type { ThreadContext, ThreadEvent, ThreadInput } from './thread.context.ts';
-import { type ThreadDeps, isForgotten, notifySubscribers } from './thread.utils.ts';
+import { isForgotten, notifySubscribers } from './thread.utils.ts';
+
+/** What a thread machine is given when it is made. */
+export interface ThreadDeps {
+  readonly threads: ThreadService;
+  readonly harnesses: HarnessService;
+  readonly workspace: Workspace;
+  /** Tells one client, by the id of its connection. */
+  readonly notify: (connectionId: string, event: ServerEvent) => void;
+}
 
 /**
  * One thread while the server runs it: `idle` between turns, `running` while its agent is on one, `done` once it has nothing left to
@@ -18,8 +30,7 @@ import { type ThreadDeps, isForgotten, notifySubscribers } from './thread.utils.
  * stops itself, its agent is replaced or the thread closes. It reads and saves only through `ThreadService`, and tells the clients
  * that follow it each event that comes back.
  */
-export function createThreadMachine(deps: ThreadDeps) {
-  const { threads, harnesses, workspace, notify } = deps;
+export function createThreadMachine({ threads, harnesses, workspace, notify }: ThreadDeps) {
   return setup({
     types: machineTypes<{ input: ThreadInput; context: ThreadContext; events: ThreadEvent }>(),
     actors: { harness: harnesses.machine },
@@ -77,7 +88,7 @@ export function createThreadMachine(deps: ThreadDeps) {
       saveUserMessage: ({ context }) => {
         const { pending, threadId } = context;
         if (pending) {
-          notifySubscribers(deps, context, threads.addMessage(threadId, 'user', pending.content, pending.commandId));
+          notifySubscribers(notify, context, threads.addMessage(threadId, 'user', pending.content, pending.commandId));
         }
       },
       queueMessage: assign(({ context, event }) =>
@@ -85,7 +96,7 @@ export function createThreadMachine(deps: ThreadDeps) {
       ),
       notifyQueued: ({ context, event }) => {
         assertEvent(event, 'send');
-        notifySubscribers(deps, context, {
+        notifySubscribers(notify, context, {
           type: 'message_queued',
           threadId: context.threadId,
           content: event.content,
@@ -97,12 +108,12 @@ export function createThreadMachine(deps: ThreadDeps) {
         const { partialReply, queue, threadId } = context;
         if (partialReply.trim() !== '') {
           enqueue(() => {
-            notifySubscribers(deps, context, threads.addMessage(threadId, 'assistant', partialReply));
+            notifySubscribers(notify, context, threads.addMessage(threadId, 'assistant', partialReply));
           });
         }
         for (const { content, commandId } of queue) {
           enqueue(() => {
-            notifySubscribers(deps, context, threads.addMessage(threadId, 'user', content, commandId));
+            notifySubscribers(notify, context, threads.addMessage(threadId, 'user', content, commandId));
           });
         }
         enqueue.assign({ partialReply: '', queue: [] });
@@ -115,33 +126,33 @@ export function createThreadMachine(deps: ThreadDeps) {
         const reply = context.partialReply + event.text;
         if (reply.trim() !== '') {
           const wasShown = context.partialReply.trim() !== '';
-          notifySubscribers(deps, context, { type: 'message_delta', threadId: context.threadId, text: wasShown ? event.text : reply });
+          notifySubscribers(notify, context, { type: 'message_delta', threadId: context.threadId, text: wasShown ? event.text : reply });
         }
       },
       addToReply: assign(({ context, event }) => (event.type === 'text_delta' ? { partialReply: context.partialReply + event.text } : {})),
       clearReply: assign({ partialReply: '' }),
       saveReply: ({ context, event }) => {
         assertEvent(event, 'text');
-        notifySubscribers(deps, context, threads.addMessage(context.threadId, 'assistant', event.text));
+        notifySubscribers(notify, context, threads.addMessage(context.threadId, 'assistant', event.text));
       },
       saveToolStart: ({ context, event }) => {
         assertEvent(event, 'tool_started');
         const { toolUseId, toolName, nativeToolName, toolInput } = event;
-        notifySubscribers(deps, context, threads.startTool(context.threadId, { toolUseId, toolName, nativeToolName, toolInput }));
+        notifySubscribers(notify, context, threads.startTool(context.threadId, { toolUseId, toolName, nativeToolName, toolInput }));
       },
       saveToolEnd: ({ context, event }) => {
         assertEvent(event, 'tool_finished');
-        notifySubscribers(deps, context, threads.finishTool(context.threadId, event.toolUseId, event.isError));
+        notifySubscribers(notify, context, threads.finishTool(context.threadId, event.toolUseId, event.isError));
       },
       notifyTrouble: ({ context, event }) => {
         assertEvent(event, 'trouble');
         logger.warn({ threadId: context.threadId, trouble: event.message }, 'agent is held up');
-        notifySubscribers(deps, context, { type: 'agent_trouble', threadId: context.threadId, message: event.message });
+        notifySubscribers(notify, context, { type: 'agent_trouble', threadId: context.threadId, message: event.message });
       },
 
       // What starts, ends and fails a turn.
       saveTurnStarted: ({ context }) => {
-        notifySubscribers(deps, context, threads.startTurn(context.threadId));
+        notifySubscribers(notify, context, threads.startTurn(context.threadId));
       },
       /** Has the registry say the list of threads changed, once this step is done. */
       sendStatusChanged: enqueueActions(({ context, enqueue }) => {
@@ -149,7 +160,7 @@ export function createThreadMachine(deps: ThreadDeps) {
       }),
       saveTurnResult: ({ context, event }) => {
         assertEvent(event, 'turn_ended');
-        notifySubscribers(deps, context, threads.endTurn(context.threadId, event.turn));
+        notifySubscribers(notify, context, threads.endTurn(context.threadId, event.turn));
       },
       /** Ends the turn, seen by whoever follows the thread now. */
       finishWork: ({ context }) => {
@@ -157,15 +168,15 @@ export function createThreadMachine(deps: ThreadDeps) {
       },
       notifyFailure: ({ context, event }) => {
         assertEvent(event, ['harness_failed', 'harness_missing']);
-        notifySubscribers(deps, context, { type: 'agent_failed', threadId: context.threadId, message: event.message });
+        notifySubscribers(notify, context, { type: 'agent_failed', threadId: context.threadId, message: event.message });
       },
       /** The agent refused to stop, or did not in time, which ends it. */
       notifyStopFailure: ({ context, event }) => {
         const message = event.type === 'interrupt_failed' ? STOP_FAILED_MESSAGE : STOP_TIMEOUT_MESSAGE;
-        notifySubscribers(deps, context, { type: 'agent_failed', threadId: context.threadId, message });
+        notifySubscribers(notify, context, { type: 'agent_failed', threadId: context.threadId, message });
       },
       notifyDeleted: ({ context }) => {
-        notifySubscribers(deps, context, { type: 'thread_deleted', threadId: context.threadId });
+        notifySubscribers(notify, context, { type: 'thread_deleted', threadId: context.threadId });
       },
       checkIdle: raise({ type: 'check_idle' }),
 
@@ -185,7 +196,7 @@ export function createThreadMachine(deps: ThreadDeps) {
         }
         if (pending.isForgotten) {
           enqueue(() => {
-            notifySubscribers(deps, context, { type: 'agent_reset', threadId, message: RESET_MESSAGE });
+            notifySubscribers(notify, context, { type: 'agent_reset', threadId, message: RESET_MESSAGE });
           });
         }
         if (running) {
@@ -246,7 +257,7 @@ export function createThreadMachine(deps: ThreadDeps) {
         }
       },
       notifyReset: ({ context }) => {
-        notifySubscribers(deps, context, threads.resetSession(context.threadId, RESET_MESSAGE));
+        notifySubscribers(notify, context, threads.resetSession(context.threadId, RESET_MESSAGE));
       },
       // Unhandled, its error would stop the thread too.
       failHarness: raise({ type: 'harness_failed', message: AGENT_STOPPED_MESSAGE }),

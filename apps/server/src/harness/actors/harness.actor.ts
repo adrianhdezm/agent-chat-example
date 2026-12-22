@@ -4,7 +4,12 @@ import { machineTypes } from '../../platform/lib/machine-types.ts';
 import { IDLE_SESSION_MS } from '../harness.constants.ts';
 import type { SessionStart } from '../harness.interface.ts';
 import type { HarnessContext, HarnessMachineEvent } from './harness.context.ts';
-import { type HarnessDeps, turnBegins } from './harness.utils.ts';
+import { type sessionFor, turnBegins } from './harness.utils.ts';
+
+/** What a harness is given when it is made. */
+export interface HarnessDeps {
+  readonly session: ReturnType<typeof sessionFor>;
+}
 
 /**
  * One agent's session, for as long as it is kept. `ready` between turns, it stops itself after `IDLE_SESSION_MS` there, which its

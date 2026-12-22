@@ -77,11 +77,6 @@ export function sessionFor(harnesses: ReadonlyMap<HarnessId, Harness>, closing: 
   });
 }
 
-/** What a harness is given when it is made. */
-export interface HarnessDeps {
-  readonly session: ReturnType<typeof sessionFor>;
-}
-
 /** The same transition for each thing an agent does that shows a turn has begun. */
 export function turnBegins<T>(transition: T) {
   return Object.fromEntries(TURN_BEGINS.map((type) => [type, transition]));
