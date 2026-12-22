@@ -2,8 +2,7 @@ import type { ActorRefFrom } from 'xstate';
 
 import type { QueuedMessage, ThreadAgent } from '@cortex/protocol';
 
-import type { HarnessFailure, HarnessMachine } from '../harness/harness.actor.ts';
-import type { HarnessEvent } from '../harness/harness.ts';
+import type { HarnessEvent, HarnessFailure, HarnessMachine } from '../harness/index.ts';
 
 /** A message on its way to the agent, and whether the agent will not know what was said before it. */
 export interface Pending extends QueuedMessage {

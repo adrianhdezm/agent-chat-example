@@ -19,18 +19,20 @@ const dbImport = {
   message: 'Only the DAOs, the schemas and platform/database/ know Drizzle and SQLite; use the services.'
 };
 
-// Services depend on each other only by type: server.ts builds each once and passes it to those that use it.
+// Services depend on each other only by type: each is built once, by the files named below, and passed to those that use it.
 const serviceImport = {
   group: ['**/*.service.ts'],
   allowTypeImports: true,
-  message: 'Only server.ts builds a service; take it in the constructor and import it with `import type`.'
+  message: 'Take a service as an argument, and import it with `import type`: only what starts its domain builds it.'
 };
 
-// The domains stand on the platform, and not the other way round.
-const domainImport = {
-  group: ['**/agent/**', '**/harness/**', '**/thread/**'],
-  message: 'platform/ knows no domain; server.ts passes in what it needs of one.'
+const DOMAINS = '(?:agent|harness|thread)';
+/** What is behind the door of a domain, seen from outside it: a path through its folder to any file but its `index.ts`. */
+const behindDoor = {
+  regex: `(?:^|/)${DOMAINS}/(?!index\\.ts$)`,
+  message: "Import a domain's index.ts: the rest of it is private."
 };
+const anyDomain = { regex: `(?:^|/)${DOMAINS}/`, message: 'agent/, harness/ and platform/ know no other domain; server.ts connects them.' };
 
 /**
  * @param {...{ group: string[]; message: string; allowTypeImports?: boolean }} patterns
@@ -45,15 +47,24 @@ export default defineConfig([
     files: ['**/*.routes.ts'],
     rules: { '@typescript-eslint/require-await': 'off' }
   },
+  // What the domains may know of each other. It is typescript-eslint's copy of the rule, so that it adds to those below, which use
+  // ESLint's own. Tests are left out: they test what is behind the doors.
+  {
+    files: ['src/**/*.ts'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [behindDoor] }] }
+  },
+  {
+    files: ['src/agent/**/*.ts', 'src/harness/**/*.ts', 'src/platform/**/*.ts'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [anyDomain] }] }
+  },
   // Each of the next replaces the rule for its files, so they repeat the patterns that still hold there.
   {
     files: ['src/**/*.ts'],
-    ignores: ['src/server.ts'],
     rules: restrict(...sdkImport, dbImport, serviceImport)
   },
   {
-    // The composition root builds every service.
-    files: ['src/server.ts'],
+    // What builds the services of each domain, and the doors that hand them out.
+    files: ['src/agent/create-agent-service.ts', 'src/harness/choose-harnesses.ts', 'src/thread/start-threads.ts', 'src/*/index.ts'],
     rules: restrict(...sdkImport, dbImport)
   },
   {
@@ -73,16 +84,12 @@ export default defineConfig([
     })
   },
   {
-    files: ['src/platform/**/*.ts'],
-    rules: restrict(...sdkImport, dbImport, serviceImport, domainImport)
-  },
-  {
     // The database is opened here, and the health probe asks it itself whether it answers.
     files: ['src/platform/http/health.routes.ts', 'src/platform/database/**/*.ts'],
-    rules: restrict(...sdkImport, serviceImport, domainImport)
+    rules: restrict(...sdkImport, serviceImport)
   },
   {
-    // An actor is given what it uses, by type: `server.ts` passes in ThreadService and the harnesses, so tests can give fakes.
+    // An actor is given what it uses, by type: `startThreads` passes in ThreadService and the harnesses, so tests can give fakes.
     files: ['src/**/*.actor.ts'],
     rules: restrict(...sdkImport, dbImport, serviceImport)
   },

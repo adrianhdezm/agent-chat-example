@@ -75,7 +75,7 @@ describe('thread API', () => {
   });
 
   it('answers 500 to an unexpected error without saying what it was', async () => {
-    server.daos.threadDao.listAll = () => {
+    server.daos.db.select = () => {
       throw new Error('a secret path');
     };
 

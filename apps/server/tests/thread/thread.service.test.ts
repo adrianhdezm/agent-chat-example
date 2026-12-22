@@ -21,13 +21,10 @@ describe('thread.service and thread-registry.actor', () => {
   /** A server that starts on the database the last one left. */
   function startServer() {
     const { agents, choice } = fakeChoice();
-    const { registry, agentService, threads, open, liveCount, closingSessions } = startThreadServices(daos, choice, fakeWorkspace());
-    threads.endInterruptedTurns();
+    const { registry, agentService, threads, open, liveCount, close } = startThreadServices(daos, choice, fakeWorkspace());
     const statusOf = (id: string) => threads.get(id).status;
-    const closeAll = () => {
-      registry.send({ type: 'close' });
-    };
-    return { agents, registry, agentService, threads, open, liveCount, closeAll, closingSessions, statusOf };
+    const closeAll = () => void close();
+    return { agents, registry, agentService, threads, open, liveCount, closeAll, close, statusOf };
   }
 
   /** What a client that opens the thread is told first. */
@@ -212,7 +209,7 @@ describe('thread.service and thread-registry.actor', () => {
 
   it('ends every live thread at close, and waits for each agent’s process to end', async () => {
     // Arrange
-    const { agents, registry, threads, open, closeAll, closingSessions } = startServer();
+    const { agents, registry, threads, open, close } = startServer();
     const { id } = threads.create();
     open(id).send('hi');
     const ending = Promise.withResolvers<undefined>();
@@ -223,8 +220,7 @@ describe('thread.service and thread-registry.actor', () => {
     const settling = { isSettled: false };
 
     // Act
-    closeAll();
-    const settled = closingSessions.settled().then(() => {
+    const settled = close().then(() => {
       settling.isSettled = true;
     });
     await new Promise((resolve) => setTimeout(resolve, 20));

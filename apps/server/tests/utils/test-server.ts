@@ -6,7 +6,6 @@ import { addHarnessRoutes } from '../../src/harness/harness.routes.ts';
 import { createApp } from '../../src/platform/http/app.ts';
 import { addHealthRoutes } from '../../src/platform/http/health.routes.ts';
 import { createSocketServer } from '../../src/platform/socket/socket-server.ts';
-import { ThreadCommands } from '../../src/thread/thread.commands.ts';
 import { addThreadRoutes } from '../../src/thread/thread.routes.ts';
 import { type FakeHarnessSession, fakeChoice } from './fake-harness.ts';
 import { fakeWorkspace } from './fake-workspace.ts';
@@ -32,7 +31,9 @@ export async function startTestServer(): Promise<TestServer> {
     registry: threadRegistry,
     agentService,
     threads: threadService,
-    connections
+    commands,
+    connections,
+    close: closeThreads
   } = startThreadServices(daos, choice, fakeWorkspace(removedFolders));
   threadRegistry.on('threads_changed', () => {
     connections.tellAll({ type: 'threads_changed' });
@@ -47,10 +48,7 @@ export async function startTestServer(): Promise<TestServer> {
     addThreadRoutes(routes, threadService);
   });
   const server = createServer(app);
-  const wss = createSocketServer(server, {
-    connections,
-    commands: new ThreadCommands({ threads: threadService, registry: threadRegistry })
-  });
+  const wss = createSocketServer(server, { connections, commands });
   await new Promise<void>((resolve) => {
     server.listen(0, '127.0.0.1', resolve);
   });
@@ -62,7 +60,7 @@ export async function startTestServer(): Promise<TestServer> {
     agents,
     removedFolders,
     close: async () => {
-      threadRegistry.send({ type: 'close' });
+      await closeThreads();
       for (const client of wss.clients) {
         client.terminate();
       }

@@ -1,6 +1,6 @@
 # The server by domain
 
-**Status:** steps 1 to 3 are built.
+**Status:** built, in four steps.
 
 `apps/server/src` had a folder for each technical role: `controllers/`, `services/`, `actors/`, `daos/`, `models/`, `helpers/`.
 This is the plan to give it a folder for each thing the app is about instead, in steps that each leave the app working.
@@ -56,6 +56,7 @@ src/
 
   agent/
     index.ts
+    create-agent-service.ts
     agent.routes.ts
     agent.service.ts
     agent.dao.ts
@@ -68,7 +69,8 @@ src/
     harness.ts                   the contract: Harness, HarnessSession, HarnessEvent, AgentProfile
     harness.actor.ts
     harness.routes.ts
-    choose-harnesses.ts          which can run, from their credentials; in server.ts today
+    choose-harnesses.ts          which can run, from their credentials
+    harness-runner.ts            the machine of a session, and the wait for the processes that end
     command-variables.ts  credentials.ts  token-usage.ts
     async-queue.ts  pending-work.ts
     claude/                      claude-harness.service.ts  claude-message.ts  claude-options.ts
@@ -76,6 +78,7 @@ src/
 
   thread/
     index.ts
+    start-threads.ts             builds the service, the machines and the registry
     thread.routes.ts             the way in over HTTP
     thread.commands.ts           the way in over the socket
     thread.service.ts
@@ -171,25 +174,27 @@ lost is one file that lists every route.
 by their suffix, `./src/**/*.schema.ts`.
 
 `thread.schema.ts` takes `BUILT_IN_AGENT_ID` for a column's default. By rule 1 it imports that from `agent/index.ts`, which makes
-`drizzle-kit` load the rest of `agent/` with it. Step 4 checks that `db:generate` still runs. If it does not, `agent.schema.ts` is
-the one file with an exception to rule 1.
+`drizzle-kit` load the rest of `agent/` with it. `db:generate` still runs with that, so rule 1 has no
+exception.
 
 ### Starting the threads
 
 `server.ts` and `tests/utils/thread-services.ts` each build the service, the machines and the registry, in the same order.
-`thread/index.ts` exports one function that does it, `startThreads`, which gives back the service, the registry and a `close()`.
+`thread/index.ts` exports one function that does it, `startThreads`, which gives back the service, the registry, the commands and a
+`close()`.
 Both call it, so that the circle between `ThreadService` and the registry is inside `thread/`, where it does no harm.
 
 ## What lint holds
 
 All in `apps/server/eslint.config.js`, with the `no-restricted-imports` it uses now:
 
-- From outside a domain, only its `index.ts`. `server.ts` is held to this too; tests are not, as they test the parts.
+- From outside a domain, only its `index.ts`. This and the next use typescript-eslint's copy of the rule, so that they add to the others. `server.ts` is held to this too; tests are not, as they test the parts.
 - `agent/` and `harness/` import no other domain, and `platform/` imports none.
 - The Claude SDK only in `harness/claude/`, and Codex's packages only in `harness/codex/`. This replaces the lists of files.
 - Drizzle and SQLite only in `*.dao.ts`, `*.schema.ts` and `platform/database/`, and in the health probe.
 - `*.routes.ts` and `*.commands.ts` import no DAO and no schema, as controllers and commands do not today.
-- A service is imported as a type, except by `server.ts` and by the function or file in its own domain that builds it.
+- A service is imported as a type, except by the file of its own domain that builds it and by the `index.ts`. So `agent/` exports
+  `createAgentService`, and its class only as a type.
 
 ## The steps
 

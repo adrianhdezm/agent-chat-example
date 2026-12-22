@@ -1,4 +1,4 @@
-import type { AgentProfile } from '../harness/harness.ts';
+import type { AgentProfile } from '../harness/index.ts';
 import type { ThreadRow } from './storage/thread.schema.ts';
 
 /** What an agent without instructions of its own is told about its work, whichever harness runs it. */

@@ -1,16 +1,12 @@
-import { createActor } from 'xstate';
-
 import type { ServerEvent } from '@cortex/protocol';
 
-import { AgentService } from '../../src/agent/agent.service.ts';
-import { createHarnessMachine, sessionFor } from '../../src/harness/harness.actor.ts';
-import type { HarnessChoice } from '../../src/harness/harness.ts';
-import { PendingWork } from '../../src/harness/pending-work.ts';
+import { createAgentService } from '../../src/agent/index.ts';
+import type { HarnessChoice } from '../../src/harness/index.ts';
 import { Connections } from '../../src/platform/socket/connections.ts';
+import { startThreads } from '../../src/thread/index.ts';
 import type { SendOptions } from '../../src/thread/thread-choice.ts';
-import { type ThreadRegistry, createRegistryMachine } from '../../src/thread/thread-registry.actor.ts';
-import { createThreadMachine } from '../../src/thread/thread.actor.ts';
-import { ThreadService } from '../../src/thread/thread.service.ts';
+import type { ThreadRegistry } from '../../src/thread/thread-registry.actor.ts';
+import type { ThreadService } from '../../src/thread/thread.service.ts';
 import type { Workspace } from '../../src/thread/workspace.service.ts';
 import type { TestDb } from './test-db.ts';
 
@@ -81,32 +77,34 @@ export class TestThread {
   }
 }
 
-/** The services of the agents and the threads, and the threads' machines, built as `server.ts` builds them. */
-export function startThreadServices(daos: TestDb, choice: HarnessChoice, workspace: Workspace) {
-  const agentService = new AgentService(daos.agentDao, {
+/** The agents and the threads, started as `server.ts` starts them, on the harnesses and the workspace of a test. */
+export function startThreadServices({ db }: TestDb, choice: HarnessChoice, workspace: Workspace) {
+  const connections = new Connections();
+  const agentService = createAgentService(db, {
     beforeDelete: (agentId) => {
-      threads.moveToBuiltIn(agentId);
+      service.moveToBuiltIn(agentId);
     }
   });
-  const threads = new ThreadService({ daos, agents: agentService, registry: () => registry, choice, workspace });
-  const connections = new Connections();
-  const tell = (connectionId: string, event: ServerEvent): void => {
-    connections.tell(connectionId, event);
-  };
-  const closingSessions = new PendingWork();
-  const harnessMachine = createHarnessMachine({ session: sessionFor(choice.harnesses, closingSessions) });
-  const threadMachine = createThreadMachine({ threads, harnesses: choice.harnesses, workspace, tell, harnessMachine });
-  const registry = createActor(createRegistryMachine({ threadMachine, tell })).start();
+  const { service, registry, commands, close } = startThreads({
+    db,
+    agents: agentService,
+    choice,
+    workspace,
+    tell: (connectionId, event) => {
+      connections.tell(connectionId, event);
+    }
+  });
   // One front for each thread, as a client keeps one connection: it knows the connections it subscribed.
   const fronts = new Map<string, TestThread>();
   return {
     registry,
     agentService,
-    threads,
+    threads: service,
+    commands,
     connections,
-    closingSessions,
+    close,
     open: (threadId: string): TestThread => {
-      const front = fronts.get(threadId) ?? new TestThread(threadId, { registry, threads, connections });
+      const front = fronts.get(threadId) ?? new TestThread(threadId, { registry, threads: service, connections });
       fronts.set(threadId, front);
       return front;
     },
