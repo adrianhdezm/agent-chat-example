@@ -1,0 +1,257 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { ServerEvent } from '@cortex/protocol';
+
+import { BUILT_IN_AGENT_ID } from '../../../src/agent/agent.interface.ts';
+import { NotFoundError } from '../../../src/platform/errors/not-found-error.ts';
+import { fakeHarnesses, sessionResumable, turnEnded } from '../../utils/fake-harness.ts';
+import { fakeWorkspace } from '../../utils/fake-workspace.ts';
+import { type TestDb, createTestDb, seedThread } from '../../utils/test-db.ts';
+import { type TestThread, startThreadServices } from '../../utils/thread-services.ts';
+
+describe('thread.service', () => {
+  let daos: TestDb;
+  beforeEach(() => {
+    daos = createTestDb();
+  });
+  afterEach(() => {
+    daos.close();
+  });
+
+  /** A server that starts on the database the last one left. */
+  function startServer() {
+    const { agents, harnesses } = fakeHarnesses();
+    const { agentService, threads, open, close } = startThreadServices(daos, harnesses, fakeWorkspace());
+    const statusOf = (id: string) => threads.get(id).status;
+    const closeAll = () => void close();
+    return { agents, agentService, threads, open, closeAll, close, statusOf };
+  }
+
+  /** What a client that opens the thread is told first. */
+  function opened(thread: TestThread): ServerEvent | undefined {
+    const events: ServerEvent[] = [];
+    thread.subscribe((event) => events.push(event));
+    return events[0];
+  }
+
+  it('keeps a thread whose agent finished unseen as finished after a restart, until someone opens it', async () => {
+    // Arrange
+    const before = startServer();
+    const { id } = before.threads.create();
+    before.open(id).send('hi');
+    before.agents[0]?.emit(turnEnded());
+    await vi.waitFor(() => {
+      expect(before.statusOf(id)).toBe('finished');
+    });
+    before.closeAll();
+
+    // Act
+    const after = startServer();
+
+    // Assert
+    expect(after.statusOf(id)).toBe('finished');
+    opened(after.open(id));
+    expect(after.statusOf(id)).toBe('waiting');
+  });
+
+  it('ends a turn the server stopped in as interrupted, after the message it was on, and the thread as unseen', () => {
+    // Arrange
+    const before = startServer();
+    const { id } = before.threads.create();
+    before.open(id).send('hi');
+    expect(before.statusOf(id)).toBe('working');
+    before.closeAll();
+
+    // Act
+    const after = startServer();
+
+    // Assert
+    const [message] = daos.threadMessageDao.listByThread({ threadId: id });
+    expect(after.statusOf(id)).toBe('finished');
+    expect(opened(after.open(id))).toMatchObject({
+      type: 'subscribed',
+      isWorking: false,
+      messages: [{ role: 'user', content: 'hi' }],
+      turns: [{ outcome: 'interrupted', seq: (message?.seq ?? 0) + 1 }]
+    });
+  });
+
+  it('keeps a message that waited for the turn the server stopped in', () => {
+    const { threads, open, closeAll } = startServer();
+    const { id } = threads.create();
+    open(id).send('one');
+    open(id).send('two');
+
+    closeAll();
+
+    expect(daos.threadMessageDao.listByThread({ threadId: id }).map(({ content }) => content)).toEqual(['one', 'two']);
+  });
+
+  it('keeps what the agent had written of a reply when the server stops, unless it was blank', async () => {
+    // Arrange
+    const before = startServer();
+    const [written, blank] = [before.threads.create(), before.threads.create()];
+    before.open(written.id).send('Count');
+    before.open(blank.id).send('Count');
+    before.agents[0]?.emit({ type: 'text_delta', text: '1, 2,' }, { type: 'text_delta', text: ' 3' });
+    before.agents[1]?.emit({ type: 'text_delta', text: '\n' });
+    await vi.waitFor(() => {
+      expect(opened(before.open(written.id))).toMatchObject({ partialReply: '1, 2, 3' });
+    });
+
+    // Act
+    before.closeAll();
+    const after = startServer();
+
+    // Assert
+    const reply = daos.threadMessageDao.listByThread({ threadId: written.id }).at(-1);
+    expect(opened(after.open(written.id))).toMatchObject({
+      messages: [{ content: 'Count' }, { role: 'assistant', content: '1, 2, 3' }],
+      partialReply: null,
+      turns: [{ outcome: 'interrupted', seq: (reply?.seq ?? 0) + 1 }]
+    });
+    expect(daos.threadMessageDao.listByThread({ threadId: blank.id })).toHaveLength(1);
+  });
+
+  it('lets go of a reply under way with the thread it is in', async () => {
+    const { agents, threads, open } = startServer();
+    const { id } = threads.create();
+    open(id).send('Count');
+    agents[0]?.emit({ type: 'text_delta', text: '1, 2' });
+    await vi.waitFor(() => {
+      expect(opened(open(id))).toMatchObject({ partialReply: '1, 2' });
+    });
+
+    threads.delete(id);
+    expect(daos.threadMessageDao.listByThread({ threadId: id })).toEqual([]);
+  });
+
+  it('has a thread’s agent continue its session after a restart', async () => {
+    // Arrange
+    const before = startServer();
+    const { id } = before.threads.create();
+    before.open(id).send('Remember pelican');
+    before.agents[0]?.emit(sessionResumable('s1'), turnEnded());
+    await vi.waitFor(() => {
+      expect(before.statusOf(id)).toBe('finished');
+    });
+    before.closeAll();
+
+    // Act
+    const after = startServer();
+    after.open(id).send('Which word?');
+
+    // Assert
+    expect(after.agents[0]?.resumedFrom).toEqual({ harness: 'claude', data: { sessionId: 's1' } });
+  });
+
+  it('forgets a thread’s session with the thread', () => {
+    const { threads } = startServer();
+    const { id } = threads.create();
+    daos.threadSessionDao.save({ threadId: id, harness: 'claude', resumeState: { sessionId: 's1' } });
+
+    threads.delete(id);
+
+    expect(daos.threadSessionDao.get({ threadId: id })).toBeNull();
+  });
+
+  it('puts the threads of a deleted agent with the built-in one of the harness they run on, which starts anew', () => {
+    // Arrange
+    const { agents, agentService, threads, open } = startServer();
+    const reviewer = agentService.create({ name: 'Reviewer', harness: 'claude', model: 'opus', instructions: 'Review.' });
+    const other = agentService.create({ name: 'Other', harness: 'claude', model: null, instructions: '' });
+    const begin = (agentId: string): string => {
+      const { id } = threads.create();
+      open(id).send('hi', { agentId: agentId });
+      daos.threadSessionDao.save({ threadId: id, harness: 'claude', resumeState: { sessionId: id } });
+      return id;
+    };
+    const onClaude = begin(reviewer.id);
+    agentService.update(reviewer.id, { harness: 'codex' });
+    const onCodex = begin(reviewer.id);
+    const withOther = begin(other.id);
+    const onThreadsChange = vi.fn();
+    threads.onThreadsChange(onThreadsChange);
+
+    // Act
+    agentService.delete(reviewer.id);
+
+    // Assert
+    const plain = { model: null, instructions: '' };
+    expect(daos.threadDao.get({ id: onClaude })).toMatchObject({ agentId: BUILT_IN_AGENT_ID.claude, agentName: 'Claude', ...plain });
+    expect(daos.threadDao.get({ id: onCodex })).toMatchObject({ agentId: BUILT_IN_AGENT_ID.codex, agentName: 'Codex', ...plain });
+    expect(daos.threadDao.get({ id: withOther })).toMatchObject({ agentId: other.id, agentName: 'Other' });
+    expect([onClaude, onCodex, withOther].map((threadId) => daos.threadSessionDao.get({ threadId }) !== null)).toEqual([
+      false,
+      false,
+      true
+    ]);
+    expect(agents.map(({ isClosed }) => isClosed)).toEqual([false, false, false]);
+    expect(onThreadsChange).toHaveBeenCalledOnce();
+  });
+
+  it('says a thread is with its deleted agent until the turn that agent is on has ended', async () => {
+    // Arrange
+    const { agents, agentService, threads, open } = startServer();
+    const reviewer = agentService.create({ name: 'Reviewer', harness: 'claude', model: null, instructions: 'Review.' });
+    const { id } = threads.create();
+    open(id).send('hi', { agentId: reviewer.id });
+    const agentOf = () => threads.get(id).agent.name;
+
+    // Act and assert
+    agentService.delete(reviewer.id);
+    expect(agentOf()).toBe('Reviewer');
+    agents[0]?.emit(turnEnded());
+    await vi.waitFor(() => {
+      expect(agentOf()).toBe('Claude');
+    });
+  });
+
+  it('ends every live thread at close, and waits for each agent’s process to end', async () => {
+    // Arrange
+    const { agents, threads, open, close } = startServer();
+    const { id } = threads.create();
+    open(id).send('hi');
+    const ending = Promise.withResolvers<undefined>();
+    const agent = agents[0];
+    if (agent) {
+      agent.closing = ending.promise;
+    }
+    const settling = { isSettled: false };
+
+    // Act
+    const settled = close().then(() => {
+      settling.isSettled = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const isSettledBefore = settling.isSettled;
+    ending.resolve(undefined);
+    await settled;
+
+    // Assert
+    expect(agent?.isClosed).toBe(true);
+    expect(isSettledBefore).toBe(false);
+    expect(settling.isSettled).toBe(true);
+  });
+
+  it('leaves alone the threads that were not working when the server stopped', () => {
+    const idle = seedThread(daos);
+
+    const { statusOf } = startServer();
+
+    expect(daos.threadTurnDao.listByThread({ threadId: idle.id })).toEqual([]);
+    expect(statusOf(idle.id)).toBe('waiting');
+  });
+
+  it('says a thread is gone once deleted, and only once', () => {
+    const { threads } = startServer();
+    const { id } = threads.create('Plans');
+
+    threads.delete(id);
+
+    expect(() => {
+      threads.delete(id);
+    }).toThrow(NotFoundError);
+    expect(() => threads.get(id)).toThrow(NotFoundError);
+  });
+});

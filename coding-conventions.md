@@ -472,8 +472,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
   own in `platform/errors/`. A constant goes in the file that uses it, as `CREDENTIAL_VARIABLES` in `harness/credentials.ts`.
 - **A file without a suffix is plain functions, types, or a small general class** such as `AsyncQueue` or `Emitter`, and takes no Express
   `Request`. A harness's readers may keep state for its session.
-- **Tests have a folder for each folder of `src/`** they test, as `tests/thread/`, plus `tests/api/` for the routes and the socket
-  and `tests/utils/` for what they share.
+- **The server's tests are in three folders**: `tests/unit/` for one file of `src/` at a time, in the same folders as there, as
+  `tests/unit/thread/storage/`; `tests/api/` for the routes and the socket of the whole server; and `tests/utils/` for what they share.
+  A unit test may still use the real database in memory, or a real SDK.
 - **`app.ts` builds the HTTP side and `socket-server.ts` the WebSocket side, alike**; `main.ts` starts both, and
   gives them what they need of the domains. A controller adds its routes to the app; `socket-server.ts` parses each command, hands it to
   `ThreadGateway` with the id of the client's connection, and turns what it throws into a `command_rejected`.
@@ -556,7 +557,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   the commands of an interrupted turn running, so `@cortex/codex-agent` ends each of them; one that an earlier turn left running stays.
   Neither SDK stops a turn that has not begun: Codex refuses before its `turn/started`, and Claude's drops it before its `init`. So
   a session's `interrupt` is only for a turn under way, and the harness machine keeps a stop asked for in `starting` until the turn
-  begins, for both alike. `tests/harness/harness.actor.test.ts` holds that to the real Claude Agent SDK and to Codex.
+  begins, for both alike. `tests/unit/harness/harness.actor.test.ts` holds that to the real Claude Agent SDK and to Codex.
   An agent that has not ended its turn `INTERRUPT_TIMEOUT_MS` after a stop may never: the thread ends its harness, keeps what it
   wrote, and says so; the next message starts it again.
 - **A command can outlive its turn**, and Codex says when it ends. That belongs to no turn: the reader leaves it out, and a
