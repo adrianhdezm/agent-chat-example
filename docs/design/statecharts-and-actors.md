@@ -1,6 +1,7 @@
 # Threads as statecharts and actors
 
-**Status:** proposed, for review before the work starts.
+**Status:** built, in pull requests #79 to #83. #84 then merged `LiveThreadService` into `ThreadService` and pinned `xstate`
+exactly, in place of the tests of its behaviour.
 
 The live part of the server, which is the thread while an agent works in it and the agent's process under it, written as
 XState machines. This is the plan to get there from the code as it is, in steps that each leave the app working.
