@@ -132,27 +132,26 @@ request ─► request log ─► local only ─► express.json() ─► route 
 errors:  thrown ─► notFoundHandler ─► errorHandler ─► { status: 'error', message }
 ```
 
-- **`server.ts` is the composition root**: it builds the context, starts the listener and shuts down cleanly: the thread registry
+- **`server.ts` is the composition root**: it builds each domain and connects them, starts the listener and shuts down cleanly: the thread registry
   closes every live thread, keeping what was said, and the server waits for each agent's process to end before it closes the
   database. `config.ts` reads the
   environment, once, into a typed `Config`; nothing else reads it.
-- **`app.ts` is a pure factory**: the context goes on `app.locals.context` once, handlers mount directly on the app
+- **`app.ts` is a pure factory**: it is given a function that adds the routes, handlers mount directly on the app
   (no routers), and nothing in it reads the environment.
 
 ### Building blocks
 
-| Block      | Lives in                                        | Is                                                    | Must not                                                   |
-| ---------- | ----------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------- |
-| routes     | `<domain>/<domain>.routes.ts`                   | one exported `async (req, res)` per route             | reach a dependency except through `req.app.locals.context` |
-| command    | `thread/thread.commands.ts`                     | one exported `(command, connection)` per command type | reach a dependency except through `connection.context`     |
-| middleware | `platform/http/<name>.middleware.ts`            | `errorHandler` (terminal) and `notFoundHandler`       | call a DAO                                                 |
-| context    | `platform/app-context.ts` + `http/express.d.ts` | `AppContext` and its typing on `Express.Locals`       | —                                                          |
-| service    | `<domain>/<name>.service.ts`                    | built once by `server.ts`; see the server's folders   | be built anywhere else                                     |
-| actor      | `<domain>/<entity>.actor.ts`                    | the running state of one entity                       | import an SDK, the database, or a service but as a type    |
+| Block      | Lives in                             | Is                                                                             | Must not                                                |
+| ---------- | ------------------------------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| routes     | `<domain>/<domain>.routes.ts`        | one `(service) => async (req, res)` per route, and the function that adds them | reach a dependency except through its argument          |
+| commands   | `thread/thread.commands.ts`          | `ThreadCommands`, with a method per command type                               | reach a dependency except through its constructor       |
+| middleware | `platform/http/<name>.middleware.ts` | `errorHandler` (terminal) and `notFoundHandler`                                | call a DAO                                              |
+| service    | `<domain>/<name>.service.ts`         | built once by `server.ts`; see the server's folders                            | be built anywhere else                                  |
+| actor      | `<domain>/<entity>.actor.ts`         | the running state of one entity                                                | import an SDK, the database, or a service but as a type |
 
 ### Handlers and errors
 
-- **Every handler has one shape**: `async (req, res): Promise<void>` that parses, calls an entity service and answers. Express 5
+- **Every handler has one shape**: `(service): RequestHandler => async (req, res)` that parses, calls an entity service and answers. Express 5
   passes what an async handler throws to `errorHandler`, so a handler has no `try`.
 - **Every input is validated inline with `safeParse`**; a failure throws `createError(400, …, { expose: true, cause })`.
   There are no shared validation helpers, so each handler shows every error it can produce.
@@ -166,8 +165,7 @@ errors:  thrown ─► notFoundHandler ─► errorHandler ─► { status: 'err
 
 ### Testing the API
 
-- **Unit tests call handlers and middlewares as functions**, with a mock request (a stub context on
-  `req.app.locals.context`), a spy response and a spy next from the test utilities. They assert the response or the
+- **Unit tests call handlers and middlewares as functions**, made with a stub of what they use, with a mock request, a spy response and a spy next from the test utilities. They assert the response or the
   error passed to `next`, and what the DAO received; every 400 also asserts the DAO was never called. No app, no
   server.
 - **API tests serve the real app on an ephemeral port**, on the real DAO and a real database, and drive it over
@@ -418,7 +416,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **`src/` has a folder for each domain**, which holds all of its parts, whatever their role: `agent/` is who a thread can be with,
   `harness/` what runs an agent, `thread/` a thread, saved and live, and its folder on disk. `platform/` is what they stand on: HTTP, the
   socket, the database, the log. `server.ts` builds them all. `docs/design/server-domains.md` is the plan, of which the first
-  and second are done: `platform/` still knows the domains, and what a domain keeps private is not held by lint yet.
+  three steps are done: what a domain keeps private is not held by lint yet.
 - **A file is named for what it does**, with a suffix when it has a role that a lint rule or a reader needs: `.routes`, `.commands`,
   `.service`, `.actor`, `.dao`, `.schema`, `.middleware`. There is no folder and no suffix for helpers or types.
 - **A subfolder is for a group that is read together**, as `harness/codex/` and `thread/storage/`.
@@ -469,9 +467,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `Request`. A harness's readers may keep state for its session. `<entity>-row.ts` only maps rows to what the protocol sends.
 - **Tests have a folder for each folder of `src/`** they test, as `tests/thread/`, plus `tests/api/` for the routes and the socket
   and `tests/utils/` for what they share.
-- **`app.ts` builds the HTTP side and `socket-server.ts` the WebSocket side, alike**; `server.ts` starts both with the same
-  `AppContext`. As `app.ts` maps each route to its handler, `socket-server.ts` parses each command, hands it to its function in
-  `thread.commands.ts` with the client's `Connection`, and turns what it throws into a `command_rejected`.
+- **`app.ts` builds the HTTP side and `socket-server.ts` the WebSocket side, alike**; `server.ts` starts both, and
+  gives them what they need of the domains. `<domain>.routes.ts` adds its routes to the app; `socket-server.ts` parses each command, hands it to
+  `ThreadCommands` with the id of the client's connection, and turns what it throws into a `command_rejected`.
 - **The DAOs and schemas are what is saved, the actors what is running**: a live thread has the agent and the clients that follow
   it, and saves what is said through `ThreadService`. The saved side knows nothing of actors, services or agents.
 - **Create, change and delete an agent through `AgentService`**, for the same reason as a thread through `ThreadService`, below. It
@@ -482,7 +480,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 ### The database
 
 - **Drizzle on SQLite, through `better-sqlite3`.** `<resource>.schema.ts` has a table, its `drizzle-zod` inputs and the
-  types inferred from them; `platform/database/schema.ts` registers it; `<resource>.dao.ts`, beside it, is one class for it, with queries only.
+  types inferred from them; `drizzle-kit` finds it by its suffix; `<resource>.dao.ts`, beside it, is one class for it, with queries only.
 - **DAOs are synchronous**, unlike the Drizzle doc's contract: better-sqlite3 is, and a live thread relies on each write being done
   before it handles the agent's next event. A DAO that misses a row throws `NotFoundError`.
 - **Migrations only**: `pnpm --filter server db:generate --name <name>` writes one from the schema files, and it is committed.

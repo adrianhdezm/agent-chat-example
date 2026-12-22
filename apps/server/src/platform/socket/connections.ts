@@ -16,4 +16,11 @@ export class Connections {
   tell(connectionId: string, event: ServerEvent): void {
     this.#sends.get(connectionId)?.(event);
   }
+
+  /** Tells every client. */
+  tellAll(event: ServerEvent): void {
+    for (const send of this.#sends.values()) {
+      send(event);
+    }
+  }
 }

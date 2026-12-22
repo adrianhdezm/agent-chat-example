@@ -16,7 +16,7 @@ const sdkImport = [claudeSdkImport, codexSdkImport];
 // The rest reads and writes through the DAOs, so how rows are kept can change in one place.
 const dbImport = {
   group: ['better-sqlite3', 'drizzle-orm', 'drizzle-orm/*', 'drizzle-zod'],
-  message: 'Only the DAOs, the schemas and platform/database/ know Drizzle and SQLite; use the services on the AppContext.'
+  message: 'Only the DAOs, the schemas and platform/database/ know Drizzle and SQLite; use the services.'
 };
 
 // Services depend on each other only by type: server.ts builds each once and passes it to those that use it.
@@ -24,6 +24,12 @@ const serviceImport = {
   group: ['**/*.service.ts'],
   allowTypeImports: true,
   message: 'Only server.ts builds a service; take it in the constructor and import it with `import type`.'
+};
+
+// The domains stand on the platform, and not the other way round.
+const domainImport = {
+  group: ['**/agent/**', '**/harness/**', '**/thread/**'],
+  message: 'platform/ knows no domain; server.ts passes in what it needs of one.'
 };
 
 /**
@@ -63,13 +69,17 @@ export default defineConfig([
     files: ['src/**/*.routes.ts', 'src/**/*.commands.ts'],
     rules: restrict(...sdkImport, dbImport, serviceImport, {
       group: ['**/*.dao.ts', '**/*.schema.ts', '**/platform/database/**'],
-      message: 'Routes and commands go through the entity services on the AppContext, never a DAO.'
+      message: 'Routes and commands go through the entity services, never a DAO.'
     })
   },
   {
-    // The health probe asks the database itself whether it answers.
-    files: ['src/platform/http/health.routes.ts'],
-    rules: restrict(...sdkImport, serviceImport)
+    files: ['src/platform/**/*.ts'],
+    rules: restrict(...sdkImport, dbImport, serviceImport, domainImport)
+  },
+  {
+    // The database is opened here, and the health probe asks it itself whether it answers.
+    files: ['src/platform/http/health.routes.ts', 'src/platform/database/**/*.ts'],
+    rules: restrict(...sdkImport, serviceImport, domainImport)
   },
   {
     // An actor is given what it uses, by type: `server.ts` passes in ThreadService and the harnesses, so tests can give fakes.
@@ -78,7 +88,7 @@ export default defineConfig([
   },
   {
     // How threads are saved can change without touching what runs them.
-    files: ['src/**/*.dao.ts', 'src/**/*.schema.ts', 'src/platform/database/**/*.ts'],
+    files: ['src/**/*.dao.ts', 'src/**/*.schema.ts'],
     rules: restrict(...sdkImport, {
       group: ['**/*.actor.ts', '**/*.service.ts', '**/harness/**'],
       message: 'The DAOs and schemas are only what is saved: they know nothing of actors, services or harnesses.'
