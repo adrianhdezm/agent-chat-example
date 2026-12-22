@@ -13,7 +13,8 @@ the rules for writing one.
 | `ThreadMachine`   | machine     | one thread while someone has it open or it works | its queue, its subscribers, its harness | `thread/actors/thread.actor.ts`          |
 | `HarnessMachine`  | machine     | one agent process, Claude or Codex               | what it was started with                | `harness/actors/harness.actor.ts`        |
 
-Each machine has its types in `<actor>.context.ts` and its setup and actions in `<actor>.utils.ts`, beside it.
+Each machine is one `setup({ … }).createMachine({ … })` in its `.actor.ts`, with its actions and states inline. Its types are in
+`<actor>.context.ts`, and what several of its actions share is in `<actor>.utils.ts`, beside it.
 
 A machine is told things and is not asked for answers: sending it an event returns nothing. So a call from a controller or the gateway
 stays an ordinary method on `ThreadService`. It refuses what it can by a throw, does its work, tells the registry what happened, and

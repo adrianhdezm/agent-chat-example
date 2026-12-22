@@ -474,9 +474,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
   they are, and `main.ts` is the script that starts the server. Values and types beside the one function are fine. Lint refuses a
   private function at the top of a file, and a second exported function or class.
 - **An actor is three files**, which import one way: the context, then the utils, then the actor. `<actor>.context.ts` has the types of
-  its input, its context and its events. `<actor>.utils.ts` has what the machine is put together from: its setup, its actions, and an
-  actor it invokes, as `sessionFor` in `harness.utils.ts`. `<actor>.actor.ts` is the one function that makes the machine, with every
-  state in it: a statechart is one declaration, read from top to bottom, so the limit on a function's length is off for these files.
+  its input, its context and its events. `<actor>.actor.ts` is the one function that makes the machine, written as XState's own docs
+  write one: `setup({ types, actors, guards, delays, actions }).createMachine({ … })`, with every action and every state inline. A
+  statechart is one declaration, read from top to bottom, so the limit on a function's length is off for these files.
+  `<actor>.utils.ts` has only what several of its actions share and what it is given: its `Deps` type, an actor it invokes, as
+  `sessionFor` in `harness.utils.ts`, and a function used by more than one action, as `notifySubscribers`.
   What only a running machine knows is read by the service that owns it, as `ThreadService` reads whether a thread is on a turn.
 - **A helper is pure**: it works out its answer from what it is given, as `threadStatus` and `tokensSince`, and may ask a service it is
   handed, as `chooseFor`. It runs no machine, answers no request, reads no file and writes no log, which lint holds.
@@ -519,8 +521,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **What can be refused is refused before an event is sent**, by an ordinary throw: a thread that is gone, one the client does not
   follow, an agent the thread cannot change to. `ThreadGateway` knows which thread a client follows, and `ThreadService` the rest. So a command that reaches a machine is acted on or ignored, never refused.
 - **A machine's context is plain data, and its services are not in it.** `types` comes from `machineTypes<…>()` in
-  `platform/lib/machine-types.ts`, the one place XState's `{} as` is written. Its actions are made with its setup's own
-  `extend` and `createAction`, so each keeps its types.
+  `platform/lib/machine-types.ts`, the one place XState's `{} as` is written. Its actions are written inside its `setup`, with
+  XState's `assign`, `enqueueActions`, `raise` and `sendTo` or as plain functions, so each takes its types from the setup around it.
 - **What XState does that one would not guess**, checked on the exact version `apps/server` pins, so an upgrade checks it again
   (`docs/design/statecharts-and-actors.md` lists it all): a parent sends to a child
   through its reference in context, never by its id, which stops the sender when there is no such child, and from
