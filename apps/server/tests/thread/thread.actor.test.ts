@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ServerEvent } from '@cortex/protocol';
 
-import type { HarnessEvent } from '../../src/harness/harness.ts';
+import type { HarnessEvent } from '../../src/harness/harness.interface.ts';
 import { INTERRUPT_TIMEOUT_MS } from '../../src/thread/thread.actor.ts';
 import { turnEnded } from '../utils/fake-harness.ts';
 import { closeTestDbs, opened, setUp } from '../utils/thread-setup.ts';

@@ -1,14 +1,14 @@
 import type { ClientCommand } from '@cortex/protocol';
 
 import { ConflictError } from '../platform/errors/conflict-error.ts';
-import type { CommandHandler } from '../platform/socket/socket-server.ts';
+import type { Gateway } from '../platform/socket/socket-server.ts';
 import type { ThreadRegistry } from './thread-registry.actor.ts';
 import type { ThreadService } from './thread.service.ts';
 
 type Command<T extends ClientCommand['type']> = Extract<ClientCommand, { type: T }>;
 
 /** What the commands reach the threads through. */
-export interface ThreadCommandDeps {
+export interface ThreadGatewayDeps {
   readonly threads: ThreadService;
   readonly registry: ThreadRegistry;
 }
@@ -17,18 +17,18 @@ export interface ThreadCommandDeps {
  * What the clients ask of the threads over the socket. A client follows one thread at a time: opening another leaves the one before.
  * What can be refused is refused here, by a throw, before anything is sent to a thread.
  */
-export class ThreadCommands implements CommandHandler {
+export class ThreadGateway implements Gateway {
   readonly #threads: ThreadService;
   readonly #registry: ThreadRegistry;
   /** The thread each client follows, by the id of its connection. */
   readonly #following = new Map<string, string>();
 
-  constructor({ threads, registry }: ThreadCommandDeps) {
+  constructor({ threads, registry }: ThreadGatewayDeps) {
     this.#threads = threads;
     this.#registry = registry;
   }
 
-  run(command: ClientCommand, connectionId: string): void {
+  handleCommand(command: ClientCommand, connectionId: string): void {
     switch (command.type) {
       case 'subscribe':
         this.#subscribe(command, connectionId);
@@ -42,7 +42,7 @@ export class ThreadCommands implements CommandHandler {
     }
   }
 
-  leave(connectionId: string): void {
+  handleDisconnect(connectionId: string): void {
     const threadId = this.#following.get(connectionId);
     this.#following.delete(connectionId);
     // Once the server stops, the registry is done and nobody is followed.
@@ -54,7 +54,7 @@ export class ThreadCommands implements CommandHandler {
   /** Follows the thread, leaving the one before: sends it as it is, also to a client that follows it already, then every new event. */
   #subscribe({ threadId }: Command<'subscribe'>, connectionId: string): void {
     this.#requireThread(threadId);
-    this.leave(connectionId);
+    this.handleDisconnect(connectionId);
     this.#following.set(connectionId, threadId);
     this.#registry.send({ type: 'subscribe', threadId, connectionId });
   }

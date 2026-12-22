@@ -1,6 +1,7 @@
 # The server by domain
 
-**Status:** built, in four steps.
+**Status:** built, in four steps. `server-concepts.md` then renames what is in the domains, `server.ts` to `main.ts` among it, and
+replaces rule 1.
 
 `apps/server/src` had a folder for each technical role: `controllers/`, `services/`, `actors/`, `daos/`, `models/`, `helpers/`.
 This is the plan to give it a folder for each thing the app is about instead, in steps that each leave the app working.

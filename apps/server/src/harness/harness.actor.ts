@@ -4,7 +4,7 @@ import type { HarnessId } from '@cortex/protocol';
 
 import { logger } from '../platform/logger.ts';
 import { machineTypes } from '../platform/machine-types.ts';
-import type { AgentProfile, Harness, HarnessEvent, HarnessSession, ResumeState } from './harness.ts';
+import type { Harness, HarnessEvent, HarnessFailure, HarnessSession, SessionStart } from './harness.interface.ts';
 import type { PendingWork } from './pending-work.ts';
 
 /**
@@ -13,20 +13,8 @@ import type { PendingWork } from './pending-work.ts';
  */
 export const IDLE_SESSION_MS = 30 * 60_000;
 
-/** What a session is started with: all of it plain data. */
-export interface SessionStart {
-  readonly threadId: string;
-  readonly harnessId: HarnessId;
-  readonly profile: AgentProfile;
-  readonly cwd: string;
-  readonly resumeFrom?: ResumeState;
-}
-
 /** What a harness is told by its thread. */
 export type HarnessCommand = { readonly type: 'prompt'; readonly content: string } | { readonly type: 'interrupt' };
-
-/** What a harness says of itself, besides what its agent does. */
-export type HarnessFailure = { readonly type: 'harness_failed'; readonly message: string } | { readonly type: 'interrupt_failed' };
 
 /**
  * Turns a session's method calls and the loop over its events into events, so that a machine can run it. Each session's close goes

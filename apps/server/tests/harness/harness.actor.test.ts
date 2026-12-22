@@ -4,8 +4,8 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type AnyActorRef, createActor, setup } from 'xstate';
 
-import { type SessionStart, createHarnessMachine, sessionFor } from '../../src/harness/harness.actor.ts';
-import type { HarnessEvent, ResumeState } from '../../src/harness/harness.ts';
+import { createHarnessMachine, sessionFor } from '../../src/harness/harness.actor.ts';
+import type { HarnessEvent, ResumeState, SessionStart } from '../../src/harness/harness.interface.ts';
 import { PendingWork } from '../../src/harness/pending-work.ts';
 import { type RealHarness, realClaude, realCodex } from '../utils/real-harnesses.ts';
 

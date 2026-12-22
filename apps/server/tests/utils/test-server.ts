@@ -1,12 +1,12 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { addAgentRoutes } from '../../src/agent/agent.routes.ts';
-import { addHarnessRoutes } from '../../src/harness/harness.routes.ts';
+import { AgentController } from '../../src/agent/agent.controller.ts';
+import { HarnessController } from '../../src/harness/harness.controller.ts';
 import { createApp } from '../../src/platform/http/app.ts';
-import { addHealthRoutes } from '../../src/platform/http/health.routes.ts';
+import { HealthController } from '../../src/platform/http/health.controller.ts';
 import { createSocketServer } from '../../src/platform/socket/socket-server.ts';
-import { addThreadRoutes } from '../../src/thread/thread.routes.ts';
+import { ThreadController } from '../../src/thread/thread.controller.ts';
 import { type FakeHarnessSession, fakeChoice } from './fake-harness.ts';
 import { fakeWorkspace } from './fake-workspace.ts';
 import { type TestDb, createTestDb } from './test-db.ts';
@@ -31,7 +31,7 @@ export async function startTestServer(): Promise<TestServer> {
     registry: threadRegistry,
     agentService,
     threads: threadService,
-    commands,
+    gateway,
     connections,
     close: closeThreads
   } = startThreadServices(daos, choice, fakeWorkspace(removedFolders));
@@ -41,14 +41,14 @@ export async function startTestServer(): Promise<TestServer> {
   agentService.onAgentsChange(() => {
     connections.tellAll({ type: 'agents_changed' });
   });
-  const app = createApp((routes) => {
-    addHealthRoutes(routes, daos.db);
-    addHarnessRoutes(routes, choice);
-    addAgentRoutes(routes, agentService);
-    addThreadRoutes(routes, threadService);
-  });
+  const app = createApp([
+    new HealthController(daos.db),
+    new HarnessController(choice),
+    new AgentController(agentService),
+    new ThreadController(threadService)
+  ]);
   const server = createServer(app);
-  const wss = createSocketServer(server, { connections, commands });
+  const wss = createSocketServer(server, { connections, gateway });
   await new Promise<void>((resolve) => {
     server.listen(0, '127.0.0.1', resolve);
   });

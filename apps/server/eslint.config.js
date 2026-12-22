@@ -5,11 +5,11 @@ import { nodeConfig } from '@cortex/eslint-config/node';
 // Everything else works with Harness and HarnessSession, so it can be tested without an SDK or credentials.
 const claudeSdkImport = {
   group: ['@anthropic-ai/claude-agent-sdk'],
-  message: 'Only harness/claude/ knows the SDK; use Harness in harness/harness.ts.'
+  message: 'Only harness/claude/ knows the SDK; use Harness in harness/harness.interface.ts.'
 };
 const codexSdkImport = {
   group: ['@cortex/codex-agent', '@openai/codex', '@openai/codex-sdk'],
-  message: 'Only harness/codex/ knows @cortex/codex-agent; use Harness in harness/harness.ts.'
+  message: 'Only harness/codex/ knows @cortex/codex-agent; use Harness in harness/harness.interface.ts.'
 };
 const sdkImport = [claudeSdkImport, codexSdkImport];
 
@@ -32,7 +32,7 @@ const behindDoor = {
   regex: `(?:^|/)${DOMAINS}/(?!index\\.ts$)`,
   message: "Import a domain's index.ts: the rest of it is private."
 };
-const anyDomain = { regex: `(?:^|/)${DOMAINS}/`, message: 'agent/, harness/ and platform/ know no other domain; server.ts connects them.' };
+const anyDomain = { regex: `(?:^|/)${DOMAINS}/`, message: 'agent/, harness/ and platform/ know no other domain; main.ts connects them.' };
 
 /**
  * @param {...{ group: string[]; message: string; allowTypeImports?: boolean }} patterns
@@ -44,7 +44,7 @@ export default defineConfig([
   nodeConfig(import.meta.dirname),
   {
     // Every handler is `async` for one shape, whether or not it awaits.
-    files: ['**/*.routes.ts'],
+    files: ['**/*.controller.ts'],
     rules: { '@typescript-eslint/require-await': 'off' }
   },
   // What the domains may know of each other. It is typescript-eslint's copy of the rule, so that it adds to those below, which use
@@ -64,7 +64,7 @@ export default defineConfig([
   },
   {
     // What builds the services of each domain, and the doors that hand them out.
-    files: ['src/agent/create-agent-service.ts', 'src/harness/choose-harnesses.ts', 'src/thread/start-threads.ts', 'src/*/index.ts'],
+    files: ['src/agent/create-agent-service.ts', 'src/thread/start-threads.ts', 'src/*/index.ts'],
     rules: restrict(...sdkImport, dbImport)
   },
   {
@@ -77,15 +77,15 @@ export default defineConfig([
   },
   {
     // The two ways in read and change what is saved through the entity services, which keep its rules and tell the clients.
-    files: ['src/**/*.routes.ts', 'src/**/*.commands.ts'],
+    files: ['src/**/*.controller.ts', 'src/**/*.gateway.ts'],
     rules: restrict(...sdkImport, dbImport, serviceImport, {
       group: ['**/*.dao.ts', '**/*.schema.ts', '**/platform/database/**'],
-      message: 'Routes and commands go through the entity services, never a DAO.'
+      message: 'Controllers and gateways go through the entity services, never a DAO.'
     })
   },
   {
     // The database is opened here, and the health probe asks it itself whether it answers.
-    files: ['src/platform/http/health.routes.ts', 'src/platform/database/**/*.ts'],
+    files: ['src/platform/http/health.controller.ts', 'src/platform/database/**/*.ts'],
     rules: restrict(...sdkImport, serviceImport)
   },
   {

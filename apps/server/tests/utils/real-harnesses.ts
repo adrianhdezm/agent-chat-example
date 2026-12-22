@@ -5,9 +5,9 @@ import { vi } from 'vitest';
 
 import type { HarnessId } from '@cortex/protocol';
 
-import { ClaudeHarnessService } from '../../src/harness/claude/claude-harness.service.ts';
-import { CodexHarnessService } from '../../src/harness/codex/codex-harness.service.ts';
-import type { Harness } from '../../src/harness/harness.ts';
+import { ClaudeHarness } from '../../src/harness/claude/claude-harness.ts';
+import { CodexHarness } from '../../src/harness/codex/codex-harness.ts';
+import type { Harness } from '../../src/harness/harness.interface.ts';
 
 const FAKE_CODEX = fileURLToPath(import.meta.resolve('@cortex/codex-agent/fake-codex'));
 
@@ -48,7 +48,7 @@ export function realClaude(): RealHarness {
       model.closeAllConnections();
       await new Promise((resolve) => model.close(resolve));
     },
-    harness: (folder) => new ClaudeHarnessService(path.join(folder, 'home'), { privatePaths: [] })
+    harness: (folder) => new ClaudeHarness(path.join(folder, 'home'), { privatePaths: [] })
   };
 }
 
@@ -59,6 +59,6 @@ export function realCodex(): RealHarness {
     id: 'codex',
     setUp: () => Promise.resolve(),
     tearDown: () => Promise.resolve(),
-    harness: (folder) => new CodexHarnessService(path.join(folder, 'codex-home'), { codexPath: FAKE_CODEX })
+    harness: (folder) => new CodexHarness(path.join(folder, 'codex-home'), { codexPath: FAKE_CODEX })
   };
 }

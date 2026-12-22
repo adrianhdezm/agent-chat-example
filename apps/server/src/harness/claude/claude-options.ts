@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 
 import { SANDBOX_VARIABLES } from '../command-variables.ts';
 import { CREDENTIAL_VARIABLES } from '../credentials.ts';
-import type { AgentProfile } from '../harness.ts';
+import type { AgentProfile } from '../harness.interface.ts';
 
 /** For an agent that names none, when `.env` does not either. */
 const MODEL = 'claude-opus-5-5';

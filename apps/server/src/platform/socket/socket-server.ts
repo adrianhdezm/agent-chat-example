@@ -37,22 +37,22 @@ function reasonOf(err: unknown): string | undefined {
 }
 
 /** What the clients' commands are handed to. Each is told who sent it by the id of the connection. */
-export interface CommandHandler {
+export interface Gateway {
   /** Acts on the command, or throws `ConflictError` or `NotFoundError` to refuse it. */
-  run(command: ClientCommand, connectionId: string): void;
+  handleCommand(command: ClientCommand, connectionId: string): void;
   /** The client has gone. */
-  leave(connectionId: string): void;
+  handleDisconnect(connectionId: string): void;
 }
 
 /** What the socket server is given. */
 export interface SocketServerDeps {
   /** Filled here, for the rest of the server to tell the clients through. */
   readonly connections: Connections;
-  readonly commands: CommandHandler;
+  readonly gateway: Gateway;
 }
 
 /** Connects one client, known to the rest of the server by an id, through which `connections` tells it what is for it. */
-function handleConnection(socket: WebSocket, { connections, commands }: SocketServerDeps): void {
+function handleConnection(socket: WebSocket, { connections, gateway }: SocketServerDeps): void {
   const connectionId = crypto.randomUUID();
   const send = (event: ServerEvent): void => {
     sendEvent(socket, event);
@@ -66,7 +66,7 @@ function handleConnection(socket: WebSocket, { connections, commands }: SocketSe
       return;
     }
     try {
-      commands.run(command, connectionId);
+      gateway.handleCommand(command, connectionId);
     } catch (err) {
       const reason = reasonOf(err);
       if (reason === undefined) {
@@ -81,7 +81,7 @@ function handleConnection(socket: WebSocket, { connections, commands }: SocketSe
     }
   });
   socket.on('close', () => {
-    commands.leave(connectionId);
+    gateway.handleDisconnect(connectionId);
     connections.remove(connectionId);
   });
   socket.on('error', (err) => {

@@ -4,9 +4,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CodexHarnessService } from '../../../src/harness/codex/codex-harness.service.ts';
+import { CodexHarness } from '../../../src/harness/codex/codex-harness.ts';
 import type { CodexHarnessOptions } from '../../../src/harness/codex/codex-options.ts';
-import type { AgentProfile, HarnessEvent, HarnessSession } from '../../../src/harness/harness.ts';
+import type { AgentProfile, HarnessEvent, HarnessSession } from '../../../src/harness/harness.interface.ts';
 import { logger } from '../../../src/platform/logger.ts';
 
 const profile: AgentProfile = { model: null, instructions: 'Be brief.' };
@@ -42,7 +42,7 @@ function follow(session: HarnessSession) {
   return { events, turnsEnded };
 }
 
-describe('codex-harness.service', () => {
+describe('codex-harness', () => {
   let folder: string;
   let home: string;
   let log: string;
@@ -58,7 +58,7 @@ describe('codex-harness.service', () => {
   /** Says something in a saved thread: what came of it. */
   const resume = async (threadId: string, options: Omit<CodexHarnessOptions, 'codexPath'> = {}) => {
     const tokensSoFar = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
-    const session = new CodexHarnessService(home, { ...options, codexPath: FAKE_CODEX }).start({
+    const session = new CodexHarness(home, { ...options, codexPath: FAKE_CODEX }).start({
       cwd: folder,
       profile,
       resumeFrom: { harness: 'codex', data: { threadId, tokensSoFar } }
@@ -83,7 +83,7 @@ describe('codex-harness.service', () => {
 
   it('runs each message as a turn of one Codex thread, in the workspace, sandboxed, with the app’s instructions', async () => {
     // Arrange
-    const session = new CodexHarnessService(home, { codexPath: FAKE_CODEX }).start({
+    const session = new CodexHarness(home, { codexPath: FAKE_CODEX }).start({
       cwd: folder,
       profile
     });
@@ -133,7 +133,7 @@ describe('codex-harness.service', () => {
   it('keeps the machine’s own Codex settings, connectors, plugins and skills out of the thread', async () => {
     // Arrange
     vi.stubEnv('CODEX_HOME', '/the/users/own');
-    const session = new CodexHarnessService(home, { codexPath: FAKE_CODEX }).start({
+    const session = new CodexHarness(home, { codexPath: FAKE_CODEX }).start({
       cwd: folder,
       profile
     });
@@ -152,7 +152,7 @@ describe('codex-harness.service', () => {
   });
 
   it('gives the commands no network, and keeps private files from them', async () => {
-    const harness = new CodexHarnessService(home, { codexPath: FAKE_CODEX, privatePaths: ['/app/.env'] });
+    const harness = new CodexHarness(home, { codexPath: FAKE_CODEX, privatePaths: ['/app/.env'] });
     const session = harness.start({ cwd: folder, profile });
     const { turnsEnded } = follow(session);
 
@@ -168,7 +168,7 @@ describe('codex-harness.service', () => {
   it('keeps every key from the commands, and Claude’s from Codex itself', async () => {
     // Arrange
     vi.stubEnv('ANTHROPIC_API_KEY', 'not-for-codex');
-    const session = new CodexHarnessService(home, { codexPath: FAKE_CODEX, apiKey: 'sk-test' }).start({
+    const session = new CodexHarness(home, { codexPath: FAKE_CODEX, apiKey: 'sk-test' }).start({
       cwd: folder,
       profile
     });
@@ -188,7 +188,7 @@ describe('codex-harness.service', () => {
   });
 
   it('runs each agent on the model it names', async () => {
-    const harness = new CodexHarnessService(home, { codexPath: FAKE_CODEX });
+    const harness = new CodexHarness(home, { codexPath: FAKE_CODEX });
     const session = harness.start({
       cwd: folder,
       profile: { model: 'gpt-x', instructions: 'Review code.' }
@@ -203,7 +203,7 @@ describe('codex-harness.service', () => {
   });
 
   it('runs an agent that names no model on the default it is given', async () => {
-    const session = new CodexHarnessService(home, { codexPath: FAKE_CODEX, defaultModel: 'gpt-y' }).start({
+    const session = new CodexHarness(home, { codexPath: FAKE_CODEX, defaultModel: 'gpt-y' }).start({
       cwd: folder,
       profile
     });
@@ -217,7 +217,7 @@ describe('codex-harness.service', () => {
   });
 
   it('logs Codex in with the key it is given, for this process alone', async () => {
-    const session = new CodexHarnessService(home, { codexPath: FAKE_CODEX, apiKey: 'sk-test' }).start({
+    const session = new CodexHarness(home, { codexPath: FAKE_CODEX, apiKey: 'sk-test' }).start({
       cwd: folder,
       profile
     });
@@ -233,7 +233,7 @@ describe('codex-harness.service', () => {
 
   it('reaches the model through the gateway it is given', async () => {
     const gateway = { baseUrl: 'http://localhost:9000/openai/v1', name: 'Local proxy' };
-    const session = new CodexHarnessService(home, { codexPath: FAKE_CODEX, apiKey: 'sk-test', gateway }).start({
+    const session = new CodexHarness(home, { codexPath: FAKE_CODEX, apiKey: 'sk-test', gateway }).start({
       cwd: folder,
       profile
     });
@@ -250,7 +250,7 @@ describe('codex-harness.service', () => {
   it('logs what Codex warns of in its configuration', async () => {
     vi.stubEnv('FAKE_CODEX_CONFIG_WARNING', 'Codex could not find bubblewrap on PATH.');
     const warn = vi.spyOn(logger, 'warn');
-    const session = new CodexHarnessService(home, { codexPath: FAKE_CODEX }).start({
+    const session = new CodexHarness(home, { codexPath: FAKE_CODEX }).start({
       cwd: folder,
       profile
     });
@@ -301,7 +301,7 @@ describe('codex-harness.service', () => {
     ['cannot end', 'hang on stubborn sleep']
   ])('stops a turn whose command it %s, and says nothing more of it', async (_case, message) => {
     // Arrange
-    const session = new CodexHarnessService(home, { codexPath: FAKE_CODEX }).start({
+    const session = new CodexHarness(home, { codexPath: FAKE_CODEX }).start({
       cwd: folder,
       profile
     });
@@ -332,7 +332,7 @@ describe('codex-harness.service', () => {
   // The message is one line to the app server, which can still be being written as a stop is asked for.
   it('survives a stop while Codex is still given a long message, and stops the turn once it has begun', async () => {
     // Arrange
-    const session = new CodexHarnessService(home, { codexPath: FAKE_CODEX }).start({
+    const session = new CodexHarness(home, { codexPath: FAKE_CODEX }).start({
       cwd: folder,
       profile
     });
@@ -354,7 +354,7 @@ describe('codex-harness.service', () => {
   });
 
   it('ends a failed turn once, and the session lives on', async () => {
-    const session = new CodexHarnessService(home, { codexPath: FAKE_CODEX }).start({
+    const session = new CodexHarness(home, { codexPath: FAKE_CODEX }).start({
       cwd: folder,
       profile
     });
@@ -373,7 +373,7 @@ describe('codex-harness.service', () => {
   });
 
   it('ends the session, saying why, when Codex ends unasked', async () => {
-    const session = new CodexHarnessService(home, { codexPath: FAKE_CODEX }).start({
+    const session = new CodexHarness(home, { codexPath: FAKE_CODEX }).start({
       cwd: folder,
       profile
     });

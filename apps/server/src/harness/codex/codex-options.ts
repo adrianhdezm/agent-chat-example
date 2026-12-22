@@ -2,7 +2,7 @@ import type { CodexConfigObject, QueryOptions, ResumeFailure } from '@cortex/cod
 
 import { SANDBOX_VARIABLES, environmentWithoutKeys } from '../command-variables.ts';
 import { CREDENTIAL_VARIABLES } from '../credentials.ts';
-import type { AgentProfile } from '../harness.ts';
+import type { AgentProfile } from '../harness.interface.ts';
 
 /** For an agent that names none, when `.env` does not either. */
 const MODEL = 'gpt-6.1-sol';

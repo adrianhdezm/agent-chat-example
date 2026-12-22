@@ -55,7 +55,7 @@ export class TestThread {
     }
   }
 
-  /** As `sendToThread`: the agent it chooses is taken first, or it throws and nothing is sent. */
+  /** As `ThreadGateway`: the agent it chooses is taken first, or it throws and nothing is sent. */
   send(content: string, { commandId = crypto.randomUUID(), ...choice }: SendOptions = {}): void {
     this.#threads.choose(this.#threadId, choice);
     this.#registry.send({ type: 'send', threadId: this.#threadId, content, commandId });
@@ -77,7 +77,7 @@ export class TestThread {
   }
 }
 
-/** The agents and the threads, started as `server.ts` starts them, on the harnesses and the workspace of a test. */
+/** The agents and the threads, started as `main.ts` starts them, on the harnesses and the workspace of a test. */
 export function startThreadServices({ db }: TestDb, choice: HarnessChoice, workspace: Workspace) {
   const connections = new Connections();
   const agentService = createAgentService(db, {
@@ -85,7 +85,7 @@ export function startThreadServices({ db }: TestDb, choice: HarnessChoice, works
       service.moveToBuiltIn(agentId);
     }
   });
-  const { service, registry, commands, close } = startThreads({
+  const { service, registry, gateway, close } = startThreads({
     db,
     agents: agentService,
     choice,
@@ -100,7 +100,7 @@ export function startThreadServices({ db }: TestDb, choice: HarnessChoice, works
     registry,
     agentService,
     threads: service,
-    commands,
+    gateway,
     connections,
     close,
     open: (threadId: string): TestThread => {

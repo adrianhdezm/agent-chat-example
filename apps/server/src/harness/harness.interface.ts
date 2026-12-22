@@ -76,3 +76,15 @@ export interface Harness {
    */
   start(options: { readonly profile: AgentProfile; readonly cwd: string; readonly resumeFrom?: ResumeState }): HarnessSession;
 }
+
+/** What a session is started with: all of it plain data. */
+export interface SessionStart {
+  readonly threadId: string;
+  readonly harnessId: HarnessId;
+  readonly profile: AgentProfile;
+  readonly cwd: string;
+  readonly resumeFrom?: ResumeState;
+}
+
+/** What a harness says of itself, besides what its agent does. */
+export type HarnessFailure = { readonly type: 'harness_failed'; readonly message: string } | { readonly type: 'interrupt_failed' };
