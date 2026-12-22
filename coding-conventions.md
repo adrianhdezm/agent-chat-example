@@ -159,7 +159,7 @@ errors:  thrown ─► notFoundHandler ─► httpExceptionFilter ─► { statu
 - **What fails below a handler throws**: an entity service throws `NotFoundError` or `ConflictError`, and never says so in what
   it returns. `httpExceptionFilter` maps them, to a 404 and a 409, and writes `{ status: 'error', message }`, the message only when the
   error is exposed. The socket server maps the same two to a `command_rejected`, and anything else to a reason that says nothing.
-- **Controllers and gateways reach only the entity services**: they import no DAO, which lint holds. The health probe is the one
+- **Controllers and gateways reach only the entity services**: they import no DAO and no actor, which lint holds. The health probe is the one
   that asks the database itself.
 - **Naming**: handlers are verb + resource (`listEntities`, `getEntity`), in an `EntityController`; middlewares end in
   `Handler`. Files are named for the domain, with the role as suffix (`thread/thread.controller.ts`).
@@ -416,10 +416,12 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 - **`src/` has a folder for each domain**, which holds all of its parts, whatever their role: `agent/` is who a thread can be with,
   `harness/` what runs an agent, `thread/` a thread, saved and live, and its folder on disk. `platform/` is what they stand on: HTTP, the
-  socket, the database, the log. `main.ts` builds them all. `docs/design/server-domains.md` says why it is so.
-- **Each domain has an `index.ts`, and the rest of `src/` imports only that**: what it does not export is private. `thread/` may import
-  `agent/` and `harness/`, which import no other domain, and neither does `platform/`. `platform/` has no `index.ts`: import the file you
-  need. Where one that may not know another needs something of it, `main.ts` passes it in, as `beforeDelete` to the agents. Tests
+  socket, the database, the log. `main.ts` builds them all. `docs/design/server-domains.md` says why it is so, and
+  `docs/design/server-concepts.md` why its parts have the names they have.
+- **A file's name says whether another domain may import it**: only a `.service.ts`, as a type, or an `.interface.ts`, which has the
+  types and constants others need. Every other file is private to its domain, and there is no `index.ts`. `main.ts` may also import a controller or
+  a gateway, as it builds them. `thread/` may import `agent/` and `harness/`, which import no other domain, and neither does `platform/`,
+  whose files anyone may import. Where one that may not know another needs something of it, `main.ts` passes it in, as `beforeDelete` to the agents. Tests
   import any file.
 - **A file is named for what it does**, with a suffix when it has a role that a lint rule or a reader needs: `.controller`, `.gateway`,
   `.service`, `.actor`, `.dao`, `.schema`, `.interface`, `.middleware`, `.filter`. The names are those of NestJS where it has one. There is no folder and no suffix for helpers or types.

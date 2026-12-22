@@ -27,10 +27,15 @@ const serviceImport = {
 };
 
 const DOMAINS = '(?:agent|harness|thread)';
-/** What is behind the door of a domain, seen from outside it: a path through its folder to any file but its `index.ts`. */
-const behindDoor = {
-  regex: `(?:^|/)${DOMAINS}/(?!index\\.ts$)`,
-  message: "Import a domain's index.ts: the rest of it is private."
+/** A path through the folder of a domain, seen from outside it, to any file but those directly in it with one of the suffixes. */
+const allBut = (/** @type {string[]} */ ...suffixes) => `(?:^|/)${DOMAINS}/(?![^/]+\\.(?:${suffixes.join('|')})\\.ts$)`;
+const privateFile = {
+  regex: allBut('service', 'interface'),
+  message: 'Import only a .service.ts or an .interface.ts of another domain: the rest of it is private.'
+};
+const privateFromMain = {
+  regex: allBut('service', 'interface', 'controller', 'gateway'),
+  message: 'main.ts builds the services, controllers and gateways: the rest of a domain is private.'
 };
 const anyDomain = { regex: `(?:^|/)${DOMAINS}/`, message: 'agent/, harness/ and platform/ know no other domain; main.ts connects them.' };
 
@@ -48,10 +53,14 @@ export default defineConfig([
     rules: { '@typescript-eslint/require-await': 'off' }
   },
   // What the domains may know of each other. It is typescript-eslint's copy of the rule, so that it adds to those below, which use
-  // ESLint's own. Tests are left out: they test what is behind the doors.
+  // ESLint's own. Tests are left out: they test the private files too.
   {
     files: ['src/**/*.ts'],
-    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [behindDoor] }] }
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [privateFile] }] }
+  },
+  {
+    files: ['src/main.ts'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [privateFromMain] }] }
   },
   {
     files: ['src/agent/**/*.ts', 'src/harness/**/*.ts', 'src/platform/**/*.ts'],
@@ -63,8 +72,8 @@ export default defineConfig([
     rules: restrict(...sdkImport, dbImport, serviceImport)
   },
   {
-    // The doors that hand the services out, for `main.ts` to build.
-    files: ['src/*/index.ts'],
+    // It builds the services.
+    files: ['src/main.ts'],
     rules: restrict(...sdkImport, dbImport)
   },
   {
@@ -79,8 +88,8 @@ export default defineConfig([
     // The two ways in read and change what is saved through the entity services, which keep its rules and tell the clients.
     files: ['src/**/*.controller.ts', 'src/**/*.gateway.ts'],
     rules: restrict(...sdkImport, dbImport, serviceImport, {
-      group: ['**/*.dao.ts', '**/*.schema.ts', '**/platform/database/**'],
-      message: 'Controllers and gateways go through the entity services, never a DAO.'
+      group: ['**/*.dao.ts', '**/*.schema.ts', '**/*.actor.ts', '**/platform/database/**'],
+      message: 'Controllers and gateways go through the entity services, never a DAO or an actor.'
     })
   },
   {
