@@ -426,7 +426,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A file is named for what it does**, with a suffix when it has a role that a lint rule or a reader needs: `.controller`, `.gateway`,
   `.service`, `.actor`, `.dao`, `.mapper`, `.schema`, `.interface`, `.middleware`, `.filter`. The names are those of NestJS where it has one. There is no folder and no suffix for helpers or types.
 - **A subfolder is for a group that is read together**, as `harness/adapters/codex/`. What a domain saves is always in its `storage/`, also when it is one entity.
-- **What one domain uses is in that domain, however general it looks**, as `AsyncQueue` in `harness/`. It moves to `platform/` once a
+- **What one domain uses is in that domain, however general it looks**, as `PromptQueue` in `harness/`. It moves to `platform/` once a
   second one needs it.
 - **A service is a class, named for its file**, in both apps: `<name>.service.ts` holds the one class `<Name>Service`, as
   `thread.service.ts` holds `ThreadService`, and nothing else is exported from it but its types.
@@ -469,8 +469,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   removes it, with `stopChild` and an `assign` together. A parent handles `xstate.error.actor.*`, or its child's error stops it
   too. An action that throws stops its actor.
 - **A type is in the file that defines what it is about**, as `Workspace` in `workspace.service.ts`, and an error class in a file of its
-  own in `platform/errors/`. A constant goes in the file that uses it, as `CREDENTIAL_VARIABLES` in `harness/adapters/credentials.ts`.
-- **A file without a suffix is plain functions, types, or a small general class** such as `AsyncQueue` or `Emitter`, and takes no Express
+  own in `platform/errors/`. A constant goes in the file that uses it, as `CREDENTIAL_VARIABLES` in `harness/command-environment.ts`.
+- **A file without a suffix is plain functions, types, or a small general class** such as `PromptQueue` or `Emitter`, and takes no Express
   `Request`. A harness's readers may keep state for its session.
 - **The server's tests are in three folders**: `tests/unit/` for one file of `src/` at a time, in the same folders as there, as
   `tests/unit/thread/storage/`; `tests/api/` for the routes and the socket of the whole server; and `tests/utils/` for what they share.
@@ -510,8 +510,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 ### The agent
 
-- **`harness/adapters/` is what fits each SDK to `Harness`**, with what the adapters share. They know `harness.interface.ts` and nothing else of the
-  domain, and only `harness-settings.ts` builds one.
+- **`harness/adapters/` is what fits each SDK to `Harness`**, a folder for each and no file beside them. What only one needs is in its folder, and
+  what both need is in `harness/`, named for what it is, as `command-environment.ts`, `prompt-queue.ts` and `token-usage.ts`. Only
+  `harness-settings.ts` builds one.
 - **Each harness is a class, its options and a reader**, laid out alike: `harness/adapters/<harness>/<harness>-harness.ts` has a `sessionOf` that
   turns a query of its SDK into a `HarnessSession`, and the `<Harness>Harness` class that starts one. `<harness>-options.ts` says what a
   session runs with, and another file reads what the SDK says into `HarnessEvent`s. Only these import its SDK. Everything else sees
@@ -523,7 +524,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   and skills off.
 - **Commands run in a sandbox, without the keys.** Codex's is set in `permissions.ts` of `@cortex/codex-agent`, which a test tries with
   the real Codex: after an update it can ignore a setting without a word. Claude's is set in `harness/adapters/claude/claude-options.ts`, with a
-  rule for its file tools, which the sandbox does not cover. What every command needs to work in one is in `SANDBOX_VARIABLES`. A login the server gets in a new variable goes in
+  rule for its file tools, which the sandbox does not cover. What every command needs to work in one is in `SANDBOX_VARIABLES`, in `harness/command-environment.ts`. A login the server gets in a new variable goes in
   `CREDENTIAL_VARIABLES`, and a file an agent must not read in the `appFiles` that `main.ts` gives
   `HarnessService.fromSettings`, or in `privatePaths` in `harness/harness-settings.ts` when it is a harness's own.
 - **Commands have no network**, and cannot open a port or reach this machine's: the server asks for no login. The agents' own web

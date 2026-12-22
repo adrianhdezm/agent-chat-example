@@ -1,7 +1,7 @@
 import { type Options, type Query, type SDKUserMessage, getSessionInfo, query } from '@anthropic-ai/claude-agent-sdk';
 
 import type { Harness, HarnessEvent, HarnessSession, ResumeState } from '../../harness.interface.ts';
-import { AsyncQueue } from '../async-queue.ts';
+import { PromptQueue } from '../../prompt-queue.ts';
 import { type ClaudeResumeData, claudeResumeDataSchema, createHarnessEventReader } from './claude-message.ts';
 import { type ClaudeHarnessOptions, claudeOptionsIn } from './claude-options.ts';
 
@@ -18,7 +18,7 @@ async function findSession(resumeFrom: ResumeState | undefined, cwd: string | un
 /** A session with Claude, which starts once its events are read: what it does as the thread shows it, and its messages. */
 function sessionOf(options: Options, resumeFrom: ResumeState | undefined): HarnessSession {
   // Messages wait here while the session to continue is looked up, then go to the SDK.
-  const prompts = new AsyncQueue<SDKUserMessage>();
+  const prompts = new PromptQueue<SDKUserMessage>();
   let running: Query | undefined;
   let isClosed = false;
 

@@ -1,8 +1,7 @@
 import type { CodexConfigObject, QueryOptions, ResumeFailure } from '@cortex/codex-agent';
 
+import { CREDENTIAL_VARIABLES, SANDBOX_VARIABLES } from '../../command-environment.ts';
 import type { AgentProfile } from '../../harness.interface.ts';
-import { SANDBOX_VARIABLES, environmentWithoutKeys } from '../command-variables.ts';
-import { CREDENTIAL_VARIABLES } from '../credentials.ts';
 
 /** For an agent that names none, when `.env` does not either. */
 const MODEL = 'gpt-6.1-sol';
@@ -30,6 +29,14 @@ export interface CodexHarnessOptions extends Pick<QueryOptions, 'apiKey' | 'gate
   readonly privatePaths?: readonly string[];
   /** The model of an agent that names none. */
   readonly defaultModel?: string | undefined;
+}
+
+/** The variables of the server without its keys: Codex is given its own as an option. */
+function environmentWithoutKeys(): Record<string, string> {
+  const keys: readonly string[] = CREDENTIAL_VARIABLES;
+  return Object.fromEntries(
+    Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined && !keys.includes(entry[0]))
+  );
 }
 
 /** Where a session runs and what it can do: the same for a session that continues another. `home` is where Codex keeps everything. */

@@ -80,7 +80,8 @@ src/
     harness.interface.ts         Harness, HarnessSession, HarnessEvent, AgentProfile, SessionStart, HarnessFailure
     harness.actor.ts
     harness-settings.ts          which can run, from their credentials
-    adapters/                    what fits each SDK to Harness, and what they share
+    command-environment.ts  prompt-queue.ts  token-usage.ts  pending-work.ts
+    adapters/                    what fits each SDK to Harness
       claude/                    claude-harness.ts and its readers
       codex/                     codex-harness.ts and its readers
 
