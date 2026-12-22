@@ -68,41 +68,26 @@ describe('claude-harness.service, with the real SDK', { timeout: 30_000 }, () =>
     rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
-  it('stops a turn that was asked to stop before it began: in a new session, in one under way, and in one that continues', async () => {
+  // What every session does about a stop is in harness-session.test.ts. One that continues another first looks the session up.
+  it('stops a turn that was asked to stop before it began in a session that continues another', async () => {
     // Arrange
     const session = start();
     const first = follow(session);
-
-    // Act
     session.prompt('one');
     await session.interrupt();
     await first.turnsEnded(1);
-    session.prompt('two');
-    await session.interrupt();
-    await first.turnsEnded(2);
     session.close();
+
+    // Act
     const continued = start(first.state());
     const second = follow(continued);
-    continued.prompt('three');
+    continued.prompt('two');
     await continued.interrupt();
     await second.turnsEnded(1);
     continued.close();
 
     // Assert
-    expect(first.outcomes).toEqual(['stopped', 'stopped']);
     expect(second.outcomes).toEqual(['stopped']);
     expect(second.events.map(({ type }) => type)).not.toContain('session_reset');
-  });
-
-  it('stops nothing without a turn, and settles an interrupt that waits for one when it is closed', async () => {
-    const session = start();
-    follow(session);
-
-    await session.interrupt();
-    session.prompt('one');
-    const waiting = session.interrupt();
-    session.close();
-
-    await expect(waiting).resolves.toBeUndefined();
   });
 });
