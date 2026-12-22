@@ -2,16 +2,9 @@ import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import { realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
-import { CREDENTIAL_VARIABLES, SANDBOX_VARIABLES } from '../../command-environment.ts';
+import { CREDENTIAL_VARIABLES, SANDBOX_VARIABLES } from '../../harness.constants.ts';
 import type { AgentProfile } from '../../harness.interface.ts';
-
-/** For an agent that names none, when `.env` does not either. */
-const MODEL = 'claude-opus-5-5';
-
-const TOOLS = ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'WebSearch', 'WebFetch'];
-
-/** Those that run unasked anywhere. `Write` and `Edit` do so only in the thread's folder, by a rule of their own. */
-const FREE_TOOLS = TOOLS.filter((tool) => tool !== 'Write' && tool !== 'Edit');
+import { DEFAULT_MODEL, FREE_TOOLS, TOOLS } from './claude.constants.ts';
 
 /**
  * What Claude's commands can reach: no network. They write in the thread's folder and the temporary ones, as Codex's do. The sandbox also keeps a
@@ -53,7 +46,7 @@ export interface ClaudeHarnessOptions {
  */
 export function claudeOptionsIn(
   cwd: string,
-  { privatePaths, defaultModel = MODEL }: ClaudeHarnessOptions,
+  { privatePaths, defaultModel = DEFAULT_MODEL }: ClaudeHarnessOptions,
   { model, instructions }: AgentProfile
 ): Options {
   return {

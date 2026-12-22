@@ -39,3 +39,10 @@ export const createThreadToolCallInputSchema = createInsertSchema(threadToolCall
 /** A tool call of a thread, as it is saved. */
 export type ThreadToolCallModel = z.infer<typeof selectThreadToolCallSchema>;
 export type CreateThreadToolCallInput = z.infer<typeof createThreadToolCallInputSchema>;
+
+/** How a call that has started ended. */
+export interface FinishThreadToolCallInput {
+  readonly threadId: string;
+  readonly toolUseId: string;
+  readonly isError: boolean;
+}

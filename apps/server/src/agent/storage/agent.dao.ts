@@ -1,8 +1,8 @@
 import { asc, desc, eq, sql } from 'drizzle-orm';
 
 import type { DbClient } from '../../platform/database/client.ts';
-import type { Dao, IdInput } from '../../platform/database/dao.ts';
-import { NotFoundError } from '../../platform/errors/not-found-error.ts';
+import type { Dao, IdInput } from '../../platform/database/dao.interface.ts';
+import { NotFoundError } from '../../platform/errors/not-found.error.ts';
 import { type AgentModel, type CreateAgentInput, type UpdateAgentInput, agent } from './agent.schema.ts';
 
 export class AgentDao implements Dao<AgentModel, CreateAgentInput, UpdateAgentInput> {

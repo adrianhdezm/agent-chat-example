@@ -1,8 +1,9 @@
 import type { HarnessId } from '@cortex/protocol';
 
-import { type AvailableHarnesses, type HarnessSettings, harnessesFrom } from './harness-settings.ts';
-import { type HarnessMachine, createHarnessMachine, sessionFor } from './harness.actor.ts';
-import { PendingWork } from './pending-work.ts';
+import { PendingWork } from '../platform/lib/pending-work.ts';
+import { type HarnessMachine, createHarnessMachine } from './actors/harness.actor.ts';
+import { sessionFor } from './actors/harness.utils.ts';
+import { type AvailableHarnesses, type HarnessSettings, harnessesFrom } from './adapters/harness.factory.ts';
 
 /** The harnesses this server can run, and what runs their sessions. Who else needs a harness names it by its id. */
 export class HarnessService {

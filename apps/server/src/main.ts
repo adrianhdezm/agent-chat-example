@@ -8,18 +8,18 @@ import { readConfig } from './config.ts';
 import { HarnessController } from './harness/harness.controller.ts';
 import { HarnessService } from './harness/harness.service.ts';
 import { applyMigrations, createDbClient } from './platform/database/client.ts';
-import { createApp } from './platform/http/app.ts';
-import { closeServer } from './platform/http/close-server.ts';
-import { HealthController } from './platform/http/health.controller.ts';
+import { DatabaseHealth } from './platform/database/database.health.ts';
 import { logger } from './platform/logger.ts';
-import { Connections } from './platform/socket/connections.ts';
-import { createSocketServer } from './platform/socket/socket-server.ts';
+import { createApp } from './platform/transport/http/app.factory.ts';
+import { closeServer } from './platform/transport/http/close-server.ts';
+import { closeSocketServer } from './platform/transport/socket/close-socket-server.ts';
+import { Connections } from './platform/transport/socket/connections.ts';
+import { createSocketServer } from './platform/transport/socket/socket-server.factory.ts';
+import { HOST } from './platform/transport/transport.constants.ts';
 import { ThreadController } from './thread/thread.controller.ts';
 import { ThreadGateway } from './thread/thread.gateway.ts';
 import { ThreadService } from './thread/thread.service.ts';
 import { WorkspaceService } from './thread/workspace.service.ts';
-
-const HOST = '127.0.0.1';
 
 const config = readConfig();
 const { databaseFile, harnessHome } = config;
@@ -52,23 +52,23 @@ const threadService = new ThreadService({
   agentService,
   harnessService,
   workspaceService: new WorkspaceService(config.workspace),
-  connections
+  notify: (connectionId, event) => {
+    connections.notify(connectionId, event);
+  }
 });
 threadService.onThreadsChange(() => {
-  connections.tellAll({ type: 'threads_changed' });
+  connections.broadcast({ type: 'threads_changed' });
 });
 agentService.onAgentsChange(() => {
-  connections.tellAll({ type: 'agents_changed' });
+  connections.broadcast({ type: 'agents_changed' });
 });
 threadService.start();
 
-const controllers = [
-  new HealthController(db),
-  new HarnessController(harnessService),
-  new AgentController(agentService),
-  new ThreadController(threadService)
-];
-const app = createApp(controllers, config.webRoot);
+const app = createApp({
+  controllers: [new HarnessController(harnessService), new AgentController(agentService), new ThreadController(threadService)],
+  healthIndicators: [new DatabaseHealth(db)],
+  webRoot: config.webRoot
+});
 const server = createServer(app);
 const socketServer = createSocketServer(server, { connections, gateway: new ThreadGateway(threadService) });
 
@@ -79,10 +79,7 @@ server.listen(config.port, HOST, () => {
 /** Closes the threads, then the servers and the database. */
 async function shutDown(): Promise<void> {
   await threadService.close();
-  for (const client of socketServer.clients) {
-    client.terminate();
-  }
-  socketServer.close();
+  closeSocketServer(socketServer);
   await closeServer(server);
   sqlite.close();
 }

@@ -1,0 +1,32 @@
+import type { ActorRefFrom } from 'xstate';
+
+import type { ThreadMachine } from './thread.actor.ts';
+
+/** A live thread, as the registry holds it. */
+export type ThreadRef = ActorRefFrom<ThreadMachine>;
+
+/** What the registry holds: the actor of each live thread, by the thread's id. */
+export interface RegistryContext {
+  readonly threads: Readonly<Record<string, ThreadRef>>;
+}
+
+/**
+ * What the registry hears. Facts say what `ThreadService` has already done to a row, and cannot be refused. Commands come from the
+ * clients through it, which has refused what it can before it sends one: a thread that is gone, an agent the thread cannot change to.
+ */
+export type RegistryEvent =
+  | { readonly type: 'thread_created'; readonly threadId: string }
+  | { readonly type: 'thread_updated'; readonly threadId: string }
+  | { readonly type: 'thread_deleted'; readonly threadId: string }
+  | { readonly type: 'agent_replaced'; readonly threadIds: readonly string[] }
+  | { readonly type: 'subscribe'; readonly threadId: string; readonly connectionId: string }
+  | { readonly type: 'unsubscribe'; readonly threadId: string; readonly connectionId: string }
+  | { readonly type: 'send'; readonly threadId: string; readonly content: string; readonly commandId: string }
+  | { readonly type: 'stop'; readonly threadId: string }
+  | { readonly type: 'status_changed'; readonly threadId: string }
+  | { readonly type: 'close' };
+
+/** What the registry says to whoever listens: the list of threads has changed, or the status of one in it. */
+export interface RegistryEmitted {
+  readonly type: 'threads_changed';
+}

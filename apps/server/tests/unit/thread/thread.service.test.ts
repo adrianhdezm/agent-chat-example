@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ServerEvent } from '@cortex/protocol';
 
-import { BUILT_IN_AGENT_ID } from '../../../src/agent/agent.interface.ts';
-import { NotFoundError } from '../../../src/platform/errors/not-found-error.ts';
+import { BUILT_IN_AGENT_ID } from '../../../src/agent/agent.constants.ts';
+import { NotFoundError } from '../../../src/platform/errors/not-found.error.ts';
 import { fakeHarnesses, sessionResumable, turnEnded } from '../../utils/fake-harness.ts';
 import { fakeWorkspace } from '../../utils/fake-workspace.ts';
 import { type TestDb, createTestDb, seedThread } from '../../utils/test-db.ts';

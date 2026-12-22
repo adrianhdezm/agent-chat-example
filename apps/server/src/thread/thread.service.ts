@@ -14,26 +14,26 @@ import type { AgentService } from '../agent/agent.service.ts';
 import type { JsonValue } from '../harness/harness.interface.ts';
 import type { HarnessService } from '../harness/harness.service.ts';
 import type { DbClient } from '../platform/database/client.ts';
-import { ConflictError } from '../platform/errors/conflict-error.ts';
-import { NotFoundError } from '../platform/errors/not-found-error.ts';
+import { ConflictError } from '../platform/errors/conflict.error.ts';
+import { NotFoundError } from '../platform/errors/not-found.error.ts';
 import { logger } from '../platform/logger.ts';
-import type { Connections } from '../platform/socket/connections.ts';
+import { type ThreadRegistry, createRegistryMachine, isRunning, leavingAgentOf } from './actors/thread-registry.actor.ts';
+import { createThreadMachine } from './actors/thread.actor.ts';
+import { type ThreadChoice, chooseFor, refuseOther } from './helpers/thread-choice.helper.ts';
+import { threadStatus } from './helpers/thread-status.helper.ts';
+import { titleFrom } from './helpers/thread-title.helper.ts';
 import { ThreadMessageDao } from './storage/thread-message.dao.ts';
 import { toThreadMessage } from './storage/thread-message.mapper.ts';
 import { ThreadSessionDao } from './storage/thread-session.dao.ts';
 import { ThreadToolCallDao } from './storage/thread-tool-call.dao.ts';
+import { toThreadToolCall } from './storage/thread-tool-call.mapper.ts';
 import { ThreadTurnDao } from './storage/thread-turn.dao.ts';
+import { toThreadTurn } from './storage/thread-turn.mapper.ts';
 import { ThreadDao } from './storage/thread.dao.ts';
 import { toThread, toThreadAgentInput } from './storage/thread.mapper.ts';
 import type { ThreadModel } from './storage/thread.schema.ts';
-import { type ThreadChoice, chooseFor, refuseOther } from './thread-choice.ts';
-import { historyOf } from './thread-history.ts';
-import { type ThreadRegistry, createRegistryMachine, isRunning, leavingAgentOf } from './thread-registry.actor.ts';
-import { threadStatus, titleFrom } from './thread-status.ts';
-import { createThreadMachine } from './thread.actor.ts';
+import { DEFAULT_TITLE } from './thread.constants.ts';
 import type { Workspace } from './workspace.service.ts';
-
-const DEFAULT_TITLE = 'New Thread';
 
 /** The DAOs of what is saved of the threads. */
 export interface ThreadDaos {
@@ -50,8 +50,8 @@ export interface ThreadServiceDeps {
   readonly agentService: AgentService;
   readonly harnessService: HarnessService;
   readonly workspaceService: Workspace;
-  /** The clients that the live threads tell what happens. */
-  readonly connections: Connections;
+  /** Tells one client what happens in a thread it follows, by the id of its connection. How it reaches the client is not the threads' to know. */
+  readonly notify: (connectionId: string, event: ServerEvent) => void;
 }
 
 type Event<T extends ServerEvent['type']> = Extract<ServerEvent, { type: T }>;
@@ -76,7 +76,7 @@ export class ThreadService {
   /** The live threads. */
   readonly #registry: ThreadRegistry;
 
-  constructor({ db, agentService, harnessService, workspaceService, connections }: ThreadServiceDeps) {
+  constructor({ db, agentService, harnessService, workspaceService, notify }: ThreadServiceDeps) {
     this.#daos = {
       threadDao: new ThreadDao(db),
       threadMessageDao: new ThreadMessageDao(db),
@@ -87,12 +87,9 @@ export class ThreadService {
     this.#agentService = agentService;
     this.#harnessService = harnessService;
     this.#workspaceService = workspaceService;
-    const tell = (connectionId: string, event: ServerEvent): void => {
-      connections.tell(connectionId, event);
-    };
     // The machines save through this service, which they call only once the registry has started.
-    const threadMachine = createThreadMachine({ threads: this, harnesses: harnessService, workspace: workspaceService, tell });
-    this.#registry = createActor(createRegistryMachine({ threadMachine, tell }));
+    const threadMachine = createThreadMachine({ threads: this, harnesses: harnessService, workspace: workspaceService, notify });
+    this.#registry = createActor(createRegistryMachine({ threadMachine, notify }));
   }
 
   /** Lets threads go live, and ends the turns that were under way when the server last stopped. Called once, before anyone opens a thread. */
@@ -199,7 +196,12 @@ export class ThreadService {
 
   /** What is saved of the thread, as the clients get it: what was said, the turns that ended and the tool calls. */
   history(threadId: string): ThreadHistory {
-    return historyOf(threadId, this.#daos);
+    const { threadMessageDao, threadTurnDao, threadToolCallDao } = this.#daos;
+    return {
+      messages: threadMessageDao.listByThread({ threadId }).map(toThreadMessage),
+      turns: threadTurnDao.listByThread({ threadId }).map(toThreadTurn),
+      toolCalls: threadToolCallDao.listByThread({ threadId }).map(toThreadToolCall)
+    };
   }
 
   hasMessages(threadId: string): boolean {

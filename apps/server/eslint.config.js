@@ -35,14 +35,48 @@ const DOMAINS = '(?:agent|harness|thread)';
 /** A path through the folder of a domain, seen from outside it, to any file but those directly in it with one of the suffixes. */
 const allBut = (/** @type {string[]} */ ...suffixes) => `(?:^|/)${DOMAINS}/(?![^/]+\\.(?:${suffixes.join('|')})\\.ts$)`;
 const privateFile = {
-  regex: allBut('service', 'interface'),
-  message: 'Import only a .service.ts or an .interface.ts of another domain: the rest of it is private.'
+  regex: allBut('service', 'interface', 'constants', 'config'),
+  message: 'Import only a .service.ts, an .interface.ts, a .constants.ts or a .config.ts of another domain: the rest of it is private.'
 };
 const privateFromMain = {
-  regex: allBut('service', 'interface', 'controller', 'gateway'),
+  regex: allBut('service', 'interface', 'constants', 'config', 'controller', 'gateway'),
   message: 'main.ts builds the services, controllers and gateways: the rest of a domain is private.'
 };
-const anyDomain = { regex: `(?:^|/)${DOMAINS}/`, message: 'agent/, harness/ and platform/ know no other domain; main.ts connects them.' };
+const anyDomain = {
+  regex: `(?:^|/)${DOMAINS}/`,
+  message: 'Only thread/ knows another domain. agent/, harness/ and what all of them share know none; main.ts connects them.'
+};
+// What is general knows nothing of this project, so it can be read, tested and moved alone.
+const anyProject = {
+  regex: '(?:^|/)(?:transport|database|errors)/|(?:^|/)logger\\.ts$|^@cortex/',
+  message: 'lib/ knows nothing of this project: no domain, nothing else of platform/ and no package of the app.'
+};
+// How requests come in and how rows are kept change apart.
+const savedSide = {
+  regex: '(?:^|/)database/',
+  message: 'transport/ knows how requests come in, and nothing of the database.'
+};
+
+// What a domain does and keeps is the same whoever asks, and however.
+const transportSide = {
+  regex: '(?:^|/)transport/',
+  message: 'Only a .controller.ts, a .gateway.ts and main.ts know transport/: take what you need of it as an argument.'
+};
+// What the domains share meets only at a contract.
+const sharedInternals = {
+  regex: '(?:^|/)(?:transport|database)/(?!.*\\.interface\\.ts$)',
+  message: 'Of another part of platform/, import only an .interface.ts; errors/ and the logger are for everyone.'
+};
+const sharedFolder = {
+  regex: '(?:^|/)(?:transport|database)/',
+  message: 'errors/ and the logger import nothing of the project, so that everything else may import them.'
+};
+
+// A helper is pure: what it is given in, what it works out back.
+const sideEffect = {
+  group: ['xstate', 'express', 'ws', 'pino', 'node:*', '**/logger.ts'],
+  message: "A helper is pure functions over its domain's data: it runs no machine, answers no request, and reads no file."
+};
 
 /**
  * @param {...{ group: string[]; message: string; allowTypeImports?: boolean }} patterns
@@ -68,8 +102,35 @@ export default defineConfig([
     rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [privateFromMain] }] }
   },
   {
-    files: ['src/agent/**/*.ts', 'src/harness/**/*.ts', 'src/platform/**/*.ts'],
+    files: ['src/agent/**/*.ts', 'src/harness/**/*.ts'],
     rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [anyDomain] }] }
+  },
+  // Below its ways in, a domain knows nothing of how requests come in.
+  {
+    files: ['src/agent/**/*.ts', 'src/harness/**/*.ts'],
+    ignores: ['**/*.controller.ts', '**/*.gateway.ts'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [anyDomain, transportSide] }] }
+  },
+  {
+    files: ['src/thread/**/*.ts'],
+    ignores: ['**/*.controller.ts', '**/*.gateway.ts'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [privateFile, transportSide] }] }
+  },
+  {
+    files: ['src/platform/database/**/*.ts'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [anyDomain, sharedInternals] }] }
+  },
+  {
+    files: ['src/platform/errors/**/*.ts', 'src/platform/logger.ts'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [anyDomain, sharedFolder] }] }
+  },
+  {
+    files: ['src/platform/transport/**/*.ts'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [anyDomain, savedSide] }] }
+  },
+  {
+    files: ['src/platform/lib/**/*.ts'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [anyDomain, anyProject] }] }
   },
   // Each of the next replaces the rule for its files, so they repeat the patterns that still hold there.
   {
@@ -93,19 +154,24 @@ export default defineConfig([
     // The two ways in read and change what is saved through the entity services, which keep its rules and tell the clients.
     files: ['src/**/*.controller.ts', 'src/**/*.gateway.ts'],
     rules: restrict(...sdkImport, dbImport, serviceImport, {
-      group: ['**/*.dao.ts', '**/*.schema.ts', '**/*.mapper.ts', '**/*.actor.ts', '**/platform/database/**'],
+      group: ['**/*.dao.ts', '**/*.schema.ts', '**/*.mapper.ts', '**/*.actor.ts', '**/database/**'],
       message: 'Controllers and gateways go through the entity services, never a DAO or an actor.'
     })
   },
   {
-    // The database is opened here, and the health probe asks it itself whether it answers.
-    files: ['src/platform/http/health.controller.ts', 'src/platform/database/**/*.ts'],
+    // The database is opened here, and says here whether it answers.
+    files: ['src/platform/database/**/*.ts'],
     rules: restrict(...sdkImport, serviceImport)
   },
   {
-    // An actor is given what it uses, by type: `ThreadService` passes in itself and the harnesses, so tests can give fakes.
-    files: ['src/**/*.actor.ts'],
+    // An actor is given what it uses, by type: `ThreadService` passes in itself and the harnesses, so tests can give fakes. Its
+    // context and its utils are held to the same.
+    files: ['src/**/actors/**/*.ts'],
     rules: restrict(...sdkImport, dbImport, serviceImport)
+  },
+  {
+    files: ['src/**/helpers/**/*.ts'],
+    rules: restrict(...sdkImport, dbImport, serviceImport, sideEffect)
   },
   // How threads are saved can change without touching what runs them.
   {
