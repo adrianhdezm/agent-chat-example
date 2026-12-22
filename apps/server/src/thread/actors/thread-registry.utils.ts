@@ -108,7 +108,7 @@ export function registryActions(base: RegistrySetup, { notify }: RegistryDeps) {
       enqueue.assign({ threads: Object.fromEntries(Object.entries(context.threads).filter(([id]) => id !== threadId)) });
     }),
     /** A thread failed on something it did, such as a save: who follows it is told, and the next command starts it afresh. */
-    tellThreadFailed: base.createAction(({ context, event }) => {
+    notifyThreadFailed: base.createAction(({ context, event }) => {
       const threadId = threadIdOf(event);
       const thread = threadId === undefined ? undefined : context.threads[threadId];
       logger.error({ err: 'error' in event ? event.error : undefined, threadId }, 'live thread failed');

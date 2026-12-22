@@ -68,7 +68,7 @@ function subscriberActions(base: ThreadSetup, { threads, notify }: ThreadDeps) {
       }
     }),
     /** The messages, turns and tool calls so far, whether the agent is working, its reply so far and the messages that wait. */
-    tellSnapshot: base.createAction(({ context: { threadId, partialReply, queue }, event, self }) => {
+    notifySnapshot: base.createAction(({ context: { threadId, partialReply, queue }, event, self }) => {
       assertEvent(event, 'subscribe');
       notify(event.connectionId, {
         type: 'subscribed',
@@ -111,7 +111,7 @@ function messageActions(base: ThreadSetup, deps: ThreadDeps) {
     queueMessage: base.assign(({ context, event }) =>
       event.type === 'send' ? { queue: [...context.queue, { content: event.content, commandId: event.commandId }] } : {}
     ),
-    tellQueued: base.createAction(({ context, event }) => {
+    notifyQueued: base.createAction(({ context, event }) => {
       assertEvent(event, 'send');
       notifySubscribers(deps, context, {
         type: 'message_queued',
@@ -143,7 +143,7 @@ function replyActions(base: ThreadSetup, deps: ThreadDeps) {
   const { threads } = deps;
   return {
     /** Sends a piece of the reply, once the reply has more than blank space: a blank one never becomes a message. */
-    tellDelta: base.createAction(({ context, event }) => {
+    notifyDelta: base.createAction(({ context, event }) => {
       assertEvent(event, 'text_delta');
       const reply = context.partialReply + event.text;
       if (reply.trim() !== '') {
@@ -168,7 +168,7 @@ function replyActions(base: ThreadSetup, deps: ThreadDeps) {
       assertEvent(event, 'tool_finished');
       notifySubscribers(deps, context, threads.finishTool(context.threadId, event.toolUseId, event.isError));
     }),
-    tellTrouble: base.createAction(({ context, event }) => {
+    notifyTrouble: base.createAction(({ context, event }) => {
       assertEvent(event, 'trouble');
       logger.warn({ threadId: context.threadId, trouble: event.message }, 'agent is held up');
       notifySubscribers(deps, context, { type: 'agent_trouble', threadId: context.threadId, message: event.message });
@@ -195,16 +195,16 @@ function turnActions(base: ThreadSetup, deps: ThreadDeps) {
     finishWork: base.createAction(({ context }) => {
       threads.finishWork(context.threadId, context.subscribers.length > 0);
     }),
-    tellFailure: base.createAction(({ context, event }) => {
+    notifyFailure: base.createAction(({ context, event }) => {
       assertEvent(event, ['harness_failed', 'harness_missing']);
       notifySubscribers(deps, context, { type: 'agent_failed', threadId: context.threadId, message: event.message });
     }),
     /** The agent refused to stop, or did not in time, which ends it. */
-    tellStopFailure: base.createAction(({ context, event }) => {
+    notifyStopFailure: base.createAction(({ context, event }) => {
       const message = event.type === 'interrupt_failed' ? STOP_FAILED_MESSAGE : STOP_TIMEOUT_MESSAGE;
       notifySubscribers(deps, context, { type: 'agent_failed', threadId: context.threadId, message });
     }),
-    tellDeleted: base.createAction(({ context }) => {
+    notifyDeleted: base.createAction(({ context }) => {
       notifySubscribers(deps, context, { type: 'thread_deleted', threadId: context.threadId });
     }),
     checkIdle: base.raise({ type: 'check_idle' })
@@ -295,7 +295,7 @@ function harnessActions(base: ThreadSetup, deps: ThreadDeps) {
         threads.saveSession(context.threadId, event.state.harness, event.state.data);
       }
     }),
-    tellReset: base.createAction(({ context }) => {
+    notifyReset: base.createAction(({ context }) => {
       notifySubscribers(deps, context, threads.resetSession(context.threadId, RESET_MESSAGE));
     }),
     // Unhandled, its error would stop the thread too.

@@ -13,7 +13,7 @@ export function createRegistryMachine(deps: RegistryDeps) {
   // Unhandled, one thread's error would stop the registry and every thread under it.
   const threadEndings = [
     { guard: 'hasThreadEnded', actions: 'forgetThread' },
-    { guard: 'hasThreadFailed', actions: ['tellThreadFailed', 'forgetThread'] }
+    { guard: 'hasThreadFailed', actions: ['notifyThreadFailed', 'forgetThread'] }
   ] as const;
   return machine.createMachine({
     context: { threads: {} },

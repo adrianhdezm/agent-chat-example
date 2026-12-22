@@ -24,7 +24,7 @@ function idleState(machine: ThreadActions) {
         { actions: ['clearReply', 'saveTurnResult', 'sendStatusChanged'] }
       ],
       // Dead between turns, it had finished nothing.
-      harness_failed: { actions: ['stopHarness', 'forgetHarness', 'saveUnfinished', 'tellFailure', 'sendStatusChanged'] },
+      harness_failed: { actions: ['stopHarness', 'forgetHarness', 'saveUnfinished', 'notifyFailure', 'sendStatusChanged'] },
       // With no harness, nobody who follows it and no message that waits, the registry can let go of it.
       check_idle: { guard: 'hasNothingLeft', target: 'done' }
     }
@@ -37,14 +37,14 @@ function runningState(machine: ThreadActions) {
     entry: ['saveTurnStarted', 'sendStatusChanged', 'startPending', 'sendPrompt'],
     initial: 'answering',
     on: {
-      send: { actions: ['queueMessage', 'tellQueued'] },
+      send: { actions: ['queueMessage', 'notifyQueued'] },
       agent_replaced: { actions: 'setLeavingAgent' },
       turn_started: { actions: 'clearReply' },
-      text_delta: { actions: ['tellDelta', 'addToReply'] },
+      text_delta: { actions: ['notifyDelta', 'addToReply'] },
       text: { actions: ['clearReply', 'saveReply'] },
       tool_started: { actions: ['clearReply', 'saveToolStart'] },
       tool_finished: { actions: ['clearReply', 'saveToolEnd'] },
-      trouble: { actions: 'tellTrouble' },
+      trouble: { actions: 'notifyTrouble' },
       turn_ended: [
         {
           guard: 'hasQueued',
@@ -62,10 +62,21 @@ function runningState(machine: ThreadActions) {
         },
         { target: 'idle', actions: ['finishWork', 'leaveReplacedAgent', 'clearReply', 'saveTurnResult', 'sendStatusChanged'] }
       ],
-      harness_missing: { target: 'idle', actions: ['finishWork', 'leaveReplacedAgent', 'clearReply', 'tellFailure', 'sendStatusChanged'] },
+      harness_missing: {
+        target: 'idle',
+        actions: ['finishWork', 'leaveReplacedAgent', 'clearReply', 'notifyFailure', 'sendStatusChanged']
+      },
       harness_failed: {
         target: 'idle',
-        actions: ['stopHarness', 'forgetHarness', 'saveUnfinished', 'finishWork', 'leaveReplacedAgent', 'tellFailure', 'sendStatusChanged']
+        actions: [
+          'stopHarness',
+          'forgetHarness',
+          'saveUnfinished',
+          'finishWork',
+          'leaveReplacedAgent',
+          'notifyFailure',
+          'sendStatusChanged'
+        ]
       }
     },
     states: {
@@ -82,7 +93,7 @@ function runningState(machine: ThreadActions) {
               'saveUnfinished',
               'finishWork',
               'leaveReplacedAgent',
-              'tellStopFailure',
+              'notifyStopFailure',
               'sendStatusChanged'
             ]
           }
@@ -92,7 +103,7 @@ function runningState(machine: ThreadActions) {
           tool_finished: [{ guard: 'isToolError', actions: 'clearReply' }, { actions: ['clearReply', 'saveToolEnd'] }],
           interrupt_failed: {
             target: '#thread.idle',
-            actions: ['finishWork', 'leaveReplacedAgent', 'clearReply', 'tellStopFailure', 'sendStatusChanged']
+            actions: ['finishWork', 'leaveReplacedAgent', 'clearReply', 'notifyStopFailure', 'sendStatusChanged']
           }
         }
       }
@@ -122,14 +133,14 @@ export function createThreadMachine(deps: ThreadDeps) {
     }),
     initial: 'idle',
     on: {
-      subscribe: { actions: ['addSubscriber', 'tellSnapshot', 'markSeen'] },
+      subscribe: { actions: ['addSubscriber', 'notifySnapshot', 'markSeen'] },
       unsubscribe: { actions: ['removeSubscriber', 'checkIdle'] },
       session_resumable: { actions: 'saveSession' },
-      session_reset: { actions: 'tellReset' },
+      session_reset: { actions: 'notifyReset' },
       // It stopped itself, having sat idle.
       'xstate.done.actor.harness': { actions: ['stopHarness', 'forgetHarness'] },
       'xstate.error.actor.harness': { actions: 'failHarness' },
-      thread_deleted: { target: '.closed', actions: 'tellDeleted' },
+      thread_deleted: { target: '.closed', actions: 'notifyDeleted' },
       // The server stops: what was said is kept, and the turn stays marked under way, so that a restart can tell.
       close: { target: '.closed', actions: 'saveUnfinished' }
     },
