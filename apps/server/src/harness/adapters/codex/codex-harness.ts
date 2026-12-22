@@ -1,6 +1,6 @@
 import { type QueryOptions, hasCredentials, query } from '@cortex/codex-agent';
 
-import { AsyncQueue } from '../../../lib/async-queue.ts';
+import { AsyncQueue } from '../../../platform/lib/async-queue.ts';
 import { logger } from '../../../platform/logger.ts';
 import type { Harness, HarnessEvent, HarnessSession, ResumeState } from '../../harness.interface.ts';
 import { type CodexHarnessOptions, codexOptionsIn } from './codex-options.ts';

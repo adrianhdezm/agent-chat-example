@@ -7,7 +7,7 @@ import { type AnyActorRef, createActor, setup } from 'xstate';
 import { createHarnessMachine } from '../../../../src/harness/actors/harness.actor.ts';
 import { sessionFor } from '../../../../src/harness/actors/harness.utils.ts';
 import type { HarnessEvent, ResumeState, SessionStart } from '../../../../src/harness/harness.interface.ts';
-import { PendingWork } from '../../../../src/lib/pending-work.ts';
+import { PendingWork } from '../../../../src/platform/lib/pending-work.ts';
 import { type RealHarness, realClaude, realCodex } from '../../../utils/real-harnesses.ts';
 
 /** A harness actor on a real harness, under a parent that keeps what the harness passes on. */

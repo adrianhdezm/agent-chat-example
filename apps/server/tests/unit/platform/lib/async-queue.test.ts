@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { AsyncQueue } from '../../../src/lib/async-queue.ts';
+import { AsyncQueue } from '../../../../src/platform/lib/async-queue.ts';
 
 describe('async-queue', () => {
   it('yields what was pushed before and while reading, then ends when closed', async () => {

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { harnessIdSchema } from '@cortex/protocol';
 
 import type { HarnessConfig } from './harness/harness.config.ts';
-import { resolveFolder } from './lib/folder.ts';
+import { resolveFolder } from './platform/lib/folder.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 

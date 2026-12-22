@@ -2,7 +2,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { resolveFolder } from '../../../src/lib/folder.ts';
+import { resolveFolder } from '../../../../src/platform/lib/folder.ts';
 
 describe('folder', () => {
   it.each([

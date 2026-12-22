@@ -426,7 +426,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **`src/` has a folder for each domain**, which holds all of its parts, whatever their role: `agent/` is who a thread can be with,
   `harness/` what runs an agent, `thread/` a thread, saved and live, and its folder on disk. `main.ts`
   builds them all, with what `config.ts` read from the environment.
-- **What the domains share is in `platform/`, a folder for each thing**, and each knows the project and no domain:
+- **What the domains share is in `platform/`, a folder for each thing**, and none of it knows a domain:
 
   | In           | Is                                                                                                          | Imports of the others              |
   | ------------ | ----------------------------------------------------------------------------------------------------------- | ---------------------------------- |
@@ -434,8 +434,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   | `database/`  | the connection, the migrations, the `Dao` contract, and whether it answers                                  | `HealthIndicator`, of `transport/` |
   | `errors/`    | what a service or a DAO throws to refuse                                                                    | nothing                            |
   | `logger.ts`  | the one logger                                                                                              | nothing                            |
+  | `lib/`       | what knows nothing of this project, as `AsyncQueue`, `Emitter` and `PendingWork`                            | nothing                            |
 
-  `lib/`, beside `platform/`, is what knows nothing of this project, as `AsyncQueue`, `Emitter` and `PendingWork`.
   `transport/` knows nothing of the database: how requests come in and how rows are kept change apart. Of each other they import
   only an `.interface.ts`, and `errors/` and the logger, which import nothing, are for everyone. Lint holds all of it.
 - **A contract is beside what calls it**, and what implements it imports it as a type: `Controller` and `HealthIndicator` beside
@@ -461,11 +461,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
   import any file.
 - **A file is named for what it does, with a suffix for its role**: `.controller`, `.gateway`, `.service`, `.interface`, `.constants`,
   `.config`, `.actor`, `.context`, `.utils`, `.helper`, `.dao`, `.mapper`, `.schema`, `.factory`, `.guard`, `.filter`, `.health`, `.error`. The names are
-  those of NestJS where it has one. A file without a suffix is in `lib/`, in `platform/`, or a part of one adapter.
-- **`lib/` is what knows nothing of this project**: a small general class or function, in a file named for it. It imports no domain,
-  nothing of `platform/` and no package of the app, which lint holds, so a file there could be copied to another project as it is. What
-  knows the project and no domain is in `platform/`, and what knows a domain is in that domain, also when a second one
-  uses it through its door.
+  those of NestJS where it has one. A file without a suffix is in `platform/`, or a part of one adapter.
+- **`platform/lib/` is what knows nothing of this project**: a small general class or function, in a file named for it. It imports no
+  domain, nothing else of `platform/` and no package of the app, which lint holds, so a file there could be copied to another project as
+  it is. What knows the project and no domain is in the rest of `platform/`, and what knows a domain is in that domain, also when a
+  second one uses it through its door.
 - **An actor is three files**, which import one way: the context, then the utils, then the actor. `<actor>.context.ts` has the types of
   its input, its context and its events. `<actor>.utils.ts` has what the machine is put together from: its setup, its actions, and an
   actor it invokes, as `sessionFor` in `harness.utils.ts`. `<actor>.actor.ts` has its states and the function that makes it, and what
@@ -511,7 +511,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **What can be refused is refused before an event is sent**, by an ordinary throw: a thread that is gone, one the client does not
   follow, an agent the thread cannot change to. `ThreadGateway` knows which thread a client follows, and `ThreadService` the rest. So a command that reaches a machine is acted on or ignored, never refused.
 - **A machine's context is plain data, and its services are not in it.** `types` comes from `machineTypes<…>()` in
-  `lib/machine-types.ts`, the one place XState's `{} as` is written. The machine is split with its setup's own
+  `platform/lib/machine-types.ts`, the one place XState's `{} as` is written. The machine is split with its setup's own
   `extend`, `createAction` and `createStateConfig`, so each part keeps its types.
 - **What XState does that one would not guess**, checked on the exact version `apps/server` pins, so an upgrade checks it again
   (`docs/design/statecharts-and-actors.md` lists it all): a parent sends to a child

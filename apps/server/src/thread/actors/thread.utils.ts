@@ -5,7 +5,7 @@ import { HARNESS_NAME, type ServerEvent } from '@cortex/protocol';
 import { AGENT_STOPPED_MESSAGE } from '../../harness/harness.constants.ts';
 import type { SessionStart } from '../../harness/harness.interface.ts';
 import type { HarnessService } from '../../harness/harness.service.ts';
-import { machineTypes } from '../../lib/machine-types.ts';
+import { machineTypes } from '../../platform/lib/machine-types.ts';
 import { logger } from '../../platform/logger.ts';
 import { toAgentProfile } from '../helpers/agent-profile.helper.ts';
 import { toThreadAgent } from '../storage/thread.mapper.ts';

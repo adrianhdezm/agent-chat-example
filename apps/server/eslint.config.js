@@ -49,7 +49,7 @@ const anyDomain = {
 // What is general knows nothing of this project, so it can be read, tested and moved alone.
 const anyProject = {
   regex: '(?:^|/)(?:transport|database|errors)/|(?:^|/)logger\\.ts$|^@cortex/',
-  message: 'lib/ knows nothing of this project: no domain, nothing of platform/ and no package of the app.'
+  message: 'lib/ knows nothing of this project: no domain, nothing else of platform/ and no package of the app.'
 };
 // How requests come in and how rows are kept change apart.
 const savedSide = {
@@ -129,7 +129,7 @@ export default defineConfig([
     rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [anyDomain, savedSide] }] }
   },
   {
-    files: ['src/lib/**/*.ts'],
+    files: ['src/platform/lib/**/*.ts'],
     rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [anyDomain, anyProject] }] }
   },
   // Each of the next replaces the rule for its files, so they repeat the patterns that still hold there.
