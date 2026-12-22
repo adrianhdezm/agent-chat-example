@@ -18,9 +18,6 @@ export const SANDBOX_VARIABLES = {
  */
 export const IDLE_SESSION_MS = 30 * 60_000;
 
-/** What an agent does that shows a turn has begun, though the turn's own start did not come first. */
-export const TURN_BEGINS = ['turn_started', 'text_delta', 'text', 'tool_started', 'trouble'] as const;
-
 /** A turn, or a session, that has used nothing yet. */
 export const NO_TOKENS: TokenUsage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
 

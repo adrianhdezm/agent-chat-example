@@ -4,7 +4,7 @@ import type { HarnessId } from '@cortex/protocol';
 
 import type { PendingWork } from '../../platform/lib/pending-work.ts';
 import { logger } from '../../platform/logger.ts';
-import { AGENT_STOPPED_MESSAGE, START_FAILED_MESSAGE, TURN_BEGINS } from '../harness.constants.ts';
+import { AGENT_STOPPED_MESSAGE, START_FAILED_MESSAGE } from '../harness.constants.ts';
 import type { Harness, HarnessEvent, HarnessFailure, HarnessSession, SessionStart } from '../harness.interface.ts';
 import type { HarnessCommand } from './harness.context.ts';
 
@@ -75,9 +75,4 @@ export function sessionFor(harnesses: ReadonlyMap<HarnessId, Harness>, closing: 
       );
     };
   });
-}
-
-/** The same transition for each thing an agent does that shows a turn has begun. */
-export function turnBegins<T>(transition: T) {
-  return Object.fromEntries(TURN_BEGINS.map((type) => [type, transition]));
 }

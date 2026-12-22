@@ -4,7 +4,7 @@ import { machineTypes } from '../../platform/lib/machine-types.ts';
 import { IDLE_SESSION_MS } from '../harness.constants.ts';
 import type { SessionStart } from '../harness.interface.ts';
 import type { HarnessContext, HarnessMachineEvent } from './harness.context.ts';
-import { type sessionFor, turnBegins } from './harness.utils.ts';
+import type { sessionFor } from './harness.utils.ts';
 
 /** What a harness is given when it is made. */
 export interface HarnessMachineOptions {
@@ -45,17 +45,39 @@ export function createHarnessMachine({ session }: HarnessMachineOptions) {
         after: { IDLE_SESSION: 'stopped' },
         on: {
           prompt: { target: 'starting', actions: 'forwardToSession' },
-          // Also a turn the agent begins unasked, as when a command it left running ends.
-          ...turnBegins({ target: 'running', actions: 'forwardToThread' })
+          // What shows that a turn has begun, though its own start did not come first. Also a turn the agent begins unasked, as
+          // when a command it left running ends. Each is written out, so that a tool that reads the machine sees the way in.
+          turn_started: { target: 'running', actions: 'forwardToThread' },
+          text_delta: { target: 'running', actions: 'forwardToThread' },
+          text: { target: 'running', actions: 'forwardToThread' },
+          tool_started: { target: 'running', actions: 'forwardToThread' },
+          trouble: { target: 'running', actions: 'forwardToThread' }
         }
       },
       starting: {
         on: {
           interrupt: { actions: 'keepInterrupt' },
-          ...turnBegins([
+          // The turn begins: a stop that was kept is asked of the session now.
+          turn_started: [
             { guard: 'isInterruptKept', target: 'interrupting', actions: ['forwardToThread', 'dropInterrupt'] },
             { target: 'running', actions: 'forwardToThread' }
-          ]),
+          ],
+          text_delta: [
+            { guard: 'isInterruptKept', target: 'interrupting', actions: ['forwardToThread', 'dropInterrupt'] },
+            { target: 'running', actions: 'forwardToThread' }
+          ],
+          text: [
+            { guard: 'isInterruptKept', target: 'interrupting', actions: ['forwardToThread', 'dropInterrupt'] },
+            { target: 'running', actions: 'forwardToThread' }
+          ],
+          tool_started: [
+            { guard: 'isInterruptKept', target: 'interrupting', actions: ['forwardToThread', 'dropInterrupt'] },
+            { target: 'running', actions: 'forwardToThread' }
+          ],
+          trouble: [
+            { guard: 'isInterruptKept', target: 'interrupting', actions: ['forwardToThread', 'dropInterrupt'] },
+            { target: 'running', actions: 'forwardToThread' }
+          ],
           turn_ended: { target: 'ready', actions: ['forwardToThread', 'dropInterrupt'] }
         }
       },
