@@ -2,6 +2,7 @@ import { createActor, toPromise } from 'xstate';
 
 import {
   type HarnessId,
+  type ModelId,
   type SentMessage,
   type ServerEvent,
   type Thread,
@@ -153,9 +154,10 @@ export class ThreadService {
 
   /**
    * Gives the thread's agent a message, which can choose the agent while nothing has been said in the thread, and at any time the
-   * model its harness goes on with. With the first one, the thread takes the skills of its agent, as they are by then. One that
-   * takes the place of an earlier one has the thread rewound to that one first. Throws `ConflictError`, which says why, when it
-   * cannot; then nothing changes and nothing is sent.
+   * model its harness goes on with. With the first one, and with any that changes the model, the thread takes the skills of its
+   * agent, as they are by then: the session that runs the other model reads them as it starts. One that takes the place of an
+   * earlier one has the thread rewound to that one first. Throws `ConflictError`, which says why, when it cannot; then nothing
+   * changes and nothing is sent.
    */
   send(threadId: string, { content, commandId, rewindTo, ...choice }: Sent): void {
     const thread = this.requireThread(threadId);
@@ -166,12 +168,13 @@ export class ThreadService {
     if (target) {
       this.#rewind(thread, target);
     }
+    // Before the clients are told the thread changed, so that they read its skills as they are from now on.
+    if (!hasMessages || this.#turnModel({ ...thread, ...chosen }) !== this.#turnModel(thread)) {
+      this.#takeSkills(threadId, chosen.agentId ?? thread.agentId);
+    }
     if (Object.keys(chosen).length > 0) {
       this.#daos.threadDao.update({ id: threadId, ...chosen });
       this.#registry.send({ type: 'thread_updated', threadId });
-    }
-    if (!hasMessages) {
-      this.#takeSkills(threadId, chosen.agentId ?? thread.agentId);
     }
     this.#registry.send({ type: 'send', threadId, content, commandId });
   }
@@ -325,7 +328,7 @@ export class ThreadService {
    */
   startMessage(threadId: string, { content, commandId }: SentMessage): Event<'message_added'> {
     const thread = this.find(threadId);
-    const model = thread ? toTurnModel(thread, this.#harnessService.defaultModel(thread.harness)) : null;
+    const model = thread ? this.#turnModel(thread) : null;
     const effort = thread && model ? effortOn(model, effortSchema.safeParse(thread.effort).data ?? null) : null;
     const saved = this.savedSession(threadId);
     const before = saved && saved.resumeFrom.harness === thread?.harness ? (saved.rewindTo ?? saved.resumeFrom) : null;
@@ -408,9 +411,14 @@ export class ThreadService {
     return { ...agent, ...model, ...effortFor({ ...thread, ...agent }, choice) };
   }
 
+  /** The model the thread's next turn runs on, by name: naming the one its harness runs unnamed is no other model. */
+  #turnModel(thread: Pick<ThreadModel, 'harness' | 'model'>): ModelId {
+    return toTurnModel(thread, this.#harnessService.defaultModel(thread.harness));
+  }
+
   /**
    * Has the thread keep the skills of an agent, each as its latest version says by now, in place of those it had: a skill that is
-   * changed or deleted later changes no thread. An agent that is gone has none.
+   * changed or deleted later changes no thread, until it takes them again. An agent that is gone has none.
    */
   #takeSkills(threadId: string, agentId: string): void {
     const skillIds = this.#agentService.find(agentId)?.skillIds ?? [];

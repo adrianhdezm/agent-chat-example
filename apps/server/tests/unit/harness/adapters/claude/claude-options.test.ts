@@ -51,10 +51,10 @@ describe('claude-options', () => {
     expect(options.sandbox?.filesystem?.denyRead).toEqual(['/app/.env']);
   });
 
-  it('has no skills, and no tool for them, for an agent without any', () => {
+  it('has no skills, and no tool for them, for an agent without any, and says so: a session it continues may have had some', () => {
     expect(options.tools).not.toContain('Skill');
     expect(options).not.toHaveProperty('plugins');
-    expect(options).not.toHaveProperty('skills');
+    expect(options.skills).toEqual([]);
     expect(claudeOptionsIn({ cwd, skillsFolder: '/app/skills/a/cortex' }, { privatePaths }, profile)).not.toHaveProperty('plugins');
   });
 

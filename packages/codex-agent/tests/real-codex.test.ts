@@ -206,6 +206,21 @@ describe('the Codex @openai/codex installed', { timeout: 30_000 }, () => {
     expect(skills.some(({ scope }) => scope === 'system')).toBe(true);
   });
 
+  // What `developerNotes` relies on: a thread takes an item of the Responses API for what its model is given, also once it is resumed.
+  it('takes a message of its developer for a thread it started, and for one it resumes', async () => {
+    const item = { type: 'message', role: 'developer', content: [{ type: 'input_text', text: 'A note.' }] };
+    const threadId = await savedThread();
+
+    const answers = await withServer({}, async (server) => {
+      const { thread } = await server.request('thread/start', { cwd });
+      const started = await server.request('thread/inject_items', { threadId: thread.id, items: [item] });
+      await server.request('thread/resume', { threadId });
+      return [started, await server.request('thread/inject_items', { threadId, items: [item] })];
+    });
+
+    expect(answers).toEqual([{}, {}]);
+  });
+
   it('says a thread’s provider is no longer configured', async () => {
     const threadId = await savedThread(gatewayConfig(gateway));
 

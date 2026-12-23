@@ -19,17 +19,22 @@ export const CONFIG: CodexConfigObject = {
   // Codex has its own key in its environment when it is given one there, which its commands would get too.
   shell_environment_policy: { exclude: [...CREDENTIAL_VARIABLES] },
   // What its home does not cover: the connectors and plugins of a ChatGPT account, and the skills in `~/.agents`. Codex would tell
-  // its model of those with the agent's own, so `codex-options.ts` tells it of the agent's instead.
+  // its model of those with the agent's own, so `codex-skills-note.ts` tells it of the agent's instead.
   features: { apps: false, plugins: false },
   skills: { include_instructions: false }
 };
 
 /**
- * What an agent with skills is told before the list of them, after what Codex tells its own model of skills. Each line of the list
- * then has a name, the description that says when to use the skill, and its file.
+ * What a thread is told before the list of the skills its agent has, after what Codex tells its own model of skills. Each line of the
+ * list then has a name, the description that says when to use the skill, and its file. A thread can be told more than once, as its
+ * skills can change, so it says which list counts.
  */
 export const SKILLS_TEXT = `## Skills
-A skill is a set of instructions for a kind of task, stored in a \`SKILL.md\` file. Below are the skills you have. When a task matches the description of one, read its file first, and follow it. The files it names are in the same folder.`;
+A skill is a set of instructions for a kind of task, stored in a \`SKILL.md\` file. Below are the skills you have now: this list takes the place of any list of skills before it. When a task matches the description of one, read its file first, and follow it. The files it names are in the same folder.`;
+
+/** What a thread that was told of skills is told once its agent has none. */
+export const NO_SKILLS_TEXT = `## Skills
+You have no skills now: any list of skills before this no longer holds, and their files are gone.`;
 
 /** How a change to a file is shown, by Codex's own name for it. */
 export const CHANGE_KIND = { add: 'added', update: 'updated', delete: 'deleted' } as const;

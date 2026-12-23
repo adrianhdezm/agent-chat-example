@@ -46,6 +46,12 @@ export interface QueryOptions {
    * then name one of them, as `$name`, and Codex gives its model what the skill says.
    */
   readonly skillRoots?: readonly string[];
+  /**
+   * What to tell the thread as its developer once it is open, before any message: one text for a thread that is started, which is
+   * also one started in place of a thread that could not be resumed, and one for a thread that is resumed. `developerInstructions`
+   * are a thread's from when it starts, and Codex takes no others when it resumes one: this is for what has changed since.
+   */
+  readonly developerNotes?: { readonly started?: string; readonly resumed?: string };
   /** Settings as in `config.toml`, given as `-c` overrides. */
   readonly config?: CodexConfigObject;
   /** The whole environment of the process, which then has none of this one's. */

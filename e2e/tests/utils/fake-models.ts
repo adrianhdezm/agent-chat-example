@@ -9,6 +9,7 @@ import { type Answer, type Asked, answerTo } from './model-script.ts';
 interface ClaudeRequest {
   readonly model: string;
   readonly output_config?: { readonly effort?: string };
+  readonly tools?: readonly { readonly name: string }[];
   readonly messages: readonly { readonly role: string; readonly content: string | readonly { type: string; text?: string }[] }[];
 }
 
@@ -45,9 +46,11 @@ async function write(res: ServerResponse, { pieces, pauseMs }: Extract<Answer, {
 /**
  * The skills a request tells the model of, by name, from all it says. Claude's SDK lists them where it says which are there for its
  * `Skill` tool, each named for the folder it comes from too; the server lists Codex's under a heading of its own, in its instructions.
+ * The last list counts: a session that continues another has what the one before was told too.
  */
 function skillsIn(text: string): string[] {
-  const [, list = ''] = /(?:skills are available for use with the Skill tool:|## Skills\n[^\n]*)\n+((?:- .*\n?)*)/.exec(text) ?? [];
+  const lists = [...text.matchAll(/(?:skills are available for use with the Skill tool:|## Skills\n[^\n]*)\n+((?:- .*\n?)*)/g)];
+  const [, list = ''] = lists.at(-1) ?? [];
   return [...list.matchAll(/^- (?:[\w-]+:)?([a-z0-9-]+): /gm)].map(([, name = '']) => name);
 }
 
@@ -90,9 +93,15 @@ function claudeSteps({ messages }: ClaudeRequest): Step[] {
 }
 
 async function answerClaude(request: ClaudeRequest, res: ServerResponse, send: Send): Promise<void> {
-  const said = request.messages.flatMap(({ content }) => (typeof content === 'string' ? [content] : content.map(({ text = '' }) => text)));
-  const all = said.join('\n');
-  const asked = { model: request.model, effort: request.output_config?.effort, skills: skillsIn(all), called: calledIn(all) };
+  const textOf = ({ content }: ClaudeRequest['messages'][number]): string =>
+    typeof content === 'string' ? content : content.map(({ text = '' }) => text).join('\n');
+  const all = request.messages.map(textOf).join('\n');
+  // What a message called is in what came since the last reply: what earlier ones called is still above it.
+  const sinceReply = request.messages.slice(request.messages.findLastIndex(({ role }) => role === 'assistant') + 1);
+  // Without its `Skill` tool, a model has no skill: what an earlier session of the thread was told is still in what was said.
+  const skills = request.tools?.some(({ name }) => name === 'Skill') === true ? skillsIn(all) : [];
+  const called = calledIn(sinceReply.map(textOf).join('\n'));
+  const asked = { model: request.model, effort: request.output_config?.effort, skills, called };
   const answer = answerToSteps(claudeSteps(request), asked);
   // The SDK takes two with the same id for parts of one message.
   const message = {
@@ -135,9 +144,12 @@ function codexSteps({ input }: CodexRequest): Step[] {
 }
 
 async function answerCodex(request: CodexRequest, res: ServerResponse, send: Send): Promise<void> {
-  const said = request.input.flatMap(({ content = [] }) => content.map(({ text = '' }) => text));
-  const all = said.join('\n');
-  const asked = { model: request.model, effort: request.reasoning?.effort, skills: skillsIn(all), called: calledIn(all) };
+  const textOf = ({ content = [] }: CodexRequest['input'][number]): string => content.map(({ text = '' }) => text).join('\n');
+  const all = request.input.map(textOf).join('\n');
+  // What a message called is in what came since the last reply: what earlier ones called is still above it.
+  const sinceReply = request.input.slice(request.input.findLastIndex(({ role }) => role === 'assistant') + 1);
+  const called = calledIn(sinceReply.map(textOf).join('\n'));
+  const asked = { model: request.model, effort: request.reasoning?.effort, skills: skillsIn(all), called };
   const answer = answerToSteps(codexSteps(request), asked);
   const id = randomUUID();
   send('response.created', { response: { id: `resp_${id}` } });

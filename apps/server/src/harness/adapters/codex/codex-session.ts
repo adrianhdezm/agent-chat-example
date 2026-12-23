@@ -3,6 +3,7 @@ import { type Query, type QueryOptions, query } from '@cortex/codex-agent';
 import { AsyncQueue } from '../../../platform/lib/async-queue.ts';
 import { logger } from '../../../platform/logger.ts';
 import type { HarnessEvent, HarnessSession, ResumeState } from '../../harness.interface.ts';
+import { codexDeveloperNotesOf } from './codex-developer-notes.ts';
 import { codexPromptOf } from './codex-prompt.ts';
 import { CodexEventReader, type CodexResumeData, codexResumeDataSchema } from './codex-reader.ts';
 
@@ -10,12 +11,18 @@ import { CodexEventReader, type CodexResumeData, codexResumeDataSchema } from '.
 export interface CodexSessionStart {
   readonly resumeFrom?: ResumeState | undefined;
   readonly rewindTo?: ResumeState | undefined;
-  readonly skillNames?: readonly string[] | undefined;
+  readonly skillNames: readonly string[];
+  /** What its thread is to be told of those skills, from `codexSkillsNoteOf`: nothing for an agent without any. */
+  readonly skillsNote: string;
 }
 
 /**
  * A session with Codex, which starts once its events are read: what it does as the thread shows it, and its messages. One that is to
  * go back to an earlier time of the thread it continues runs a fork of that thread, which ends with the turn that was its last then.
+ *
+ * It tells its thread of the skills of its agent as it opens: a thread that starts, of those it has, and one that is continued, of
+ * what they are by now when that is not what the thread was told last, which is kept with what continues it. That is also that it
+ * has none any more.
  */
 export class CodexSession implements HarnessSession {
   readonly events: AsyncIterable<HarnessEvent>;
@@ -27,9 +34,11 @@ export class CodexSession implements HarnessSession {
   readonly #running: Query;
   /** The names of the skills of its agent, which a message can call. */
   readonly #skillNames: readonly string[];
+  readonly #skillsNote: string;
 
-  constructor(options: QueryOptions, { resumeFrom, rewindTo, skillNames = [] }: CodexSessionStart) {
+  constructor(options: QueryOptions, { resumeFrom, rewindTo, skillNames, skillsNote }: CodexSessionStart) {
     this.#skillNames = skillNames;
+    this.#skillsNote = skillsNote;
     const saved = codexResumeDataSchema.safeParse(resumeFrom?.data).data;
     const before = codexResumeDataSchema.safeParse(rewindTo?.data).data;
     const resumeSessionAt = saved && before?.lastTurnId;
@@ -37,7 +46,9 @@ export class CodexSession implements HarnessSession {
     // A fork has the tokens the thread had at the turn it ends with: Codex goes on counting from there.
     const rewound = saved && before && resumeSessionAt !== undefined ? { ...before, threadId: saved.threadId } : undefined;
     this.#resumed = this.#isLost ? undefined : (rewound ?? saved);
-    this.#running = query({ prompt: this.#prompts, options: { ...options, resume: this.#resumed?.threadId, resumeSessionAt } });
+    const developerNotes = codexDeveloperNotesOf(skillsNote, this.#resumed?.skillsTold);
+    const continuing = { resume: this.#resumed?.threadId, resumeSessionAt };
+    this.#running = query({ prompt: this.#prompts, options: { ...options, developerNotes, ...continuing } });
     this.events = this.#run();
   }
 
@@ -62,7 +73,7 @@ export class CodexSession implements HarnessSession {
     if (this.#isLost) {
       yield { type: 'session_reset' };
     }
-    const reader = new CodexEventReader(this.#resumed);
+    const reader = new CodexEventReader(this.#resumed, this.#skillsNote);
     for await (const event of this.#running) {
       // Such as a sandbox it runs without what it needs, which would otherwise go unsaid.
       if (event.method === 'configWarning') {

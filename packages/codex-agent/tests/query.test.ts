@@ -280,6 +280,45 @@ describe('query', () => {
     ]);
   });
 
+  it.each([
+    ['a thread it starts what it has for one', {}, 'for a new thread'],
+    ['a thread it resumes what it has for one', { resume: 'thread-kept' }, 'for a thread that goes on'],
+    [
+      'a thread it starts in place of one it cannot resume what it has for a new one',
+      { resume: 'gone-1', startNewIfResumeFails: ['threadNotFound'] as const },
+      'for a new thread'
+    ]
+  ])('tells %s, as its developer, once the thread is open', async (_case, options, text) => {
+    const developerNotes = { started: 'for a new thread', resumed: 'for a thread that goes on' };
+    const { prompt, done, events } = start(folder, {
+      ...options,
+      developerNotes,
+      env: { PATH: process.env.PATH ?? '', FAKE_CODEX_LOG: log }
+    });
+
+    prompt.close();
+    await done;
+
+    const [started] = events;
+    const threadId = started?.method === 'query/started' ? started.params.thread.id : undefined;
+    expect(requests('thread/inject_items').map(({ params }) => params)).toEqual([
+      { threadId, items: [{ type: 'message', role: 'developer', content: [{ type: 'input_text', text }] }] }
+    ]);
+    expect(entries().at(-1)?.method).toBe('thread/inject_items');
+  });
+
+  it('tells a thread nothing when it has nothing for one that is opened that way', async () => {
+    const { prompt, done } = start(folder, {
+      developerNotes: { resumed: 'for a thread that goes on' },
+      env: { PATH: process.env.PATH ?? '', FAKE_CODEX_LOG: log }
+    });
+
+    prompt.close();
+    await done;
+
+    expect(requests('thread/inject_items')).toEqual([]);
+  });
+
   it('gives Codex the settings as overrides, the permissions after, and only the environment it is given', async () => {
     vi.stubEnv('FAKE_CODEX_PROJECT', 'the machine’s');
     const config = { web_search: 'live', features: { apps: false } };

@@ -12,11 +12,14 @@ import { OUTCOME } from './codex.constants.ts';
 /**
  * What a Codex session leaves to continue it: the id of its Codex thread, and the tokens the thread took so far, which Codex goes on
  * counting from. `lastTurnId` is where it was when its last turn ended, Codex's id of that turn: a later session can go back to there.
+ * `skillsTold` is what the thread was told last of its agent's skills, when it was told of some: a later session tells it again only
+ * when that has changed.
  */
 export const codexResumeDataSchema = z.object({
   threadId: z.string().min(1),
   tokensSoFar: tokenUsageSchema,
-  lastTurnId: z.string().min(1).optional()
+  lastTurnId: z.string().min(1).optional(),
+  skillsTold: z.string().min(1).optional()
 });
 export type CodexResumeData = z.infer<typeof codexResumeDataSchema>;
 
@@ -24,9 +27,11 @@ export type CodexResumeData = z.infer<typeof codexResumeDataSchema>;
  * Reads the events of one Codex session, across its turns, each reduced to what a thread shows of it. `resumed` is the thread the
  * session asked to continue: one with another id is a fork of it, which goes on from one of its turns with the tokens it had by then,
  * or has started in its place, as Codex no longer had it. Codex gives the tokens of the thread so far as it goes, and each turn is
- * given what it added, however it ended.
+ * given what it added, however it ended. `skillsTold` is what the session tells its thread of the agent's skills, which what
+ * continues it says from then on.
  */
 export class CodexEventReader {
+  readonly #skillsTold: string;
   #threadId: string | undefined;
   #lastTurnId: string | undefined;
   #tokensSoFar: TokenUsage;
@@ -36,7 +41,8 @@ export class CodexEventReader {
   /** The turns that are over. Codex still says when a command that one left running ends, which is part of no turn by then. */
   readonly #endedTurns = new Set<string>();
 
-  constructor(resumed?: CodexResumeData) {
+  constructor(resumed?: CodexResumeData, skillsTold = '') {
+    this.#skillsTold = skillsTold;
     this.#threadId = resumed?.threadId;
     this.#lastTurnId = resumed?.lastTurnId;
     this.#tokensSoFar = resumed?.tokensSoFar ?? NO_TOKENS;
@@ -77,9 +83,14 @@ export class CodexEventReader {
   }
 
   #resumableFrom(id: string): HarnessEvent {
-    const data = { threadId: id, tokensSoFar: this.#tokensSoFar };
     const lastTurnId = this.#lastTurnId;
-    return { type: 'session_resumable', state: { harness: 'codex', data: lastTurnId === undefined ? data : { ...data, lastTurnId } } };
+    const data = {
+      threadId: id,
+      tokensSoFar: this.#tokensSoFar,
+      ...(lastTurnId === undefined ? {} : { lastTurnId }),
+      ...(this.#skillsTold === '' ? {} : { skillsTold: this.#skillsTold })
+    };
+    return { type: 'session_resumable', state: { harness: 'codex', data } };
   }
 
   #readThreadStarted({ id, forkedFromId }: Pick<Thread, 'id' | 'forkedFromId'>, wasLost: boolean): HarnessEvent[] {

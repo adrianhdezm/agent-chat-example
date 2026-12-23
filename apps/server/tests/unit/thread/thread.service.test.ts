@@ -358,7 +358,7 @@ describe('thread.service', () => {
       expect(agents[0]?.profile.skills).toHaveLength(1);
     });
 
-    it('stay as they were when a skill changes, leaves the agent or is deleted, also for the thread’s next session', async () => {
+    it('stay as they were when a skill changes, leaves the agent or is deleted, while the thread stays on its model', async () => {
       // Arrange
       const { agents, agentService, skillService, threads, open } = startServer();
       const skill = skillService.create(notes);
@@ -368,11 +368,11 @@ describe('thread.service', () => {
       open(id).send('hi', { agentId });
       agents[0]?.emit(turnEnded());
 
-      // Act
+      // Act: with a message that names the model it is on, and another effort, which starts another session.
       skillService.update(skill.id, { instructions: 'Keep them short.' });
       agentService.update(agentId, { skillIds: [] });
       skillService.delete(other.id);
-      open(id).send('more', { model: 'claude-opus-5-6' });
+      open(id).send('more', { model: 'claude-opus-5-5', effort: 'max' });
       await vi.waitFor(() => {
         expect(agents).toHaveLength(2);
       });
@@ -383,6 +383,37 @@ describe('thread.service', () => {
         ['release-notes', 1, 'Group them.']
       ]);
       expect(agents[1]?.profile.skills.map(({ name }) => name)).toEqual(['code-review', 'release-notes']);
+    });
+
+    it('are taken again, as its agent has them by then, with a message that switches the thread to another model', async () => {
+      // Arrange
+      const { agents, agentService, skillService, threads, open } = startServer();
+      const skill = skillService.create(notes);
+      const dropped = skillService.create({ ...notes, name: 'code-review' });
+      const added = skillService.create({ ...notes, name: 'docs', description: 'Writes the docs.' });
+      const { id: agentId } = agentService.create({ ...reviewer, skillIds: [skill.id, dropped.id] });
+      const { id } = threads.create();
+      open(id).send('hi', { agentId });
+      agents[0]?.emit(turnEnded());
+      skillService.update(skill.id, { instructions: 'Keep them short.' });
+      agentService.update(agentId, { skillIds: [skill.id, added.id] });
+
+      // Act
+      open(id).send('more', { model: 'claude-opus-5-6' });
+      await vi.waitFor(() => {
+        expect(agents).toHaveLength(2);
+      });
+
+      // Assert: the thread has them, the clients are told of them, and the session on the other model reads them.
+      expect(threads.skillsOf(id).map(({ name, version, instructions }) => [name, version, instructions])).toEqual([
+        ['docs', 1, 'Group them.'],
+        ['release-notes', 2, 'Keep them short.']
+      ]);
+      expect(threads.get(id).skills.map(({ name }) => name)).toEqual(['docs', 'release-notes']);
+      expect(agents[1]).toMatchObject({
+        profile: { model: 'claude-opus-5-6', skills: [{ name: 'docs', description: 'Writes the docs.' }, { name: 'release-notes' }] },
+        skillsFolder: `/workspace/.skills/${id}/cortex`
+      });
     });
 
     it('leave the agents with a deleted skill, and a thread that starts later has it no more', () => {

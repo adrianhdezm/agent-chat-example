@@ -224,6 +224,7 @@ const handlers = {
     return { result: { thread } };
   },
   'skills/extraRoots/set': () => ({ result: {} }),
+  'thread/inject_items': () => ({ result: {} }),
   'thread/resume': resume,
   'thread/fork': fork,
   'turn/start': async ({ input }) => {

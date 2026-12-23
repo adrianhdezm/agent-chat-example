@@ -2,6 +2,9 @@ import { AGENTS, expect, main, say, test, unique } from './utils/test.ts';
 
 type Page = Parameters<typeof main>[0];
 
+/** A model of each harness that its agents do not start on. */
+const OTHER_MODEL = { Claude: 'claude-fable-5-2', Codex: 'gpt-6.2-sol' } as const;
+
 /** Makes a skill on the Skills page. */
 async function makeSkill(page: Page, name: string, instructions: string): Promise<void> {
   await page.goto('/#/skills');
@@ -94,32 +97,96 @@ test.describe('skills', () => {
     });
   }
 
-  test('leaves a thread the skill it began with when the skill is deleted, and a new thread has it no more', async ({ page }) => {
-    const skill = unique('notes');
-    const agent = unique('Skilled');
-    await makeSkill(page, skill, 'Group the notes by what changed.');
-    await makeAgent(page, agent, 'Claude', skill);
-    await startThreadWith(page, agent);
-    await say(page, 'which skills');
-    await expect(main(page)).toContainText(`Answer 1: ${skill}`);
-    const thread = page.url();
+  for (const harness of AGENTS) {
+    test(`has a thread on ${harness} take its agent's skills again when it is switched to another model, and not before`, async ({
+      page
+    }) => {
+      // Arrange
+      const [first, second] = [unique('notes'), unique('docs')];
+      const agent = unique('Skilled');
+      await makeSkill(page, first, 'Group the notes by what changed.');
+      await makeSkill(page, second, 'Write the docs.');
+      await makeAgent(page, agent, harness, first);
+      await startThreadWith(page, agent);
+      await say(page, 'which skills');
+      await expect(main(page)).toContainText(`Answer 1: ${first}`);
+      const thread = page.url();
+      const box = page.getByRole('textbox', { name: 'Message' });
+      const offered = page.getByRole('listbox', { name: 'Skills' }).getByRole('option');
 
-    // Deleted on its own page, once that is confirmed.
-    await page.goto('/#/skills');
-    await page.getByRole('link', { name: skill, exact: true }).click();
-    await page.getByRole('button', { name: 'Delete skill' }).click();
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
-    await expect(page.getByRole('heading', { name: 'Skills' })).toBeVisible();
+      // Act: the agent gets the second skill in place of the first, on its page.
+      await page.goto('/#/agents');
+      await page.getByRole('link', { name: agent, exact: true }).click();
+      await page.getByRole('checkbox', { name: first, exact: true }).uncheck();
+      await page.getByRole('checkbox', { name: second, exact: true }).check();
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+      await page.goto(thread);
 
-    // Another model starts another session of the thread, which reads its skills again.
-    await page.goto(thread);
-    await page.getByRole('combobox', { name: 'Model' }).click();
-    await page.getByRole('option', { name: 'claude-fable-5-2', exact: true }).click();
-    await say(page, 'which skills now');
-    await expect(main(page)).toContainText(`Answer 2: ${skill}`);
+      // Assert: the thread goes on with the skill it began with, and the box offers that one.
+      await say(page, 'which skills now');
+      await expect(main(page)).toContainText(`Answer 2: ${first}`);
+      await box.pressSequentially('/');
+      await expect(offered).toHaveText([new RegExp(`^/${first}`)]);
+      await box.fill('');
 
-    await startThreadWith(page, agent);
-    await say(page, 'which skills');
-    await expect(main(page)).toContainText('Answer 1: none');
-  });
+      // With another model picked, the box offers what the agent has by now, and the model is told of it with the next message.
+      await page.getByRole('combobox', { name: 'Model' }).click();
+      await page.getByRole('option', { name: OTHER_MODEL[harness], exact: true }).click();
+      await box.pressSequentially('/');
+      await expect(offered).toHaveText([new RegExp(`^/${second}`)]);
+      await box.fill('');
+      await say(page, 'which skills then');
+      await expect(main(page)).toContainText(`Answer 3: ${second}`);
+      await expect(main(page)).not.toContainText(`Answer 3: ${first}`);
+    });
+  }
+
+  for (const harness of AGENTS) {
+    test(`leaves a thread on ${harness} a skill that is deleted until it is switched to another model, and a new thread has it no more`, async ({
+      page
+    }) => {
+      // Arrange
+      const skill = unique('notes');
+      const agent = unique('Skilled');
+      await makeSkill(page, skill, 'Group the notes by what changed.');
+      await makeAgent(page, agent, harness, skill);
+      await startThreadWith(page, agent);
+      await say(page, `/${skill} which call`);
+      await expect(main(page)).toContainText(`Answer 1: ${skill}`);
+      const thread = page.url();
+      const box = page.getByRole('textbox', { name: 'Message' });
+      const menu = page.getByRole('listbox', { name: 'Skills' });
+
+      // Act: deleted on its own page, once that is confirmed.
+      await page.goto('/#/skills');
+      await page.getByRole('link', { name: skill, exact: true }).click();
+      await page.getByRole('button', { name: 'Delete skill' }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+      await expect(page.getByRole('heading', { name: 'Skills' })).toBeVisible();
+      await page.goto(thread);
+
+      // Assert: the thread still has what the skill said, and a message can call it.
+      await box.pressSequentially('/');
+      await expect(menu.getByRole('option')).toHaveText([new RegExp(`^/${skill}`)]);
+      await box.fill('');
+      await say(page, `/${skill} which call now`);
+      await expect(main(page)).toContainText(new RegExp(`Answer [23]: ${skill}`));
+
+      // With another model the thread takes what its agent has by now, which is the skill no more: the box offers none, and a
+      // message that names it calls nothing.
+      await page.getByRole('combobox', { name: 'Model' }).click();
+      await page.getByRole('option', { name: OTHER_MODEL[harness], exact: true }).click();
+      await box.pressSequentially('/');
+      await expect(menu).toHaveCount(0);
+      await box.fill('');
+      await say(page, `Use /${skill} then: which call`);
+      await expect(main(page)).toContainText(/Answer \d: none/);
+
+      // Nor has a thread that begins now.
+      await startThreadWith(page, agent);
+      await say(page, 'which skills');
+      await expect(main(page)).toContainText('Answer 1: none');
+    });
+  }
 });

@@ -3,6 +3,7 @@ import { hasCredentials } from '@cortex/codex-agent';
 import type { Harness, HarnessSession } from '../../harness.interface.ts';
 import { type CodexHarnessOptions, codexOptionsIn } from './codex-options.ts';
 import { CodexSession } from './codex-session.ts';
+import { codexSkillsNoteOf } from './codex-skills-note.ts';
 
 /**
  * Runs Codex agents, each in a folder of its own and in Codex's own sandbox, through `@cortex/codex-agent`: one app server for each
@@ -26,7 +27,8 @@ export class CodexHarness implements Harness {
   start({ profile, cwd, skillsFolder, ...continued }: Parameters<Harness['start']>[0]): HarnessSession {
     const options = codexOptionsIn({ cwd, skillsFolder }, { home: this.#home, ...this.#options }, profile);
     // Only those Codex was given the folder of: it knows no other by name.
-    const skillNames = options.skillRoots === undefined ? [] : profile.skills.map(({ name }) => name);
-    return new CodexSession(options, { ...continued, skillNames });
+    const [skillsRoot] = options.skillRoots ?? [];
+    const skillNames = skillsRoot === undefined ? [] : profile.skills.map(({ name }) => name);
+    return new CodexSession(options, { ...continued, skillNames, skillsNote: codexSkillsNoteOf(profile.skills, skillsRoot) });
   }
 }
