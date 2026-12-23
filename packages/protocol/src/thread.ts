@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { threadAgentSchema } from './agent.ts';
-import { modelIdSchema } from './model.ts';
+import { effortSchema, modelIdSchema } from './model.ts';
 import { seqSchema, tokenUsageSchema } from './turn.ts';
 
 /**
@@ -22,6 +22,8 @@ export const threadSchema = z.object({
   agent: threadAgentSchema,
   /** The model its next turn runs on, by name: its agent's, or its harness's when that names none, until a message names another. */
   model: modelIdSchema,
+  /** The effort asked of that model, its agent's until a message names another; null for the model's own. `effortOn` says which it works with. */
+  effort: effortSchema.nullable(),
   status: threadStatusSchema
 });
 export type Thread = z.infer<typeof threadSchema>;
@@ -40,6 +42,8 @@ export const threadMessageSchema = z.object({
    * was switched to it. Null for what the agent said, and for a message no turn answered.
    */
   model: modelIdSchema.nullable(),
+  /** The effort that turn's model works with; null with no model, and for a model that takes none. */
+  effort: effortSchema.nullable(),
   createdAt: z.iso.datetime()
 });
 export type ThreadMessage = z.infer<typeof threadMessageSchema>;

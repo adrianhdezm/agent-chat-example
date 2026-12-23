@@ -1,6 +1,6 @@
 import { type Dispatch, useCallback, useMemo } from 'react';
 
-import { type ClientCommand, type ModelId, isModelOf } from '@cortex/protocol';
+import { type ClientCommand, type Effort, type ModelId, isModelOf } from '@cortex/protocol';
 
 import { useAgentList } from '~/state/agent-list/agent-list.context';
 import type { OpenThreadAction, OpenThreadState } from '~/state/open-thread/open-thread.reducer';
@@ -12,15 +12,17 @@ interface ThreadChoice {
   readonly chosenAgentId: string | null;
   /** The model that is picked, while it is one of what the thread will run on. */
   readonly chosenModel: ModelId | null;
-  /** The same function for as long as the provider is there. */
+  /** The same functions for as long as the provider is there. */
   readonly chooseAgent: (agentId: string) => void;
-  /** With none, takes the pick back. */
-  readonly chooseModel: (model: ModelId | null) => void;
+  readonly chooseModel: (model: ModelId) => void;
+  readonly chooseEffort: (effort: Effort) => void;
+  /** Takes the model and the effort that are picked back. */
+  readonly undoSwitch: () => void;
   /**
-   * What goes with a message. The agent only with the first: the server refuses another after. The model with any, which has the
-   * thread go on with it.
+   * What goes with a message. The agent only with the first: the server refuses another after. The model and the effort with any,
+   * which has the thread go on with them.
    */
-  readonly choice: Pick<Extract<ClientCommand, { type: 'send' }>, 'agentId' | 'model'>;
+  readonly choice: Pick<Extract<ClientCommand, { type: 'send' }>, 'agentId' | 'model' | 'effort'>;
 }
 
 /**
@@ -36,10 +38,15 @@ export function useThreadChoice(state: OpenThreadState, dispatch: Dispatch<OpenT
   const harness = (isOver ? undefined : chosenAgent?.harness) ?? threads.find(({ id }) => id === state.threadId)?.agent.harness;
   const chosenModel =
     state.chosenModel !== null && harness !== undefined && isModelOf(harness, state.chosenModel) ? state.chosenModel : null;
+  const { chosenEffort } = state;
 
   const choice = useMemo(
-    () => ({ ...(isOver ? {} : { agentId: chosenAgentId ?? undefined }), model: chosenModel ?? undefined }),
-    [isOver, chosenAgentId, chosenModel]
+    () => ({
+      ...(isOver ? {} : { agentId: chosenAgentId ?? undefined }),
+      model: chosenModel ?? undefined,
+      effort: chosenEffort ?? undefined
+    }),
+    [isOver, chosenAgentId, chosenModel, chosenEffort]
   );
   const chooseAgent = useCallback(
     (agentId: string) => {
@@ -48,10 +55,19 @@ export function useThreadChoice(state: OpenThreadState, dispatch: Dispatch<OpenT
     [dispatch]
   );
   const chooseModel = useCallback(
-    (model: ModelId | null) => {
+    (model: ModelId) => {
       dispatch({ type: 'model_chosen', model });
     },
     [dispatch]
   );
-  return { chosenAgentId, chosenModel, chooseAgent, chooseModel, choice };
+  const chooseEffort = useCallback(
+    (effort: Effort) => {
+      dispatch({ type: 'effort_chosen', effort });
+    },
+    [dispatch]
+  );
+  const undoSwitch = useCallback(() => {
+    dispatch({ type: 'switch_undone' });
+  }, [dispatch]);
+  return { chosenAgentId, chosenModel, chooseAgent, chooseModel, chooseEffort, undoSwitch, choice };
 }

@@ -1,8 +1,8 @@
 import type { ActorRef, ActorRefFrom, Snapshot } from 'xstate';
 
-import type { ModelId, QueuedMessage, ThreadAgent } from '@cortex/protocol';
+import type { QueuedMessage, ThreadAgent } from '@cortex/protocol';
 
-import type { HarnessEvent, HarnessFailure } from '../../harness/harness.interface.ts';
+import type { AgentProfile, HarnessEvent, HarnessFailure } from '../../harness/harness.interface.ts';
 import type { HarnessService } from '../../harness/harness.service.ts';
 
 /** What a thread tells the actor it was started by: its status changed, which the list of threads shows. */
@@ -30,8 +30,8 @@ export interface ThreadContext extends ThreadInput {
   readonly harness: ActorRefFrom<HarnessService['machine']> | undefined;
   /** The agent the harness was started for. */
   readonly sessionAgent: ThreadAgent | undefined;
-  /** The model the harness was started on, which its session keeps: null for the harness's own. */
-  readonly sessionModel: ModelId | null;
+  /** What the harness was started with: its session keeps that model and that effort. */
+  readonly sessionProfile: AgentProfile | undefined;
   /** The agent that is finishing a turn after the thread was moved to another one. */
   readonly leavingAgent: ThreadAgent | undefined;
   readonly pending: Pending | undefined;

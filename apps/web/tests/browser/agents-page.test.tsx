@@ -38,8 +38,10 @@ describe('agents-page', () => {
   it('shows each agent on a card that leads to its page', async () => {
     await show();
 
-    await expect.element(card('Writer')).toHaveTextContent('WriterCodex, gpt-6.2-solWrite.');
-    await expect.element(card('Claude')).toHaveTextContent('ClaudeClaude, claude-opus-5-5Built inNo instructions of its own.');
+    await expect.element(card('Writer')).toHaveTextContent('WriterCodex, gpt-6.2-sol, low effortWrite.');
+    await expect
+      .element(card('Claude'))
+      .toHaveTextContent('ClaudeClaude, claude-opus-5-5, medium effortBuilt inNo instructions of its own.');
     await card('Writer').getByText('Write.', { exact: true }).click({ force: true });
 
     await expect.poll(() => window.location.hash).toBe(`#/agents/${writer.id}`);
@@ -69,7 +71,7 @@ describe('agents-page', () => {
     // Assert
     await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
     expect(save).toHaveBeenCalledExactlyOnceWith(
-      { name: 'Reviewer', harness: 'codex', model: 'gpt-6.1-sol', instructions: 'Review code.' },
+      { name: 'Reviewer', harness: 'codex', model: 'gpt-6.1-sol', effort: 'low', instructions: 'Review code.' },
       undefined
     );
   });

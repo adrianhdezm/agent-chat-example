@@ -23,7 +23,17 @@ const sendOf = (content: string) => `send-${content}`;
 
 function stored(role: ThreadMessage['role'], content: string, seq = 1): ThreadMessage {
   const commandId = role === 'user' ? sendOf(content) : null;
-  return { id: `${role}-${content}`, threadId: 'a', role, content, seq, commandId, model: null, createdAt: '2026-01-01T00:00:00Z' };
+  return {
+    id: `${role}-${content}`,
+    threadId: 'a',
+    role,
+    content,
+    seq,
+    commandId,
+    model: null,
+    effort: null,
+    createdAt: '2026-01-01T00:00:00Z'
+  };
 }
 
 function added(role: ThreadMessage['role'], content: string, threadId = 'a'): ServerEvent {
@@ -143,7 +153,8 @@ describe('open-thread', () => {
     ['stopping', 'stopping']
   ])('is, when a message is sent while it is %s, %s', (before, after) => {
     expect(
-      openThreadReducer({ ...open, status: before }, { type: 'sent', content: 'hi', commandId: sendOf('hi'), model: null }).status
+      openThreadReducer({ ...open, status: before }, { type: 'sent', content: 'hi', commandId: sendOf('hi'), model: null, effort: null })
+        .status
     ).toBe(after);
   });
 
@@ -406,7 +417,7 @@ describe('open-thread', () => {
     const rejected = (commandId: string): ServerEvent => ({ type: 'command_rejected', threadId: 'a', commandId, reason: 'No' });
     const sent = ['one', 'two', 'three', 'four', 'four'].reduce(
       (state, content, index) =>
-        openThreadReducer(state, { type: 'sent', content, commandId: `${sendOf(content)}-${String(index)}`, model: null }),
+        openThreadReducer(state, { type: 'sent', content, commandId: `${sendOf(content)}-${String(index)}`, model: null, effort: null }),
       open
     );
 
@@ -426,7 +437,7 @@ describe('open-thread', () => {
   });
 
   it('does not give back a message that had arrived when the connection was lost', () => {
-    const sent = openThreadReducer(open, { type: 'sent', content: 'hi', commandId: sendOf('hi'), model: null });
+    const sent = openThreadReducer(open, { type: 'sent', content: 'hi', commandId: sendOf('hi'), model: null, effort: null });
 
     const state = receive(
       sent,

@@ -6,7 +6,7 @@ import { NotFoundError } from '../../../../src/platform/errors/not-found.error.t
 import { type TestDb, createTestDb } from '../../../utils/test-db.ts';
 
 function agentNamed(name: string): CreateAgentInput {
-  return { name, harness: 'claude', model: null, instructions: 'Be brief.' };
+  return { name, harness: 'claude', model: null, effort: null, instructions: 'Be brief.' };
 }
 
 describe('agent.dao', () => {
@@ -44,7 +44,7 @@ describe('agent.dao', () => {
 
     daos.agentDao.update({ id, model: 'opus' });
 
-    expect(daos.agentDao.get({ id })).toMatchObject({ name: 'Writer', model: 'opus', instructions: 'Be brief.' });
+    expect(daos.agentDao.get({ id })).toMatchObject({ name: 'Writer', model: 'opus', effort: null, instructions: 'Be brief.' });
   });
 
   it('throws when the agent to change or delete is not there', () => {

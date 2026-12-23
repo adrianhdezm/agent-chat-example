@@ -10,7 +10,7 @@ import { agentOf, bothHarnesses, claude, stubApi } from '../utils/stub-api';
 import { OfflineConnection } from '../utils/stub-contexts';
 
 const writer = agentOf(3, 'Writer');
-const input = { name: 'Writer', harness: 'claude', model: null, instructions: '' } as const;
+const input = { name: 'Writer', harness: 'claude', model: null, effort: null, instructions: '' } as const;
 const onSaved = vi.fn();
 
 function Screen() {

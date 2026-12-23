@@ -169,8 +169,14 @@ describe('thread.service', () => {
   it('puts the threads of a deleted agent with the built-in one of the harness they run on, which starts anew', () => {
     // Arrange
     const { agents, agentService, threads, open } = startServer();
-    const reviewer = agentService.create({ name: 'Reviewer', harness: 'claude', model: 'claude-opus-5-6', instructions: 'Review.' });
-    const other = agentService.create({ name: 'Other', harness: 'claude', model: null, instructions: '' });
+    const reviewer = agentService.create({
+      name: 'Reviewer',
+      harness: 'claude',
+      model: 'claude-opus-5-6',
+      effort: null,
+      instructions: 'Review.'
+    });
+    const other = agentService.create({ name: 'Other', harness: 'claude', model: null, effort: null, instructions: '' });
     const begin = (agentId: string): string => {
       const { id } = threads.create();
       open(id).send('hi', { agentId: agentId });
@@ -188,7 +194,7 @@ describe('thread.service', () => {
     agentService.delete(reviewer.id);
 
     // Assert
-    const plain = { model: null, instructions: '' };
+    const plain = { model: null, effort: null, instructions: '' };
     expect(daos.threadDao.get({ id: onClaude })).toMatchObject({ agentId: BUILT_IN_AGENT_ID.claude, agentName: 'Claude', ...plain });
     expect(daos.threadDao.get({ id: onCodex })).toMatchObject({ agentId: BUILT_IN_AGENT_ID.codex, agentName: 'Codex', ...plain });
     expect(daos.threadDao.get({ id: withOther })).toMatchObject({ agentId: other.id, agentName: 'Other' });
@@ -204,7 +210,7 @@ describe('thread.service', () => {
   it('says a thread is with its deleted agent until the turn that agent is on has ended', async () => {
     // Arrange
     const { agents, agentService, threads, open } = startServer();
-    const reviewer = agentService.create({ name: 'Reviewer', harness: 'claude', model: null, instructions: 'Review.' });
+    const reviewer = agentService.create({ name: 'Reviewer', harness: 'claude', model: null, effort: null, instructions: 'Review.' });
     const { id } = threads.create();
     open(id).send('hi', { agentId: reviewer.id });
     const agentOf = () => threads.get(id).agent.name;

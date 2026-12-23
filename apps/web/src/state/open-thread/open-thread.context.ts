@@ -1,4 +1,4 @@
-import type { ModelId } from '@cortex/protocol';
+import type { Effort, ModelId } from '@cortex/protocol';
 
 import { createStateContext } from '~/state/create-state-context';
 import type { OpenThreadState } from '~/state/open-thread/open-thread.reducer';
@@ -24,8 +24,12 @@ export interface OpenThreadActions {
   readonly stop: () => void;
   /** Picks the agent the thread is to be with, which its first message sends. */
   readonly chooseAgent: (agentId: string) => void;
-  /** Picks the model the thread is to go on with, which its next message sends. With none, takes the pick back. */
-  readonly chooseModel: (model: ModelId | null) => void;
+  /** Picks the model the thread is to go on with, which its next message sends. */
+  readonly chooseModel: (model: ModelId) => void;
+  /** Picks the effort that model is to work with, which the next message sends too. */
+  readonly chooseEffort: (effort: Effort) => void;
+  /** Takes the model and the effort that are picked back: the thread stays as it is. */
+  readonly undoSwitch: () => void;
 }
 
 /** The open thread, from the nearest `OpenThreadProvider`. */

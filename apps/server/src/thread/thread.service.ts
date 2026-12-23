@@ -7,6 +7,8 @@ import {
   type Thread,
   type ThreadMessage,
   type Turn,
+  effortOn,
+  effortSchema,
   harnessIdSchema
 } from '@cortex/protocol';
 
@@ -19,7 +21,7 @@ import { NotFoundError } from '../platform/errors/not-found.error.ts';
 import { logger } from '../platform/logger.ts';
 import { type ThreadRegistry, createRegistryMachine } from './actors/thread-registry.actor.ts';
 import { createThreadMachine } from './actors/thread.actor.ts';
-import { type ThreadChoice, chooseFor, modelFor, refuseOther } from './helpers/thread-choice.helper.ts';
+import { type ThreadChoice, chooseFor, effortFor, modelFor, refuseOther } from './helpers/thread-choice.helper.ts';
 import { threadStatus } from './helpers/thread-status.helper.ts';
 import { titleFrom } from './helpers/thread-title.helper.ts';
 import { ThreadMessageDao } from './storage/thread-message.dao.ts';
@@ -128,8 +130,8 @@ export class ThreadService {
    * Gives the thread's agent a message, which can choose the agent while nothing has been said in the thread, and at any time the
    * model its harness goes on with. Throws `ConflictError`, which says why, when it cannot; then nothing changes and nothing is sent.
    */
-  send(threadId: string, { content, commandId, agentId, model }: QueuedMessage & ThreadChoice): void {
-    this.#choose(this.requireThread(threadId), { agentId, model });
+  send(threadId: string, { content, commandId, ...choice }: QueuedMessage & ThreadChoice): void {
+    this.#choose(this.requireThread(threadId), choice);
     this.#registry.send({ type: 'send', threadId, content, commandId });
   }
 
@@ -219,14 +221,18 @@ export class ThreadService {
    * from the first user message.
    */
   addMessage(threadId: string, role: ThreadMessage['role'], content: string, commandId: string | null = null): Event<'message_added'> {
-    return this.#keepMessage({ threadId, role, content, commandId, model: null });
+    return this.#keepMessage({ threadId, role, content, commandId, model: null, effort: null });
   }
 
-  /** Saves the message of the user's whose turn starts, with the model that turn runs on: the thread's by now, by name. */
+  /**
+   * Saves the message of the user's whose turn starts, with the model that turn runs on, by name, and the effort the model works
+   * with: the thread's by now.
+   */
   startMessage(threadId: string, { content, commandId }: QueuedMessage): Event<'message_added'> {
     const thread = this.find(threadId);
     const model = thread ? toTurnModel(thread, this.#harnessService.defaultModel(thread.harness)) : null;
-    return this.#keepMessage({ threadId, role: 'user', content, commandId, model });
+    const effort = thread && model ? effortOn(model, effortSchema.safeParse(thread.effort).data ?? null) : null;
+    return this.#keepMessage({ threadId, role: 'user', content, commandId, model, effort });
   }
 
   /** Marks the turn under way, so that one the server is stopped in is known for one when it starts again. */
@@ -301,7 +307,7 @@ export class ThreadService {
     if (typeof model === 'string') {
       throw new ConflictError(model);
     }
-    const chosen = { ...agent, ...model };
+    const chosen = { ...agent, ...model, ...effortFor({ ...thread, ...agent }, choice) };
     if (Object.keys(chosen).length > 0) {
       this.#daos.threadDao.update({ id: thread.id, ...chosen });
       this.#registry.send({ type: 'thread_updated', threadId: thread.id });

@@ -1,5 +1,6 @@
 import type { ServerEvent } from '@cortex/protocol';
 
+import type { AgentProfile } from '../../harness/harness.interface.ts';
 import type { ThreadService } from '../thread.service.ts';
 import type { ThreadContext } from './thread.context.ts';
 
@@ -17,4 +18,9 @@ export function notifySubscribers(
   for (const connectionId of subscribers) {
     notify(connectionId, event);
   }
+}
+
+/** Whether a session started with one profile runs as another asks: on the same model, with the same effort. */
+export function runsAs(session: AgentProfile | undefined, profile: AgentProfile): boolean {
+  return session?.model === profile.model && session.effort === profile.effort;
 }

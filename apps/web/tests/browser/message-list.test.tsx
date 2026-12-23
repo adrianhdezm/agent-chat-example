@@ -248,26 +248,35 @@ describe('message-list', () => {
     await expect.element(page.getByText(description)).toBeVisible();
   });
 
-  it('names the model that wrote a reply in the footer of its turn, before what the turn took', async () => {
-    const turnEnd = { outcome: 'completed', durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 } as const;
-    const entries: OpenThreadState['entries'] = [
-      { role: 'user', content: 'hi', model: 'claude-haiku-5-5' },
-      { role: 'assistant', content: 'Hello' },
-      { role: 'turn_ended', ...turnEnd, model: 'claude-haiku-5-5' }
-    ];
+  it.each([
+    ['with its effort', 'claude-haiku-5-5', 'high', 'claude-haiku-5-5 · high · 1.2s · 1.2K tokens in (900 cached), 30 out'],
+    ['alone, when it takes no effort', 'claude-haiku-4-5', undefined, 'claude-haiku-4-5 · 1.2s · 1.2K tokens in (900 cached), 30 out']
+  ] as const)(
+    'names the model that wrote a reply in the footer of its turn, %s, before what the turn took',
+    async (_case, model, effort, footer) => {
+      const turnEnd = { outcome: 'completed', durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 } as const;
+      const entries: OpenThreadState['entries'] = [
+        { role: 'user', content: 'hi', model },
+        { role: 'assistant', content: 'Hello' },
+        { role: 'turn_ended', ...turnEnd, model, ...(effort === undefined ? {} : { effort }) }
+      ];
 
-    await render(<Screen thread={{ ...noOpenThread, threadId: 'a', entries }} />);
+      await render(<Screen thread={{ ...noOpenThread, threadId: 'a', entries }} />);
 
-    await expect.element(page.getByText('claude-haiku-5-5 · 1.2s · 1.2K tokens in (900 cached), 30 out')).toBeVisible();
-  });
+      await expect.element(page.getByText(footer)).toBeVisible();
+    }
+  );
 
-  describe('a switch of model', () => {
-    const listed = listedThread(1, 'Plans');
+  describe('a switch of model or effort', () => {
+    // As the server has it once the last message ran: on Haiku, asked for the most.
+    const listed = { ...listedThread(1, 'Plans'), model: 'claude-haiku-5-5', effort: 'max' } as const;
     const entries: SpokenMessage[] = [
-      { role: 'user', content: 'One', model: 'claude-opus-5-5' },
+      { role: 'user', content: 'One', model: 'claude-opus-5-5', effort: 'medium' },
       { role: 'assistant', content: 'First reply' },
-      { role: 'user', content: 'Two', model: 'claude-haiku-5-5', switchedTo: 'claude-haiku-5-5' },
-      { role: 'assistant', content: 'Second reply' }
+      { role: 'user', content: 'Two', model: 'claude-haiku-5-5', effort: 'medium', switched: { model: 'claude-haiku-5-5' } },
+      { role: 'assistant', content: 'Second reply' },
+      { role: 'user', content: 'Three', model: 'claude-haiku-5-5', effort: 'max', switched: { effort: 'max' } },
+      { role: 'assistant', content: 'Third reply' }
     ];
     const show = (open: Partial<OpenThreadStub> = {}) =>
       render(
@@ -277,21 +286,27 @@ describe('message-list', () => {
       );
     const undo = page.getByRole('button', { name: 'Undo' });
 
-    it('is said above the message that first ran on the model, with nothing to take back', async () => {
+    it('is said above the message that first ran with it, with nothing to take back', async () => {
       await show();
 
-      await expect.element(page.getByRole('log')).toMatchTextContent(/First reply.*Switched to claude-haiku-5-5.*You: Two/);
+      const log = page.getByRole('log');
+      await expect.element(log).toMatchTextContent(/First reply.*Switched to claude-haiku-5-5You: Two/);
+      await expect.element(log).toMatchTextContent(/Second reply.*Switched to max effortYou: Three/);
       expect(undo.elements()).toHaveLength(0);
     });
 
-    it('is said at the end for the model that is picked, and can be taken back', async () => {
-      const chooseModel = vi.fn();
-      await show({ chosenModel: 'claude-sonnet-5-6', chooseModel });
-      await expect.element(page.getByText('Switched to claude-sonnet-5-6')).toBeVisible();
+    it.each([
+      ['the model that is picked, which keeps the effort asked for', { chosenModel: 'claude-sonnet-5-6' }, 'Switched to claude-sonnet-5-6'],
+      ['the effort that is picked', { chosenEffort: 'low' }, 'Switched to low effort'],
+      ['a model that takes no effort', { chosenModel: 'claude-haiku-4-5' }, 'Switched to claude-haiku-4-5']
+    ] as const)('is said at the end for %s, and can be taken back', async (_case, picks, line) => {
+      const undoSwitch = vi.fn();
+      await show({ ...picks, undoSwitch });
+      await expect.element(page.getByText(line, { exact: true })).toBeVisible();
 
       await undo.click();
 
-      expect(chooseModel).toHaveBeenCalledExactlyOnceWith(null);
+      expect(undoSwitch).toHaveBeenCalledOnce();
     });
   });
 

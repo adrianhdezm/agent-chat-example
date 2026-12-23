@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentProfile, HarnessEvent, HarnessSession } from '../../../../src/harness/harness.interface.ts';
 import { realClaude, realCodex } from '../../../utils/real-harnesses.ts';
 
-const profile: AgentProfile = { model: null, instructions: 'Be brief.' };
+const profile: AgentProfile = { model: null, effort: null, instructions: 'Be brief.' };
 
 /** Reads a session to its end, keeping how each turn ended and whether its events ended with an error. */
 function follow(session: HarnessSession) {

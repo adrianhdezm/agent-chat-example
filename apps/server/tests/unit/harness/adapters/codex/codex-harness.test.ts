@@ -9,7 +9,7 @@ import type { CodexHarnessOptions } from '../../../../../src/harness/adapters/co
 import type { AgentProfile, HarnessEvent, HarnessSession } from '../../../../../src/harness/harness.interface.ts';
 import { logger } from '../../../../../src/platform/logger.ts';
 
-const profile: AgentProfile = { model: null, instructions: 'Be brief.' };
+const profile: AgentProfile = { model: null, effort: null, instructions: 'Be brief.' };
 
 const FAKE_CODEX = fileURLToPath(import.meta.resolve('@cortex/codex-agent/fake-codex'));
 
@@ -191,7 +191,7 @@ describe('codex-harness', () => {
     const harness = new CodexHarness(home, { codexPath: FAKE_CODEX });
     const session = harness.start({
       cwd: folder,
-      profile: { model: 'gpt-6.2-sol', instructions: 'Review code.' }
+      profile: { model: 'gpt-6.2-sol', effort: null, instructions: 'Review code.' }
     });
     const { turnsEnded } = follow(session);
 

@@ -3,17 +3,19 @@ import { type IncomingMessage, type ServerResponse, createServer } from 'node:ht
 import type { AddressInfo } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-import { type Answer, answerTo } from './model-script.ts';
+import { type Answer, type Asked, answerTo } from './model-script.ts';
 
 /** The parts of a request to Anthropic's Messages API that are read here. */
 interface ClaudeRequest {
   readonly model: string;
+  readonly output_config?: { readonly effort?: string };
   readonly messages: readonly { readonly role: string; readonly content: string | readonly { type: string; text?: string }[] }[];
 }
 
 /** The same for OpenAI's Responses API. */
 interface CodexRequest {
   readonly model: string;
+  readonly reasoning?: { readonly effort?: string };
   readonly input: readonly { type: string; role?: string; content?: readonly { text?: string }[] }[];
 }
 
@@ -43,11 +45,11 @@ async function write(res: ServerResponse, { pieces, pauseMs }: Extract<Answer, {
 /** What was said and done in a thread so far, as either API gives it: what the user wrote, and that a command ran. */
 type Step = { readonly type: 'said'; readonly text: string } | { readonly type: 'ran' };
 
-/** The answer of the model that was asked to what the user said last, or to the end of the command it had the agent run. */
-function answerToSteps(steps: readonly Step[], model: string): Answer {
+/** The answer of the model that was asked, with the effort it was asked for, to what the user said last, or to the end of the command it had the agent run. */
+function answerToSteps(steps: readonly Step[], asked: Asked): Answer {
   const messages = steps.flatMap((step) => (step.type === 'said' ? [step.text] : []));
   const lastSaid = steps.findLastIndex(({ type }) => type === 'said');
-  return answerTo(messages, lastSaid < steps.length - 1, model);
+  return answerTo(messages, lastSaid < steps.length - 1, asked);
 }
 
 /** Without what the Agent SDK adds to what the user said, which is in tags of its own. */
@@ -65,7 +67,7 @@ function claudeSteps({ messages }: ClaudeRequest): Step[] {
 }
 
 async function answerClaude(request: ClaudeRequest, res: ServerResponse, send: Send): Promise<void> {
-  const answer = answerToSteps(claudeSteps(request), request.model);
+  const answer = answerToSteps(claudeSteps(request), { model: request.model, effort: request.output_config?.effort });
   // The SDK takes two with the same id for parts of one message.
   const message = {
     id: `msg_${randomUUID()}`,
@@ -107,7 +109,7 @@ function codexSteps({ input }: CodexRequest): Step[] {
 }
 
 async function answerCodex(request: CodexRequest, res: ServerResponse, send: Send): Promise<void> {
-  const answer = answerToSteps(codexSteps(request), request.model);
+  const answer = answerToSteps(codexSteps(request), { model: request.model, effort: request.reasoning?.effort });
   const id = randomUUID();
   send('response.created', { response: { id: `resp_${id}` } });
   if (answer.type === 'text') {

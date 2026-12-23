@@ -1,16 +1,18 @@
-import type { ModelId, QueuedMessage, ServerEvent, ThreadMessage, ToolCallStatus, ToolInput, Turn } from '@cortex/protocol';
+import type { Effort, ModelId, QueuedMessage, ServerEvent, ThreadMessage, ToolCallStatus, ToolInput, Turn } from '@cortex/protocol';
 
-import { lastModel } from '~/state/open-thread/open-thread.selectors';
+import { type RunChange, runChange } from '~/helpers/run.helper';
+import { lastRun } from '~/state/open-thread/open-thread.selectors';
 
 export interface SpokenMessage extends Pick<ThreadMessage, 'role' | 'content'> {
   /** Set on a reply the agent is still writing. */
   readonly isPartial?: boolean;
   /** Set on a message that waited for its turn, which can start while the reader is at something else. */
   readonly hasWaited?: boolean;
-  /** The model the turn of a message of the user's runs on, when the server says. */
+  /** The model the turn of a message of the user's runs on, and the effort that model works with, when the server says. */
   readonly model?: ModelId | null;
-  /** That model, on a message with which the thread went on to another than it was on: "Switched to" is said above it. */
-  readonly switchedTo?: ModelId;
+  readonly effort?: Effort | null;
+  /** What the thread went on to with a message whose turn runs on another model, or with another effort: "Switched to" is said above it. */
+  readonly switched?: RunChange;
 }
 
 export interface ToolUse {
@@ -25,8 +27,9 @@ export interface ToolUse {
 /** Where a turn of the agent ended, how, and what it took. */
 export interface TurnEnd extends Turn {
   readonly role: 'turn_ended';
-  /** The model that ran it, when the messages before its end say: its footer names it. */
+  /** The model that ran it and the effort it worked with, when the messages before its end say: its footer names them. */
   readonly model?: ModelId;
+  readonly effort?: Effort;
 }
 
 /** Anything the screen shows in a thread: what was said, and what happened in between. */
@@ -58,8 +61,11 @@ export interface OpenThreadState {
   readonly chosenAgentId: string | null;
   /** The model picked for the thread, which its next message sends; null for the one the thread, or the agent picked, has. */
   readonly chosenModel: ModelId | null;
-  /** The model that went with the last message sent, until the server says the turn of one of the user's has started. */
+  /** The effort picked for the thread's model, which its next message sends; null for the one the thread, or the agent picked, asks for. */
+  readonly chosenEffort: Effort | null;
+  /** The model and the effort that went with the last message sent, until the server says the turn of one of the user's has started. */
   readonly sentModel: ModelId | null;
+  readonly sentEffort: Effort | null;
   /** What holds the agent up in its turn, as a connection it has lost, until it goes on; null when nothing does. */
   readonly trouble: string | null;
 }
@@ -69,11 +75,19 @@ export type OpenThreadAction =
   | { readonly type: 'closed' }
   | { readonly type: 'not_found' }
   | { readonly type: 'deleted'; readonly threadId: string }
-  | { readonly type: 'sent'; readonly content: string; readonly commandId: string; readonly model: ModelId | null }
+  | {
+      readonly type: 'sent';
+      readonly content: string;
+      readonly commandId: string;
+      readonly model: ModelId | null;
+      readonly effort: Effort | null;
+    }
   | { readonly type: 'stop_requested' }
   | { readonly type: 'agent_chosen'; readonly agentId: string }
-  /** With none, the pick is taken back: the thread stays on the model it has. */
-  | { readonly type: 'model_chosen'; readonly model: ModelId | null }
+  | { readonly type: 'model_chosen'; readonly model: ModelId }
+  | { readonly type: 'effort_chosen'; readonly effort: Effort }
+  /** The picks are taken back: the thread stays on the model and the effort it has. */
+  | { readonly type: 'switch_undone' }
   | { readonly type: 'received'; readonly event: ServerEvent };
 
 export const noOpenThread: OpenThreadState = {
@@ -87,7 +101,9 @@ export const noOpenThread: OpenThreadState = {
   goneThreadId: null,
   chosenAgentId: null,
   chosenModel: null,
+  chosenEffort: null,
   sentModel: null,
+  sentEffort: null,
   trouble: null
 };
 
@@ -119,22 +135,26 @@ function keepPartialReply(entries: readonly ThreadEntry[]): readonly ThreadEntry
   return entries.map((entry) => (isPartialReply(entry) ? { role: entry.role, content: entry.content } : entry));
 }
 
-/** The model of a message's turn, and that the thread was switched to it when the messages before it were on another. */
-function modelOf(entries: readonly ThreadEntry[], model: ModelId | null): Pick<SpokenMessage, 'model' | 'switchedTo'> {
+/** What the turn of a message runs with, and what the thread was switched to with it when the messages before it ran with another. */
+function runOf(
+  entries: readonly ThreadEntry[],
+  { model, effort }: Pick<ThreadMessage, 'model' | 'effort'>
+): Pick<SpokenMessage, 'model' | 'effort' | 'switched'> {
   if (model === null) {
     return {};
   }
-  const before = lastModel(entries);
-  return before === undefined || before === model ? { model } : { model, switchedTo: model };
+  const before = lastRun(entries);
+  const switched = before === undefined ? null : runChange(before, { model, effort });
+  return { model, effort, ...(switched === null ? {} : { switched }) };
 }
 
 /** Adds a message of the user's, which may be the first of those that waited: its `send` says so. */
 function addUserMessage(
   state: OpenThreadState,
-  { role, content, commandId, model }: ThreadMessage
+  { role, content, commandId, model, effort }: ThreadMessage
 ): Pick<OpenThreadState, 'entries' | 'queuedMessages'> {
   const [first, ...rest] = state.queuedMessages;
-  const entry = { role, content, ...modelOf(state.entries, model) };
+  const entry = { role, content, ...runOf(state.entries, { model, effort }) };
   if (first?.commandId !== commandId) {
     return { entries: [...state.entries, entry], queuedMessages: state.queuedMessages };
   }
@@ -150,20 +170,13 @@ function finishTool(entries: readonly ThreadEntry[], toolUseId: string, isError:
 }
 
 /**
- * The end of a turn, with the model that ran it: that of the last message of the user's before it, which started the turn or the
+ * The end of a turn, with the model that ran it and its effort: those of the last message of the user's before it, which started the turn or the
  * session the agent began it in.
  */
 function turnEndOf(before: readonly ThreadEntry[], { outcome, durationMs, inputTokens, cachedInputTokens, outputTokens }: Turn): TurnEnd {
-  const model = lastModel(before);
-  return {
-    role: 'turn_ended',
-    outcome,
-    durationMs,
-    inputTokens,
-    cachedInputTokens,
-    outputTokens,
-    ...(model === undefined ? {} : { model })
-  };
+  const run = lastRun(before);
+  const ranWith = run === undefined ? {} : { model: run.model, ...(run.effort === null ? {} : { effort: run.effort }) };
+  return { role: 'turn_ended', outcome, durationMs, inputTokens, cachedInputTokens, outputTokens, ...ranWith };
 }
 
 /** What was said so far, with the tool calls and the ends of turns among it, in the order the server kept them, and the reply still being written. */
@@ -172,8 +185,7 @@ function entriesOf({ messages, turns, toolCalls, partialReply }: Extract<ServerE
   const kept: { seq: number; entryAfter: (before: readonly ThreadEntry[]) => ThreadEntry }[] = [
     ...messages.map((message) => ({
       seq: message.seq,
-      entryAfter: (before: readonly ThreadEntry[]) =>
-        message.role === 'user' ? { ...message, ...modelOf(before, message.model) } : message
+      entryAfter: (before: readonly ThreadEntry[]) => (message.role === 'user' ? { ...message, ...runOf(before, message) } : message)
     })),
     ...turns.map((turn) => ({ seq: turn.seq, entryAfter: (before: readonly ThreadEntry[]) => turnEndOf(before, turn) })),
     ...toolCalls.map(({ toolUseId, toolName, toolInput, status, seq }) => ({
@@ -215,8 +227,8 @@ function addContent(state: OpenThreadState, event: ContentEvent): OpenThreadStat
     case 'message_added':
       if (event.message.role === 'user') {
         const sentMessages = withoutSent(state.sentMessages, event.message.commandId);
-        // The messages say which model the thread is on from here.
-        return { ...state, ...addUserMessage(state, event.message), sentMessages, sentModel: null, status, error: null };
+        // The messages say what the thread runs with from here.
+        return { ...state, ...addUserMessage(state, event.message), sentMessages, sentModel: null, sentEffort: null, status, error: null };
       }
       return { ...state, entries: addReply(state.entries, event.message) };
     case 'message_delta':
@@ -255,8 +267,9 @@ function refuse(
           ...state,
           sentMessages: withoutSent(state.sentMessages, commandId),
           refusedMessages: [...state.refusedMessages, refused.content],
-          // The model that went with it was refused with it.
-          sentModel: null
+          // What went with it was refused with it.
+          sentModel: null,
+          sentEffort: null
         };
   return threadId === null ? { ...next, status: 'idle', error: reason } : loseThread(next, reason);
 }
@@ -326,15 +339,20 @@ export function openThreadReducer(state: OpenThreadState, action: OpenThreadActi
         ...state,
         sentMessages: [...state.sentMessages, { content: action.content, commandId: action.commandId }],
         sentModel: action.model,
+        sentEffort: action.effort,
         status: state.status === 'idle' ? 'sending' : state.status
       };
     case 'stop_requested':
       return { ...state, status: 'stopping' };
     case 'agent_chosen':
-      // Another agent has a model of its own, and may run on a harness with other models.
-      return { ...state, chosenAgentId: action.agentId, chosenModel: null };
+      // Another agent has a model and an effort of its own, and may run on a harness with other models.
+      return { ...state, chosenAgentId: action.agentId, chosenModel: null, chosenEffort: null };
     case 'model_chosen':
       return { ...state, chosenModel: action.model };
+    case 'effort_chosen':
+      return { ...state, chosenEffort: action.effort };
+    case 'switch_undone':
+      return { ...state, chosenModel: null, chosenEffort: null };
     case 'received':
       return receive(state, action.event);
   }

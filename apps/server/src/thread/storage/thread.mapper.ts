@@ -1,10 +1,10 @@
-import { type Agent, type ModelId, type Thread, type ThreadAgent, type ThreadStatus, isModelOf } from '@cortex/protocol';
+import { type Agent, type ModelId, type Thread, type ThreadAgent, type ThreadStatus, effortSchema, isModelOf } from '@cortex/protocol';
 
 import type { ThreadAgentInput, ThreadModel } from './thread.schema.ts';
 
 /** What a thread keeps of the agent it is with, from when it begins. */
-export function toThreadAgentInput({ id, name, harness, model, instructions }: Agent): ThreadAgentInput {
-  return { agentId: id, agentName: name, harness, model, instructions };
+export function toThreadAgentInput({ id, name, harness, model, effort, instructions }: Agent): ThreadAgentInput {
+  return { agentId: id, agentName: name, harness, model, effort, instructions };
 }
 
 /** What says which agent a thread is with. */
@@ -31,6 +31,7 @@ export function toThread(thread: ThreadModel, status: ThreadStatus, harnessModel
     usage: { inputTokens, cachedInputTokens, outputTokens },
     agent: toThreadAgent(thread),
     model: toTurnModel(thread, harnessModel),
+    effort: effortSchema.safeParse(thread.effort).data ?? null,
     status
   };
 }

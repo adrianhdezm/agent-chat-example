@@ -52,11 +52,11 @@ Each thread works in a folder of its own, `data/workspace/<thread id>/`, so that
 
 **Deleting a thread deletes its files.** To keep one, copy it out of the thread's folder; the agent can say where that is.
 
-A new thread is with Claude or Codex, whichever `DEFAULT_HARNESS` names, or else the first of them with credentials. Until its first message, the picker beside the message box can put it with another agent. The model beside it can be changed at any time, to another of the same harness: the next message runs on it, and the agent still knows what was said. The thread says where it was switched, and a switch can be taken back until that message is sent. Under each reply, beside what its turn took, is the model that wrote it.
+A new thread is with Claude or Codex, whichever `DEFAULT_HARNESS` names, or else the first of them with credentials. Until its first message, the picker beside the message box can put it with another agent. The model beside it can be changed at any time, to another of the same harness, and so can the effort that model works with: the next message runs with them, and the agent still knows what was said. The thread says where it was switched, and a switch can be taken back until that message is sent. Under each reply, beside what its turn took, is the model that wrote it and the effort it worked with.
 
 ### Agents
 
-An agent is Claude or Codex with a name, a model and instructions of its own. **Agents** in the sidebar shows them all and makes new ones; each has a page of its own, where it is changed and deleted. They are kept in the database. Claude and Codex as they are come built in, and cannot be changed. The model is one of a fixed list for each, in [model.ts](packages/protocol/src/model.ts): the three latest versions of each family, or fewer when there are no more. A new agent starts on the model its harness runs with, the one `CLAUDE_MODEL` or `CODEX_MODEL` names, and keeps it when that changes; the built-in agents follow it. Every agent is shown with the name of its model. A thread keeps its agent as it was at the first message: changing the agent later is for new threads only. When an agent is deleted, its threads go on with plain Claude or Codex, which does not remember what was said in them before.
+An agent is Claude or Codex with a name, a model, an effort and instructions of its own. **Agents** in the sidebar shows them all and makes new ones; each has a page of its own, where it is changed and deleted. They are kept in the database. Claude and Codex as they are come built in, and cannot be changed. The model is one of a fixed list for each, in [model.ts](packages/protocol/src/model.ts): the three latest versions of each family, or fewer when there are no more. A new agent starts on the model its harness runs with, the one `CLAUDE_MODEL` or `CODEX_MODEL` names, and keeps it when that changes; the built-in agents follow it. Every agent is shown with the name of its model. The effort is one of `low`, `medium`, `high`, `xhigh` and `max`, in [model.ts](packages/protocol/src/model.ts) too, with the one each model works with unless asked for another; `claude-haiku-4-5` takes none. A thread keeps its agent as it was at the first message: changing the agent later is for new threads only. When an agent is deleted, its threads go on with plain Claude or Codex, which does not remember what was said in them before.
 
 ## Layout
 
@@ -79,7 +79,7 @@ The instructions every agent has are in [thread.constants.ts](apps/server/src/th
 | ------------------------- | ------------------------------------------------------------------------------------------------ |
 | `GET /api/harnesses`      | the harnesses an agent can run on, which this server can run, the model of each, and the default |
 | `GET /api/agents`         | list the agents a thread can be with, the built-in ones first                                    |
-| `POST /api/agents`        | create an agent, with a `name`, `harness`, `model` and `instructions`                            |
+| `POST /api/agents`        | create an agent, with a `name`, `harness`, `model`, `effort` and `instructions`                  |
 | `PATCH /api/agents/:id`   | change some of these, for new threads                                                            |
 | `DELETE /api/agents/:id`  | delete an agent; its threads go on with the built-in one                                         |
 | `GET /api/threads`        | list threads, the most recently active first, with the status of each                            |
@@ -87,27 +87,27 @@ The instructions every agent has are in [thread.constants.ts](apps/server/src/th
 | `DELETE /api/threads/:id` | delete a thread and stop its agent                                                               |
 | `GET /health`             | check the server and its database are up                                                         |
 
-| WebSocket, at `/ws`        |                                                                                                                                                                 |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| client: `subscribe`        | follow a thread, leaving the one before; answered with `subscribed`. Every command has a `commandId`, which the answers give back                               |
-| client: `send`             | send a message to the agent of the thread the client follows; the first can name the agent the thread is with, and any the model of its harness it goes on with |
-| client: `stop`             | end the turn the agent of the followed thread is on                                                                                                             |
-| server: `connected`        | the connection is ready                                                                                                                                         |
-| server: `subscribed`       | what was said so far, the tool calls, what each turn took, whether the agent is working, its reply so far and the messages that wait                            |
-| server: `message_queued`   | a message was sent while the agent works, and waits for its turn                                                                                                |
-| server: `message_added`    | a message was said, by someone or by the agent, whole                                                                                                           |
-| server: `message_delta`    | a piece of the reply the agent is writing                                                                                                                       |
-| server: `tool_started`     | the agent started using a tool, with its input                                                                                                                  |
-| server: `tool_finished`    | the tool finished, or failed                                                                                                                                    |
-| server: `turn_started`     | the agent started a turn                                                                                                                                        |
-| server: `turn_ended`       | the turn ended, completed, stopped or failed, with how long it took and the tokens it used                                                                      |
-| server: `threads_changed`  | to every client: a thread was created or deleted, or its status changed                                                                                         |
-| server: `agents_changed`   | to every client: an agent was created, changed or deleted                                                                                                       |
-| server: `thread_deleted`   | the thread was deleted, here or elsewhere                                                                                                                       |
-| server: `command_rejected` | a command could not be read, its thread was not found, or it named another agent than the thread's                                                              |
-| server: `agent_trouble`    | something holds the agent up, as a connection it has lost; it goes on once it can                                                                               |
-| server: `agent_failed`     | the agent could not start or stop, or stopped unexpectedly                                                                                                      |
-| server: `agent_reset`      | the agent could not pick up the thread where it left off, and goes on without what was said                                                                     |
+| WebSocket, at `/ws`        |                                                                                                                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| client: `subscribe`        | follow a thread, leaving the one before; answered with `subscribed`. Every command has a `commandId`, which the answers give back                                               |
+| client: `send`             | send a message to the agent of the thread the client follows; the first can name the agent the thread is with, and any the model of its harness it goes on with, and the effort |
+| client: `stop`             | end the turn the agent of the followed thread is on                                                                                                                             |
+| server: `connected`        | the connection is ready                                                                                                                                                         |
+| server: `subscribed`       | what was said so far, the tool calls, what each turn took, whether the agent is working, its reply so far and the messages that wait                                            |
+| server: `message_queued`   | a message was sent while the agent works, and waits for its turn                                                                                                                |
+| server: `message_added`    | a message was said, by someone or by the agent, whole                                                                                                                           |
+| server: `message_delta`    | a piece of the reply the agent is writing                                                                                                                                       |
+| server: `tool_started`     | the agent started using a tool, with its input                                                                                                                                  |
+| server: `tool_finished`    | the tool finished, or failed                                                                                                                                                    |
+| server: `turn_started`     | the agent started a turn                                                                                                                                                        |
+| server: `turn_ended`       | the turn ended, completed, stopped or failed, with how long it took and the tokens it used                                                                                      |
+| server: `threads_changed`  | to every client: a thread was created or deleted, or its status changed                                                                                                         |
+| server: `agents_changed`   | to every client: an agent was created, changed or deleted                                                                                                                       |
+| server: `thread_deleted`   | the thread was deleted, here or elsewhere                                                                                                                                       |
+| server: `command_rejected` | a command could not be read, its thread was not found, or it named another agent than the thread's                                                                              |
+| server: `agent_trouble`    | something holds the agent up, as a connection it has lost; it goes on once it can                                                                                               |
+| server: `agent_failed`     | the agent could not start or stop, or stopped unexpectedly                                                                                                                      |
+| server: `agent_reset`      | the agent could not pick up the thread where it left off, and goes on without what was said                                                                                     |
 
 The schemas are in [packages/protocol/src](packages/protocol/src).
 
@@ -127,7 +127,7 @@ The schemas are in [packages/protocol/src](packages/protocol/src).
 - Threads are kept in SQLite, at `DATABASE_URL`, and a thread's agent picks up where it left off after a restart, from the SDK's own transcripts: Claude's under `data/claude/projects/`, Codex's under `data/codex/sessions/`. A turn under way when the server stops ends as interrupted, and what the agent had written by then is kept. Deleting a thread leaves its transcript there.
 - Claude's commands cannot clone or create a git repository, change its settings, or use SSH: its sandbox prevents it. Claude cannot run on a machine without a sandbox; on Linux it needs `bubblewrap` and `socat`.
 - Agents' commands have no network, so they cannot install packages or push to a repository. The agents' own web search and page reading work. Nor can commands open a port, so an agent cannot start a dev server: they could reach this app's own server otherwise, which asks for no login.
-- A thread's agent is chosen before its first message, and stays: what was said belongs to one agent. Its model can change, among those of the same harness. Changing it closes the agent's session, which the next message continues, so a command an earlier turn left running ends.
+- A thread's agent is chosen before its first message, and stays: what was said belongs to one agent. Its model can change, among those of the same harness, and the effort asked of it. Changing either closes the agent's session, which the next message continues, so a command an earlier turn left running ends.
 - Codex takes no message during a turn: one sent then waits for it to end, as with Claude.
 - Tool calls are kept with what the agent gave the tool and whether it failed, not with what the tool answered, which the page never shows.
 - A message sent while the agent works waits for its turn, and cannot be taken back.

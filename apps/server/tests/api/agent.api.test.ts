@@ -10,7 +10,7 @@ import { type TestServer, startTestServer } from '../utils/test-server.ts';
 
 const UNKNOWN_ID = '7d8f7a52-5f0e-4d5e-9a3b-0c5f2d1e8a11';
 
-const writer = { name: 'Writer', harness: 'codex', model: 'gpt-6.2-sol', instructions: 'Write release notes.' } as const;
+const writer = { name: 'Writer', harness: 'codex', model: 'gpt-6.2-sol', effort: null, instructions: 'Write release notes.' } as const;
 
 describe('agent API', () => {
   let server: TestServer;
@@ -51,7 +51,7 @@ describe('agent API', () => {
 
     const changed = await send('PATCH', `/${agent.id}`, { name: 'writer', model: null });
     expect(changed.status).toBe(200);
-    expect(await changed.json()).toMatchObject({ name: 'writer', model: null, instructions: writer.instructions });
+    expect(await changed.json()).toMatchObject({ name: 'writer', model: null, effort: null, instructions: writer.instructions });
     await toldTimes(2);
 
     expect((await send('DELETE', `/${agent.id}`)).status).toBe(204);

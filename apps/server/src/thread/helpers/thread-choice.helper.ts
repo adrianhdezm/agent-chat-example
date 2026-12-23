@@ -1,14 +1,15 @@
-import { HARNESS_NAME, MODELS, type ModelId } from '@cortex/protocol';
+import { type Effort, HARNESS_NAME, MODELS, type ModelId } from '@cortex/protocol';
 
 import type { AgentService } from '../../agent/agent.service.ts';
 import type { HarnessService } from '../../harness/harness.service.ts';
 import { toThreadAgentInput } from '../storage/thread.mapper.ts';
 import type { ThreadAgentInput, ThreadModel } from '../storage/thread.schema.ts';
 
-/** What a message can choose for its thread: the agent, with the first one, and the model, with any. */
+/** What a message can choose for its thread: the agent, with the first one, and the model and its effort, with any. */
 export interface ThreadChoice {
   readonly agentId?: string | undefined;
   readonly model?: ModelId | undefined;
+  readonly effort?: Effort | undefined;
 }
 
 /** What there is to choose from. */
@@ -57,4 +58,12 @@ export function modelFor(
   // Not `isModelOf`: with every harness it could be, the guard leaves no model to name in the refusal.
   const models: readonly string[] = MODELS[harness];
   return models.includes(model) ? { model } : `${model} is not a model of ${HARNESS_NAME[harness]}. Pick one of its own.`;
+}
+
+/**
+ * What a thread is to keep of the effort a message names, when it is another than the thread asks for. Any of them is kept, also for
+ * a model that takes none: what a model works with is `effortOn`'s to say.
+ */
+export function effortFor({ effort: current }: Pick<ThreadModel, 'effort'>, { effort }: ThreadChoice): Pick<ThreadAgentInput, 'effort'> {
+  return effort === undefined || effort === current ? {} : { effort };
 }

@@ -2,7 +2,7 @@ import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import { realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
-import type { ModelId } from '@cortex/protocol';
+import { type ModelId, effortOn } from '@cortex/protocol';
 
 import { CREDENTIAL_VARIABLES, SANDBOX_VARIABLES } from '../../harness.constants.ts';
 import type { AgentProfile } from '../../harness.interface.ts';
@@ -22,11 +22,15 @@ export interface ClaudeHarnessOptions {
 export function claudeOptionsIn(
   cwd: string,
   { privatePaths, defaultModel = DEFAULT_MODEL }: ClaudeHarnessOptions,
-  { model, instructions }: AgentProfile
+  { model, effort, instructions }: AgentProfile
 ): Options {
+  const runsOn = model ?? defaultModel;
+  // Said each time, so that what the thread shows is what the model is asked; left out for a model that takes none.
+  const asked = effortOn(runsOn, effort);
   return {
     cwd,
-    model: model ?? defaultModel,
+    model: runsOn,
+    ...(asked === null ? {} : { effort: asked }),
     maxTurns: 100,
     // Replies are shown as they are written.
     includePartialMessages: true,
