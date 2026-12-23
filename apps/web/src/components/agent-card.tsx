@@ -23,7 +23,7 @@ export function AgentCard({ agent }: { readonly agent: Agent }) {
             {agent.name}
           </Link>
         </CardTitle>
-        <CardDescription className="truncate">{describeAgent(agent)}</CardDescription>
+        <CardDescription className="truncate">{describeAgent(agent, harnesses)}</CardDescription>
         {(agent.isBuiltIn || !isSetUp) && (
           <CardAction>
             <Badge variant={isSetUp ? 'secondary' : 'outline'}>{isSetUp ? 'Built in' : 'Not set up'}</Badge>

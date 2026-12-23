@@ -22,7 +22,7 @@ function run(subject: RealHarness, folder: string, resumeFrom?: ResumeState) {
   };
   const events: HarnessEvent[] = [];
   const parent = setup({ actors: { harness: harnessMachine } }).createMachine({
-    invoke: { id: 'harness', src: 'harness', input: start },
+    invoke: { id: 'harness', src: 'harness', input: ({ self }) => ({ start, parent: self }) },
     on: { '*': { actions: ({ event }) => events.push(event as HarnessEvent) } }
   });
   const actor = createActor(parent).start();

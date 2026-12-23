@@ -56,7 +56,7 @@ describe('agent-picker', () => {
   });
 
   it('shows the agents of a harness the server has no credentials for, which cannot be picked', async () => {
-    const harnesses = { ...bothHarnesses, harnesses: [{ id: 'claude' as const, isAvailable: true }] };
+    const harnesses = { ...bothHarnesses, harnesses: bothHarnesses.harnesses.filter(({ id }) => id === 'claude') };
     await render(<Screen agents={{ harnesses }} />);
 
     await picker().click();
@@ -68,7 +68,7 @@ describe('agent-picker', () => {
 
   it('has room for the names of agents that cannot be picked, which may differ only at their end', async () => {
     const helper = agentOf(4, 'Helper number 12', 'codex');
-    const harnesses = { ...bothHarnesses, harnesses: [{ id: 'claude' as const, isAvailable: true }] };
+    const harnesses = { ...bothHarnesses, harnesses: bothHarnesses.harnesses.filter(({ id }) => id === 'claude') };
     await render(<Screen agents={{ agents: [claude, helper], harnesses }} />);
 
     await picker().click();

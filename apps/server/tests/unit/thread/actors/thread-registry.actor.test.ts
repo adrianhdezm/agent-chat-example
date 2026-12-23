@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createActor } from 'xstate';
 
+import type { ServerEvent } from '@cortex/protocol';
+
 import { createRegistryMachine } from '../../../../src/thread/actors/thread-registry.actor.ts';
 import { createThreadMachine } from '../../../../src/thread/actors/thread.actor.ts';
 import { fakeHarnesses, turnEnded } from '../../../utils/fake-harness.ts';
@@ -22,12 +24,16 @@ describe('thread-registry.actor', () => {
     const { agents, harnesses } = fakeHarnesses();
     const workspace = fakeWorkspace();
     const { threads } = startThreadServices(daos, harnesses, workspace);
-    const notify = () => undefined;
+    /** What the clients were told. */
+    const told: ServerEvent[] = [];
+    const notify = (_connectionId: string, event: ServerEvent) => {
+      told.push(event);
+    };
     const threadMachine = createThreadMachine({ threads, harnesses, workspace, notify });
     const registry = createActor(createRegistryMachine({ threadMachine, notify })).start();
     /** How many threads have an actor now. */
     const liveCount = () => Object.keys(registry.getSnapshot().context.threads).length;
-    return { agents, registry, threads, liveCount, threadId: seedThread(daos).id };
+    return { agents, registry, threads, told, liveCount, threadId: seedThread(daos).id };
   }
 
   const connectionId = 'a client';
@@ -69,5 +75,22 @@ describe('thread-registry.actor', () => {
     expect(agents[0]?.isClosed).toBe(true);
     expect(liveCount()).toBe(0);
     expect(registry.getSnapshot().status).toBe('done');
+  });
+
+  it('tells who follows a thread that failed, lets go of it, and goes on', () => {
+    // Arrange: a save that fails, which stops the thread's actor.
+    const { registry, threads, told, liveCount, threadId } = startRegistry();
+    registry.send({ type: 'subscribe', threadId, connectionId });
+    vi.spyOn(threads, 'addMessage').mockImplementationOnce(() => {
+      throw new Error('disk full');
+    });
+
+    // Act
+    registry.send({ ...hi, threadId });
+
+    // Assert
+    expect(told.at(-1)).toMatchObject({ type: 'agent_failed', threadId });
+    expect(liveCount()).toBe(0);
+    expect(registry.getSnapshot().status).toBe('active');
   });
 });

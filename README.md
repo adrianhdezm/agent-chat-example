@@ -56,7 +56,7 @@ A new thread is with Claude or Codex, whichever `DEFAULT_HARNESS` names, or else
 
 ### Agents
 
-An agent is Claude or Codex with a name, a model and instructions of its own. **Agents** in the sidebar shows them all and makes new ones; each has a page of its own, where it is changed and deleted. They are kept in the database. Claude and Codex as they are come built in, and cannot be changed. The model is one of a fixed list for each, in [model.ts](packages/protocol/src/model.ts): the three latest versions of each family, or fewer when there are no more. A thread keeps its agent as it was at the first message: changing the agent later is for new threads only. When an agent is deleted, its threads go on with plain Claude or Codex, which does not remember what was said in them before.
+An agent is Claude or Codex with a name, a model and instructions of its own. **Agents** in the sidebar shows them all and makes new ones; each has a page of its own, where it is changed and deleted. They are kept in the database. Claude and Codex as they are come built in, and cannot be changed. The model is one of a fixed list for each, in [model.ts](packages/protocol/src/model.ts): the three latest versions of each family, or fewer when there are no more. A new agent starts on the model its harness runs with, the one `CLAUDE_MODEL` or `CODEX_MODEL` names, and keeps it when that changes; the built-in agents follow it. Every agent is shown with the name of its model. A thread keeps its agent as it was at the first message: changing the agent later is for new threads only. When an agent is deleted, its threads go on with plain Claude or Codex, which does not remember what was said in them before.
 
 ## Layout
 
@@ -75,17 +75,17 @@ The instructions every agent has are in [thread.constants.ts](apps/server/src/th
 
 ## Protocol
 
-| REST                      |                                                                               |
-| ------------------------- | ----------------------------------------------------------------------------- |
-| `GET /api/harnesses`      | the harnesses an agent can run on, which this server can run, and the default |
-| `GET /api/agents`         | list the agents a thread can be with, the built-in ones first                 |
-| `POST /api/agents`        | create an agent, with a `name`, `harness`, `model` and `instructions`         |
-| `PATCH /api/agents/:id`   | change some of these, for new threads                                         |
-| `DELETE /api/agents/:id`  | delete an agent; its threads go on with the built-in one                      |
-| `GET /api/threads`        | list threads, the most recently active first, with the status of each         |
-| `POST /api/threads`       | create a thread, with an optional `title`                                     |
-| `DELETE /api/threads/:id` | delete a thread and stop its agent                                            |
-| `GET /health`             | check the server and its database are up                                      |
+| REST                      |                                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------ |
+| `GET /api/harnesses`      | the harnesses an agent can run on, which this server can run, the model of each, and the default |
+| `GET /api/agents`         | list the agents a thread can be with, the built-in ones first                                    |
+| `POST /api/agents`        | create an agent, with a `name`, `harness`, `model` and `instructions`                            |
+| `PATCH /api/agents/:id`   | change some of these, for new threads                                                            |
+| `DELETE /api/agents/:id`  | delete an agent; its threads go on with the built-in one                                         |
+| `GET /api/threads`        | list threads, the most recently active first, with the status of each                            |
+| `POST /api/threads`       | create a thread, with an optional `title`                                                        |
+| `DELETE /api/threads/:id` | delete a thread and stop its agent                                                               |
+| `GET /health`             | check the server and its database are up                                                         |
 
 | WebSocket, at `/ws`        |                                                                                                                                      |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |

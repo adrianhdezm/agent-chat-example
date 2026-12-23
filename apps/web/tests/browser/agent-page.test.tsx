@@ -70,7 +70,7 @@ describe('agent-page', () => {
     );
   });
 
-  it('offers the models of what the agent runs on, and starts from the default when that changes', async () => {
+  it('offers the models of what the agent runs on, and starts from the one that runs on when that changes', async () => {
     // Arrange
     const save = vi.fn(() => Promise.resolve(succeeded(writer)));
     await show(writer.id, { save });
@@ -83,7 +83,7 @@ describe('agent-page', () => {
     await expect.element(model).toMatchTextContent(/^gpt-6\.2-sol/);
     await page.getByRole('combobox', { name: 'Runs on' }).click();
     await pick('Claude');
-    await expect.element(model).toMatchTextContent(/^Claude's default/);
+    await expect.element(model).toMatchTextContent(/^claude-opus-5-5/);
     await model.click();
     await expect
       .poll(() =>
@@ -92,7 +92,7 @@ describe('agent-page', () => {
           .elements()
           .map(({ textContent }) => textContent)
       )
-      .toEqual(["Claude's default", ...MODELS.claude]);
+      .toEqual([...MODELS.claude]);
     await pick('claude-opus-5-6');
     await expect.element(model).toMatchTextContent(/^claude-opus-5-6/);
     await button('Save').click();

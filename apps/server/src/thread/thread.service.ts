@@ -300,7 +300,7 @@ export class ThreadService {
   #describe(thread: ThreadModel): Thread {
     // Only a live thread can be on a turn, and only the registry knows it.
     const live = this.#registry.getSnapshot().context.threads[thread.id]?.getSnapshot();
-    const isWorking = live?.matches('running') ?? false;
+    const isWorking = live?.hasTag('working') ?? false;
     const described = toThread(thread, threadStatus(thread, isWorking));
     const leavingAgent = isWorking ? live?.context.leavingAgent : undefined;
     return leavingAgent ? { ...described, agent: leavingAgent } : described;

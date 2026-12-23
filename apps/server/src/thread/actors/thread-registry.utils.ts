@@ -1,8 +1,8 @@
-import type { RegistryEvent } from './thread-registry.context.ts';
+import type { ForThread } from './thread-registry.context.ts';
 import type { ThreadEvent } from './thread.context.ts';
 
 /** What a command or fact asks of the thread it names, as that thread takes it. */
-export function forThread(event: RegistryEvent): ThreadEvent | undefined {
+export function forThread(event: ForThread): ThreadEvent {
   switch (event.type) {
     case 'subscribe':
     case 'unsubscribe':
@@ -12,15 +12,5 @@ export function forThread(event: RegistryEvent): ThreadEvent | undefined {
     case 'stop':
     case 'thread_deleted':
       return { type: event.type };
-    default:
-      return undefined;
   }
-}
-
-/** The thread an event names: its own, or the actor's that ended, which XState names by its id. */
-export function threadIdOf(event: object): string | undefined {
-  if ('threadId' in event && typeof event.threadId === 'string') {
-    return event.threadId;
-  }
-  return 'actorId' in event && typeof event.actorId === 'string' ? event.actorId : undefined;
 }

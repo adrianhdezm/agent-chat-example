@@ -526,12 +526,20 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A machine's context is plain data, and its services are not in it.** `types` comes from `machineTypes<…>()` in
   `platform/lib/machine-types.ts`, the one place XState's `{} as` is written. Its actions are written inside its `setup`, with
   XState's `assign`, `enqueueActions`, `raise` and `sendTo` or as plain functions, so each takes its types from the setup around it.
+  An action or a guard that needs something of an event takes it as `params`, typed for what it needs, and the transition gives it,
+  as `{ type: 'saveReply', params: ({ event }) => event }`: so `pnpm typecheck` refuses an action on an event that has not what it
+  needs. It reads `event` itself only to pass the same event on. A machine tells its parent through a reference it is started
+  with, `parent` in its input and its context, typed for what that parent takes, and with `sendTo`, never `sendParent`, which sends
+  anything. What is asked of a running machine from outside is a tag, as `hasTag('working')`, typed in its `.context.ts`, and not
+  the name of a state.
 - **What XState does that one would not guess**, checked on the exact version `apps/server` pins, so an upgrade checks it again
   (`docs/design/statecharts-and-actors.md` lists it all): a parent sends to a child
   through its reference in context, never by its id, which stops the sender when there is no such child, and from
   `enqueueActions` after a check, as `sendTo` takes no target that may be undefined. A child that ends stays until its parent
   removes it, with `stopChild` and an `assign` together. A parent handles `xstate.error.actor.*`, or its child's error stops it
-  too. An action that throws stops its actor.
+  too: a parent of many children writes that key as it is, and has XState's `DoneActorEvent` and `ErrorActorEvent` among its events.
+  An action that throws stops its actor. The name of an event in `on` is not checked when another name beside it is right, so a
+  test sends each event a machine takes.
 - **A type is in the file that defines what it is about**, as `Workspace` in `workspace.service.ts`, and an error class in an `.error.ts` of its
   own in `platform/errors/`. What a domain or another folder implements is an `.interface.ts` beside what asks for it: `Controller` and `HealthIndicator` in
   `platform/transport/http/`, `Gateway` in `platform/transport/socket/` and `Dao` in `platform/database/`.
@@ -613,6 +621,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
   or fewer when no more are offered. What a client sends, `CLAUDE_MODEL` and `CODEX_MODEL` are held to it. A new version goes in there
   and the oldest of its family out, once the installed SDK knows it: `codex debug models --bundled` lists Codex's. A saved agent or
   thread whose model was taken out needs no migration: `toAgent` and `toAgentProfile` read it as the harness's default.
+- **A model is shown by its name, never as "the default".** `GET /api/harnesses` gives the model each harness runs an agent on that
+  names none, also for a harness without credentials, and the client shows that one for such an agent, as the built-in ones. The agent
+  form starts on it and saves it, so an agent made there names its model.
 - **Each thread works in a folder of its own**, named for its id, in `data/workspace/`. `Workspace` in `thread/workspace.service.ts` is the only way to
   it: it is made when the thread's first session starts, and removed with the thread. It never changes, as Claude finds what was said
   by where it worked.

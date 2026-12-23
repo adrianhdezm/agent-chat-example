@@ -1,9 +1,9 @@
-import { assertEvent, assign, enqueueActions, raise, setup } from 'xstate';
+import { assign, enqueueActions, raise, sendTo, setup, stopChild } from 'xstate';
 
-import { HARNESS_NAME, type ServerEvent } from '@cortex/protocol';
+import { HARNESS_NAME, type QueuedMessage, type ServerEvent } from '@cortex/protocol';
 
 import { AGENT_STOPPED_MESSAGE } from '../../harness/harness.constants.ts';
-import type { SessionStart } from '../../harness/harness.interface.ts';
+import type { HarnessEvent } from '../../harness/harness.interface.ts';
 import type { HarnessService } from '../../harness/harness.service.ts';
 import { machineTypes } from '../../platform/lib/machine-types.ts';
 import { logger } from '../../platform/logger.ts';
@@ -12,8 +12,23 @@ import { toThreadAgent } from '../storage/thread.mapper.ts';
 import { INTERRUPT_TIMEOUT_MS, RESET_MESSAGE, STOP_FAILED_MESSAGE, STOP_TIMEOUT_MESSAGE } from '../thread.constants.ts';
 import type { ThreadService } from '../thread.service.ts';
 import type { Workspace } from '../workspace.service.ts';
-import type { ThreadContext, ThreadEvent, ThreadInput } from './thread.context.ts';
+import type { ThreadContext, ThreadEvent, ThreadInput, ThreadTag } from './thread.context.ts';
 import { isForgotten, notifySubscribers } from './thread.utils.ts';
+
+/** What an action is given of the event it is for. */
+interface Follower {
+  readonly connectionId: string;
+}
+interface Written {
+  readonly text: string;
+}
+interface Said {
+  readonly message: string;
+}
+type ToolStarted = Extract<HarnessEvent, { type: 'tool_started' }>;
+type ToolFinished = Extract<HarnessEvent, { type: 'tool_finished' }>;
+type TurnEnded = Extract<HarnessEvent, { type: 'turn_ended' }>;
+type SessionResumable = Extract<HarnessEvent, { type: 'session_resumable' }>;
 
 /** What a thread machine is given when it is made. */
 export interface ThreadMachineOptions {
@@ -32,55 +47,46 @@ export interface ThreadMachineOptions {
  */
 export function createThreadMachine({ threads, harnesses, workspace, notify }: ThreadMachineOptions) {
   return setup({
-    types: machineTypes<{ input: ThreadInput; context: ThreadContext; events: ThreadEvent }>(),
+    types: machineTypes<{ input: ThreadInput; context: ThreadContext; events: ThreadEvent; tags: ThreadTag }>(),
     actors: { harness: harnesses.machine },
     guards: {
       hasHarness: ({ context }) => context.harness !== undefined,
       hasQueued: ({ context }) => context.queue.length > 0,
       hasNothingLeft: ({ context }) => !context.harness && context.subscribers.length === 0 && context.queue.length === 0,
-      isToolError: ({ event }) => event.type === 'tool_finished' && event.isError
+      isToolError: (_, { isError }: ToolFinished) => isError
     },
     delays: { INTERRUPT_TIMEOUT: INTERRUPT_TIMEOUT_MS },
     actions: {
       // Who follows the thread, and what one that comes is told.
       addSubscriber: assign({
-        subscribers: ({ context, event }) => {
-          assertEvent(event, 'subscribe');
-          return [...context.subscribers.filter((id) => id !== event.connectionId), event.connectionId];
-        }
+        subscribers: ({ context }, { connectionId }: Follower) => [...context.subscribers.filter((id) => id !== connectionId), connectionId]
       }),
       removeSubscriber: assign({
-        subscribers: ({ context, event }) => {
-          assertEvent(event, 'unsubscribe');
-          return context.subscribers.filter((id) => id !== event.connectionId);
-        }
+        subscribers: ({ context }, { connectionId }: Follower) => context.subscribers.filter((id) => id !== connectionId)
       }),
       /** The messages, turns and tool calls so far, whether the agent is working, its reply so far and the messages that wait. */
-      notifySnapshot: ({ context: { threadId, partialReply, queue }, event, self }) => {
-        assertEvent(event, 'subscribe');
-        notify(event.connectionId, {
+      notifySnapshot: ({ context: { threadId, partialReply, queue }, self }, { connectionId }: Follower) => {
+        notify(connectionId, {
           type: 'subscribed',
           threadId,
           ...threads.history(threadId),
           // The thread's state, as a subscribe changes none.
-          isWorking: self.getSnapshot().matches('running'),
+          isWorking: self.getSnapshot().hasTag('working'),
           partialReply: partialReply.trim() === '' ? null : partialReply,
           queuedMessages: [...queue]
         });
       },
       /** What the agent finished is seen once someone opens the thread. */
-      markSeen: enqueueActions(({ context: { threadId }, enqueue }) => {
+      markSeen: enqueueActions(({ context: { threadId, parent }, enqueue }) => {
         if (threads.markSeen(threadId)) {
-          enqueue.sendParent({ type: 'status_changed', threadId });
+          enqueue.sendTo(parent, { type: 'status_changed', threadId });
         }
       }),
 
       // What happens to the messages the clients send.
-      setPending: assign(({ context, event }) =>
-        event.type === 'send'
-          ? { pending: { content: event.content, commandId: event.commandId, isForgotten: isForgotten(threads, context) } }
-          : {}
-      ),
+      setPending: assign(({ context }, { content, commandId }: QueuedMessage) => ({
+        pending: { content, commandId, isForgotten: isForgotten(threads, context) }
+      })),
       takeQueued: assign(({ context }) => {
         const [next, ...rest] = context.queue;
         return next ? { pending: { ...next, isForgotten: isForgotten(threads, context) }, queue: rest } : {};
@@ -91,17 +97,9 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
           notifySubscribers(notify, context, threads.addMessage(threadId, 'user', pending.content, pending.commandId));
         }
       },
-      queueMessage: assign(({ context, event }) =>
-        event.type === 'send' ? { queue: [...context.queue, { content: event.content, commandId: event.commandId }] } : {}
-      ),
-      notifyQueued: ({ context, event }) => {
-        assertEvent(event, 'send');
-        notifySubscribers(notify, context, {
-          type: 'message_queued',
-          threadId: context.threadId,
-          content: event.content,
-          commandId: event.commandId
-        });
+      queueMessage: assign(({ context }, { content, commandId }: QueuedMessage) => ({ queue: [...context.queue, { content, commandId }] })),
+      notifyQueued: ({ context }, { content, commandId }: QueuedMessage) => {
+        notifySubscribers(notify, context, { type: 'message_queued', threadId: context.threadId, content, commandId });
       },
       /** Saves the reply so far, and what waited for it: said all the same, though the agent will not finish the one or answer the other. */
       saveUnfinished: enqueueActions(({ context, enqueue }) => {
@@ -121,33 +119,27 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
 
       // What happens to what the agent writes and does in a turn.
       /** Sends a piece of the reply, once the reply has more than blank space: a blank one never becomes a message. */
-      notifyDelta: ({ context, event }) => {
-        assertEvent(event, 'text_delta');
-        const reply = context.partialReply + event.text;
+      notifyDelta: ({ context }, { text }: Written) => {
+        const reply = context.partialReply + text;
         if (reply.trim() !== '') {
           const wasShown = context.partialReply.trim() !== '';
-          notifySubscribers(notify, context, { type: 'message_delta', threadId: context.threadId, text: wasShown ? event.text : reply });
+          notifySubscribers(notify, context, { type: 'message_delta', threadId: context.threadId, text: wasShown ? text : reply });
         }
       },
-      addToReply: assign(({ context, event }) => (event.type === 'text_delta' ? { partialReply: context.partialReply + event.text } : {})),
+      addToReply: assign({ partialReply: ({ context }, { text }: Written) => context.partialReply + text }),
       clearReply: assign({ partialReply: '' }),
-      saveReply: ({ context, event }) => {
-        assertEvent(event, 'text');
-        notifySubscribers(notify, context, threads.addMessage(context.threadId, 'assistant', event.text));
+      saveReply: ({ context }, { text }: Written) => {
+        notifySubscribers(notify, context, threads.addMessage(context.threadId, 'assistant', text));
       },
-      saveToolStart: ({ context, event }) => {
-        assertEvent(event, 'tool_started');
-        const { toolUseId, toolName, nativeToolName, toolInput } = event;
+      saveToolStart: ({ context }, { toolUseId, toolName, nativeToolName, toolInput }: ToolStarted) => {
         notifySubscribers(notify, context, threads.startTool(context.threadId, { toolUseId, toolName, nativeToolName, toolInput }));
       },
-      saveToolEnd: ({ context, event }) => {
-        assertEvent(event, 'tool_finished');
-        notifySubscribers(notify, context, threads.finishTool(context.threadId, event.toolUseId, event.isError));
+      saveToolEnd: ({ context }, { toolUseId, isError }: ToolFinished) => {
+        notifySubscribers(notify, context, threads.finishTool(context.threadId, toolUseId, isError));
       },
-      notifyTrouble: ({ context, event }) => {
-        assertEvent(event, 'trouble');
-        logger.warn({ threadId: context.threadId, trouble: event.message }, 'agent is held up');
-        notifySubscribers(notify, context, { type: 'agent_trouble', threadId: context.threadId, message: event.message });
+      notifyTrouble: ({ context }, { message }: Said) => {
+        logger.warn({ threadId: context.threadId, trouble: message }, 'agent is held up');
+        notifySubscribers(notify, context, { type: 'agent_trouble', threadId: context.threadId, message });
       },
 
       // What starts, ends and fails a turn.
@@ -155,24 +147,19 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
         notifySubscribers(notify, context, threads.startTurn(context.threadId));
       },
       /** Has the registry say the list of threads changed, once this step is done. */
-      sendStatusChanged: enqueueActions(({ context, enqueue }) => {
-        enqueue.sendParent({ type: 'status_changed', threadId: context.threadId });
-      }),
-      saveTurnResult: ({ context, event }) => {
-        assertEvent(event, 'turn_ended');
-        notifySubscribers(notify, context, threads.endTurn(context.threadId, event.turn));
+      sendStatusChanged: sendTo(
+        ({ context }) => context.parent,
+        ({ context }) => ({ type: 'status_changed', threadId: context.threadId })
+      ),
+      saveTurnResult: ({ context }, { turn }: TurnEnded) => {
+        notifySubscribers(notify, context, threads.endTurn(context.threadId, turn));
       },
       /** Ends the turn, seen by whoever follows the thread now. */
       finishWork: ({ context }) => {
         threads.finishWork(context.threadId, context.subscribers.length > 0);
       },
-      notifyFailure: ({ context, event }) => {
-        assertEvent(event, ['harness_failed', 'harness_missing']);
-        notifySubscribers(notify, context, { type: 'agent_failed', threadId: context.threadId, message: event.message });
-      },
-      /** The agent refused to stop, or did not in time, which ends it. */
-      notifyStopFailure: ({ context, event }) => {
-        const message = event.type === 'interrupt_failed' ? STOP_FAILED_MESSAGE : STOP_TIMEOUT_MESSAGE;
+      /** The agent failed, could not be started, refused to stop, or did not stop in time: the message says which. */
+      notifyFailure: ({ context }, { message }: Said) => {
         notifySubscribers(notify, context, { type: 'agent_failed', threadId: context.threadId, message });
       },
       notifyDeleted: ({ context }) => {
@@ -206,15 +193,16 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
         const saved = threads.savedSession(threadId);
         const resumeFrom = saved?.harness === thread.harness ? { resumeFrom: { harness: saved.harness, data: saved.resumeState } } : {};
         enqueue.assign({
-          harness: ({ spawn }) => {
-            const start: SessionStart = {
+          // The harness is given this thread, to tell what its session does.
+          harness: ({ spawn, self }) => {
+            const start = {
               threadId,
               harnessId: thread.harness,
               profile: toAgentProfile(thread),
               cwd: workspace.open(threadId),
               ...resumeFrom
             };
-            return spawn('harness', { id: 'harness', input: start });
+            return spawn('harness', { id: 'harness', input: { start, parent: self } });
           },
           sessionAgent: toThreadAgent(thread)
         });
@@ -232,9 +220,7 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
         }
       }),
       // Forgetting a child is always these two together: a finished child is not removed for you.
-      stopHarness: enqueueActions(({ enqueue }) => {
-        enqueue.stopChild('harness');
-      }),
+      stopHarness: stopChild('harness'),
       // The thread may have nothing left to do without it.
       forgetHarness: enqueueActions(({ enqueue }) => {
         enqueue.assign({ harness: undefined, sessionAgent: undefined });
@@ -250,10 +236,9 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
         }
       }),
       /** What continues the session; what continues the agent before is not for the one after. */
-      saveSession: ({ context, event }) => {
-        assertEvent(event, 'session_resumable');
+      saveSession: ({ context }, { state }: SessionResumable) => {
         if (!context.leavingAgent) {
-          threads.saveSession(context.threadId, event.state.harness, event.state.data);
+          threads.saveSession(context.threadId, state.harness, state.data);
         }
       },
       notifyReset: ({ context }) => {
@@ -268,7 +253,7 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
   }).createMachine({
     id: 'thread',
     context: ({ input }) => ({
-      threadId: input.threadId,
+      ...input,
       harness: undefined,
       sessionAgent: undefined,
       leavingAgent: undefined,
@@ -279,9 +264,15 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
     }),
     initial: 'idle',
     on: {
-      subscribe: { actions: ['addSubscriber', 'notifySnapshot', 'markSeen'] },
-      unsubscribe: { actions: ['removeSubscriber', 'checkIdle'] },
-      session_resumable: { actions: 'saveSession' },
+      subscribe: {
+        actions: [
+          { type: 'addSubscriber', params: ({ event }) => event },
+          { type: 'notifySnapshot', params: ({ event }) => event },
+          'markSeen'
+        ]
+      },
+      unsubscribe: { actions: [{ type: 'removeSubscriber', params: ({ event }) => event }, 'checkIdle'] },
+      session_resumable: { actions: { type: 'saveSession', params: ({ event }) => event } },
       session_reset: { actions: 'notifyReset' },
       // It stopped itself, having sat idle.
       'xstate.done.actor.harness': { actions: ['stopHarness', 'forgetHarness'] },
@@ -294,42 +285,67 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
       // Between turns. A message starts one, and so does the agent when it begins one unasked.
       idle: {
         on: {
-          send: { target: 'running', actions: ['setPending', 'saveUserMessage'] },
+          send: { target: 'running', actions: [{ type: 'setPending', params: ({ event }) => event }, 'saveUserMessage'] },
           agent_replaced: { actions: ['stopHarness', 'forgetHarness'] },
-          turn_started: 'running',
+          turn_started: { target: 'running' },
           text_delta: { target: 'running', actions: 'raiseAgain' },
           text: { target: 'running', actions: 'raiseAgain' },
           tool_started: { target: 'running', actions: 'raiseAgain' },
           trouble: { target: 'running', actions: 'raiseAgain' },
           // A tool can finish after its turn, which begins none: no `turn_ended` would follow.
-          tool_finished: { actions: ['clearReply', 'saveToolEnd'] },
+          tool_finished: { actions: ['clearReply', { type: 'saveToolEnd', params: ({ event }) => event }] },
           turn_ended: [
             {
               guard: 'hasQueued',
               target: 'running',
-              actions: ['clearReply', 'saveTurnResult', 'sendStatusChanged', 'takeQueued', 'saveUserMessage']
+              actions: [
+                'clearReply',
+                { type: 'saveTurnResult', params: ({ event }) => event },
+                'sendStatusChanged',
+                'takeQueued',
+                'saveUserMessage'
+              ]
             },
-            { actions: ['clearReply', 'saveTurnResult', 'sendStatusChanged'] }
+            { actions: ['clearReply', { type: 'saveTurnResult', params: ({ event }) => event }, 'sendStatusChanged'] }
           ],
           // Dead between turns, it had finished nothing.
-          harness_failed: { actions: ['stopHarness', 'forgetHarness', 'saveUnfinished', 'notifyFailure', 'sendStatusChanged'] },
+          harness_failed: {
+            actions: [
+              'stopHarness',
+              'forgetHarness',
+              'saveUnfinished',
+              { type: 'notifyFailure', params: ({ event }) => event },
+              'sendStatusChanged'
+            ]
+          },
           // With no harness, nobody who follows it and no message that waits, the registry can let go of it.
           check_idle: { guard: 'hasNothingLeft', target: 'done' }
         }
       },
       // While the agent is on a turn: what it says is saved and told, and a message waits for the next turn.
       running: {
+        tags: ['working'],
         entry: ['saveTurnStarted', 'sendStatusChanged', 'startPending', 'sendPrompt'],
         initial: 'answering',
         on: {
-          send: { actions: ['queueMessage', 'notifyQueued'] },
+          send: {
+            actions: [
+              { type: 'queueMessage', params: ({ event }) => event },
+              { type: 'notifyQueued', params: ({ event }) => event }
+            ]
+          },
           agent_replaced: { actions: 'setLeavingAgent' },
           turn_started: { actions: 'clearReply' },
-          text_delta: { actions: ['notifyDelta', 'addToReply'] },
-          text: { actions: ['clearReply', 'saveReply'] },
-          tool_started: { actions: ['clearReply', 'saveToolStart'] },
-          tool_finished: { actions: ['clearReply', 'saveToolEnd'] },
-          trouble: { actions: 'notifyTrouble' },
+          text_delta: {
+            actions: [
+              { type: 'notifyDelta', params: ({ event }) => event },
+              { type: 'addToReply', params: ({ event }) => event }
+            ]
+          },
+          text: { actions: ['clearReply', { type: 'saveReply', params: ({ event }) => event }] },
+          tool_started: { actions: ['clearReply', { type: 'saveToolStart', params: ({ event }) => event }] },
+          tool_finished: { actions: ['clearReply', { type: 'saveToolEnd', params: ({ event }) => event }] },
+          trouble: { actions: { type: 'notifyTrouble', params: ({ event }) => event } },
           turn_ended: [
             {
               guard: 'hasQueued',
@@ -339,17 +355,32 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
                 'finishWork',
                 'leaveReplacedAgent',
                 'clearReply',
-                'saveTurnResult',
+                { type: 'saveTurnResult', params: ({ event }) => event },
                 'sendStatusChanged',
                 'takeQueued',
                 'saveUserMessage'
               ]
             },
-            { target: 'idle', actions: ['finishWork', 'leaveReplacedAgent', 'clearReply', 'saveTurnResult', 'sendStatusChanged'] }
+            {
+              target: 'idle',
+              actions: [
+                'finishWork',
+                'leaveReplacedAgent',
+                'clearReply',
+                { type: 'saveTurnResult', params: ({ event }) => event },
+                'sendStatusChanged'
+              ]
+            }
           ],
           harness_missing: {
             target: 'idle',
-            actions: ['finishWork', 'leaveReplacedAgent', 'clearReply', 'notifyFailure', 'sendStatusChanged']
+            actions: [
+              'finishWork',
+              'leaveReplacedAgent',
+              'clearReply',
+              { type: 'notifyFailure', params: ({ event }) => event },
+              'sendStatusChanged'
+            ]
           },
           harness_failed: {
             target: 'idle',
@@ -359,7 +390,7 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
               'saveUnfinished',
               'finishWork',
               'leaveReplacedAgent',
-              'notifyFailure',
+              { type: 'notifyFailure', params: ({ event }) => event },
               'sendStatusChanged'
             ]
           }
@@ -379,17 +410,26 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
                   'saveUnfinished',
                   'finishWork',
                   'leaveReplacedAgent',
-                  'notifyStopFailure',
+                  { type: 'notifyFailure', params: { message: STOP_TIMEOUT_MESSAGE } },
                   'sendStatusChanged'
                 ]
               }
             },
             on: {
               // The agent counts a tool that was stopped as failed, but it was cut short: it never finished, and stays running.
-              tool_finished: [{ guard: 'isToolError', actions: 'clearReply' }, { actions: ['clearReply', 'saveToolEnd'] }],
+              tool_finished: [
+                { guard: { type: 'isToolError', params: ({ event }) => event }, actions: 'clearReply' },
+                { actions: ['clearReply', { type: 'saveToolEnd', params: ({ event }) => event }] }
+              ],
               interrupt_failed: {
                 target: '#thread.idle',
-                actions: ['finishWork', 'leaveReplacedAgent', 'clearReply', 'notifyStopFailure', 'sendStatusChanged']
+                actions: [
+                  'finishWork',
+                  'leaveReplacedAgent',
+                  'clearReply',
+                  { type: 'notifyFailure', params: { message: STOP_FAILED_MESSAGE } },
+                  'sendStatusChanged'
+                ]
               }
             }
           }

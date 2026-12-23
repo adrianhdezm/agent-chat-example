@@ -91,11 +91,11 @@ not follow, and an agent the thread cannot change to.
 
 ### Four rules for the machines
 
-- **Context is plain data.** It can be written as JSON. A reference to a child actor is the one exception, and XState writes
-  it as an id.
+- **Context is plain data.** It can be written as JSON. A reference to an actor, a child or the parent, is the one exception,
+  and XState writes it as an id.
 - **Services are dependencies, not context.** A machine is made once, by the service of its domain, with a function that is given what
   it needs.
-- **What can be worked out is not stored.** Whether a thread is running is a function over the registry's snapshot.
+- **What can be worked out is not stored.** Whether a thread is working is a tag of its state, read from the registry's snapshot.
 - **Subscribers are connection ids.** `platform/transport/socket/connections.ts` keeps the send function of each id.
 
 ## What XState was checked to do
@@ -123,6 +123,8 @@ its own, which checks the table below again.
 | 16  | `sendTo`'s types accept a target that may be `undefined`                                               | **differs** |
 | 17  | `enqueueActions` sees a child assigned earlier in the same transition                                  | holds       |
 | 18  | `raise` in a handler of `xstate.error.actor.<id>` turns a child's error into an event of the parent's  | holds       |
+| 19  | A transition on `xstate.done.actor.*` or `xstate.error.actor.*` takes that event of any child          | holds       |
+| 20  | TypeScript refuses an event name in `on` that the machine does not have, beside one that it has        | **differs** |
 
 ### Rules that follow
 
@@ -131,11 +133,23 @@ its own, which checks the table below again.
    no target that may be `undefined` (16), a machine sends to a child it may not have from `enqueueActions`, after a check:
    `if (context.harness) enqueue.sendTo(context.harness, event)` (17).
 2. **Forgetting a child is two actions.** A finished child stays in the parent's `children` and in its context (3). The
-   parent removes it with `stopChild` and an `assign`, on `xstate.done.actor.*`.
+   parent removes it with `stopChild` and an `assign`, on `xstate.done.actor.*`. The registry writes that key as it is (19),
+   with `DoneActorEvent` and `ErrorActorEvent` among its events, so that the key and the event are typed.
 3. **Every parent handles `xstate.error.actor.*`.** Without it, one thread that throws would stop the registry and every
    thread under it (6). The thread does the same for its harness.
 4. **An action that throws stops its actor** (5), a write to SQLite that fails among them. The registry then tells who follows the
    thread that its agent stopped, and the next command starts the thread afresh.
+
+5. **A test sends each event a machine takes.** A name in `on` that no event has is refused only when no name beside it is
+   right (20), so a misspelt one is found by a test, not by `pnpm typecheck`.
+6. **What is asked of a running thread is a tag.** `running` has the tag `working`, which `ThreadService` and the thread itself read
+   with `hasTag`: the states under it can change without either.
+7. **A machine tells its parent through a reference it is given.** The registry starts a thread with itself as `parent`, and a
+   thread its harness, each typed for what that parent takes: `ThreadParent` takes `status_changed`, and `HarnessParent` what a
+   session does and says. So a harness passes on each of those by name, and a command it has no use for, as a stop with no turn, is
+   dropped and not passed up.
+8. **An action is given what it needs of its event as `params`.** The transition gives them, so an action cannot be put on an
+   event that lacks them, where a check inside the action would only fail as the server runs.
 
 ## References
 

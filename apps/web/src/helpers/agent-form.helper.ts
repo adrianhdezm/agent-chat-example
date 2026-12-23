@@ -4,16 +4,19 @@ import { type Agent, type HarnessId, MAX_INSTRUCTIONS_LENGTH, type NewAgent, new
 export interface AgentFieldValues {
   readonly name: string;
   readonly harness: HarnessId;
-  /** Empty for the harness's default. */
+  /** Empty only before the server said which model its harness runs on. */
   readonly model: string;
   readonly instructions: string;
 }
 
-/** What the form starts from: an agent, or an empty one on the harness. */
-export function fieldsOf(agent: Agent | undefined, harness: HarnessId): AgentFieldValues {
+/**
+ * What the form starts from: an agent, or an empty one on the harness. `harnessModel` is the model of an agent on its harness that
+ * names none, which the form shows by its name and saves with the rest.
+ */
+export function fieldsOf(agent: Agent | undefined, harness: HarnessId, harnessModel: string): AgentFieldValues {
   return agent
-    ? { name: agent.name, harness: agent.harness, model: agent.model ?? '', instructions: agent.instructions }
-    : { name: '', harness, model: '', instructions: '' };
+    ? { name: agent.name, harness: agent.harness, model: agent.model ?? harnessModel, instructions: agent.instructions }
+    : { name: '', harness, model: harnessModel, instructions: '' };
 }
 
 const FIELD_ERROR: Record<keyof NewAgent, string> = {

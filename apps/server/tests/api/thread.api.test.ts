@@ -56,8 +56,8 @@ describe('thread API', () => {
 
     expect(harnessesSchema.parse(await response.json())).toEqual({
       harnesses: [
-        { id: 'claude', isAvailable: true },
-        { id: 'codex', isAvailable: true }
+        { id: 'claude', isAvailable: true, defaultModel: 'claude-opus-5-5' },
+        { id: 'codex', isAvailable: true, defaultModel: 'gpt-6.1-sol' }
       ],
       defaultHarness: 'claude'
     });
