@@ -1,13 +1,13 @@
 import { useId } from 'react';
 
-import { HARNESS_NAME, MODELS, harnessIdSchema } from '@cortex/protocol';
+import { EFFORTS, HARNESS_NAME, MODELS, harnessIdSchema } from '@cortex/protocol';
 
 import { HarnessIcon } from '~/components/harness-icon';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '~/components/ui/select';
 import { Textarea } from '~/components/ui/textarea';
-import type { AgentFieldValues } from '~/helpers/agent-form.helper';
+import { type AgentFieldValues, effortFieldOf, takesEffort } from '~/helpers/agent-form.helper';
 import { useAgentList } from '~/state/agent-list/agent-list.context';
 import { defaultModelOf, isAvailable } from '~/state/agent-list/agent-list.selectors';
 
@@ -28,8 +28,9 @@ function HarnessField({ fields, onEdit }: FieldsProps) {
         onValueChange={(next) => {
           const harness = harnessIdSchema.safeParse(next);
           if (harness.success) {
-            // The other harness has none of the models of this one: the agent starts on the one it runs with.
-            onEdit(harness.data === fields.harness ? {} : { harness: harness.data, model: defaultModelOf(harness.data, harnesses) ?? '' });
+            // The other harness has none of the models of this one: the agent starts on the one it runs with, and on its effort.
+            const model = defaultModelOf(harness.data, harnesses) ?? '';
+            onEdit(harness.data === fields.harness ? {} : { harness: harness.data, model, effort: effortFieldOf(model) });
           }
         }}
       >
@@ -66,7 +67,8 @@ function ModelField({ fields, onEdit }: FieldsProps) {
         name="model"
         value={fields.model}
         onValueChange={(model) => {
-          onEdit({ model: model ?? '' });
+          // Another model has an effort of its own, or takes none.
+          onEdit(model === fields.model ? {} : { model: model ?? '', effort: effortFieldOf(model ?? '') });
         }}
       >
         <SelectTrigger id={id} className="w-full">
@@ -77,6 +79,37 @@ function ModelField({ fields, onEdit }: FieldsProps) {
             {MODELS[fields.harness].map((model) => (
               <SelectItem key={model} value={model}>
                 {model}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+function EffortField({ fields, onEdit }: FieldsProps) {
+  const id = useId();
+  const isTaken = takesEffort(fields.model);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>Effort</Label>
+      <Select
+        name="effort"
+        value={fields.effort}
+        disabled={!isTaken}
+        onValueChange={(effort) => {
+          onEdit({ effort: effort ?? '' });
+        }}
+      >
+        <SelectTrigger id={id} className="w-full">
+          <SelectValue>{isTaken ? fields.effort : 'This model takes none'}</SelectValue>
+        </SelectTrigger>
+        <SelectContent alignItemWithTrigger={false}>
+          <SelectGroup>
+            {EFFORTS.map((effort) => (
+              <SelectItem key={effort} value={effort}>
+                {effort}
               </SelectItem>
             ))}
           </SelectGroup>
@@ -107,7 +140,10 @@ export function AgentFields({ fields, onEdit }: FieldsProps) {
         </div>
         <HarnessField fields={fields} onEdit={onEdit} />
       </div>
-      <ModelField fields={fields} onEdit={onEdit} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <ModelField fields={fields} onEdit={onEdit} />
+        <EffortField fields={fields} onEdit={onEdit} />
+      </div>
       <div className="flex min-h-0 flex-col gap-1.5">
         <Label htmlFor={`${id}-instructions`}>Instructions</Label>
         <Textarea

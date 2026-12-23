@@ -21,13 +21,14 @@ export function formatTokens({ inputTokens, cachedInputTokens, outputTokens }: T
   return `${COMPACT.format(inputTokens)} tokens in${cached}, ${COMPACT.format(outputTokens)} out`;
 }
 
-/** A turn as its footer sums it up: what it took, and the model that ran it when that is known. */
-type FootedTurn = Omit<Turn, 'outcome'> & { readonly model?: string | undefined };
+/** A turn as its footer sums it up: what it took, and the model that ran it with its effort, when they are known. */
+type FootedTurn = Omit<Turn, 'outcome'> & { readonly model?: string | undefined; readonly effort?: string | undefined };
 
 /**
- * Which model ran a turn and what it took, in one line, such as `claude-opus-5-5 · 12s · 52.7K tokens in (9.7K cached), 161 out`.
- * Without the model for a turn nobody knows it of.
+ * Which model ran a turn, with what effort, and what it took, in one line, such as
+ * `claude-opus-5-5 · high · 12s · 52.7K tokens in (9.7K cached), 161 out`. Without the model for a turn nobody knows it of, and
+ * without the effort for a model that takes none.
  */
-export function formatTurnStats({ durationMs, model, ...tokens }: FootedTurn): string {
-  return [model, formatDuration(durationMs), formatTokens(tokens)].filter((part) => part != null).join(' · ');
+export function formatTurnStats({ durationMs, model, effort, ...tokens }: FootedTurn): string {
+  return [model, effort, formatDuration(durationMs), formatTokens(tokens)].filter((part) => part != null).join(' · ');
 }

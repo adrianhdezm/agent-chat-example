@@ -13,7 +13,7 @@ import { INTERRUPT_TIMEOUT_MS, RESET_MESSAGE, STOP_FAILED_MESSAGE, STOP_TIMEOUT_
 import type { ThreadService } from '../thread.service.ts';
 import type { Workspace } from '../workspace.service.ts';
 import type { ThreadContext, ThreadEvent, ThreadInput, ThreadTag } from './thread.context.ts';
-import { isForgotten, notifySubscribers } from './thread.utils.ts';
+import { isForgotten, notifySubscribers, runsAs } from './thread.utils.ts';
 
 /** What an action is given of the event it is for. */
 interface Follower {
@@ -191,7 +191,7 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
           });
         }
         const profile = toAgentProfile(thread);
-        if (running && context.sessionModel === profile.model) {
+        if (running && runsAs(context.sessionProfile, profile)) {
           return;
         }
         if (running) {
@@ -213,7 +213,7 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
             return spawn('harness', { id: 'harness', input: { start, parent: self } });
           },
           sessionAgent: toThreadAgent(thread),
-          sessionModel: profile.model
+          sessionProfile: profile
         });
       }),
       // Through the reference, never by id: sending to an id with no child would stop this actor.
@@ -232,7 +232,7 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
       stopHarness: stopChild('harness'),
       // The thread may have nothing left to do without it.
       forgetHarness: enqueueActions(({ enqueue }) => {
-        enqueue.assign({ harness: undefined, sessionAgent: undefined, sessionModel: null });
+        enqueue.assign({ harness: undefined, sessionAgent: undefined, sessionProfile: undefined });
         enqueue.raise({ type: 'check_idle' });
       }),
       setLeavingAgent: assign({ leavingAgent: ({ context }) => context.sessionAgent }),
@@ -240,7 +240,7 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
       leaveReplacedAgent: enqueueActions(({ context, enqueue }) => {
         if (context.leavingAgent) {
           enqueue.stopChild('harness');
-          enqueue.assign({ harness: undefined, sessionAgent: undefined, sessionModel: null, leavingAgent: undefined });
+          enqueue.assign({ harness: undefined, sessionAgent: undefined, sessionProfile: undefined, leavingAgent: undefined });
           enqueue.raise({ type: 'check_idle' });
         }
       }),
@@ -265,7 +265,7 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
       ...input,
       harness: undefined,
       sessionAgent: undefined,
-      sessionModel: null,
+      sessionProfile: undefined,
       leavingAgent: undefined,
       pending: undefined,
       queue: [],

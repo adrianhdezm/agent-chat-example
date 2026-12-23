@@ -19,6 +19,7 @@ export const thread = sqliteTable('threads', {
     .notNull()
     .default('claude'),
   model: text('model'),
+  effort: text('effort'),
   instructions: text('instructions').notNull().default(''),
   createdAt: integer('created_at', { mode: 'timestamp_ms' })
     .notNull()
@@ -46,6 +47,7 @@ export const createThreadInputSchema = createInsertSchema(thread, { title: z.str
     agentName: true,
     harness: true,
     model: true,
+    effort: true,
     instructions: true
   })
   .strict();
@@ -57,6 +59,7 @@ export const updateThreadInputSchema = createUpdateSchema(thread, { title: z.str
     agentName: true,
     harness: true,
     model: true,
+    effort: true,
     instructions: true,
     updatedAt: true,
     lastSeenAt: true,
@@ -71,6 +74,6 @@ export type ThreadModel = z.infer<typeof selectThreadSchema>;
 export type ThreadIdInput = z.infer<typeof threadIdInputSchema>;
 export type CreateThreadInput = z.infer<typeof createThreadInputSchema>;
 /** What a thread has of its agent. */
-export type ThreadAgentInput = Pick<CreateThreadInput, 'agentId' | 'agentName' | 'harness' | 'model' | 'instructions'>;
+export type ThreadAgentInput = Pick<CreateThreadInput, 'agentId' | 'agentName' | 'harness' | 'model' | 'effort' | 'instructions'>;
 export type ThreadOfAgentInput = Pick<ThreadModel, 'agentId' | 'harness'>;
 export type UpdateThreadInput = z.infer<typeof updateThreadInputSchema>;

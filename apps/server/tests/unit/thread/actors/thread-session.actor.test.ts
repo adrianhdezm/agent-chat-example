@@ -93,7 +93,7 @@ describe('thread.actor, its session and its agent', () => {
   });
 
   describe('its agent', () => {
-    const reviewer = { name: 'Reviewer', harness: 'claude', model: 'claude-opus-5-6', instructions: 'Review code.' } as const;
+    const reviewer = { name: 'Reviewer', harness: 'claude', model: 'claude-opus-5-6', effort: null, instructions: 'Review code.' } as const;
 
     it('is taken as it is with the first message, and stays so when it is changed', () => {
       // Arrange
@@ -269,6 +269,50 @@ describe('thread.actor, its session and its agent', () => {
       expect(messagesOf(threadId).map(({ content, model }) => [content, model])).toEqual(kept);
       const told = events.flatMap((event) => (event.type === 'message_added' ? [[event.message.content, event.message.model]] : []));
       expect(told).toEqual(kept);
+    });
+
+    it('works with the effort a message names, from the turn of that message, in a session that continues the one before', async () => {
+      // Arrange
+      const { agents, daos, lastEventIs, liveThread, threadId } = setUp();
+      liveThread.send('one');
+      agents[0]?.emit(sessionResumable('s1'), turnEnded());
+      await lastEventIs('turn_ended');
+
+      // Act
+      liveThread.send('two', { effort: 'max' });
+      agents[1]?.emit(turnEnded());
+      await lastEventIs('turn_ended');
+      liveThread.send('three', { effort: 'max' });
+
+      // Assert
+      expect(agents).toHaveLength(2);
+      expect(agents[0]).toMatchObject({ isClosed: true, sent: ['one'], profile: { model: null, effort: null } });
+      expect(agents[1]).toMatchObject({ resumedFrom: session, sent: ['two', 'three'], profile: { model: null, effort: 'max' } });
+      expect(daos.threadDao.get({ id: threadId })?.effort).toBe('max');
+    });
+
+    it('keeps with each message the effort its model works with: the one asked for, the model’s own, or none it takes', async () => {
+      // Arrange
+      const { agents, lastEventIs, liveThread, messagesOf, threadId } = setUp();
+      const answered = async (index: number) => {
+        agents[index]?.emit(turnEnded());
+        await lastEventIs('turn_ended');
+      };
+
+      // Act
+      liveThread.send('one');
+      await answered(0);
+      liveThread.send('two', { model: 'claude-opus-5', effort: 'max' });
+      await answered(1);
+      liveThread.send('three', { model: 'claude-haiku-4-5' });
+      await answered(2);
+
+      // Assert
+      expect(messagesOf(threadId).map(({ content, model, effort }) => [content, model, effort])).toEqual([
+        ['one', 'claude-opus-5-5', 'medium'],
+        ['two', 'claude-opus-5', 'max'],
+        ['three', 'claude-haiku-4-5', null]
+      ]);
     });
 
     it('is refused when it is none of the harness the thread runs on, and the message kept out', () => {

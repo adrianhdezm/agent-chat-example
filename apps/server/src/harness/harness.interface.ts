@@ -1,4 +1,4 @@
-import type { HarnessId, ModelId, ToolInput, Turn } from '@cortex/protocol';
+import type { Effort, HarnessId, ModelId, ToolInput, Turn } from '@cortex/protocol';
 
 /** A value that comes back the same from JSON. */
 export type JsonValue = string | number | boolean | null | readonly JsonValue[] | { readonly [key: string]: JsonValue };
@@ -59,6 +59,8 @@ export interface HarnessSession {
 export interface AgentProfile {
   /** As the harness names it; null for the harness's default. */
   readonly model: ModelId | null;
+  /** The effort asked of the model; null for the model's own. A harness gives its SDK what `effortOn` says for the model it runs. */
+  readonly effort: Effort | null;
   readonly instructions: string;
 }
 

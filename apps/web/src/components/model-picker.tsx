@@ -1,33 +1,20 @@
 import { MODELS, isModelOf } from '@cortex/protocol';
 
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '~/components/ui/select';
-import { useAgentList } from '~/state/agent-list/agent-list.context';
-import { defaultModelOf } from '~/state/agent-list/agent-list.selectors';
-import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
-import { hasMessages } from '~/state/open-thread/open-thread.selectors';
-import { useThreadList } from '~/state/thread-list/thread-list.context';
+import { usePickedRun } from '~/hooks/use-picked-run';
+import { useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 
 /**
  * Which model the open thread's next message runs on, by its name: one of the harness its agent runs on. It can be changed at any
  * time, also once the agent is fixed. The next message takes the choice to the server, and the agent goes on with what was said.
  */
 export function ModelPicker() {
-  const { threads } = useThreadList();
-  const { agents, harnesses } = useAgentList();
-  const openThread = useOpenThread();
+  const run = usePickedRun();
   const { chooseModel } = useOpenThreadActions();
-  const thread = threads.find(({ id }) => id === openThread.threadId);
-  if (!thread) {
+  if (run === null) {
     return null;
   }
-  // Until the first message, the agent that is picked says which models there are, and which of them it starts on.
-  const picked = hasMessages(openThread) ? undefined : agents.find(({ id }) => id === openThread.chosenAgentId);
-  const harness = picked?.harness ?? thread.agent.harness;
-  const ownModel = picked ? (picked.model ?? defaultModelOf(picked.harness, harnesses)) : thread.model;
-  const model = openThread.chosenModel ?? ownModel;
-  if (model === undefined) {
-    return null;
-  }
+  const { harness, model } = run;
   return (
     // One for each harness: with other items under it, the select would pick a model by itself.
     <Select

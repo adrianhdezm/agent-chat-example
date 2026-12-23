@@ -1,9 +1,9 @@
 import { AGENTS, expect, main, queued, say, startThread, test } from './utils/test.ts';
 
-/** The model each agent starts on, and another of its harness. */
+/** The model each agent starts on, another of its harness, and the effort its first model works with unless asked for another. */
 const MODELS = {
-  Claude: { first: 'claude-opus-5-5', other: 'claude-fable-5-2' },
-  Codex: { first: 'gpt-6.1-sol', other: 'gpt-6.2-sol' }
+  Claude: { first: 'claude-opus-5-5', other: 'claude-fable-5-2', effort: 'medium' },
+  Codex: { first: 'gpt-6.1-sol', other: 'gpt-6.2-sol', effort: 'low' }
 } as const;
 
 const picker = (page: Parameters<typeof main>[0]) => page.getByRole('combobox', { name: 'Model' });
@@ -20,7 +20,7 @@ async function pick(page: Parameters<typeof main>[0], model: string): Promise<vo
 
 test.describe('models', () => {
   for (const agent of AGENTS) {
-    const { first, other } = MODELS[agent];
+    const { first, other, effort } = MODELS[agent];
 
     test(`has ${agent} go on with another model from the next message, still knowing the thread, and keeps it`, async ({ page }) => {
       await startThread(page, agent);
@@ -55,6 +55,28 @@ test.describe('models', () => {
 
       await expect(main(page)).toContainText(`Answer 2: ${first}`);
       await expect(main(page)).not.toContainText('Switched to');
+    });
+
+    test(`has ${agent}'s model work with another effort from the next message, says so in the thread, and keeps it`, async ({ page }) => {
+      await startThread(page, agent);
+      await say(page, 'which effort');
+      await expect(main(page)).toContainText(`Answer 1: ${effort}`);
+
+      await page.getByRole('combobox', { name: 'Effort' }).click();
+      await page.getByRole('option', { name: 'max', exact: true }).click();
+      await expect(main(page).getByText('Switched to max effort')).toBeVisible();
+      await expect(undo(page)).toBeVisible();
+      await say(page, 'which effort now');
+
+      // The model was asked for it, the thread says where, and the footer of each turn names the effort its model worked with.
+      const thread = new RegExp(
+        `Answer 1: ${effort}.*${first} · ${effort} · .*Switched to max effort.*Answer 2: max.*${first} · max · `,
+        's'
+      );
+      await expect(main(page)).toContainText(thread);
+      await page.reload();
+      await expect(page.getByRole('combobox', { name: 'Effort' })).toContainText('max');
+      await expect(main(page)).toContainText(thread);
     });
 
     test(`has ${agent} answer a message that waited on the model picked for it, once the turn before has ended`, async ({ page }) => {

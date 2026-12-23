@@ -1,4 +1,4 @@
-import type { ModelId, ServerEvent } from '@cortex/protocol';
+import type { Effort, ModelId, ServerEvent } from '@cortex/protocol';
 
 import { BUILT_IN_AGENT_ID } from '../../src/agent/agent.constants.ts';
 import { AgentService } from '../../src/agent/agent.service.ts';
@@ -50,9 +50,9 @@ export class TestThread {
 
   send(
     content: string,
-    { commandId = crypto.randomUUID(), agentId, model }: { commandId?: string; agentId?: string; model?: ModelId } = {}
+    { commandId = crypto.randomUUID(), ...choice }: { commandId?: string; agentId?: string; model?: ModelId; effort?: Effort } = {}
   ): void {
-    this.#threads.send(this.#threadId, { content, commandId, agentId, model });
+    this.#threads.send(this.#threadId, { content, commandId, ...choice });
   }
 
   stop(): Promise<void> {

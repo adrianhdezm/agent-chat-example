@@ -8,6 +8,7 @@ const agent = (name: string, isBuiltIn = false) => ({
   name,
   harness: 'claude' as const,
   model: null,
+  effort: null,
   instructions: '',
   isBuiltIn,
   createdAt: '2026-01-01T00:00:00Z',
@@ -55,10 +56,15 @@ describe('agent-list', () => {
     expect(isAvailable({ harness: 'claude' }, null)).toBe(false);
   });
 
-  it('names the model an agent runs on: its own, or the one of its harness once the server said', () => {
-    expect(describeAgent({ harness: 'claude', model: 'claude-fable-5-2' }, harnesses)).toBe('Claude, claude-fable-5-2');
-    expect(describeAgent({ harness: 'claude', model: null }, harnesses)).toBe('Claude, claude-opus-5-5');
-    expect(describeAgent({ harness: 'claude', model: null }, null)).toBe('Claude');
+  it('names the model an agent runs on and its effort: its own, or those of its harness and its model once the server said', () => {
+    const fable = { harness: 'claude', model: 'claude-fable-5-2', effort: null } as const;
+    const plain = { harness: 'claude', model: null, effort: null } as const;
+
+    expect(describeAgent(fable, harnesses)).toBe('Claude, claude-fable-5-2, medium effort');
+    expect(describeAgent({ ...fable, effort: 'max' }, harnesses)).toBe('Claude, claude-fable-5-2, max effort');
+    expect(describeAgent({ ...fable, model: 'claude-haiku-4-5', effort: 'max' }, harnesses)).toBe('Claude, claude-haiku-4-5');
+    expect(describeAgent(plain, harnesses)).toBe('Claude, claude-opus-5-5, medium effort');
+    expect(describeAgent(plain, null)).toBe('Claude');
     expect(defaultModelOf('codex', harnesses)).toBeUndefined();
   });
 });

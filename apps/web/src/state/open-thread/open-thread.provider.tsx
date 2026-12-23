@@ -13,7 +13,7 @@ import { useServerConnection, useServerEvent } from '~/state/server-connection/s
 export function OpenThreadProvider({ children }: { readonly children: ReactNode }) {
   const [state, dispatch] = useReducer(openThreadReducer, noOpenThread);
   const { threadId, goneThreadId } = state;
-  const { chosenAgentId, chosenModel, chooseAgent, chooseModel, choice } = useThreadChoice(state, dispatch);
+  const { chosenAgentId, chosenModel, chooseAgent, chooseModel, chooseEffort, undoSwitch, choice } = useThreadChoice(state, dispatch);
   const { isConnected, sendCommand } = useServerConnection();
 
   useServerEvent((event) => {
@@ -35,7 +35,7 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
         const commandId = crypto.randomUUID();
         // What is undefined is not sent: JSON leaves it out.
         sendCommand({ type: 'send', commandId, threadId, content, ...choice });
-        dispatch({ type: 'sent', content, commandId, model: choice.model ?? null });
+        dispatch({ type: 'sent', content, commandId, model: choice.model ?? null, effort: choice.effort ?? null });
       }
     },
     [threadId, isConnected, sendCommand, choice]
@@ -51,8 +51,8 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
   const value = useMemo(() => ({ ...state, chosenAgentId, chosenModel, isConnected }), [state, chosenAgentId, chosenModel, isConnected]);
   const summary = useMemo(() => ({ threadId, isConnected }), [threadId, isConnected]);
   const actions = useMemo(
-    () => ({ chooseAgent, chooseModel, open, close, send, stop }),
-    [chooseAgent, chooseModel, open, close, send, stop]
+    () => ({ chooseAgent, chooseModel, chooseEffort, undoSwitch, open, close, send, stop }),
+    [chooseAgent, chooseModel, chooseEffort, undoSwitch, open, close, send, stop]
   );
 
   return (

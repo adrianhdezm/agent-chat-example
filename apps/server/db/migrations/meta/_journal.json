@@ -15,6 +15,13 @@
       "when": 1798021456251,
       "tag": "20261223102416_message-model",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798031533250,
+      "tag": "20261223131213_effort",
+      "breakpoints": true
     }
   ]
 }

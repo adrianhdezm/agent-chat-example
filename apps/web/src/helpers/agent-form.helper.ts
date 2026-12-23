@@ -1,4 +1,14 @@
-import { type Agent, type HarnessId, MAX_INSTRUCTIONS_LENGTH, type NewAgent, newAgentSchema } from '@cortex/protocol';
+import {
+  type Agent,
+  type Effort,
+  type HarnessId,
+  MAX_INSTRUCTIONS_LENGTH,
+  MODEL_EFFORT,
+  type NewAgent,
+  effortOn,
+  modelIdSchema,
+  newAgentSchema
+} from '@cortex/protocol';
 
 /** An agent as the form shows it. */
 export interface AgentFieldValues {
@@ -6,29 +16,48 @@ export interface AgentFieldValues {
   readonly harness: HarnessId;
   /** Empty only before the server said which model its harness runs on. */
   readonly model: string;
+  /** The effort that model works with; empty for a model that takes none. */
+  readonly effort: string;
   readonly instructions: string;
+}
+
+/** The effort a model works with: the one asked for, or its own; empty for a model that takes none, and for none there is. */
+export function effortFieldOf(model: string, asked: Effort | null = null): string {
+  const known = modelIdSchema.safeParse(model);
+  return known.success ? (effortOn(known.data, asked) ?? '') : '';
+}
+
+/** Whether the model takes an effort at all. */
+export function takesEffort(model: string): boolean {
+  const known = modelIdSchema.safeParse(model);
+  return known.success && MODEL_EFFORT[known.data] !== null;
 }
 
 /**
  * What the form starts from: an agent, or an empty one on the harness. `harnessModel` is the model of an agent on its harness that
- * names none, which the form shows by its name and saves with the rest.
+ * names none. The form shows the model and the effort it works with by name, and saves them with the rest.
  */
 export function fieldsOf(agent: Agent | undefined, harness: HarnessId, harnessModel: string): AgentFieldValues {
+  const model = agent?.model ?? harnessModel;
+  const effort = effortFieldOf(model, agent?.effort ?? null);
   return agent
-    ? { name: agent.name, harness: agent.harness, model: agent.model ?? harnessModel, instructions: agent.instructions }
-    : { name: '', harness, model: harnessModel, instructions: '' };
+    ? { name: agent.name, harness: agent.harness, model, effort, instructions: agent.instructions }
+    : { name: '', harness, model, effort, instructions: '' };
 }
 
 const FIELD_ERROR: Record<keyof NewAgent, string> = {
   name: 'Give the agent a name of up to 50 characters.',
   harness: 'Pick what it runs on.',
   model: 'Pick one of the models.',
+  effort: 'Pick one of the effort levels.',
   instructions: `The instructions are too long. The limit is ${MAX_INSTRUCTIONS_LENGTH.toLocaleString('en')} characters.`
 };
 
 /** The agent the form describes, or why it is none. */
-export function readFields({ model, ...fields }: AgentFieldValues): NewAgent | string {
-  const parsed = newAgentSchema.safeParse({ ...fields, model: model === '' ? null : model });
+export function readFields({ model, effort, ...fields }: AgentFieldValues): NewAgent | string {
+  // An effort is only said for a model that takes one.
+  const asked = effort === '' || !takesEffort(model) ? null : effort;
+  const parsed = newAgentSchema.safeParse({ ...fields, model: model === '' ? null : model, effort: asked });
   if (parsed.success) {
     return parsed.data;
   }

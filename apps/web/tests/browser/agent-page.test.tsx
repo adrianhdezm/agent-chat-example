@@ -65,7 +65,7 @@ describe('agent-page', () => {
     await expect.element(page.getByRole('heading', { name: 'Editor' })).toBeVisible();
     await expect.element(button('Save')).toHaveAttribute('aria-disabled', 'true');
     expect(save).toHaveBeenCalledExactlyOnceWith(
-      { name: 'Editor', harness: 'codex', model: 'gpt-6.2-sol', instructions: 'Write.' },
+      { name: 'Editor', harness: 'codex', model: 'gpt-6.2-sol', effort: 'low', instructions: 'Write.' },
       writer.id
     );
   });
@@ -98,7 +98,7 @@ describe('agent-page', () => {
     await button('Save').click();
 
     expect(save).toHaveBeenCalledExactlyOnceWith(
-      { name: 'Writer', harness: 'claude', model: 'claude-opus-5-6', instructions: 'Write.' },
+      { name: 'Writer', harness: 'claude', model: 'claude-opus-5-6', effort: 'medium', instructions: 'Write.' },
       writer.id
     );
   });
@@ -118,6 +118,36 @@ describe('agent-page', () => {
     await expect.element(model).toMatchTextContent(/^claude-opus-5-5/);
     await pick('Runs on', 'Codex');
     await expect.element(model).toMatchTextContent(/^gpt-6\.1-sol/);
+  });
+
+  it('starts from the effort of the model when that changes, takes another, and has none for a model that takes none', async () => {
+    // Arrange
+    const save = vi.fn(() => Promise.resolve(succeeded(writer)));
+    await show(writer.id, { save });
+    const effort = page.getByRole('combobox', { name: 'Effort' });
+    const pick = async (field: string, option: string) => {
+      await page.getByRole('combobox', { name: field }).click();
+      await page.getByRole('option', { name: option, exact: true }).click();
+    };
+
+    // Act and assert
+    await expect.element(effort).toMatchTextContent(/^low/);
+    await pick('Effort', 'max');
+    await pick('Model', 'gpt-6-sol');
+    await expect.element(effort).toMatchTextContent(/^medium/);
+    await pick('Runs on', 'Claude');
+    await pick('Model', 'claude-haiku-4-5');
+    await expect.element(effort).toMatchTextContent(/^This model takes none/);
+    await expect.element(effort).toBeDisabled();
+    await pick('Model', 'claude-opus-5');
+    await expect.element(effort).toMatchTextContent(/^high/);
+    await pick('Effort', 'xhigh');
+    await button('Save').click();
+
+    expect(save).toHaveBeenCalledExactlyOnceWith(
+      { name: 'Writer', harness: 'claude', model: 'claude-opus-5', effort: 'xhigh', instructions: 'Write.' },
+      writer.id
+    );
   });
 
   it('keeps what was typed, with why, when the server refuses', async () => {

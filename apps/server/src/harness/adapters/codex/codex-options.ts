@@ -1,5 +1,5 @@
 import type { QueryOptions } from '@cortex/codex-agent';
-import type { ModelId } from '@cortex/protocol';
+import { type ModelId, effortOn } from '@cortex/protocol';
 
 import { CREDENTIAL_VARIABLES, SANDBOX_VARIABLES } from '../../harness.constants.ts';
 import type { AgentProfile } from '../../harness.interface.ts';
@@ -17,8 +17,11 @@ export interface CodexHarnessOptions extends Pick<QueryOptions, 'apiKey' | 'gate
 export function codexOptionsIn(
   cwd: string,
   { home, apiKey, gateway, codexPath, privatePaths = [], defaultModel = DEFAULT_MODEL }: CodexHarnessOptions & { readonly home: string },
-  { model, instructions }: AgentProfile
+  { model, effort, instructions }: AgentProfile
 ): QueryOptions {
+  const runsOn = model ?? defaultModel;
+  // Said each time, as a setting of the session, so that what the thread shows is what the model is asked.
+  const asked = effortOn(runsOn, effort);
   // The variables of the server without its keys: Codex is given its own as an option.
   const keys: readonly string[] = CREDENTIAL_VARIABLES;
   const environment = Object.fromEntries(
@@ -26,7 +29,7 @@ export function codexOptionsIn(
   );
   return {
     cwd,
-    model: model ?? defaultModel,
+    model: runsOn,
     developerInstructions: instructions,
     // Nobody can answer a question about a command, as with Claude's `dontAsk`.
     approvalPolicy: 'never',
@@ -34,7 +37,7 @@ export function codexOptionsIn(
     apiKey,
     gateway,
     permissions: { privatePaths },
-    config: CONFIG,
+    config: asked === null ? CONFIG : { ...CONFIG, model_reasoning_effort: asked },
     env: { ...environment, ...SANDBOX_VARIABLES, CODEX_HOME: home },
     codexPath
   };

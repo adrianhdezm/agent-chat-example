@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { harnessIdSchema } from './harness.ts';
-import { isModelOf, modelIdSchema } from './model.ts';
+import { effortSchema, isModelOf, modelIdSchema } from './model.ts';
 
 /** The most characters an agent's instructions may have, once trimmed. */
 export const MAX_INSTRUCTIONS_LENGTH = 20_000;
@@ -11,6 +11,8 @@ const agentFieldsSchema = z.strictObject({
   harness: harnessIdSchema,
   /** One of the harness's in `MODELS`; null for the harness's own default. */
   model: modelIdSchema.nullable(),
+  /** The effort asked of its model; null for the model's own. `effortOn` says which the model works with. */
+  effort: effortSchema.nullable(),
   /** What it is told about its work; empty for what every agent is told. */
   instructions: z.string().trim().max(MAX_INSTRUCTIONS_LENGTH)
 });

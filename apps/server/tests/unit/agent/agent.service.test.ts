@@ -5,7 +5,7 @@ import { AgentService } from '../../../src/agent/agent.service.ts';
 import { ConflictError } from '../../../src/platform/errors/conflict.error.ts';
 import { type TestDb, createTestDb } from '../../utils/test-db.ts';
 
-const writer = { name: 'Writer', harness: 'claude', model: null, instructions: '' } as const;
+const writer = { name: 'Writer', harness: 'claude', model: null, effort: null, instructions: '' } as const;
 
 describe('agent.service', () => {
   let daos: TestDb;

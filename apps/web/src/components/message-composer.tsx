@@ -4,6 +4,7 @@ import { type KeyboardEvent, type MouseEvent, type SubmitEvent, useEffect, useId
 import { MAX_MESSAGE_LENGTH } from '@cortex/protocol';
 
 import { AgentPicker } from '~/components/agent-picker';
+import { EffortPicker } from '~/components/effort-picker';
 import { ModelPicker } from '~/components/model-picker';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupText, InputGroupTextarea } from '~/components/ui/input-group';
 import { useDraft } from '~/hooks/use-draft';
@@ -145,6 +146,7 @@ export function MessageComposer() {
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
             <AgentPicker />
             <ModelPicker />
+            <EffortPicker />
             {isTooLong && <TooLongNote id={tooLongId} />}
           </div>
           <ComposerButtons hasDraft={content !== ''} canSend={canSend} />

@@ -627,21 +627,29 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A model is shown by its name, never as "the default".** `GET /api/harnesses` gives the model each harness runs an agent on that
   names none, also for a harness without credentials, and the client shows that one for such an agent, as the built-in ones. The agent
   form starts on it and saves it, so an agent made there names its model.
+- **A model works with an effort, one of `EFFORTS`, or takes none**: `MODEL_EFFORT`, beside `MODELS`, has the one each model works
+  with unless it is asked for another, read from the installed SDK as a model goes in. `codex debug models --bundled` says Codex's;
+  Claude's is what the Agent SDK sends for the model when it is given none. An agent and a thread ask for an effort, or for none,
+  which is the model's own, and `effortOn` says what a model then works with: both apps show and use what it says, so the effort is
+  shown by its name too. A harness gives its SDK that effort each time, and none for a model that takes none. The levels a harness has
+  besides, as Codex's `ultra`, are other ways to work and not offered.
 - **Each thread works in a folder of its own**, named for its id, in `data/workspace/`. `Workspace` in `thread/workspace.service.ts` is the only way to
   it: it is made when the thread's first session starts, and removed with the thread. It never changes, as Claude finds what was said
   by where it worked.
 - **A thread copies its agent into its own row** with its first message, which can name one, and runs on the copy: an agent that is
   changed changes no thread. A harness gets the copy as an `AgentProfile`. The threads of one that is deleted go on with the
   built-in agent of the harness they run on, in a new session: the old one would stay the agent it began with.
-- **A thread's model can change, among those of its harness**, with any message: `send` names it, as the first names the agent, and the
-  thread's row keeps it. A session runs on the model it was started with, so the thread machine closes one that is on another as the
-  message's turn starts, and the new one continues it: the agent knows what was said. What an earlier turn left running ends with
+- **A thread's model can change, among those of its harness, and so can the effort asked of it**, with any message: `send` names
+  them, as the first names the agent, and the thread's row keeps them. A session runs on the model and with the effort it was started
+  with, so the thread machine closes one that runs otherwise as the message's turn starts, and the new one continues it: the agent
+  knows what was said. An effort that was asked for stays when the model changes, and one that never was follows each model's own. What an earlier turn left running ends with
   the session. A `Thread` says the model its next turn runs on by name, its harness's when its row has none.
-- **A message of the user's is saved with the model its turn runs on**, as that turn starts, and one no turn answers with none. The
-  client says "Switched to" above the first message on another model than the one before it, from the messages alone, so it is
-  the same after a reload. The footer of a turn names the model that ran it the same way: that of the last such message before
-  the turn's end, which started the turn or the session the agent began it in. A model that is picked and not sent yet is said at the end of the thread, with an Undo: that one is the
-  client's own, and gone once a message takes it to the server.
+- **A message of the user's is saved with the model its turn runs on and the effort that model works with**, as that turn starts,
+  and one no turn answers with none. The client says "Switched to" above the first message that runs with another model or effort
+  than the one before it, from the messages alone, so it is the same after a reload. The footer of a turn names the model that ran it
+  and its effort the same way: those of the last such message before the turn's end, which started the turn or the session the agent
+  began it in. What is picked and not sent yet is said at the end of the thread, with an Undo: that one is the client's own, and
+  gone once a message takes it to the server. `helpers/run.helper.ts` has what a turn runs with and how two differ.
 - **The server runs the harnesses it has credentials for**, as `harness/adapters/harness.factory.ts` finds them. `HarnessService` says which, and has the machine of a session: nothing outside `harness/` holds a `Harness`. Everything an agent is told,
   its instructions or the default ones and what its commands cannot reach, is put together in `thread/helpers/agent-profile.helper.ts`, from the
   texts in `thread/thread.constants.ts`.
