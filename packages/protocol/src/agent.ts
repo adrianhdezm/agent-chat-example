@@ -30,8 +30,6 @@ export type AgentChanges = z.infer<typeof agentChangesSchema>;
 export const agentSchema = z.object({
   id: z.uuid(),
   ...agentFieldsSchema.shape,
-  /** Also one that is no longer in `MODELS`: an agent keeps the model it was given. */
-  model: z.string().nullable(),
   /** Each harness as it is, which is always there and cannot be changed. */
   isBuiltIn: z.boolean(),
   createdAt: z.iso.datetime(),

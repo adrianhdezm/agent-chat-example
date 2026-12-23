@@ -66,7 +66,8 @@ export class AgentService {
       this.#requireFreeName(changes.name, id);
     }
     if (changes.harness !== undefined || changes.model !== undefined) {
-      const { harness, model } = { ...saved, ...changes };
+      const { harness, ...changed } = { ...toAgent(saved), ...changes };
+      const model: string | null = changed.model;
       if (model !== null && !isModelOf(harness, model)) {
         throw new ConflictError(`${HARNESS_NAME[harness]} has no model ${model}`);
       }

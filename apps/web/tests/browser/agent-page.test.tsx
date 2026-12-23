@@ -14,7 +14,7 @@ import { agentOf, claude, codex } from '../utils/stub-api';
 import type { AgentListStub } from '../utils/stub-contexts';
 import { StubContexts } from '../utils/stub-contexts';
 
-const writer = { ...agentOf(3, 'Writer', 'codex'), model: 'gpt-6.2-sol', instructions: 'Write.' };
+const writer: Agent = { ...agentOf(3, 'Writer', 'codex'), model: 'gpt-6.2-sol', instructions: 'Write.' };
 
 /** The agents, as the server tells of them. */
 let tell: (agents: readonly Agent[]) => void;
@@ -101,23 +101,6 @@ describe('agent-page', () => {
       { name: 'Writer', harness: 'claude', model: 'claude-opus-5-6', instructions: 'Write.' },
       writer.id
     );
-  });
-
-  it('shows a model that is no longer offered, and asks for another when it is saved', async () => {
-    const save = vi.fn(() => Promise.resolve(succeeded(writer)));
-    await show(writer.id, { save });
-    tell([claude, codex, { ...writer, model: 'gpt-5' }]);
-    const model = page.getByRole('combobox', { name: 'Model' });
-    await expect.element(model).toMatchTextContent(/^gpt-5/);
-
-    await field('Name').fill('Editor');
-    await button('Save').click();
-    await expect.element(page.getByRole('alert')).toHaveTextContent('This model is no longer offered. Pick another.');
-    await model.click();
-    await page.getByRole('option', { name: "Codex's default" }).click();
-    await button('Save').click();
-
-    expect(save).toHaveBeenCalledExactlyOnceWith({ name: 'Editor', harness: 'codex', model: null, instructions: 'Write.' }, writer.id);
   });
 
   it('keeps what was typed, with why, when the server refuses', async () => {

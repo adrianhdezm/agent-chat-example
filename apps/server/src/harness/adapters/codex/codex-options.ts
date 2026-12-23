@@ -1,4 +1,5 @@
 import type { QueryOptions } from '@cortex/codex-agent';
+import type { ModelId } from '@cortex/protocol';
 
 import { CREDENTIAL_VARIABLES, SANDBOX_VARIABLES } from '../../harness.constants.ts';
 import type { AgentProfile } from '../../harness.interface.ts';
@@ -9,7 +10,7 @@ export interface CodexHarnessOptions extends Pick<QueryOptions, 'apiKey' | 'gate
   /** What commands cannot read. */
   readonly privatePaths?: readonly string[];
   /** The model of an agent that names none. */
-  readonly defaultModel?: string | undefined;
+  readonly defaultModel?: ModelId<'codex'> | undefined;
 }
 
 /** Where a session runs and what it can do: the same for a session that continues another. `home` is where Codex keeps everything. */

@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { harnessIdSchema } from '@cortex/protocol';
 
-import { requireEnv, setEnv } from './config.utils.ts';
+import { modelEnv, requireEnv, setEnv } from './config.utils.ts';
 import type { HarnessConfig } from './harness/harness.config.ts';
 import { resolveFolder } from './platform/lib/folder.ts';
 
@@ -41,7 +41,7 @@ export function readConfig(): Config {
     workspace: resolveFolder(ROOT, setEnv('WORKSPACE_DIR') ?? 'data/workspace'),
     claude: {
       hasCredentials: (setEnv('ANTHROPIC_API_KEY') ?? setEnv('ANTHROPIC_AUTH_TOKEN')) !== undefined,
-      defaultModel: setEnv('CLAUDE_MODEL')
+      defaultModel: modelEnv('CLAUDE_MODEL', 'claude')
     },
     codex: {
       apiKey: setEnv('CODEX_API_KEY') ?? setEnv('OPENAI_API_KEY'),
@@ -49,7 +49,7 @@ export function readConfig(): Config {
         codexBaseUrl === undefined
           ? undefined
           : { baseUrl: codexBaseUrl, name: setEnv('CODEX_GATEWAY_NAME') ?? 'OpenAI-compatible gateway' },
-      defaultModel: setEnv('CODEX_MODEL')
+      defaultModel: modelEnv('CODEX_MODEL', 'codex')
     },
     defaultHarness: defaultHarness === undefined ? undefined : harnessIdSchema.parse(defaultHarness)
   };

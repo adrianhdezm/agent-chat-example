@@ -72,13 +72,15 @@ describe('agent API', () => {
     expect(await response.json()).toEqual({ status: 'error', message });
   });
 
-  it('gives, and lets be renamed, an agent whose model is no longer offered', async () => {
-    const { id } = server.daos.agentDao.create({ ...writer, model: 'gpt-5' });
+  it('gives an agent whose saved model is no longer there the default, also when what it runs on changes', async () => {
+    const { id } = server.daos.agentDao.create({ ...writer, model: 'gpt-x' });
 
-    const response = await send('PATCH', `/${id}`, { name: 'Editor' });
+    const listed = agentSchema.array().parse(await (await send('GET', '')).json());
+    const changed = await send('PATCH', `/${id}`, { harness: 'claude' });
 
-    expect(response.status).toBe(200);
-    expect(agentSchema.parse(await response.json())).toMatchObject({ name: 'Editor', model: 'gpt-5' });
+    expect(listed.find((agent) => agent.id === id)?.model).toBeNull();
+    expect(changed.status).toBe(200);
+    expect(agentSchema.parse(await changed.json())).toMatchObject({ harness: 'claude', model: null });
   });
 
   it('puts a thread of a deleted agent with the built-in one once its turn has ended, and tells every client', async () => {

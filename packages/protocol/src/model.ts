@@ -3,8 +3,8 @@ import { z } from 'zod';
 import type { HarnessId } from './harness.ts';
 
 /**
- * The models an agent can name, by what it runs on: of each family its maker offers, the three latest versions, or fewer when there are
- * no more. A family's versions are together, the latest first.
+ * The models there are, by what runs them: no agent runs on another, also not by default. Of each family its maker offers, they are the
+ * three latest versions, or fewer when there are no more. A family's versions are together, the latest first.
  */
 export const MODELS = {
   claude: [
@@ -38,8 +38,8 @@ export const MODELS = {
 export const modelIdSchema = z.enum([...MODELS.claude, ...MODELS.codex]);
 export type ModelId<Harness extends HarnessId = HarnessId> = (typeof MODELS)[Harness][number];
 
-/** Whether an agent on the harness can name the model. */
-export function isModelOf(harness: HarnessId, model: string): boolean {
+/** Whether the harness has the model. */
+export function isModelOf<Harness extends HarnessId>(harness: Harness, model: string): model is ModelId<Harness> {
   const models: readonly string[] = MODELS[harness];
   return models.includes(model);
 }

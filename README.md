@@ -30,7 +30,7 @@ The server runs each agent it has credentials for, and needs at least one. Set t
 | Codex, through a gateway that speaks the Responses API  | `CODEX_BASE_URL`, its address, `OPENAI_API_KEY` or `CODEX_API_KEY` for it, and optionally `CODEX_GATEWAY_NAME`, what Codex calls it (`OpenAI-compatible gateway` by default) |
 | Codex, on a ChatGPT plan                                | nothing: log in once for this app, as below                                                                                                                                  |
 
-With both a key and a token set for Claude, the token is used. An agent that names no model runs on the one `CLAUDE_MODEL` or `CODEX_MODEL` names in `.env`, or else on the one in [claude.constants.ts](apps/server/src/harness/adapters/claude/claude.constants.ts) or [codex.constants.ts](apps/server/src/harness/adapters/codex/codex.constants.ts). A gateway has to offer that model.
+With both a key and a token set for Claude, the token is used. An agent that names no model runs on the one `CLAUDE_MODEL` or `CODEX_MODEL` names in `.env`, which has to be one of those in [model.ts](packages/protocol/src/model.ts), or else on the one in [claude.constants.ts](apps/server/src/harness/adapters/claude/claude.constants.ts) or [codex.constants.ts](apps/server/src/harness/adapters/codex/codex.constants.ts). A gateway has to offer that model.
 
 With `CODEX_BASE_URL` set and no key, the server leaves Codex out, and says so in its log: the login of a ChatGPT plan is never sent to a gateway.
 

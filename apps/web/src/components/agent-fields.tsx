@@ -5,7 +5,7 @@ import { HARNESS_NAME, MODELS, harnessIdSchema } from '@cortex/protocol';
 import { HarnessIcon } from '~/components/harness-icon';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/components/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '~/components/ui/select';
 import { Textarea } from '~/components/ui/textarea';
 import type { AgentFieldValues } from '~/helpers/agent-form.helper';
 import { useAgentList } from '~/state/agent-list/agent-list.context';
@@ -40,13 +40,15 @@ function HarnessField({ fields, onEdit }: FieldsProps) {
           </SelectValue>
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
-          {harnessIdSchema.options.map((harness) => (
-            <SelectItem key={harness} value={harness}>
-              <HarnessIcon harness={harness} className="mt-0.5" />
-              {HARNESS_NAME[harness]}
-              {!isAvailable({ harness }, harnesses) && <span className="text-muted-foreground"> Not set up</span>}
-            </SelectItem>
-          ))}
+          <SelectGroup>
+            {harnessIdSchema.options.map((harness) => (
+              <SelectItem key={harness} value={harness}>
+                <HarnessIcon harness={harness} className="mt-0.5" />
+                {HARNESS_NAME[harness]}
+                {!isAvailable({ harness }, harnesses) && <span className="text-muted-foreground"> Not set up</span>}
+              </SelectItem>
+            ))}
+          </SelectGroup>
         </SelectContent>
       </Select>
     </div>
@@ -70,12 +72,14 @@ function ModelField({ fields, onEdit }: FieldsProps) {
           <SelectValue>{fields.model === '' ? defaultModel : fields.model}</SelectValue>
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
-          <SelectItem value="">{defaultModel}</SelectItem>
-          {MODELS[fields.harness].map((model) => (
-            <SelectItem key={model} value={model}>
-              {model}
-            </SelectItem>
-          ))}
+          <SelectGroup>
+            <SelectItem value="">{defaultModel}</SelectItem>
+            {MODELS[fields.harness].map((model) => (
+              <SelectItem key={model} value={model}>
+                {model}
+              </SelectItem>
+            ))}
+          </SelectGroup>
         </SelectContent>
       </Select>
     </div>

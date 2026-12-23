@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
+import type { Agent } from '@cortex/protocol';
+
 import { failed, succeeded } from '~/lib/action-result';
 import { AgentsPage } from '~/pages/agents.page';
 
@@ -10,7 +12,7 @@ import { agentOf, claude, codex } from '../utils/stub-api';
 import type { AgentListStub } from '../utils/stub-contexts';
 import { StubContexts } from '../utils/stub-contexts';
 
-const writer = { ...agentOf(3, 'Writer', 'codex'), model: 'gpt-x', instructions: 'Write.' };
+const writer: Agent = { ...agentOf(3, 'Writer', 'codex'), model: 'gpt-6.2-sol', instructions: 'Write.' };
 
 const show = (agents: Partial<AgentListStub> = {}) =>
   renderRoutes([
@@ -36,7 +38,7 @@ describe('agents-page', () => {
   it('shows each agent on a card that leads to its page', async () => {
     await show();
 
-    await expect.element(card('Writer')).toHaveTextContent('WriterCodex, gpt-xWrite.');
+    await expect.element(card('Writer')).toHaveTextContent('WriterCodex, gpt-6.2-solWrite.');
     await expect.element(card('Claude')).toHaveTextContent('ClaudeClaude, default modelBuilt inNo instructions of its own.');
     await card('Writer').getByText('Write.', { exact: true }).click({ force: true });
 

@@ -93,7 +93,7 @@ describe('thread.actor, its session and its agent', () => {
   });
 
   describe('its agent', () => {
-    const reviewer = { name: 'Reviewer', harness: 'claude', model: 'opus', instructions: 'Review code.' } as const;
+    const reviewer = { name: 'Reviewer', harness: 'claude', model: 'claude-opus-5-6', instructions: 'Review code.' } as const;
 
     it('is taken as it is with the first message, and stays so when it is changed', () => {
       // Arrange
@@ -105,7 +105,7 @@ describe('thread.actor, its session and its agent', () => {
       daos.agentDao.update({ id, name: 'Other', instructions: 'Do else.' });
 
       // Assert
-      expect(agents[0]?.profile).toMatchObject({ model: 'opus' });
+      expect(agents[0]?.profile).toMatchObject({ model: 'claude-opus-5-6' });
       expect(agents[0]?.profile.instructions).toMatch(/^Review code\.\n\nYour commands/);
       expect(daos.threadDao.get({ id: threadId })).toMatchObject({ agentId: id, agentName: 'Reviewer', instructions: 'Review code.' });
       expect(() => {
