@@ -2,6 +2,7 @@ import { useId } from 'react';
 
 import { EFFORTS, HARNESS_NAME, MODELS, harnessIdSchema } from '@cortex/protocol';
 
+import { AgentSkillsField } from '~/components/agent-skills-field';
 import { HarnessIcon } from '~/components/harness-icon';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
@@ -158,6 +159,12 @@ export function AgentFields({ fields, onEdit }: FieldsProps) {
           className="max-h-[40dvh] min-h-40"
         />
       </div>
+      <AgentSkillsField
+        skillIds={fields.skillIds}
+        onEdit={(skillIds) => {
+          onEdit({ skillIds });
+        }}
+      />
     </>
   );
 }

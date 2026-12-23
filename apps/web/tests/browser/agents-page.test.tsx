@@ -8,7 +8,7 @@ import { AgentsPage } from '~/pages/agents.page';
 
 import { PageFrame } from '../utils/page-frame';
 import { renderRoutes } from '../utils/render-routes';
-import { agentOf, bothHarnesses, claude, codex } from '../utils/stub-api';
+import { agentOf, bothHarnesses, claude, codex, skillOf } from '../utils/stub-api';
 import type { AgentListStub } from '../utils/stub-contexts';
 import { StubContexts } from '../utils/stub-contexts';
 
@@ -47,6 +47,31 @@ describe('agents-page', () => {
     await expect.poll(() => window.location.hash).toBe(`#/agents/${writer.id}`);
   });
 
+  it('names the skills an agent has on its card, and says nothing of them for one that has none', async () => {
+    const [notes, review] = [skillOf(1, 'release-notes'), skillOf(2, 'code-review')];
+    const skilled = { ...writer, skillIds: [notes.id, review.id] };
+
+    await renderRoutes([
+      {
+        path: '*',
+        element: (
+          <StubContexts agents={{ agents: [claude, skilled] }} skills={{ skills: [review, notes] }}>
+            <PageFrame>
+              <AgentsPage />
+            </PageFrame>
+          </StubContexts>
+        )
+      }
+    ]);
+
+    await expect.element(card('Writer')).toMatchTextContent(/Skills: code-review, release-notes$/);
+    expect(
+      card('Claude')
+        .getByText(/Skills:/)
+        .elements()
+    ).toHaveLength(0);
+  });
+
   it('marks the agents the server cannot run', async () => {
     await show({ harnesses: { ...bothHarnesses, harnesses: bothHarnesses.harnesses.filter(({ id }) => id === 'claude') } });
 
@@ -71,7 +96,7 @@ describe('agents-page', () => {
     // Assert
     await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
     expect(save).toHaveBeenCalledExactlyOnceWith(
-      { name: 'Reviewer', harness: 'codex', model: 'gpt-6.1-sol', effort: 'low', instructions: 'Review code.' },
+      { name: 'Reviewer', harness: 'codex', model: 'gpt-6.1-sol', effort: 'low', instructions: 'Review code.', skillIds: [] },
       undefined
     );
   });

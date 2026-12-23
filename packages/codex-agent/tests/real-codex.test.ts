@@ -1,8 +1,8 @@
 // Runs the Codex that `@openai/codex` installed, with no key and no network, to keep what this package relies on true of it: the words
 // of each reason a thread cannot be resumed, or resumed at a turn, that a thread is held to its model provider only when the resume
-// names one, and when a turn can be stopped or takes a message.
+// names one, when a turn can be stopped or takes a message, and where it finds skills.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -178,6 +178,32 @@ describe('the Codex @openai/codex installed', { timeout: 30_000 }, () => {
 
     expect(refusal).toBeInstanceOf(Error);
     expect(String(refusal)).toContain('CodexRpcError: turn/steer: no active turn to steer');
+  });
+
+  // What `skillRoots` relies on: a skill is a folder with a `SKILL.md` in a folder Codex is told of. Its own skills, which it writes to
+  // its home as it starts, and those in the home folder are there besides.
+  it('finds the skills in a folder it is told of, beside its own and the home folder’s', async () => {
+    const write = (root: string, name: string): string => {
+      mkdirSync(path.join(root, name), { recursive: true });
+      writeFileSync(path.join(root, name, 'SKILL.md'), `---\nname: ${name}\ndescription: "What ${name} does."\n---\n\nDo it.\n`);
+      return path.join(root, name, 'SKILL.md');
+    };
+    const given = write(path.join(cwd, 'given'), 'release-notes');
+    const ofHome = write(path.join(home, '.agents', 'skills'), 'machine-skill');
+
+    const skills = await withServer({}, async (server) => {
+      await server.request('skills/extraRoots/set', { extraRoots: [path.join(cwd, 'given')] });
+      const { data } = await server.request('skills/list', { cwds: [cwd], forceReload: true });
+      return data.flatMap((entry) => entry.skills);
+    });
+
+    expect(skills.find(({ name }) => name === 'release-notes')).toMatchObject({
+      path: given,
+      enabled: true,
+      description: 'What release-notes does.'
+    });
+    expect(skills.find(({ name }) => name === 'machine-skill')).toMatchObject({ path: ofHome, enabled: true });
+    expect(skills.some(({ scope }) => scope === 'system')).toBe(true);
   });
 
   it('says a thread’s provider is no longer configured', async () => {

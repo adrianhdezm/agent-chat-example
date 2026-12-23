@@ -5,6 +5,8 @@ import { effortSchema, isModelOf, modelIdSchema } from './model.ts';
 
 /** The most characters an agent's instructions may have, once trimmed. */
 export const MAX_INSTRUCTIONS_LENGTH = 20_000;
+/** The most skills an agent may have. */
+export const MAX_AGENT_SKILLS = 30;
 
 const agentFieldsSchema = z.strictObject({
   name: z.string().trim().min(1).max(50),
@@ -14,7 +16,9 @@ const agentFieldsSchema = z.strictObject({
   /** The effort asked of its model; null for the model's own. `effortOn` says which the model works with. */
   effort: effortSchema.nullable(),
   /** What it is told about its work; empty for what every agent is told. */
-  instructions: z.string().trim().max(MAX_INSTRUCTIONS_LENGTH)
+  instructions: z.string().trim().max(MAX_INSTRUCTIONS_LENGTH),
+  /** The skills it has, by id. A thread takes what each of them says by then, with its first message. */
+  skillIds: z.array(z.uuid()).max(MAX_AGENT_SKILLS)
 });
 
 /** The body of `POST /api/agents`. */
@@ -32,7 +36,7 @@ export type AgentChanges = z.infer<typeof agentChangesSchema>;
 export const agentSchema = z.object({
   id: z.uuid(),
   ...agentFieldsSchema.shape,
-  /** Each harness as it is, which is always there and cannot be changed. */
+  /** Each harness as it is, which is always there. Only its skills can be changed. */
   isBuiltIn: z.boolean(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime()

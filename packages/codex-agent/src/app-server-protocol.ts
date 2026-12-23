@@ -5,6 +5,8 @@ import type { InitializeResponse } from './generated/InitializeResponse.ts';
 import type { ServerNotification } from './generated/ServerNotification.ts';
 import type { ServerRequest } from './generated/ServerRequest.ts';
 import type { LoginAccountResponse } from './generated/v2/LoginAccountResponse.ts';
+import type { SkillsExtraRootsSetResponse } from './generated/v2/SkillsExtraRootsSetResponse.ts';
+import type { SkillsListResponse } from './generated/v2/SkillsListResponse.ts';
 import type { ThreadBackgroundTerminalsTerminateResponse } from './generated/v2/ThreadBackgroundTerminalsTerminateResponse.ts';
 import type { ThreadForkResponse } from './generated/v2/ThreadForkResponse.ts';
 import type { ThreadResumeResponse } from './generated/v2/ThreadResumeResponse.ts';
@@ -18,6 +20,8 @@ import type { TurnSteerResponse } from './generated/v2/TurnSteerResponse.ts';
 export interface Responses {
   initialize: InitializeResponse;
   'account/login/start': LoginAccountResponse;
+  'skills/extraRoots/set': SkillsExtraRootsSetResponse;
+  'skills/list': SkillsListResponse;
   'thread/start': ThreadStartResponse;
   'thread/resume': ThreadResumeResponse;
   'thread/fork': ThreadForkResponse;

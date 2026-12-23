@@ -236,7 +236,8 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
             notifySubscribers(notify, context, { type: 'agent_reset', threadId, message: RESET_MESSAGE });
           });
         }
-        const profile = toAgentProfile(thread);
+        const skills = threads.skillsOf(threadId);
+        const profile = toAgentProfile(thread, skills);
         if (running && runsAs(context.sessionProfile, profile)) {
           return;
         }
@@ -249,7 +250,8 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
         enqueue.assign({
           // The harness is given this thread, to tell what its session does.
           harness: ({ spawn, self }) => {
-            const start = { threadId, harnessId: thread.harness, profile, cwd: workspace.open(threadId), ...continued };
+            const folders = { cwd: workspace.open(threadId), skillsFolder: workspace.putSkills(threadId, skills) };
+            const start = { threadId, harnessId: thread.harness, profile, ...folders, ...continued };
             return spawn('harness', { id: 'harness', input: { start, parent: self } });
           },
           sessionAgent: toThreadAgent(thread),

@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useMemo, useReducer } from 'react';
 
-import type { NewAgent, ServerEvent } from '@cortex/protocol';
+import type { AgentChanges, NewAgent, ServerEvent } from '@cortex/protocol';
 
 import { failed, succeeded } from '~/lib/action-result';
 import { showError } from '~/lib/error-toast';
@@ -51,6 +51,22 @@ export function AgentListProvider({ children }: { readonly children: ReactNode }
     [markChanged]
   );
 
+  // As `save`, for a part of an agent.
+  const change = useCallback(
+    async (agentId: string, changes: AgentChanges) => {
+      try {
+        const agent = await agentService.update(agentId, changes);
+        markChanged();
+        dispatch({ type: 'saved', agent });
+        return succeeded(agent);
+      } catch (err) {
+        console.error('Could not change the agent', err);
+        return failed(err instanceof HttpError && err.status < 500 ? err.message : 'Could not save the agent');
+      }
+    },
+    [markChanged]
+  );
+
   const remove = useCallback(
     async (agentId: string) => {
       try {
@@ -67,7 +83,7 @@ export function AgentListProvider({ children }: { readonly children: ReactNode }
     [markChanged]
   );
 
-  const actions = useMemo(() => ({ refresh, save, remove }), [refresh, save, remove]);
+  const actions = useMemo(() => ({ refresh, save, change, remove }), [refresh, save, change, remove]);
 
   return (
     <AgentListContext value={state}>

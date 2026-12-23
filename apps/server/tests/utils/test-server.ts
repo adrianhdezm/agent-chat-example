@@ -8,7 +8,6 @@ import { createApp } from '../../src/platform/transport/http/app.factory.ts';
 import { closeSocketServer } from '../../src/platform/transport/socket/close-socket-server.ts';
 import { createSocketServer } from '../../src/platform/transport/socket/socket-server.factory.ts';
 import { SkillController } from '../../src/skill/skill.controller.ts';
-import { SkillService } from '../../src/skill/skill.service.ts';
 import { ThreadController } from '../../src/thread/thread.controller.ts';
 import { ThreadGateway } from '../../src/thread/thread.gateway.ts';
 import { type FakeHarnessSession, fakeHarnesses } from './fake-harness.ts';
@@ -31,14 +30,14 @@ export async function startTestServer(): Promise<TestServer> {
   const { agents, harnesses } = fakeHarnesses();
   const daos = createTestDb();
   const removedFolders: string[] = [];
-  const { agentService, threads: threadService, connections } = startThreadServices(daos, harnesses, fakeWorkspace(removedFolders));
+  const services = startThreadServices(daos, harnesses, fakeWorkspace(removedFolders));
+  const { agentService, skillService, threads: threadService, connections } = services;
   threadService.onThreadsChange(() => {
     connections.broadcast({ type: 'threads_changed' });
   });
   agentService.onAgentsChange(() => {
     connections.broadcast({ type: 'agents_changed' });
   });
-  const skillService = new SkillService(daos.db);
   skillService.onSkillsChange(() => {
     connections.broadcast({ type: 'skills_changed' });
   });

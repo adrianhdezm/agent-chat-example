@@ -12,6 +12,7 @@ export class FakeHarnessSession implements HarnessSession {
   readonly harness: HarnessId;
   readonly profile: AgentProfile;
   readonly cwd: string;
+  readonly skillsFolder: string | undefined;
   readonly resumedFrom: ResumeState | undefined;
   readonly rewoundTo: ResumeState | undefined;
   readonly sent: string[] = [];
@@ -23,10 +24,11 @@ export class FakeHarnessSession implements HarnessSession {
     return this.#events;
   }
 
-  constructor(harness: HarnessId, { profile, cwd, resumeFrom, rewindTo }: Parameters<Harness['start']>[0]) {
+  constructor(harness: HarnessId, { profile, cwd, skillsFolder, resumeFrom, rewindTo }: Parameters<Harness['start']>[0]) {
     this.harness = harness;
     this.profile = profile;
     this.cwd = cwd;
+    this.skillsFolder = skillsFolder;
     this.resumedFrom = resumeFrom;
     this.rewoundTo = rewindTo;
   }

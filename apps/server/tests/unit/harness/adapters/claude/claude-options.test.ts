@@ -5,8 +5,8 @@ import { claudeOptionsIn } from '../../../../../src/harness/adapters/claude/clau
 
 const cwd = '/app/data/workspace/a';
 const privatePaths = ['/app/.env'];
-const profile = { model: null, effort: null, instructions: 'Be brief.' };
-const options = claudeOptionsIn(cwd, { privatePaths }, profile);
+const profile = { model: null, effort: null, instructions: 'Be brief.', skills: [] };
+const options = claudeOptionsIn({ cwd }, { privatePaths }, profile);
 
 describe('claude-options', () => {
   it.each([
@@ -14,7 +14,7 @@ describe('claude-options', () => {
     ['the default it is given, for an agent that names none', null, 'claude-sonnet-5-6', 'claude-sonnet-5-6'],
     ['its own, without either', null, undefined, 'claude-opus-5-5']
   ] as const)('runs on a model: %s', (_case, model, defaultModel, expected) => {
-    expect(claudeOptionsIn(cwd, { privatePaths, defaultModel }, { ...profile, model }).model).toBe(expected);
+    expect(claudeOptionsIn({ cwd }, { privatePaths, defaultModel }, { ...profile, model }).model).toBe(expected);
   });
 
   it.each([
@@ -23,7 +23,7 @@ describe('claude-options', () => {
     ['that of the default model, for an agent that names no model', null, null, 'medium'],
     ['none for a model that takes none', 'claude-haiku-4-5', 'high', undefined]
   ] as const)('asks its model for an effort: %s', (_case, model, effort, expected) => {
-    expect(claudeOptionsIn(cwd, { privatePaths }, { ...profile, model, effort }).effort).toBe(expected);
+    expect(claudeOptionsIn({ cwd }, { privatePaths }, { ...profile, model, effort }).effort).toBe(expected);
   });
 
   it('runs every command in the sandbox, without the keys', () => {
@@ -49,5 +49,26 @@ describe('claude-options', () => {
   it('keeps private files from the file tools and from commands', () => {
     expect(options.disallowedTools).toEqual(['Read(//app/.env)', 'Read(//app/.env/**)']);
     expect(options.sandbox?.filesystem?.denyRead).toEqual(['/app/.env']);
+  });
+
+  it('has no skills, and no tool for them, for an agent without any', () => {
+    expect(options.tools).not.toContain('Skill');
+    expect(options).not.toHaveProperty('plugins');
+    expect(options).not.toHaveProperty('skills');
+    expect(claudeOptionsIn({ cwd, skillsFolder: '/app/skills/a/cortex' }, { privatePaths }, profile)).not.toHaveProperty('plugins');
+  });
+
+  it('reads the skills of its agent from their folder, and takes up only those, by the name of the folder', () => {
+    const skills = [
+      { name: 'release-notes', description: 'Writes release notes.' },
+      { name: 'code-review', description: 'Reviews a diff.' }
+    ];
+
+    const withSkills = claudeOptionsIn({ cwd, skillsFolder: '/app/skills/a/cortex' }, { privatePaths }, { ...profile, skills });
+
+    expect(withSkills.plugins).toEqual([{ type: 'local', path: '/app/skills/a/cortex' }]);
+    expect(withSkills.skills).toEqual(['cortex:release-notes', 'cortex:code-review']);
+    expect(withSkills.tools).toEqual([...(options.tools as string[]), 'Skill']);
+    expect(withSkills.allowedTools).toEqual(options.allowedTools);
   });
 });

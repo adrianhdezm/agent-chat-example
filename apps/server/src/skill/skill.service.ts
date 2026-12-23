@@ -10,18 +10,27 @@ import { SkillDao } from './storage/skill.dao.ts';
 import { toSkill, toSkillVersion } from './storage/skill.mapper.ts';
 import type { SkillModel } from './storage/skill.schema.ts';
 
+/** What the server connects the skills to. */
+export interface SkillHooks {
+  /** Called with the skill's id before it is deleted, while it is still there. If it throws, the skill stays. */
+  readonly beforeDelete: (skillId: string) => void;
+}
+
 /**
  * The skills there are, and every version of each: the only way to read or change one. A skill says what its latest version says,
- * and a change to that is a new version, so that what it said before stays. It tells who shows them of each change.
+ * and a change to that is a new version, so that what it said before stays. It tells who shows them of each change, and knows
+ * nothing of who has one.
  */
 export class SkillService {
   readonly #skillDao: SkillDao;
   readonly #skillVersionDao: SkillVersionDao;
+  readonly #beforeDelete: SkillHooks['beforeDelete'];
   readonly #changes = new Emitter();
 
-  constructor(db: DbClient) {
+  constructor(db: DbClient, { beforeDelete }: SkillHooks) {
     this.#skillDao = new SkillDao(db);
     this.#skillVersionDao = new SkillVersionDao(db);
+    this.#beforeDelete = beforeDelete;
   }
 
   /** Calls the listener when a skill is created, changed or deleted. */
@@ -98,6 +107,8 @@ export class SkillService {
 
   /** Deletes the skill with its versions. Throws `NotFoundError` when there is no such skill. */
   delete(id: string): void {
+    this.#require(id);
+    this.#beforeDelete(id);
     this.#skillDao.delete({ id });
     this.#changes.emit();
   }

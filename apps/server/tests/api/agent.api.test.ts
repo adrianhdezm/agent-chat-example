@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { agentSchema, threadSchema } from '@cortex/protocol';
+import { agentSchema, skillSchema, threadSchema } from '@cortex/protocol';
 
 import { BUILT_IN_AGENT_ID } from '../../src/agent/agent.constants.ts';
 import { turnEnded } from '../utils/fake-harness.ts';
@@ -10,7 +10,14 @@ import { type TestServer, startTestServer } from '../utils/test-server.ts';
 
 const UNKNOWN_ID = '7d8f7a52-5f0e-4d5e-9a3b-0c5f2d1e8a11';
 
-const writer = { name: 'Writer', harness: 'codex', model: 'gpt-6.2-sol', effort: null, instructions: 'Write release notes.' } as const;
+const writer = {
+  name: 'Writer',
+  harness: 'codex',
+  model: 'gpt-6.2-sol',
+  effort: null,
+  instructions: 'Write release notes.',
+  skillIds: [] as string[]
+} as const;
 
 describe('agent API', () => {
   let server: TestServer;
@@ -160,5 +167,49 @@ describe('agent API', () => {
     expect(response.status).toBe(status);
     expect(await response.json()).toEqual({ status: 'error', message: expect.stringMatching(message) as string });
     expect(await names()).toEqual(['Claude', 'Codex']);
+  });
+
+  describe('the skills of an agent', () => {
+    const createSkill = async (name: string): Promise<string> => {
+      const body = { name, description: 'Writes release notes.', instructions: 'Group them.', files: [] };
+      const response = await fetch(`${server.baseUrl}/api/skills`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      return skillSchema.parse(await response.json()).id;
+    };
+
+    it('are given to an agent as it is made, changed for a built-in one, and gone from both once a skill is deleted', async () => {
+      // Arrange
+      const [notes, review] = [await createSkill('release-notes'), await createSkill('code-review')];
+      const client = await TestClient.connect(server.wsUrl);
+
+      // Act and assert
+      const created = await send('POST', '', { ...writer, skillIds: [notes, review] });
+      const { id } = agentSchema.parse(await created.json());
+      const builtIn = await send('PATCH', `/${BUILT_IN_AGENT_ID.claude}`, { skillIds: [review] });
+      expect(builtIn.status).toBe(200);
+      expect(agentSchema.parse(await builtIn.json())).toMatchObject({ name: 'Claude', isBuiltIn: true, skillIds: [review] });
+
+      const told = client.ofType('agents_changed').length;
+      await fetch(`${server.baseUrl}/api/skills/${review}`, { method: 'DELETE' });
+      const agents = agentSchema.array().parse(await (await send('GET', '')).json());
+      expect(agents.find((agent) => agent.id === id)?.skillIds).toEqual([notes]);
+      expect(agents.find((agent) => agent.id === BUILT_IN_AGENT_ID.claude)?.skillIds).toEqual([]);
+      await vi.waitFor(() => {
+        expect(client.ofType('agents_changed').length).toBeGreaterThan(told);
+      });
+    });
+
+    it.each([
+      { what: 'a skill there is not', body: { skillIds: [UNKNOWN_ID] }, status: 409, message: /skills is gone/ },
+      { what: 'a skill whose id is none', body: { skillIds: ['notes'] }, status: 400, message: 'Invalid agent' }
+    ])('refuses $what', async ({ body, status, message }) => {
+      const response = await send('PATCH', `/${BUILT_IN_AGENT_ID.codex}`, body);
+
+      expect(response.status).toBe(status);
+      expect(await response.json()).toEqual({ status: 'error', message: expect.stringMatching(message) as string });
+    });
   });
 });

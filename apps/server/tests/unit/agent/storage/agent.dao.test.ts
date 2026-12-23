@@ -6,7 +6,7 @@ import { NotFoundError } from '../../../../src/platform/errors/not-found.error.t
 import { type TestDb, createTestDb } from '../../../utils/test-db.ts';
 
 function agentNamed(name: string): CreateAgentInput {
-  return { name, harness: 'claude', model: null, effort: null, instructions: 'Be brief.' };
+  return { name, harness: 'claude', model: null, effort: null, instructions: 'Be brief.', skillIds: [] };
 }
 
 describe('agent.dao', () => {
@@ -55,5 +55,23 @@ describe('agent.dao', () => {
     expect(() => {
       daos.agentDao.delete({ id });
     }).toThrow(NotFoundError);
+  });
+
+  it('finds the agents that have a skill, and none for a skill nobody has', () => {
+    const [notes, review] = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];
+    daos.agentDao.create({ ...agentNamed('Writer'), skillIds: [notes, review] });
+    daos.agentDao.create({ ...agentNamed('Reader'), skillIds: [review] });
+    daos.agentDao.update({ id: BUILT_IN_AGENT_ID.claude, skillIds: [notes] });
+
+    const names = (skillId: string) =>
+      daos.agentDao
+        .listBySkill({ skillId })
+        .map(({ name }) => name)
+        .toSorted();
+
+    expect(names(notes)).toEqual(['Claude', 'Writer']);
+    expect(names(review)).toEqual(['Reader', 'Writer']);
+    expect(names('33333333-3333-4333-8333-333333333333')).toEqual([]);
+    expect(daos.agentDao.get({ id: BUILT_IN_AGENT_ID.codex })?.skillIds).toEqual([]);
   });
 });

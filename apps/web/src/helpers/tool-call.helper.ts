@@ -16,7 +16,7 @@ const TOOL_LABEL: Record<CommonToolName, string> = {
 
 /**
  * The input that says what a call of each tool is about. Its input is in the shape of the harness that made the call: Claude's file
- * tools name a `file_path`, and every harness's shell a `command`.
+ * tools name a `file_path`, and every harness's shell a `command`. `Skill` is Claude's own, with which it takes up a skill.
  */
 const SUMMARY_FIELD: Partial<Record<string, string>> = {
   bash: 'command',
@@ -25,7 +25,8 @@ const SUMMARY_FIELD: Partial<Record<string, string>> = {
   edit: 'file_path',
   glob: 'pattern',
   webSearch: 'query',
-  WebFetch: 'url'
+  WebFetch: 'url',
+  Skill: 'skill'
 };
 
 const CHANGE_TEXT: Record<FileChangeInput['changes'][number]['kind'], string> = {
@@ -66,6 +67,10 @@ export function toolSummary(toolName: string, toolInput: ToolInput): string {
   }
   if (toolName === 'bash') {
     return shortCommand(value);
+  }
+  if (toolName === 'Skill') {
+    // Claude names a skill for where it comes from too, as `cortex:release-notes`, which is the same for all of them.
+    return value.replace(/^[^:]+:/, '');
   }
   return field === 'file_path' ? shortPath(value) : value;
 }

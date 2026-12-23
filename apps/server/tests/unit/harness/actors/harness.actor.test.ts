@@ -16,7 +16,7 @@ function run(subject: RealHarness, folder: string, resumeFrom?: ResumeState) {
   const start: SessionStart = {
     threadId: 'thread-1',
     harnessId: subject.id,
-    profile: { model: null, effort: null, instructions: 'Be brief.' },
+    profile: { model: null, effort: null, instructions: 'Be brief.', skills: [] },
     cwd: folder,
     ...(resumeFrom === undefined ? {} : { resumeFrom })
   };

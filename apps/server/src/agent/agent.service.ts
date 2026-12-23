@@ -13,17 +13,24 @@ import type { AgentModel } from './storage/agent.schema.ts';
 export interface AgentHooks {
   /** Called with the agent's id before it is deleted, while it is still there. If it throws, the agent stays. */
   readonly beforeDelete: (agentId: string) => void;
+  /** Whether there is a skill with that id: an agent is given only skills there are. */
+  readonly hasSkill: (skillId: string) => boolean;
 }
 
-/** The agents there are: the only way to read or change one. It tells who shows them of each change, and knows nothing of who is with one. */
+/**
+ * The agents there are: the only way to read or change one. It tells who shows them of each change, and knows nothing of who is with
+ * one. Of the skills it knows the ids an agent has, and asks the server whether there is one.
+ */
 export class AgentService {
   readonly #agentDao: AgentDao;
   readonly #beforeDelete: AgentHooks['beforeDelete'];
+  readonly #hasSkill: AgentHooks['hasSkill'];
   readonly #changes = new Emitter();
 
-  constructor(db: DbClient, { beforeDelete }: AgentHooks) {
+  constructor(db: DbClient, { beforeDelete, hasSkill }: AgentHooks) {
     this.#agentDao = new AgentDao(db);
     this.#beforeDelete = beforeDelete;
+    this.#hasSkill = hasSkill;
   }
 
   /** Calls the listener when an agent is created, changed or deleted. */
@@ -51,17 +58,23 @@ export class AgentService {
     return agent;
   }
 
-  /** Throws `ConflictError` when another agent has its name. */
+  /** Throws `ConflictError` when another agent has its name, or it names a skill there is not. */
   create(input: NewAgent): Agent {
     this.#requireFreeName(input.name);
-    const created = this.#agentDao.create(input);
+    const created = this.#agentDao.create({ ...input, skillIds: this.#requireSkills(input.skillIds) });
     this.#changes.emit();
     return toAgent(created);
   }
 
-  /** Throws `NotFoundError` when there is no such agent, and `ConflictError` for a built-in one, a name another has or a model its harness has not. */
-  update(id: string, changes: AgentChanges): Agent {
-    const saved = this.#requireOwn(id);
+  /**
+   * Throws `NotFoundError` when there is no such agent, and `ConflictError` for a name another has, a model its harness has not, a
+   * skill there is not, and for a built-in agent when anything but its skills is to change.
+   */
+  update(id: string, { skillIds, ...changes }: AgentChanges): Agent {
+    const saved = this.#require(id);
+    if (saved.isBuiltIn && Object.keys(changes).length > 0) {
+      throw new ConflictError(`${saved.name} is built in: only its skills can be changed`);
+    }
     if (changes.name !== undefined) {
       this.#requireFreeName(changes.name, id);
     }
@@ -72,29 +85,50 @@ export class AgentService {
         throw new ConflictError(`${HARNESS_NAME[harness]} has no model ${model}`);
       }
     }
-    const updated = this.#agentDao.update({ ...changes, id });
+    const known = skillIds === undefined ? {} : { skillIds: this.#requireSkills(skillIds) };
+    const updated = this.#agentDao.update({ ...changes, ...known, id });
     this.#changes.emit();
     return toAgent(updated);
   }
 
   /** Throws `NotFoundError` when there is no such agent, and `ConflictError` for a built-in one. */
   delete(id: string): void {
-    this.#requireOwn(id);
+    const agent = this.#require(id);
+    if (agent.isBuiltIn) {
+      throw new ConflictError(`${agent.name} is built in, and cannot be deleted`);
+    }
     this.#beforeDelete(id);
     this.#agentDao.delete({ id });
     this.#changes.emit();
   }
 
-  /** The agent, as it is saved. Throws unless there is one, and someone made it. */
-  #requireOwn(id: string): AgentModel {
+  /** Takes a skill from every agent that has it, as when it is deleted. */
+  forgetSkill(skillId: string): void {
+    const holders = this.#agentDao.listBySkill({ skillId });
+    for (const { id, skillIds } of holders) {
+      this.#agentDao.update({ id, skillIds: skillIds.filter((held) => held !== skillId) });
+    }
+    if (holders.length > 0) {
+      this.#changes.emit();
+    }
+  }
+
+  /** The agent, as it is saved. Throws unless there is one. */
+  #require(id: string): AgentModel {
     const agent = this.#agentDao.get({ id });
     if (!agent) {
       throw new NotFoundError('Agent', id);
     }
-    if (agent.isBuiltIn) {
-      throw new ConflictError(`${agent.name} is built in, and cannot be changed or deleted`);
-    }
     return agent;
+  }
+
+  /** The ids, each once. Throws unless there is a skill for each. */
+  #requireSkills(skillIds: readonly string[]): string[] {
+    const ids = [...new Set(skillIds)];
+    if (!ids.every((id) => this.#hasSkill(id))) {
+      throw new ConflictError('One of these skills is gone. Pick among those there are.');
+    }
+    return ids;
   }
 
   #requireFreeName(name: string, ownId?: string): void {

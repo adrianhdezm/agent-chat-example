@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import { fieldsOf, readFields } from '~/helpers/agent-form.helper';
 
-const fields = { name: 'Writer', harness: 'codex', model: 'gpt-6.1-sol', effort: 'low', instructions: 'Write.' } as const;
+const fields = {
+  name: 'Writer',
+  harness: 'codex',
+  model: 'gpt-6.1-sol',
+  effort: 'low',
+  instructions: 'Write.',
+  skillIds: [] as string[]
+} as const;
 const agent = {
   ...fields,
   effort: null,
@@ -33,6 +40,18 @@ describe('agent-form.helper', () => {
     expect(readFields({ ...fields, name: ' Writer ' })).toEqual(fields);
     expect(readFields({ ...fields, model: '' })).toEqual({ ...fields, model: null, effort: null });
     expect(readFields({ ...fields, model: 'gpt-5' })).toBe('Pick one of the models.');
+  });
+
+  it('starts with the skills the agent has, and with none for a new one', () => {
+    expect(fieldsOf({ ...agent, skillIds: ['a', 'b'] }, 'codex', 'gpt-6.1-sol').skillIds).toEqual(['a', 'b']);
+    expect(fieldsOf(undefined, 'codex', 'gpt-6.1-sol').skillIds).toEqual([]);
+  });
+
+  it('says that an agent has too many skills', () => {
+    const skillIds = Array.from({ length: 31 }, (_, index) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`);
+
+    expect(readFields({ ...fields, skillIds })).toBe('An agent can have up to 30 skills.');
+    expect(readFields({ ...fields, skillIds: skillIds.slice(1) })).toMatchObject({ skillIds: skillIds.slice(1) });
   });
 
   it('reads no effort for a model that takes none, and says what is wrong with one that is none', () => {

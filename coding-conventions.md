@@ -636,8 +636,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   package against its fake `codex app-server`, `@cortex/codex-agent/fake-codex`, which answers as the real one does: check the real one
   before changing it.
 - **The machine's own agent settings stay out of the threads**: each harness has a home of the app's own, `data/claude/` and
-  `data/codex/` unless `.env` names another. Claude loads no setting sources and no connectors, and Codex has connectors, plugins
-  and skills off.
+  `data/codex/` unless `.env` names another. Claude loads no setting sources and no connectors, and Codex has connectors and plugins
+  off. Of skills an agent has those it was given and no other, the SDK's own and the machine's included: see Skills, below.
 - **Commands run in a sandbox, without the keys.** Codex's is set in `permissions.ts` of `@cortex/codex-agent`, which a test tries with
   the real Codex: after an update it can ignore a setting without a word. Claude's is set in `harness/adapters/claude/claude-options.ts`, with a
   rule for its file tools, which the sandbox does not cover. What every command needs to work in one is in `SANDBOX_VARIABLES`, in `harness/harness.constants.ts`. A login the server gets in a new variable goes in
@@ -652,8 +652,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   - Git over SSH works in neither once the network is limited, and Codex's list of websites is an experimental feature.
   - `gh`, and other programs written in Go, need `com.apple.trustd.agent` in Claude's `allowMachLookup` to check certificates.
   - The server must not run `git` with the `.git` of a folder an agent can write in: its settings and hooks name programs to run.
-- **An agent is a harness with a model and instructions of its own**, a row in `agents`. Each harness has a built-in one, which the
-  migration added with the ids in `BUILT_IN_AGENT_ID`, in `agent/agent.constants.ts`.
+- **An agent is a harness with a model, instructions and skills of its own**, a row in `agents`. Each harness has a built-in one, which the
+  migration added with the ids in `BUILT_IN_AGENT_ID`, in `agent/agent.constants.ts`. Of a built-in agent only the skills can change.
 - **Every model is one of a closed set for its harness**, `MODELS` in the protocol's `model.ts`: the three latest versions of each family,
   or fewer when no more are offered. What a client sends, `CLAUDE_MODEL` and `CODEX_MODEL` are held to it. A new version goes in there
   and the oldest of its family out, once the installed SDK knows it: `codex debug models --bundled` lists Codex's. A saved agent or
@@ -671,7 +671,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   it: it is made when the thread's first session starts, and removed with the thread. It never changes, as Claude finds what was said
   by where it worked.
 - **A thread copies its agent into its own row** with its first message, which can name one, and runs on the copy: an agent that is
-  changed changes no thread. A harness gets the copy as an `AgentProfile`. The threads of one that is deleted go on with the
+  changed changes no thread. It copies the agent's skills then too, into `thread_skills`. A harness gets the copy as an `AgentProfile`. The threads of one that is deleted go on with the
   built-in agent of the harness they run on, in a new session: the old one would stay the agent it began with.
 - **A thread's model can change, among those of its harness, and so can the effort asked of it**, with any message: `send` names
   them, as the first names the agent, and the thread's row keeps them. A session runs on the model and with the effort it was started
@@ -734,7 +734,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A command can outlive its turn**, and Codex says when it ends. That belongs to no turn: the reader leaves it out, and a
   `tool_finished` never makes a thread `working`, as no `turn_ended` would follow.
 - **A new tool goes in `TOOLS`**, in `claude.constants.ts`, with the input that sums it up in the client's `helpers/tool-call.helper.ts` and its icon in
-  `components/tool-uses.tsx`. `TOOLS` is both what the agent has and what runs without asking. Nobody can answer a
+  `components/tool-uses.tsx`. `TOOLS` is both what the agent has and what runs without asking. `SKILL_TOOL` is beside it: only an
+  agent with skills has that one. Nobody can answer a
   permission prompt, so anything else is refused (`dontAsk`).
 - **Tools go by their common name** (`CommonToolName` in the protocol) wherever one fits, and by the harness's own otherwise; each
   harness's reader names both, and the client keys its summaries, icons and labels by the name it gets. A tool's input keeps its
@@ -756,6 +757,30 @@ Boundaries, enforced in the package's `eslint.config.js`:
   version said in the skill's form, and saving it is a change like any other.
 - **The client holds every skill with what its latest version says**, in the `skill-list` slice, as it does the agents. The
   versions of one are read by its page alone, with `hooks/use-skill-versions.ts`, again whenever the skill has a new one.
+- **An agent has its skills by their ids**, in `agents.skill_ids`, and `agent/` knows nothing else of them. `main.ts` connects the two
+  services: `AgentService` asks `hasSkill` before it gives an agent one, and `SkillService` calls `beforeDelete`, which has
+  `AgentService.forgetSkill` take the skill from every agent that has it.
+- **A thread takes the skills of its agent with its first message**, each as its latest version says by then, and keeps them in
+  `thread_skills`: `ThreadService` copies them where it copies the agent, and again when the thread is put with the built-in agent.
+  A skill that is changed, taken from the agent or deleted later changes no thread.
+- **A thread's skills are written to disk each time a session of it starts**, by `WorkspaceService.putSkills`, in place of what was
+  there: the database has them, and the files are only how an agent reads them. They are in
+  `<workspace>/.skills/<thread id>/cortex/skills/<name>/`, a `SKILL.md` with the name and the description at its top and the skill's
+  own files beside it, as an Agent Skill is laid out and both harnesses read one. That is beside the folders the threads work in
+  and in none of them, so a thread's commands read its skills and, held to their own folder by the sandbox, do not write them. The
+  folder goes with the thread.
+- **A harness is given the folder and has its SDK read it**: `skillsFolder` of `Harness.start`, with the names and descriptions in
+  `AgentProfile.skills`. Each tells its model of the skills as its SDK does, which was tried on the real ones:
+  - Claude takes the folder as a local plugin, which needs no manifest and is named for the folder: a skill is
+    `cortex:release-notes` to it, `SKILLS_FOLDER` in `thread.constants.ts`. `skills` names those of the agent, so that the SDK's own
+    are neither listed nor taken up, and `tools` has `Skill` besides: without it the SDK tells the model of no skill at all. The
+    tool runs unasked under `dontAsk`.
+  - Codex is told of the folder with `skillRoots` of `@cortex/codex-agent`, the app server's `skills/extraRoots/set`. Its own list
+    of skills for the model stays off, `skills.include_instructions`: it would have the machine's from `~/.agents/skills` and its
+    bundled ones with the agent's, and it names no description. `codex-options.ts` tells the agent of its skills in the developer
+    instructions instead, after `SKILLS_TEXT`: a name, the description and the file of each.
+- **`e2e/tests/skills.spec.ts` holds that a skill reaches both models**: the stand-ins answer `which skills` with the names their
+  request tells them of.
 
 ### Departures from the sections above
 

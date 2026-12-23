@@ -11,6 +11,7 @@ describe('tool-call.helper', () => {
     ['a search with its folder', 'grep', { pattern: 'todo', path: 'src' }, '"todo" in src'],
     ['a search without one', 'grep', { pattern: 'todo' }, '"todo" in .'],
     ['a tool without a common name, by its own field', 'WebFetch', { url: 'https://example.com' }, 'https://example.com'],
+    ['a skill that is taken up, by its name alone', 'Skill', { skill: 'cortex:release-notes', args: 'v2' }, 'release-notes'],
     [
       'files changed without a tool, each with how',
       'fileChange',

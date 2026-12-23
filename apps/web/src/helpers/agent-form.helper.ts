@@ -2,6 +2,7 @@ import {
   type Agent,
   type Effort,
   type HarnessId,
+  MAX_AGENT_SKILLS,
   MAX_INSTRUCTIONS_LENGTH,
   MODEL_EFFORT,
   type NewAgent,
@@ -19,6 +20,8 @@ export interface AgentFieldValues {
   /** The effort that model works with; empty for a model that takes none. */
   readonly effort: string;
   readonly instructions: string;
+  /** The skills it has, by id. */
+  readonly skillIds: readonly string[];
 }
 
 /** The effort a model works with: the one asked for, or its own; empty for a model that takes none, and for none there is. */
@@ -41,8 +44,8 @@ export function fieldsOf(agent: Agent | undefined, harness: HarnessId, harnessMo
   const model = agent?.model ?? harnessModel;
   const effort = effortFieldOf(model, agent?.effort ?? null);
   return agent
-    ? { name: agent.name, harness: agent.harness, model, effort, instructions: agent.instructions }
-    : { name: '', harness, model, effort, instructions: '' };
+    ? { name: agent.name, harness: agent.harness, model, effort, instructions: agent.instructions, skillIds: agent.skillIds }
+    : { name: '', harness, model, effort, instructions: '', skillIds: [] };
 }
 
 const FIELD_ERROR: Record<keyof NewAgent, string> = {
@@ -50,7 +53,8 @@ const FIELD_ERROR: Record<keyof NewAgent, string> = {
   harness: 'Pick what it runs on.',
   model: 'Pick one of the models.',
   effort: 'Pick one of the effort levels.',
-  instructions: `The instructions are too long. The limit is ${MAX_INSTRUCTIONS_LENGTH.toLocaleString('en')} characters.`
+  instructions: `The instructions are too long. The limit is ${MAX_INSTRUCTIONS_LENGTH.toLocaleString('en')} characters.`,
+  skillIds: `An agent can have up to ${String(MAX_AGENT_SKILLS)} skills.`
 };
 
 /** The agent the form describes, or why it is none. */

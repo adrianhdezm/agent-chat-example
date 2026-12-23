@@ -10,16 +10,17 @@ import { agentOf, bothHarnesses, claude, stubApi } from '../utils/stub-api';
 import { OfflineConnection } from '../utils/stub-contexts';
 
 const writer = agentOf(3, 'Writer');
-const input = { name: 'Writer', harness: 'claude', model: null, effort: null, instructions: '' } as const;
+const input = { name: 'Writer', harness: 'claude', model: null, effort: null, instructions: '', skillIds: [] as string[] } as const;
 const onSaved = vi.fn();
 
 function Screen() {
   const { agents } = useAgentList();
-  const { refresh, save } = useAgentListActions();
+  const { refresh, save, change } = useAgentListActions();
   return (
     <>
       <button onClick={() => void refresh()}>Refresh</button>
       <button onClick={() => void save(input).then(onSaved)}>Save</button>
+      <button onClick={() => void change(writer.id, { skillIds: [] }).then(onSaved)}>Change</button>
       <output>{agents.map(({ name }) => name).join(', ')}</output>
     </>
   );
@@ -57,6 +58,18 @@ describe('agent-list-provider', () => {
 
     // Assert
     expect(names()).toBe('Claude, Writer');
+  });
+
+  it('changes only what it is given of an agent, and shows the agent as the server answers', async () => {
+    const requests = stubApi();
+    await render(<Screen />, { wrapper: Providers });
+
+    await click('Change');
+    requests[0]?.answer({ ...writer, name: 'Editor' });
+
+    await expect.poll(names).toBe('Editor');
+    expect(requests[0]?.request).toBe(`PATCH /api/agents/${writer.id}`);
+    expect(onSaved).toHaveBeenCalledExactlyOnceWith({ ok: true, value: { ...writer, name: 'Editor' } });
   });
 
   it.each([

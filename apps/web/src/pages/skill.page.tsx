@@ -65,12 +65,12 @@ function DeleteSection({ skill }: { readonly skill: Skill }) {
         <h2 id={titleId} className="font-medium">
           Delete this skill
         </h2>
-        <p className="text-muted-foreground">Every version of it goes with it.</p>
+        <p className="text-muted-foreground">Every version of it goes with it, and the agents that have it lose it.</p>
       </div>
       <ConfirmDestructive
         trigger={<Button variant="destructive" className="self-start sm:self-auto" />}
         title={`Delete ${skill.name}?`}
-        description="The skill and every version of it are deleted for good."
+        description="The skill and every version of it are deleted for good, and the agents that have it lose it. Threads that have begun keep what it said."
         onConfirm={() => void remove(skill.id)}
       >
         <Trash2Icon /> Delete skill

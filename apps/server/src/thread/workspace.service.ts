@@ -1,14 +1,22 @@
-import { existsSync, mkdirSync, realpathSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 
-import { THREAD_ID_PATTERN } from './thread.constants.ts';
+import { toSkillFolder } from './helpers/skill-folder.helper.ts';
+import type { ThreadSkillModel } from './storage/thread-skill.schema.ts';
+import { SKILLS_FOLDER, SKILLS_ROOT, THREAD_ID_PATTERN } from './thread.constants.ts';
 
 /** The folder all threads work in, each in one of its own, named for its id. */
 export interface Workspace {
   /** The folder of a thread, made when it is not there yet. It never changes: an agent is kept by where it worked. */
   open(threadId: string): string;
-  /** Removes the folder of a thread with all that is in it, if it is there. */
+  /**
+   * Lays out the skills of a thread in a folder of their own, in place of what was there, and says where: each in
+   * `skills/<name>/`, with its `SKILL.md` and its files. It is not in the folder the thread works in, so its agent can read the
+   * skills and not change them. Nothing when the thread has no skills.
+   */
+  putSkills(threadId: string, skills: readonly ThreadSkillModel[]): string | undefined;
+  /** Removes the folder of a thread with all that is in it, and that of its skills, if they are there. */
   remove(threadId: string): Promise<void>;
 }
 
@@ -26,6 +34,30 @@ export class WorkspaceService implements Workspace {
     return folder;
   }
 
+  putSkills(threadId: string, skills: readonly ThreadSkillModel[]): string | undefined {
+    if (!THREAD_ID_PATTERN.test(threadId)) {
+      throw new Error(`${threadId} is no thread's id`);
+    }
+    const folder = path.join(this.#root, SKILLS_ROOT, threadId, SKILLS_FOLDER);
+    // Written anew each time: the database has the thread's skills, and this is only how its agent reads them.
+    rmSync(folder, { recursive: true, force: true });
+    if (skills.length === 0) {
+      return undefined;
+    }
+    const files = toSkillFolder(skills);
+    for (const { path: filePath, content } of files) {
+      const file = path.join(folder, filePath);
+      // What is saved was checked as it came in; a path that leads out all the same is not followed.
+      if (!file.startsWith(`${folder}${path.sep}`)) {
+        throw new Error(`${filePath} is not in the folder of the thread's skills`);
+      }
+      mkdirSync(path.dirname(file), { recursive: true });
+      // A script says what runs it in its first line, and is then run by its name.
+      writeFileSync(file, content, { mode: content.startsWith('#!') ? 0o755 : 0o644 });
+    }
+    return folder;
+  }
+
   async remove(threadId: string): Promise<void> {
     const folder = path.join(this.#root, threadId);
     if (!existsSync(folder)) {
@@ -37,5 +69,7 @@ export class WorkspaceService implements Workspace {
     }
     // An agent that has just been stopped can still write a last file.
     await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    // No agent can write where its skills are.
+    await rm(path.join(this.#root, SKILLS_ROOT, threadId), { recursive: true, force: true });
   }
 }
