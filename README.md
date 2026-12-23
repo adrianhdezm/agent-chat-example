@@ -66,6 +66,8 @@ A skill is instructions an agent reads when a task calls for them, in the [Agent
 
 An agent has the skills that are picked for it on its page, the built-in agents too. It is told what each one is called and what it does, and reads the rest when a task calls for it. A thread takes the skills of its agent as they are at its first message, and keeps them: changing a skill, taking it from the agent or deleting it is for new threads only. Deleting a skill takes it from every agent that has it. The skills of a thread are files in `data/workspace/.skills/<thread id>/`, beside the folder the thread works in, written again from the database each time its agent starts. Claude reads them as a plugin of its own, and names each `cortex:<name>`; Codex is given their folder, and told of them in its instructions. Neither is told of any other skill, the ones on this machine included.
 
+An agent takes up a skill by itself when a task fits what the skill says it is for. To call one yourself, type `/` in the message box: a menu lists the skills of the thread, narrowed by what you type after it. The arrows mark one, Enter or Tab puts it in the message, and Escape closes the menu. The message is sent as it reads, `/release-notes for v2`, and what follows the name is what the skill is asked. A name typed by hand calls the skill too, anywhere in a message where it is a word of its own; any other word with a `/`, as a path, is left as it is. Claude takes up the first skill a message calls, and Codex each of them. Until its first message a thread offers the skills of the agent that is picked.
+
 ## Layout
 
 ```

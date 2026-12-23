@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { threadAgentSchema } from './agent.ts';
 import { effortSchema, modelIdSchema } from './model.ts';
+import { skillSchema } from './skill.ts';
 import { seqSchema, tokenUsageSchema } from './turn.ts';
 
 /** The most characters a thread's title may have, once trimmed. */
@@ -13,6 +14,10 @@ export const MAX_TITLE_LENGTH = 200;
  */
 export const threadStatusSchema = z.enum(['working', 'finished', 'waiting']);
 export type ThreadStatus = z.infer<typeof threadStatusSchema>;
+
+/** A skill a thread has, by what a message calls it and what it does: the rest of it stays on the server. */
+export const threadSkillSchema = skillSchema.pick({ name: true, description: true });
+export type ThreadSkill = z.infer<typeof threadSkillSchema>;
 
 export const threadSchema = z.object({
   id: z.uuid(),
@@ -27,6 +32,11 @@ export const threadSchema = z.object({
   model: modelIdSchema,
   /** The effort asked of that model, its agent's until a message names another; null for the model's own. `effortOn` says which it works with. */
   effort: effortSchema.nullable(),
+  /**
+   * The skills it took of its agent with its first message, by name, any of which a message can call with `/name`. None until
+   * then: what the agent that is picked has by then is what the thread will take.
+   */
+  skills: z.array(threadSkillSchema),
   status: threadStatusSchema
 });
 export type Thread = z.infer<typeof threadSchema>;

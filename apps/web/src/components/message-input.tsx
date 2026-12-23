@@ -1,6 +1,9 @@
-import { type KeyboardEvent, useEffect, useRef } from 'react';
+import { type KeyboardEvent, useEffect, useId, useRef } from 'react';
 
+import { SkillMenu } from '~/components/skill-menu';
 import { InputGroupTextarea } from '~/components/ui/input-group';
+import { useSkillMenu } from '~/hooks/use-skill-menu';
+import { useThreadSkills } from '~/hooks/use-thread-skills';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 
 interface MessageInputProps {
@@ -17,11 +20,17 @@ interface MessageInputProps {
  * Where a message is typed, in the message box. Enter sends, Shift+Enter starts a new line, and Escape stops the agent. It is ready
  * to type in once the thread is open, and again, at the end of the text, when a message from the queue is put in. Without a
  * connection it stays as it is: disabled, it would lose the cursor, and what is typed.
+ *
+ * A `/` that starts a word opens the menu of the thread's skills over the box, which then has the arrows, Enter, Tab and Escape
+ * until a skill is picked or the menu is closed: see `useSkillMenu`.
  */
 export function MessageInput({ value, onChange, isInvalid, describedBy, editedId }: MessageInputProps) {
   const { status, isConnected } = useOpenThread();
   const { stop } = useOpenThreadActions();
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const skills = useThreadSkills();
+  const menuId = useId();
+  const menu = useSkillMenu({ id: menuId, text: value, skills, inputRef, onChange });
 
   // On a touch screen this would bring up the keyboard, over the messages.
   useEffect(() => {
@@ -39,9 +48,12 @@ export function MessageInput({ value, onChange, isInvalid, describedBy, editedId
     }
   }, [editedId]);
 
+  const ready = skills.length === 0 ? 'Type a message...' : 'Type a message, or / for a skill...';
+  const placeholder = isConnected ? ready : 'Connecting...';
+
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     // While an input method is composing, Enter picks a word and Escape drops it.
-    if (event.nativeEvent.isComposing) {
+    if (event.nativeEvent.isComposing || menu.handleKeyDown(event)) {
       return;
     }
     if (event.key === 'Enter' && !event.shiftKey) {
@@ -55,20 +67,21 @@ export function MessageInput({ value, onChange, isInvalid, describedBy, editedId
   };
 
   return (
-    <InputGroupTextarea
-      ref={inputRef}
-      name="message"
-      aria-label="Message"
-      aria-invalid={isInvalid}
-      aria-describedby={describedBy.length === 0 ? undefined : describedBy.join(' ')}
-      autoComplete="off"
-      value={value}
-      onChange={(event) => {
-        onChange(event.target.value);
-      }}
-      onKeyDown={handleKeyDown}
-      placeholder={isConnected ? 'Type a message...' : 'Connecting...'}
-      className="max-h-[min(15rem,35dvh)] min-h-12 px-3.5 pt-3"
-    />
+    <>
+      {menu.isOpen && <SkillMenu id={menuId} skills={menu.options} markedIndex={menu.markedIndex} onPick={menu.pick} />}
+      <InputGroupTextarea
+        ref={inputRef}
+        name="message"
+        aria-label="Message"
+        aria-invalid={isInvalid}
+        aria-describedby={describedBy.length === 0 ? undefined : describedBy.join(' ')}
+        autoComplete="off"
+        value={value}
+        {...menu.inputProps}
+        onKeyDown={handleKeyDown}
+        placeholder={placeholder}
+        className="max-h-[min(15rem,35dvh)] min-h-12 px-3.5 pt-3"
+      />
+    </>
   );
 }

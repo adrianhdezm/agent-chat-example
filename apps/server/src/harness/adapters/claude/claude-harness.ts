@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 import type { Harness, HarnessSession } from '../../harness.interface.ts';
 import { type ClaudeHarnessOptions, claudeOptionsIn } from './claude-options.ts';
 import { ClaudeSession } from './claude-session.ts';
@@ -18,6 +20,9 @@ export class ClaudeHarness implements Harness {
   }
 
   start({ profile, cwd, skillsFolder, ...continued }: Parameters<Harness['start']>[0]): HarnessSession {
-    return new ClaudeSession(claudeOptionsIn({ cwd, skillsFolder }, this.#options, profile), continued);
+    const names = profile.skills.map(({ name }) => name);
+    // As `claudeOptionsIn` has Claude read them: a plugin named for its folder.
+    const skills = skillsFolder === undefined || names.length === 0 ? undefined : { plugin: path.basename(skillsFolder), names };
+    return new ClaudeSession(claudeOptionsIn({ cwd, skillsFolder }, this.#options, profile), { ...continued, skills });
   }
 }

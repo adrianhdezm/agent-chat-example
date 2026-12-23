@@ -1,4 +1,13 @@
-import { type Agent, type ModelId, type Thread, type ThreadAgent, type ThreadStatus, effortSchema, isModelOf } from '@cortex/protocol';
+import {
+  type Agent,
+  type ModelId,
+  type Thread,
+  type ThreadAgent,
+  type ThreadSkill,
+  type ThreadStatus,
+  effortSchema,
+  isModelOf
+} from '@cortex/protocol';
 
 import type { ThreadAgentInput, ThreadModel } from './thread.schema.ts';
 
@@ -20,8 +29,16 @@ export function toTurnModel({ harness, model }: Pick<ThreadModel, 'harness' | 'm
   return model !== null && isModelOf(harness, model) ? model : harnessModel;
 }
 
+/** What a thread has besides its row, for the clients: how it is by now, the model its harness runs unnamed, and its skills. */
+export interface ThreadDetails {
+  readonly status: ThreadStatus;
+  /** See `toTurnModel`. */
+  readonly harnessModel: ModelId;
+  readonly skills: readonly ThreadSkill[];
+}
+
 /** A thread as the clients get it, with the model of its next turn: see `toTurnModel`. */
-export function toThread(thread: ThreadModel, status: ThreadStatus, harnessModel: ModelId): Thread {
+export function toThread(thread: ThreadModel, { status, harnessModel, skills }: ThreadDetails): Thread {
   const { id, title, createdAt, updatedAt, inputTokens, cachedInputTokens, outputTokens } = thread;
   return {
     id,
@@ -32,6 +49,7 @@ export function toThread(thread: ThreadModel, status: ThreadStatus, harnessModel
     agent: toThreadAgent(thread),
     model: toTurnModel(thread, harnessModel),
     effort: effortSchema.safeParse(thread.effort).data ?? null,
+    skills: skills.map(({ name, description }) => ({ name, description })),
     status
   };
 }

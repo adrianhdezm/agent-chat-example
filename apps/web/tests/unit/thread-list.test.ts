@@ -14,6 +14,7 @@ const thread = (id: string): Thread => ({
   agent: { id: 'c', name: 'Claude', harness: 'claude' },
   model: 'claude-opus-5-5',
   effort: null,
+  skills: [],
   status: 'waiting'
 });
 const ready: ThreadListState = { status: 'ready', threads: [thread('a'), thread('b')], error: null };

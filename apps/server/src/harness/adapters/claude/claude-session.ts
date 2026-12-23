@@ -4,12 +4,20 @@ import { AsyncQueue } from '../../../platform/lib/async-queue.ts';
 import { logger } from '../../../platform/logger.ts';
 import type { HarnessEvent, HarnessSession, ResumeState } from '../../harness.interface.ts';
 import { BackgroundTasks } from './background-tasks.ts';
+import { type ClaudeSkills, claudePromptOf } from './claude-prompt.ts';
 import { ClaudeEventReader, type ClaudeResumeData, claudeResumeDataSchema } from './claude-reader.ts';
 
 /** A session to continue: what it left, and how the SDK is asked to continue it. */
 interface Continued {
   readonly data: ClaudeResumeData;
   readonly options: Pick<Options, 'resume' | 'resumeSessionAt' | 'forkSession'>;
+}
+
+/** What a session is started with, besides its options: what it continues, and the skills a message can call. */
+export interface ClaudeSessionStart {
+  readonly resumeFrom?: ResumeState | undefined;
+  readonly rewindTo?: ResumeState | undefined;
+  readonly skills?: ClaudeSkills | undefined;
 }
 
 /** A session with Claude, which starts once its events are read: what it does as the thread shows it, and its messages. */
@@ -21,18 +29,22 @@ export class ClaudeSession implements HarnessSession {
   /** Messages wait here while the session to continue is looked up, then go to the SDK. */
   readonly #prompts = new AsyncQueue<SDKUserMessage>();
   readonly #tasks = new BackgroundTasks();
+  /** The skills of its agent, which a message can call; none for an agent without any. */
+  readonly #skills: ClaudeSkills | undefined;
   #running: Query | undefined;
   #isClosed = false;
 
-  constructor(options: Options, { resumeFrom, rewindTo }: { readonly resumeFrom?: ResumeState; readonly rewindTo?: ResumeState }) {
+  constructor(options: Options, { resumeFrom, rewindTo, skills }: ClaudeSessionStart) {
     this.#options = options;
     this.#resumeFrom = resumeFrom;
     this.#rewindTo = rewindTo;
+    this.#skills = skills;
     this.events = this.#run();
   }
 
   prompt(content: string): void {
-    this.#prompts.push({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null });
+    const message = { role: 'user' as const, content: claudePromptOf(content, this.#skills) };
+    this.#prompts.push({ type: 'user', message, parent_tool_use_id: null });
   }
 
   /** Only a turn under way: the SDK drops an interrupt that comes before its turn's `init`, so the harness machine holds one back. */

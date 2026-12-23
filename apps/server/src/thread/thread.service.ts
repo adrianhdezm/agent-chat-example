@@ -6,6 +6,7 @@ import {
   type ServerEvent,
   type Thread,
   type ThreadMessage,
+  type ThreadSkill,
   type Turn,
   effortOn,
   effortSchema,
@@ -217,7 +218,9 @@ export class ThreadService {
 
   /** Every thread, the most recently active first. */
   list(): Thread[] {
-    return this.#daos.threadDao.listAll().map((thread) => this.#describe(thread));
+    const names = this.#daos.threadSkillDao.listNames();
+    const skillsOf = Map.groupBy(names, ({ threadId }) => threadId);
+    return this.#daos.threadDao.listAll().map((thread) => this.#describe(thread, skillsOf.get(thread.id) ?? []));
   }
 
   /** Throws `NotFoundError` when there is no such thread. */
@@ -458,12 +461,16 @@ export class ThreadService {
     }
   }
 
-  /** A thread as the clients see it, with its status, and with the agent that is on a turn when that is another by now. */
-  #describe(thread: ThreadModel): Thread {
+  /**
+   * A thread as the clients see it, with its status and its skills, and with the agent that is on a turn when that is another by now.
+   * The skills are read unless they are given, as for a list, which reads those of every thread at once.
+   */
+  #describe(thread: ThreadModel, skills: readonly ThreadSkill[] = this.skillsOf(thread.id)): Thread {
     // Only a live thread can be on a turn.
     const live = this.#live(thread.id);
     const isWorking = live?.hasTag('working') ?? false;
-    const described = toThread(thread, threadStatus(thread, isWorking), this.#harnessService.defaultModel(thread.harness));
+    const harnessModel = this.#harnessService.defaultModel(thread.harness);
+    const described = toThread(thread, { status: threadStatus(thread, isWorking), harnessModel, skills });
     const leavingAgent = isWorking ? live?.context.leavingAgent : undefined;
     return leavingAgent ? { ...described, agent: leavingAgent } : described;
   }

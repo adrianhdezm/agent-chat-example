@@ -52,6 +52,39 @@ test.describe('skills', () => {
       expect(app.readFromThread('read.txt')).toContain('Group the notes by what changed.');
     });
 
+    test(`has an agent on ${harness} take up the skill a message calls with a slash, picked from the menu or typed`, async ({ page }) => {
+      const skill = unique('notes');
+      const agent = unique('Skilled');
+      await makeSkill(page, skill, 'Group the notes by what changed.');
+      await makeAgent(page, agent, harness, skill);
+      await startThreadWith(page, agent);
+      const box = page.getByRole('textbox', { name: 'Message' });
+
+      // Picked from the menu, which the start of its name opens: the first message of the thread.
+      await box.pressSequentially(`/${skill.slice(0, 7)}`);
+      await expect(page.getByRole('listbox', { name: 'Skills' }).getByRole('option', { name: `/${skill}` })).toBeVisible();
+      await box.press('Enter');
+      await expect(box).toHaveValue(`/${skill} `);
+      await box.pressSequentially('which call');
+      await box.press('Enter');
+
+      // The message is kept as it was typed, and the model was given what the skill says.
+      await expect(main(page)).toContainText(`/${skill} which call`);
+      await expect(main(page)).toContainText(new RegExp(`Answer 1: ${skill}`));
+
+      // Typed in the middle of a message, in the same session. Its answer is the second or the third: Claude's SDK gives its model
+      // such a message twice, as it was typed and as the command it ran for the skill.
+      await say(page, `Now with /${skill} again: which call now`);
+      await expect(main(page)).toContainText(new RegExp(`Answer [23]: ${skill}`));
+
+      // A slash and a name that is no skill of the agent calls nothing.
+      await page.getByLabel('New Thread', { exact: true }).click();
+      await page.getByRole('combobox', { name: 'Agent' }).click();
+      await page.getByRole('option', { name: agent, exact: true }).click();
+      await say(page, '/deploy which call');
+      await expect(main(page)).toContainText('Answer 1: none');
+    });
+
     test(`tells an agent on ${harness} of no skill when it has none`, async ({ page }) => {
       await page.goto('/');
       await startThreadWith(page, harness);

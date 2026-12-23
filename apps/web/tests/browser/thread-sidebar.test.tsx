@@ -21,6 +21,7 @@ const thread = (id: string, title: string): Thread => ({
   agent: { id: claude.id, name: 'Claude', harness: 'claude' },
   model: 'claude-opus-5-5',
   effort: null,
+  skills: [],
   status: 'waiting'
 });
 const modifier = navigator.userAgent.includes('Mac') ? 'Meta' : 'Control';
