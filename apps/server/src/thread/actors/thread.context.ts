@@ -1,13 +1,23 @@
-import type { ActorRefFrom } from 'xstate';
+import type { ActorRef, ActorRefFrom, Snapshot } from 'xstate';
 
 import type { QueuedMessage, ThreadAgent } from '@cortex/protocol';
 
 import type { HarnessEvent, HarnessFailure } from '../../harness/harness.interface.ts';
 import type { HarnessService } from '../../harness/harness.service.ts';
 
-/** What a thread machine is started with. */
+/** What a thread tells the actor it was started by: its status changed, which the list of threads shows. */
+export interface ThreadStatusChanged {
+  readonly type: 'status_changed';
+  readonly threadId: string;
+}
+
+/** The actor a thread reports to: whatever takes what it tells, as the registry does. */
+export type ThreadParent = ActorRef<Snapshot<unknown>, ThreadStatusChanged>;
+
+/** What a thread machine is started with: its thread, and the actor it reports to. */
 export interface ThreadInput {
   readonly threadId: string;
+  readonly parent: ThreadParent;
 }
 
 /** A message on its way to the agent, and whether the agent will not know what was said before it. */
@@ -15,8 +25,7 @@ export interface Pending extends QueuedMessage {
   readonly isForgotten: boolean;
 }
 
-export interface ThreadContext {
-  readonly threadId: string;
+export interface ThreadContext extends ThreadInput {
   /** The harness actor, while one is up. */
   readonly harness: ActorRefFrom<HarnessService['machine']> | undefined;
   /** The agent the harness was started for. */

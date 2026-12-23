@@ -91,8 +91,8 @@ not follow, and an agent the thread cannot change to.
 
 ### Four rules for the machines
 
-- **Context is plain data.** It can be written as JSON. A reference to a child actor is the one exception, and XState writes
-  it as an id.
+- **Context is plain data.** It can be written as JSON. A reference to an actor, a child or the parent, is the one exception,
+  and XState writes it as an id.
 - **Services are dependencies, not context.** A machine is made once, by the service of its domain, with a function that is given what
   it needs.
 - **What can be worked out is not stored.** Whether a thread is working is a tag of its state, read from the registry's snapshot.
@@ -144,6 +144,12 @@ its own, which checks the table below again.
    right (20), so a misspelt one is found by a test, not by `pnpm typecheck`.
 6. **What is asked of a running thread is a tag.** `running` has the tag `working`, which `ThreadService` and the thread itself read
    with `hasTag`: the states under it can change without either.
+7. **A machine tells its parent through a reference it is given.** The registry starts a thread with itself as `parent`, and a
+   thread its harness, each typed for what that parent takes: `ThreadParent` takes `status_changed`, and `HarnessParent` what a
+   session does and says. So a harness passes on each of those by name, and a command it has no use for, as a stop with no turn, is
+   dropped and not passed up.
+8. **An action is given what it needs of its event as `params`.** The transition gives them, so an action cannot be put on an
+   event that lacks them, where a check inside the action would only fail as the server runs.
 
 ## References
 

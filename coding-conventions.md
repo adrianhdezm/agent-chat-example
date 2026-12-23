@@ -526,8 +526,12 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A machine's context is plain data, and its services are not in it.** `types` comes from `machineTypes<…>()` in
   `platform/lib/machine-types.ts`, the one place XState's `{} as` is written. Its actions are written inside its `setup`, with
   XState's `assign`, `enqueueActions`, `raise` and `sendTo` or as plain functions, so each takes its types from the setup around it.
-  An action that reads its event says which with `assertEvent`, never with a check that does nothing for another event. What
-  is asked of a running machine from outside is a tag, as `hasTag('working')`, typed in its `.context.ts`, and not the name of a state.
+  An action or a guard that needs something of an event takes it as `params`, typed for what it needs, and the transition gives it,
+  as `{ type: 'saveReply', params: ({ event }) => event }`: so `pnpm typecheck` refuses an action on an event that has not what it
+  needs. It reads `event` itself only to pass the same event on. A machine tells its parent through a reference it is started
+  with, `parent` in its input and its context, typed for what that parent takes, and with `sendTo`, never `sendParent`, which sends
+  anything. What is asked of a running machine from outside is a tag, as `hasTag('working')`, typed in its `.context.ts`, and not
+  the name of a state.
 - **What XState does that one would not guess**, checked on the exact version `apps/server` pins, so an upgrade checks it again
   (`docs/design/statecharts-and-actors.md` lists it all): a parent sends to a child
   through its reference in context, never by its id, which stops the sender when there is no such child, and from
