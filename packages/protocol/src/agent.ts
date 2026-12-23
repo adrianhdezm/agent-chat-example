@@ -1,30 +1,37 @@
 import { z } from 'zod';
 
 import { harnessIdSchema } from './harness.ts';
+import { isModelOf, modelIdSchema } from './model.ts';
 
 /** The most characters an agent's instructions may have, once trimmed. */
 export const MAX_INSTRUCTIONS_LENGTH = 20_000;
 
-/** The body of `POST /api/agents`, and, with any of its fields, of `PATCH /api/agents/:id`. */
-export const newAgentSchema = z.strictObject({
+const agentFieldsSchema = z.strictObject({
   name: z.string().trim().min(1).max(50),
   harness: harnessIdSchema,
-  /** As the harness names it; null for the harness's own default. */
-  model: z
-    .string()
-    .trim()
-    .max(100)
-    .regex(/^[a-z0-9][\w.:/@[\]-]*$/i, 'A model is named without spaces')
-    .nullable(),
+  /** One of the harness's in `MODELS`; null for the harness's own default. */
+  model: modelIdSchema.nullable(),
   /** What it is told about its work; empty for what every agent is told. */
   instructions: z.string().trim().max(MAX_INSTRUCTIONS_LENGTH)
 });
+
+/** The body of `POST /api/agents`. */
+export const newAgentSchema = agentFieldsSchema.refine(({ harness, model }) => model === null || isModelOf(harness, model), {
+  path: ['model'],
+  error: 'The model is not one of the harness'
+});
 export type NewAgent = z.infer<typeof newAgentSchema>;
+
+/** The body of `PATCH /api/agents/:id`: what changes. Whether its model fits its harness can depend on what is saved. */
+export const agentChangesSchema = agentFieldsSchema.partial();
+export type AgentChanges = z.infer<typeof agentChangesSchema>;
 
 /** Who a thread can be with: a harness, with a model and instructions of its own. */
 export const agentSchema = z.object({
   id: z.uuid(),
-  ...newAgentSchema.shape,
+  ...agentFieldsSchema.shape,
+  /** Also one that is no longer in `MODELS`: an agent keeps the model it was given. */
+  model: z.string().nullable(),
   /** Each harness as it is, which is always there and cannot be changed. */
   isBuiltIn: z.boolean(),
   createdAt: z.iso.datetime(),

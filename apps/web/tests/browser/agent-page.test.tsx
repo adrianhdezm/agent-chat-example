@@ -2,7 +2,7 @@ import { useEffect, useReducer } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
-import type { Agent } from '@cortex/protocol';
+import { type Agent, MODELS } from '@cortex/protocol';
 
 import { failed, succeeded } from '~/lib/action-result';
 import { AgentPage } from '~/pages/agent.page';
@@ -14,7 +14,7 @@ import { agentOf, claude, codex } from '../utils/stub-api';
 import type { AgentListStub } from '../utils/stub-contexts';
 import { StubContexts } from '../utils/stub-contexts';
 
-const writer = { ...agentOf(3, 'Writer', 'codex'), model: 'gpt-x', instructions: 'Write.' };
+const writer = { ...agentOf(3, 'Writer', 'codex'), model: 'gpt-6.2-sol', instructions: 'Write.' };
 
 /** The agents, as the server tells of them. */
 let tell: (agents: readonly Agent[]) => void;
@@ -64,7 +64,60 @@ describe('agent-page', () => {
     await expect.element(page.getByText('Saved', { exact: true })).toBeVisible();
     await expect.element(page.getByRole('heading', { name: 'Editor' })).toBeVisible();
     await expect.element(button('Save')).toHaveAttribute('aria-disabled', 'true');
-    expect(save).toHaveBeenCalledExactlyOnceWith({ name: 'Editor', harness: 'codex', model: 'gpt-x', instructions: 'Write.' }, writer.id);
+    expect(save).toHaveBeenCalledExactlyOnceWith(
+      { name: 'Editor', harness: 'codex', model: 'gpt-6.2-sol', instructions: 'Write.' },
+      writer.id
+    );
+  });
+
+  it('offers the models of what the agent runs on, and starts from the default when that changes', async () => {
+    // Arrange
+    const save = vi.fn(() => Promise.resolve(succeeded(writer)));
+    await show(writer.id, { save });
+    const model = page.getByRole('combobox', { name: 'Model' });
+    const pick = async (name: string) => {
+      await page.getByRole('option', { name, exact: true }).click();
+    };
+
+    // Act and assert
+    await expect.element(model).toMatchTextContent(/^gpt-6\.2-sol/);
+    await page.getByRole('combobox', { name: 'Runs on' }).click();
+    await pick('Claude');
+    await expect.element(model).toMatchTextContent(/^Claude's default/);
+    await model.click();
+    await expect
+      .poll(() =>
+        page
+          .getByRole('option')
+          .elements()
+          .map(({ textContent }) => textContent)
+      )
+      .toEqual(["Claude's default", ...MODELS.claude]);
+    await pick('claude-opus-5-6');
+    await expect.element(model).toMatchTextContent(/^claude-opus-5-6/);
+    await button('Save').click();
+
+    expect(save).toHaveBeenCalledExactlyOnceWith(
+      { name: 'Writer', harness: 'claude', model: 'claude-opus-5-6', instructions: 'Write.' },
+      writer.id
+    );
+  });
+
+  it('shows a model that is no longer offered, and asks for another when it is saved', async () => {
+    const save = vi.fn(() => Promise.resolve(succeeded(writer)));
+    await show(writer.id, { save });
+    tell([claude, codex, { ...writer, model: 'gpt-5' }]);
+    const model = page.getByRole('combobox', { name: 'Model' });
+    await expect.element(model).toMatchTextContent(/^gpt-5/);
+
+    await field('Name').fill('Editor');
+    await button('Save').click();
+    await expect.element(page.getByRole('alert')).toHaveTextContent('This model is no longer offered. Pick another.');
+    await model.click();
+    await page.getByRole('option', { name: "Codex's default" }).click();
+    await button('Save').click();
+
+    expect(save).toHaveBeenCalledExactlyOnceWith({ name: 'Editor', harness: 'codex', model: null, instructions: 'Write.' }, writer.id);
   });
 
   it('keeps what was typed, with why, when the server refuses', async () => {

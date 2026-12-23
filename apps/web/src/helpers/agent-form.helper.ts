@@ -4,7 +4,7 @@ import { type Agent, type HarnessId, MAX_INSTRUCTIONS_LENGTH, type NewAgent, new
 export interface AgentFieldValues {
   readonly name: string;
   readonly harness: HarnessId;
-  /** Empty for the harness's default. */
+  /** Empty for the harness's default. A saved one may no longer be offered. */
   readonly model: string;
   readonly instructions: string;
 }
@@ -19,13 +19,13 @@ export function fieldsOf(agent: Agent | undefined, harness: HarnessId): AgentFie
 const FIELD_ERROR: Record<keyof NewAgent, string> = {
   name: 'Give the agent a name of up to 50 characters.',
   harness: 'Pick what it runs on.',
-  model: 'Write the model as its maker names it, without spaces.',
+  model: 'This model is no longer offered. Pick another.',
   instructions: `The instructions are too long. The limit is ${MAX_INSTRUCTIONS_LENGTH.toLocaleString('en')} characters.`
 };
 
 /** The agent the form describes, or why it is none. */
 export function readFields({ model, ...fields }: AgentFieldValues): NewAgent | string {
-  const parsed = newAgentSchema.safeParse({ ...fields, model: model.trim() === '' ? null : model });
+  const parsed = newAgentSchema.safeParse({ ...fields, model: model === '' ? null : model });
   if (parsed.success) {
     return parsed.data;
   }

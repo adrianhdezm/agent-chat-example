@@ -2,13 +2,12 @@ import type { Express, RequestHandler } from 'express';
 import createError from 'http-errors';
 import { z } from 'zod';
 
-import { newAgentSchema } from '@cortex/protocol';
+import { agentChangesSchema, newAgentSchema } from '@cortex/protocol';
 
 import type { Controller } from '../platform/transport/http/controller.interface.ts';
 import type { AgentService } from './agent.service.ts';
 
 const paramsSchema = z.strictObject({ id: z.uuid() });
-const changesSchema = newAgentSchema.partial();
 
 /** The routes of the agents. */
 export class AgentController implements Controller {
@@ -42,7 +41,7 @@ export class AgentController implements Controller {
     if (!params.success) {
       throw createError(400, 'Invalid agent id', { expose: true, cause: z.flattenError(params.error) });
     }
-    const body = changesSchema.safeParse(req.body);
+    const body = agentChangesSchema.safeParse(req.body);
     if (!body.success) {
       throw createError(400, 'Invalid agent', { expose: true, cause: z.flattenError(body.error) });
     }

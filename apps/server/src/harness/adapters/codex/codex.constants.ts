@@ -1,10 +1,10 @@
 import type { CodexConfigObject, ResumeFailure, Turn } from '@cortex/codex-agent';
-import type { TurnOutcome } from '@cortex/protocol';
+import type { ModelId, TurnOutcome } from '@cortex/protocol';
 
 import { CREDENTIAL_VARIABLES } from '../../harness.constants.ts';
 
 /** The model of an agent that names none, when `.env` does not either. */
-export const DEFAULT_MODEL = 'gpt-6.1-sol';
+export const DEFAULT_MODEL: ModelId<'codex'> = 'gpt-6.1-sol';
 
 /**
  * Why a thread cannot be resumed and goes on in a new one: Codex no longer has it, it is from before the gateway was set or after it

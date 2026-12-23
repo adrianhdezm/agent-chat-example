@@ -609,6 +609,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
   - The server must not run `git` with the `.git` of a folder an agent can write in: its settings and hooks name programs to run.
 - **An agent is a harness with a model and instructions of its own**, a row in `agents`. Each harness has a built-in one, which the
   migration added with the ids in `BUILT_IN_AGENT_ID`, in `agent/agent.constants.ts`.
+- **The models an agent can name are a closed set for each harness**, `MODELS` in the protocol's `model.ts`: the three latest versions of
+  each family, or fewer when no more are offered. A new version goes in there and the oldest of its family out, once the installed SDK
+  knows it: `codex debug models --bundled` lists Codex's. A saved agent keeps a model that was taken out, and so do its threads, so what
+  is read of an agent takes any name; only what a client sends is held to the set. The default that `.env` names is not, as a gateway can
+  have names of its own.
 - **Each thread works in a folder of its own**, named for its id, in `data/workspace/`. `Workspace` in `thread/workspace.service.ts` is the only way to
   it: it is made when the thread's first session starts, and removed with the thread. It never changes, as Claude finds what was said
   by where it worked.

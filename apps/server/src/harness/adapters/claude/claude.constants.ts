@@ -1,7 +1,7 @@
-import type { CommonToolName } from '@cortex/protocol';
+import type { CommonToolName, ModelId } from '@cortex/protocol';
 
 /** The model of an agent that names none, when `.env` does not either. */
-export const DEFAULT_MODEL = 'claude-opus-5-5';
+export const DEFAULT_MODEL: ModelId<'claude'> = 'claude-opus-5-5';
 
 /** What an agent has, and what runs without asking: nobody can answer a permission prompt, so anything else is refused. */
 export const TOOLS = ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'WebSearch', 'WebFetch'];
