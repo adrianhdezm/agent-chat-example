@@ -6,23 +6,31 @@ import { fieldsOf, fieldsOfVersion, readFields } from '~/helpers/skill-form.help
 
 import { skillOf } from '../utils/stub-api';
 
-const fields = { name: 'release-notes', description: 'Writes release notes.', instructions: 'Group them.', files: [] };
+const fields = {
+  name: 'release-notes',
+  description: 'Writes release notes.',
+  instructions: 'Group them.',
+  files: [],
+  isUserInvocable: true
+};
 const file = (path: string, content = '') => ({ path, content });
 
 describe('skill-form.helper', () => {
   it('starts from the skill, or from nothing for a new one', () => {
-    const skill = { ...skillOf(1, 'release-notes'), files: [file('notes.md', 'Short.')] };
+    const skill = { ...skillOf(1, 'release-notes'), files: [file('notes.md', 'Short.')], isUserInvocable: false };
 
     expect(fieldsOf(skill)).toEqual({
       name: 'release-notes',
       description: skill.description,
       instructions: skill.instructions,
-      files: skill.files
+      files: skill.files,
+      isUserInvocable: false
     });
-    expect(fieldsOf(undefined)).toEqual({ name: '', description: '', instructions: '', files: [] });
+    // A new one can be called, as most are.
+    expect(fieldsOf(undefined)).toEqual({ name: '', description: '', instructions: '', files: [], isUserInvocable: true });
   });
 
-  it('puts what a version said in the form, and leaves the name as it is', () => {
+  it('puts what a version said in the form, and leaves what is the skill’s own as it is: its name, and whether it can be called', () => {
     const version = {
       version: 2,
       description: 'Then.',

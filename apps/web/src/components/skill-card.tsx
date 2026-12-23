@@ -3,7 +3,8 @@ import { Link } from 'react-router';
 
 import type { Skill } from '@cortex/protocol';
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
+import { Badge } from '~/components/ui/badge';
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
 import { describeSkill } from '~/helpers/skill.helper';
 import { pathOfSkill } from '~/paths';
 
@@ -20,6 +21,11 @@ export function SkillCard({ skill }: { readonly skill: Skill }) {
           </Link>
         </CardTitle>
         <CardDescription>{describeSkill(skill)}</CardDescription>
+        {!skill.isUserInvocable && (
+          <CardAction>
+            <Badge variant="outline">Agent only</Badge>
+          </CardAction>
+        )}
       </CardHeader>
       <CardContent>
         <p className="line-clamp-3 wrap-anywhere text-muted-foreground">{skill.description}</p>

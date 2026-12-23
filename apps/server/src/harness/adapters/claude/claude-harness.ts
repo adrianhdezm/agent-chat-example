@@ -20,9 +20,13 @@ export class ClaudeHarness implements Harness {
   }
 
   start({ profile, cwd, skillsFolder, ...continued }: Parameters<Harness['start']>[0]): HarnessSession {
-    const names = profile.skills.map(({ name }) => name);
+    const namesOf = (isUserInvocable: boolean): string[] =>
+      profile.skills.filter((skill) => skill.isUserInvocable === isUserInvocable).map(({ name }) => name);
     // As `claudeOptionsIn` has Claude read them: a plugin named for its folder.
-    const skills = skillsFolder === undefined || names.length === 0 ? undefined : { plugin: path.basename(skillsFolder), names };
+    const skills =
+      skillsFolder === undefined || profile.skills.length === 0
+        ? undefined
+        : { plugin: path.basename(skillsFolder), names: namesOf(true), agentOnly: namesOf(false) };
     return new ClaudeSession(claudeOptionsIn({ cwd, skillsFolder }, this.#options, profile), { ...continued, skills });
   }
 }

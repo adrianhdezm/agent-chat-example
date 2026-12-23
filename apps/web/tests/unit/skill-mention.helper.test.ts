@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { callSkill, matchSkills, mentionAt } from '~/helpers/skill-mention.helper';
 
-const skill = (name: string) => ({ name, description: `What ${name} does.` });
+const skill = (name: string) => ({ name, description: `What ${name} does.`, isUserInvocable: true });
 
 describe('skill-mention.helper', () => {
   it.each([

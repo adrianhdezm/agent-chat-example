@@ -6,7 +6,13 @@ import { ConflictError } from '../../../src/platform/errors/conflict.error.ts';
 import { SkillService } from '../../../src/skill/skill.service.ts';
 import { type TestDb, createTestDb } from '../../utils/test-db.ts';
 
-const notes = { name: 'release-notes', description: 'Writes release notes.', instructions: 'Group them by what changed.', files: [] };
+const notes = {
+  name: 'release-notes',
+  description: 'Writes release notes.',
+  instructions: 'Group them by what changed.',
+  files: [],
+  isUserInvocable: true
+};
 
 describe('skill.service', () => {
   let daos: TestDb;
@@ -64,5 +70,18 @@ describe('skill.service', () => {
     expect(() => skills.update(id, { name: 'changelog', instructions: 'Keep them short.' })).toThrow(ConflictError);
     expect(() => skills.update(id, { name: 'summary', instructions: 'x'.repeat(101) })).toThrow(/60,000 characters/);
     expect(skills.find(id)).toMatchObject({ name: 'release-notes', version: 1, instructions: notes.instructions });
+  });
+
+  it('changes whether a message can call a skill without a new version, and says the skills changed only when it does', () => {
+    const { id } = skills.create(notes);
+    const onChange = vi.fn();
+    skills.onSkillsChange(onChange);
+
+    const agentOnly = skills.update(id, { isUserInvocable: false });
+    skills.update(id, { isUserInvocable: false });
+
+    expect(agentOnly).toMatchObject({ isUserInvocable: false, version: 1 });
+    expect(skills.find(id)?.isUserInvocable).toBe(false);
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 });

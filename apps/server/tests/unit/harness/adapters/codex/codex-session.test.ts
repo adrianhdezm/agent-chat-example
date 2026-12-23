@@ -10,8 +10,8 @@ import type { AgentProfile, HarnessEvent, ResumeState } from '../../../../../src
 const FAKE_CODEX = fileURLToPath(import.meta.resolve('@cortex/codex-agent/fake-codex'));
 
 const profile: AgentProfile = { model: null, effort: null, instructions: 'Be brief.', skills: [] };
-const notes = [{ name: 'release-notes', description: 'Writes release notes.' }];
-const docs = [{ name: 'docs', description: 'Writes the docs.' }];
+const notes = [{ name: 'release-notes', description: 'Writes release notes.', isUserInvocable: true }];
+const docs = [{ name: 'docs', description: 'Writes the docs.', isUserInvocable: true }];
 
 interface LogEntry {
   method?: string;
@@ -68,6 +68,15 @@ describe('codex-session', () => {
 
     expect(requests('skills/extraRoots/set')[0]?.params).toEqual({ extraRoots: ['/skills/a/cortex/skills'] });
     expect(requests('turn/start')[0]?.params).toMatchObject({ input: [{ type: 'text', text: 'Please use $release-notes, not /deploy' }] });
+  });
+
+  it('leaves a skill no message can call as it was typed, and tells the thread of it all the same', async () => {
+    const style = { name: 'style', description: 'How to write.', isUserInvocable: false };
+
+    await turn('/style and /release-notes', [...notes, style]);
+
+    expect(requests('turn/start')[0]?.params).toMatchObject({ input: [{ type: 'text', text: '/style and $release-notes' }] });
+    expect(JSON.stringify(requests('thread/inject_items')[0]?.params)).toContain('- style: How to write.');
   });
 
   it('gives Codex a message with a slash as it was typed, and tells its thread nothing of skills, for an agent without any', async () => {

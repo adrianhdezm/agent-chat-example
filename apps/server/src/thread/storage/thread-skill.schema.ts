@@ -19,6 +19,7 @@ export const threadSkill = sqliteTable(
     skillId: text('skill_id').notNull(),
     version: integer('version').notNull(),
     name: text('name').notNull(),
+    isUserInvocable: integer('is_user_invocable', { mode: 'boolean' }).notNull().default(true),
     description: text('description').notNull(),
     instructions: text('instructions').notNull(),
     files: text('files', { mode: 'json' }).$type<SkillFile[]>().notNull()
@@ -28,7 +29,7 @@ export const threadSkill = sqliteTable(
 
 export const selectThreadSkillSchema = createSelectSchema(threadSkill, { files: skillFileSchema.array() });
 export const createThreadSkillInputSchema = createInsertSchema(threadSkill, { files: skillFileSchema.array() })
-  .pick({ skillId: true, version: true, name: true, description: true, instructions: true, files: true })
+  .pick({ skillId: true, version: true, name: true, isUserInvocable: true, description: true, instructions: true, files: true })
   .strict();
 
 /** A skill of a thread, as it is saved: what the skill said when the thread took it. */

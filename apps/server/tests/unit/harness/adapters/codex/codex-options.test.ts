@@ -21,7 +21,7 @@ describe('codex-options', () => {
   });
 
   it('gives Codex the folder of the skills, and leaves the agent’s instructions as they are: its thread is told of the skills apart', () => {
-    const skills = [{ name: 'release-notes', description: 'Writes release notes.' }];
+    const skills = [{ name: 'release-notes', description: 'Writes release notes.', isUserInvocable: true }];
 
     const { skillRoots, developerInstructions } = optionsOf({ skills }, '/app/skills/a/cortex');
 
@@ -30,7 +30,7 @@ describe('codex-options', () => {
   });
 
   it('leaves Codex’s own list of skills off, with or without skills, so that the machine’s are not told of', () => {
-    const skills = [{ name: 'release-notes', description: 'Writes release notes.' }];
+    const skills = [{ name: 'release-notes', description: 'Writes release notes.', isUserInvocable: true }];
 
     expect(optionsOf({}).config).toMatchObject({ skills: { include_instructions: false } });
     expect(optionsOf({ skills }, '/app/skills/a/cortex').config).toMatchObject({ skills: { include_instructions: false } });

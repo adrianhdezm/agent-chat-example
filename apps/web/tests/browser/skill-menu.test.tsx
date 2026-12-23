@@ -9,7 +9,7 @@ import { agentOf, claude, skillOf, threadOf } from '../utils/stub-api';
 import type { OpenThreadStub } from '../utils/stub-contexts';
 import { StubContexts } from '../utils/stub-contexts';
 
-const told = (name: string) => ({ name, description: `What ${name} does.` });
+const told = (name: string) => ({ name, description: `What ${name} does.`, isUserInvocable: true });
 
 /** A thread that has begun, with two skills of its own. */
 const begun = { ...threadOf(1, 'Plans'), skills: [told('code-review'), told('release-notes')] };
@@ -173,6 +173,36 @@ describe('skill-menu', () => {
     expect(names()).toEqual(['/code-review', '/release-notes']);
     await rerender(screen('claude-opus-5-6'));
     expect(names()).toEqual(['/docs', '/release-notes']);
+  });
+
+  it('leaves out a skill that no message can call, of the thread and of the agent that is picked', async () => {
+    // Arrange
+    const [notes, style] = [skillOf(1, 'release-notes'), { ...skillOf(4, 'style'), isUserInvocable: false }];
+    const fresh = threadOf(2, 'New Thread');
+    const ofThread = { ...begun, skills: [told('release-notes'), { ...told('style'), isUserInvocable: false }] };
+
+    // Act and assert: in a thread that has begun.
+    const { rerender } = await render(
+      <StubContexts threads={{ threads: [ofThread] }} open={open}>
+        <MessageComposer />
+      </StubContexts>
+    );
+    await input.fill('/');
+    expect(names()).toEqual(['/release-notes']);
+
+    // And in one that has not.
+    await rerender(
+      <StubContexts
+        threads={{ threads: [fresh] }}
+        agents={{ agents: [{ ...claude, skillIds: [notes.id, style.id] }] }}
+        skills={{ skills: [notes, style] }}
+        open={{ ...noOpenThread, threadId: fresh.id }}
+      >
+        <MessageComposer />
+      </StubContexts>
+    );
+    await input.fill('/');
+    expect(names()).toEqual(['/release-notes']);
   });
 
   it('opens no menu, and says nothing of skills, in a thread without any', async () => {

@@ -8,6 +8,7 @@ const skill = {
   skillId: 'skill-1',
   version: 2,
   name: 'release-notes',
+  isUserInvocable: true,
   description: 'Writes release notes.',
   instructions: '# Release notes\n\nGroup them.',
   files: [{ path: 'scripts/list.sh', content: 'git log' }]
@@ -18,6 +19,15 @@ describe('skill-folder.helper', () => {
     expect(toSkillMarkdown(skill)).toBe(
       '---\nname: release-notes\ndescription: "Writes release notes."\n---\n\n# Release notes\n\nGroup them.\n'
     );
+  });
+
+  it('says that no message can call a skill as Claude reads it, and nothing of it for one that can be called', () => {
+    expect(
+      toSkillMarkdown({ ...skill, isUserInvocable: false })
+        .split('\n')
+        .slice(0, 5)
+    ).toEqual(['---', 'name: release-notes', 'description: "Writes release notes."', 'user-invocable: false', '---']);
+    expect(toSkillMarkdown(skill)).not.toContain('user-invocable');
   });
 
   it('keeps a description on its one line, whatever is in it', () => {

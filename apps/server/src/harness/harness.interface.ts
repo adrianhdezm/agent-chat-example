@@ -58,10 +58,11 @@ export interface HarnessSession {
   close(): Promise<void>;
 }
 
-/** A skill an agent has: what it is called, and what tells the agent when to use it. */
+/** A skill an agent has: what it is called, what tells the agent when to use it, and whether a message can call it, with `/name`. */
 export interface AgentSkill {
   readonly name: string;
   readonly description: string;
+  readonly isUserInvocable: boolean;
 }
 
 /** What makes one agent of a harness differ from another. */

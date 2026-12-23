@@ -49,7 +49,7 @@ export function toThread(thread: ThreadModel, { status, harnessModel, skills }: 
     agent: toThreadAgent(thread),
     model: toTurnModel(thread, harnessModel),
     effort: effortSchema.safeParse(thread.effort).data ?? null,
-    skills: skills.map(({ name, description }) => ({ name, description })),
+    skills: skills.map(({ name, description, isUserInvocable }) => ({ name, description, isUserInvocable })),
     status
   };
 }

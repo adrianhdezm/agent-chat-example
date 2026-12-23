@@ -5,11 +5,14 @@ type Page = Parameters<typeof main>[0];
 /** A model of each harness that its agents do not start on. */
 const OTHER_MODEL = { Claude: 'claude-fable-5-2', Codex: 'gpt-6.2-sol' } as const;
 
-/** Makes a skill on the Skills page. */
-async function makeSkill(page: Page, name: string, instructions: string): Promise<void> {
+/** Makes a skill on the Skills page: one a message can call, unless it is the agent's alone. */
+async function makeSkill(page: Page, name: string, instructions: string, isAgentOnly = false): Promise<void> {
   await page.goto('/#/skills');
   await page.getByRole('button', { name: 'New skill' }).click();
   await page.getByRole('textbox', { name: 'Name' }).fill(name);
+  if (isAgentOnly) {
+    await page.getByRole('checkbox', { name: 'Can be called with /' }).uncheck();
+  }
   await page.getByRole('textbox', { name: 'Description' }).fill('Writes release notes. Use it when a release is cut.');
   await page.getByRole('textbox', { name: 'Instructions' }).fill(instructions);
   await page.getByRole('button', { name: 'Create' }).click();
@@ -86,6 +89,32 @@ test.describe('skills', () => {
       await page.getByRole('option', { name: agent, exact: true }).click();
       await say(page, '/deploy which call');
       await expect(main(page)).toContainText('Answer 1: none');
+    });
+
+    test(`tells an agent on ${harness} of a skill no message can call, which a slash and its name do not call`, async ({ page }) => {
+      const [callable, agentOnly] = [unique('notes'), unique('style')];
+      const agent = unique('Skilled');
+      await makeSkill(page, callable, 'Group the notes by what changed.');
+      await makeSkill(page, agentOnly, 'Write short sentences.', true);
+      await makeAgent(page, agent, harness, callable);
+      await page.goto('/#/agents');
+      await page.getByRole('link', { name: agent, exact: true }).click();
+      await page.getByRole('checkbox', { name: agentOnly, exact: true }).check();
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+      await startThreadWith(page, agent);
+      const box = page.getByRole('textbox', { name: 'Message' });
+
+      // The box offers the one that can be called, and not the other.
+      await box.pressSequentially('/');
+      await expect(page.getByRole('listbox', { name: 'Skills' }).getByRole('option')).toHaveText([new RegExp(`^/${callable}`)]);
+      await box.fill('');
+
+      // Its name after a slash, at the very start, reaches the model as it was typed: it is told of both skills, and given none to follow.
+      await say(page, `/${agentOnly} which call`);
+      await expect(main(page)).toContainText('Answer 1: none');
+      await say(page, 'which skills');
+      await expect(main(page)).toContainText(new RegExp(`Answer 2: (${callable} ${agentOnly}|${agentOnly} ${callable})`));
     });
 
     test(`tells an agent on ${harness} of no skill when it has none`, async ({ page }) => {
