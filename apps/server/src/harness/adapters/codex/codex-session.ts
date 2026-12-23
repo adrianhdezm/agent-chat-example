@@ -46,7 +46,7 @@ export class CodexSession implements HarnessSession {
     // A fork has the tokens the thread had at the turn it ends with: Codex goes on counting from there.
     const rewound = saved && before && resumeSessionAt !== undefined ? { ...before, threadId: saved.threadId } : undefined;
     this.#resumed = this.#isLost ? undefined : (rewound ?? saved);
-    const developerNotes = codexDeveloperNotesOf(skillsNote, this.#resumed?.skillsTold);
+    const developerNotes = codexDeveloperNotesOf(skillsNote, this.#resumed?.skillsNote);
     const continuing = { resume: this.#resumed?.threadId, resumeSessionAt };
     this.#running = query({ prompt: this.#prompts, options: { ...options, developerNotes, ...continuing } });
     this.events = this.#run();

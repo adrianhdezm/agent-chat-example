@@ -790,7 +790,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
     the developer instructions, which a thread keeps from when it starts: Codex takes no others when it resumes one. It is a
     message the session adds as it opens the thread, `developerNotes` of `@cortex/codex-agent`, the app server's
     `thread/inject_items`: to a thread that starts, and to one that is continued only when the skills are not what it was told
-    last, which is `skillsTold` in what continues the session. A thread whose agent has none any more is told `NO_SKILLS_TEXT`.
+    last, which is `skillsNote` in what continues the session. A thread whose agent has none any more is told `NO_SKILLS_TEXT`.
 - **A message calls a skill of its thread with `/name`**, as a word of its own: `harness/helpers/skill-call.helper.ts` finds the
   calls, and a word with a `/` that names no skill of the agent, as a path, is what it was typed as. The message is saved and shown
   as it was typed. Each harness writes the call as its SDK takes one, in its `<harness>-prompt.ts`, as its session gives the message
