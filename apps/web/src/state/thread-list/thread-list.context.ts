@@ -11,6 +11,8 @@ import type { ThreadListState } from '~/state/thread-list/thread-list.reducer';
 export interface ThreadListActions {
   readonly refresh: () => Promise<ActionResult>;
   readonly create: () => Promise<ActionResult<Thread>>;
+  /** Gives the thread the title, as the server keeps it. */
+  readonly rename: (threadId: string, title: string) => Promise<ActionResult>;
   readonly remove: (threadId: string) => Promise<ActionResult>;
 }
 

@@ -1,12 +1,8 @@
-import { Trash2Icon } from 'lucide-react';
-import { useReducer, useRef } from 'react';
+import { useReducer } from 'react';
 
-import type { Thread, ThreadStatus } from '@cortex/protocol';
-
-import { ConfirmDestructive } from '~/components/confirm-destructive';
 import { LoadError } from '~/components/load-error';
 import { NEW_THREAD, SEARCH_THREADS, ThreadActions } from '~/components/thread-actions';
-import { ThreadStatusDot } from '~/components/thread-status-dot';
+import { ThreadListItem } from '~/components/thread-list-item';
 import {
   Sidebar,
   SidebarContent,
@@ -14,17 +10,13 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
-  SidebarMenuAction,
-  SidebarMenuButton,
-  SidebarMenuItem,
   SidebarMenuSkeleton,
   SidebarRail,
   useSidebar
 } from '~/components/ui/sidebar';
 import { useShortcut } from '~/hooks/use-shortcut';
 import { useSidebarSearch } from '~/hooks/use-sidebar-search';
-import { cn } from '~/lib/utils';
-import { useOpenThreadActions, useOpenThreadSummary } from '~/state/open-thread/open-thread.context';
+import { useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 import { useThreadList, useThreadListActions } from '~/state/thread-list/thread-list.context';
 import { searchThreads } from '~/state/thread-list/thread-list.selectors';
 
@@ -32,61 +24,6 @@ type QueryAction = { readonly type: 'edited'; readonly query: string } | { reado
 
 function queryReducer(_query: string, action: QueryAction): string {
   return action.type === 'edited' ? action.query : '';
-}
-
-const STATUS_TEXT: Record<ThreadStatus, string> = {
-  working: 'The agent is working',
-  finished: 'Finished since you last looked',
-  waiting: 'Waiting for you'
-};
-
-function ThreadListItem({ thread }: { readonly thread: Thread }) {
-  const { remove } = useThreadListActions();
-  // Not the whole open thread, which changes with every piece of a reply: the sidebar is in the layout, and would be drawn again for each.
-  const { threadId, isConnected } = useOpenThreadSummary();
-  const { open, close } = useOpenThreadActions();
-  const { setOpenMobile } = useSidebar();
-  const isOpen = thread.id === threadId;
-  const isUnseen = isConnected && thread.status === 'finished';
-  const itemRef = useRef<HTMLLIElement>(null);
-
-  const handleDelete = async (): Promise<void> => {
-    // Found while the row is still there.
-    const neighbour = itemRef.current?.nextElementSibling ?? itemRef.current?.previousElementSibling;
-    const result = await remove(thread.id);
-    if (result.ok) {
-      // The focus would go with the row, and leave who uses the keyboard at the top of the page.
-      neighbour?.querySelector('button')?.focus();
-      close(thread.id);
-    }
-  };
-
-  return (
-    <SidebarMenuItem ref={itemRef}>
-      <SidebarMenuButton
-        type="button"
-        isActive={isOpen}
-        aria-current={isOpen ? 'true' : undefined}
-        // Also what a screen reader says after the title. Out of touch with the server, the page cannot know.
-        title={isConnected ? STATUS_TEXT[thread.status] : undefined}
-        onClick={() => {
-          open(thread.id);
-          setOpenMobile(false);
-        }}
-      >
-        {isConnected && <ThreadStatusDot status={thread.status} />}
-        <span className={cn(isUnseen && 'font-semibold')}>{thread.title}</span>
-      </SidebarMenuButton>
-      <ConfirmDestructive
-        trigger={<SidebarMenuAction type="button" showOnHover aria-label={`Delete ${thread.title}`} />}
-        title="Delete this thread?"
-        description={`“${thread.title}”, all that was said in it and the files its agent made will be gone for good.`}
-        onConfirm={() => void handleDelete()}
-      >
-        <Trash2Icon />
-      </ConfirmDestructive>
-    </SidebarMenuItem>
-  );
 }
 
 /** What stands in for the threads when there are none to show. An error has its own place, above. */

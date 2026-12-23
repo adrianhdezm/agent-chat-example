@@ -24,6 +24,27 @@ test.describe('tabs', () => {
     await expect(main(other).getByRole('link', { name: newName })).toHaveCount(0);
   });
 
+  test('shows a thread by the title it is given in another tab, and keeps it', async ({ context, page }) => {
+    const title = unique('Orchard');
+    await startThread(page, 'Claude');
+    const other = await context.newPage();
+    await other.goto(page.url());
+    await expect(other.getByRole('heading', { name: 'New Thread' })).toBeVisible();
+
+    await openRow(page).hover();
+    // Other threads of this worker can be untitled too: the row is found by being the open one.
+    const row = page.getByRole('listitem').filter({ has: page.locator('[aria-current=true]') });
+    await row.getByRole('button', { name: 'Actions for New Thread' }).click();
+    await page.getByRole('menuitem', { name: 'Rename' }).click();
+    await page.getByRole('textbox', { name: 'Rename New Thread' }).fill(title);
+    await page.keyboard.press('Enter');
+
+    await expect(other.getByRole('heading', { name: title })).toBeVisible();
+    await expect(openRow(other)).toHaveText(title);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  });
+
   test('closes a thread that is deleted in another tab', async ({ context, page }) => {
     const message = unique('plums');
     await startThread(page, 'Claude');
@@ -34,7 +55,8 @@ test.describe('tabs', () => {
     await expect(main(other)).toContainText(`Answer 1: ${message}`);
 
     await openRow(page).hover();
-    await page.getByRole('button', { name: `Delete ${message}` }).click();
+    await page.getByRole('button', { name: `Actions for ${message}` }).click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
 
     await expect(other.getByRole('heading', { name: 'Welcome to Cortex' })).toBeVisible();

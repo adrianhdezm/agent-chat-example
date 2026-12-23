@@ -8,6 +8,7 @@ import { routes } from '~/router';
 import { type FakeSocket, stubSocket } from '../utils/fake-socket';
 import { renderRoutes } from '../utils/render-routes';
 import { type PendingRequest, agentOf, bothHarnesses, claude, stubApi, threadOf } from '../utils/stub-api';
+import { pickForThread } from '../utils/thread-menu';
 
 const plans = threadOf(1, 'Plans');
 const writer = agentOf(3, 'Writer');
@@ -87,11 +88,24 @@ describe('error-toast', () => {
     await expect.poll(() => toasts().length).toBe(0);
   });
 
+  it('says that a thread could not be renamed, and keeps its title', async () => {
+    await start('/');
+    await answerLists();
+
+    await pickForThread('Plans', 'Rename');
+    await userEvent.keyboard('Trips{Enter}');
+    await fail(`PATCH /api/threads/${plans.id}`);
+
+    await expect.element(alert).toHaveTextContent('Could not rename the thread');
+    await expect.element(button('Plans')).toBeVisible();
+    await expect.element(page.getByRole('textbox', { name: 'Rename Plans' })).not.toBeInTheDocument();
+  });
+
   it('says that a thread could not be deleted, and keeps it', async () => {
     await start('/');
     await answerLists();
 
-    await button('Delete Plans').click();
+    await pickForThread('Plans', 'Delete');
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
     await fail(`DELETE /api/threads/${plans.id}`);
 

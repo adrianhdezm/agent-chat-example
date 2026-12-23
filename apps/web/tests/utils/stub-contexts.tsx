@@ -28,6 +28,7 @@ const stubThreadList: ThreadListStub = {
   status: 'ready',
   refresh: () => Promise.resolve(succeeded()),
   create: () => Promise.resolve(failed('Could not create a thread')),
+  rename: () => Promise.resolve(failed('Could not rename the thread')),
   remove: () => Promise.resolve(failed('Could not delete the thread'))
 };
 

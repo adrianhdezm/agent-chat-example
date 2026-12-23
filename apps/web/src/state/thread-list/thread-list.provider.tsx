@@ -48,6 +48,22 @@ export function ThreadListProvider({ children }: { readonly children: ReactNode 
     }
   }, [markChanged]);
 
+  const rename = useCallback(
+    async (threadId: string, title: string) => {
+      try {
+        const renamed = await threadService.rename(threadId, title);
+        markChanged();
+        dispatch({ type: 'renamed', threadId, title: renamed.title });
+        return succeeded();
+      } catch (err) {
+        console.error('Could not rename the thread', err);
+        showError('Could not rename the thread');
+        return failed('Could not rename the thread');
+      }
+    },
+    [markChanged]
+  );
+
   const remove = useCallback(
     async (threadId: string) => {
       try {
@@ -64,7 +80,7 @@ export function ThreadListProvider({ children }: { readonly children: ReactNode 
     [markChanged]
   );
 
-  const actions = useMemo(() => ({ refresh, create, remove }), [refresh, create, remove]);
+  const actions = useMemo(() => ({ refresh, create, rename, remove }), [refresh, create, rename, remove]);
 
   return (
     <ThreadListContext value={state}>
