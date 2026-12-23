@@ -90,6 +90,45 @@ describe('claude-reader', () => {
     ]);
   });
 
+  it('says where the session is when a turn ends: the last message of its own, and none of a subagent', () => {
+    const ids = ['0b6f6a2e-3c1d-4f5e-8a9b-1c2d3e4f5a61', '0b6f6a2e-3c1d-4f5e-8a9b-1c2d3e4f5a62', '0b6f6a2e-3c1d-4f5e-8a9b-1c2d3e4f5a63'];
+    const said = (uuid: string | undefined, parent: string | null = null) => ({
+      type: 'assistant',
+      uuid,
+      parent_tool_use_id: parent,
+      message: { content: [] }
+    });
+    const toolResult = { type: 'user', uuid: ids[1], parent_tool_use_id: null, message: { role: 'user', content: [] } };
+
+    const events = read(
+      { type: 'system', subtype: 'init', session_id: 's1' },
+      said(ids[0]),
+      result({}),
+      said(ids[0]),
+      toolResult,
+      said(ids[2], 't1'),
+      result({})
+    );
+
+    const places = events.flatMap((event) => (event.type === 'session_resumable' ? [event.state.data] : []));
+    expect(places).toEqual([
+      { sessionId: 's1', tokensSoFar: noTokens },
+      { sessionId: 's1', tokensSoFar: noTokens, lastMessageId: ids[0] },
+      { sessionId: 's1', tokensSoFar: noTokens, lastMessageId: ids[1] }
+    ]);
+  });
+
+  it('is where the session it continues was, until it says something itself', () => {
+    const lastMessageId = '0b6f6a2e-3c1d-4f5e-8a9b-1c2d3e4f5a61';
+
+    const events = readFrom(
+      { sessionId: '7d8f7a52-5f0e-4d5e-9a3b-0c5f2d1e8a11', tokensSoFar: noTokens, lastMessageId },
+      { type: 'system', subtype: 'init', session_id: 'a-fork-of-it' }
+    );
+
+    expect(events[0]).toMatchObject({ type: 'session_resumable', state: { data: { sessionId: 'a-fork-of-it', lastMessageId } } });
+  });
+
   it.each([
     ['success', 'completed', 'completed'],
     ['error_max_turns', 'max_turns', 'failed'],

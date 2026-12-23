@@ -112,6 +112,36 @@ describe('query', () => {
     });
   });
 
+  it('goes on from a turn of the thread to resume, in a fork of it that ends there', async () => {
+    const { prompt, events, done } = start(folder, { resume: 'thread-kept', resumeSessionAt: 'turn-2', model: 'gpt-x' });
+
+    prompt.push('hi');
+    prompt.close();
+    await done;
+
+    const [fork] = requests('thread/fork');
+    expect(fork?.params).toMatchObject({ threadId: 'thread-kept', lastTurnId: 'turn-2', model: 'gpt-x', modelProvider: 'openai' });
+    expect(requests('thread/resume')).toHaveLength(0);
+    expect(events[0]).toMatchObject({ method: 'query/started', params: { thread: { forkedFromId: 'thread-kept' }, resumeFailure: null } });
+    expect(requests('turn/start')[0]?.params).toMatchObject({
+      threadId: events[0]?.method === 'query/started' && events[0].params.thread.id
+    });
+  });
+
+  it('starts a new thread in place of one that no longer has the turn to go on from, when told to, and says why', async () => {
+    const { prompt, events, done } = start(folder, {
+      resume: 'thread-kept',
+      resumeSessionAt: 'missing-1',
+      startNewIfResumeFails: ['turnNotFound']
+    });
+
+    prompt.close();
+    await done;
+
+    expect(requests('thread/start')).toHaveLength(1);
+    expect(events[0]).toMatchObject({ params: { resumeFailure: 'turnNotFound', resumeError: { method: 'thread/fork', code: -32600 } } });
+  });
+
   it.each<[string, Partial<QueryOptions>, string]>([
     ['OpenAI', {}, 'openai'],
     ['its gateway', WITH_GATEWAY, 'gateway']

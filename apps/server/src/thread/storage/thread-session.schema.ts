@@ -12,6 +12,9 @@ export const threadSession = sqliteTable('thread_sessions', {
     .references(() => thread.id, { onDelete: 'cascade' }),
   harness: text('harness', { enum: ['claude', 'codex'] as const satisfies readonly HarnessId[] }).notNull(),
   resumeState: text('resume_state', { mode: 'json' }).$type<Json>().notNull(),
+  // What the session gave at an earlier time, when the thread was rewound to it since: the next session goes back to there. Null
+  // again once a session has.
+  rewindTo: text('rewind_to', { mode: 'json' }).$type<Json>(),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
     .notNull()
     .$defaultFn(() => new Date())

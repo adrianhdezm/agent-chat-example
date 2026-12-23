@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CodexHarness } from '../../../../../src/harness/adapters/codex/codex-harness.ts';
 import type { CodexHarnessOptions } from '../../../../../src/harness/adapters/codex/codex-options.ts';
-import type { AgentProfile, HarnessEvent, HarnessSession } from '../../../../../src/harness/harness.interface.ts';
+import type { AgentProfile, HarnessEvent, HarnessSession, JsonValue } from '../../../../../src/harness/harness.interface.ts';
 import { logger } from '../../../../../src/platform/logger.ts';
 
 const profile: AgentProfile = { model: null, effort: null, instructions: 'Be brief.' };
@@ -293,6 +293,52 @@ describe('codex-harness', () => {
       { type: 'session_resumable' },
       { type: 'turn_ended', turn: { outcome: 'completed' } }
     ]);
+  });
+
+  describe('a session that goes back to an earlier time of the thread it continues', () => {
+    const tokens = (inputTokens: number) => ({ inputTokens, cachedInputTokens: 0, outputTokens: 0 });
+    /** Says something in a saved thread that was rewound to what it gave then: what came of it. */
+    const rewind = async (before: JsonValue) => {
+      const session = new CodexHarness(home, { codexPath: FAKE_CODEX }).start({
+        cwd: folder,
+        profile,
+        resumeFrom: { harness: 'codex', data: { threadId: 'thread-kept', tokensSoFar: tokens(300), lastTurnId: 'turn-3' } },
+        rewindTo: { harness: 'codex', data: before }
+      });
+      const { events, turnsEnded } = follow(session);
+      session.prompt('hi');
+      await turnsEnded(1);
+      await session.close();
+      return { events };
+    };
+
+    it('runs a fork of that thread which ends with the turn that was its last then, and counts its tokens from there', async () => {
+      const { events } = await rewind({ threadId: 'thread-older', tokensSoFar: tokens(100), lastTurnId: 'turn-1' });
+
+      expect(requests('thread/fork')[0]?.params).toMatchObject({ threadId: 'thread-kept', lastTurnId: 'turn-1', modelProvider: 'openai' });
+      expect(requests('thread/resume')).toHaveLength(0);
+      const fork = requests('turn/start')[0]?.params.threadId;
+      expect(fork).not.toBe('thread-kept');
+      expect(events.filter(({ type }) => type === 'session_resumable')).toMatchObject([
+        { state: { data: { threadId: fork, tokensSoFar: tokens(100), lastTurnId: 'turn-1' } } },
+        { state: { data: { threadId: fork } } }
+      ]);
+      expect(events.map(({ type }) => type)).not.toContain('session_reset');
+    });
+
+    it.each([
+      ['Codex has not that turn of the thread', { threadId: 'thread-kept', tokensSoFar: tokens(100), lastTurnId: 'missing-1' }],
+      ['nothing says which turn it was', { threadId: 'thread-kept', tokensSoFar: tokens(100) }]
+    ])('answers in a new thread, saying so, when %s', async (_case, before) => {
+      const { events } = await rewind(before);
+
+      expect(requests('thread/start')).toHaveLength(1);
+      expect(events.slice(0, 2)).toMatchObject([
+        { type: 'session_reset' },
+        { type: 'session_resumable', state: { data: { tokensSoFar: tokens(0) } } }
+      ]);
+      expect(events.at(-1)).toMatchObject({ type: 'turn_ended', turn: { outcome: 'completed' } });
+    });
   });
 
   // What every session does about a stop is in harness-session.test.ts and harness.actor.test.ts; these are what Codex leaves running.

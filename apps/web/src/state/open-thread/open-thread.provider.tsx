@@ -30,11 +30,11 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
   }, [isConnected, threadId, sendCommand]);
 
   const send = useCallback(
-    (content: string) => {
+    (content: string, rewindTo?: string) => {
       if (threadId !== null && isConnected) {
         const commandId = crypto.randomUUID();
         // What is undefined is not sent: JSON leaves it out.
-        sendCommand({ type: 'send', commandId, threadId, content, ...choice });
+        sendCommand({ type: 'send', commandId, threadId, content, ...choice, rewindTo });
         dispatch({ type: 'sent', content, commandId, model: choice.model ?? null, effort: choice.effort ?? null });
       }
     },
@@ -48,11 +48,21 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
     }
   }, [threadId, isConnected, sendCommand]);
 
+  // Nothing changes here until the server says what the thread holds by then: it may refuse.
+  const rewind = useCallback(
+    (messageId: string) => {
+      if (threadId !== null && isConnected) {
+        sendCommand({ type: 'rewind', commandId: crypto.randomUUID(), threadId, messageId });
+      }
+    },
+    [threadId, isConnected, sendCommand]
+  );
+
   const value = useMemo(() => ({ ...state, chosenAgentId, chosenModel, isConnected }), [state, chosenAgentId, chosenModel, isConnected]);
   const summary = useMemo(() => ({ threadId, isConnected }), [threadId, isConnected]);
   const actions = useMemo(
-    () => ({ chooseAgent, chooseModel, chooseEffort, undoSwitch, open, close, send, stop }),
-    [chooseAgent, chooseModel, chooseEffort, undoSwitch, open, close, send, stop]
+    () => ({ chooseAgent, chooseModel, chooseEffort, undoSwitch, open, close, send, stop, rewind }),
+    [chooseAgent, chooseModel, chooseEffort, undoSwitch, open, close, send, stop, rewind]
   );
 
   return (

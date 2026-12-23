@@ -1,5 +1,5 @@
 import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
-import { createInsertSchema, createSelectSchema } from 'drizzle-zod';
+import { type Json, createInsertSchema, createSelectSchema } from 'drizzle-zod';
 import type { z } from 'zod';
 
 import type { ThreadMessage } from '@cortex/protocol';
@@ -25,6 +25,9 @@ export const threadMessage = sqliteTable(
     model: text('model'),
     // The effort that turn's model works with; null with no model, and for a model that takes none.
     effort: text('effort'),
+    // What continued the agent's session as the turn of a message of the user's started, for a rewind to that message to go back
+    // to; null when nothing did, and once that session is forgotten.
+    sessionBefore: text('session_before', { mode: 'json' }).$type<Json>(),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date())
@@ -34,7 +37,7 @@ export const threadMessage = sqliteTable(
 
 export const selectThreadMessageSchema = createSelectSchema(threadMessage);
 export const createThreadMessageInputSchema = createInsertSchema(threadMessage)
-  .pick({ threadId: true, role: true, content: true, commandId: true, model: true, effort: true })
+  .pick({ threadId: true, role: true, content: true, commandId: true, model: true, effort: true, sessionBefore: true })
   .strict();
 
 /** A message of a thread, as it is saved. */

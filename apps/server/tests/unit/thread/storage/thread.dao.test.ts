@@ -94,6 +94,65 @@ describe('thread.dao', () => {
     expect(daos.threadTurnDao.listByThread({ threadId: thread.id })).toEqual([]);
   });
 
+  describe('rewinding', () => {
+    const turn = { outcome: 'completed', durationMs: 1, inputTokens: 100, cachedInputTokens: 40, outputTokens: 5 } as const;
+    const tool = { toolUseId: 't1', toolName: 'bash', nativeToolName: 'Bash', toolInput: {} };
+
+    /** A thread with two questions, each with a tool call, a reply and a turn, and another thread with one message. */
+    function seedTwoTurns() {
+      const { id: threadId } = seedThread(daos);
+      const other = seedThread(daos);
+      daos.threadMessageDao.create({ threadId: other.id, role: 'user', content: 'elsewhere', sessionBefore: { sessionId: 'other' } });
+      const said = ['one', 'two'].map((content) => {
+        const message = daos.threadMessageDao.create({ threadId, role: 'user', content, sessionBefore: { before: content } });
+        daos.threadToolCallDao.create({ threadId, ...tool });
+        daos.threadMessageDao.create({ threadId, role: 'assistant', content: `Reply to ${content}` });
+        daos.threadTurnDao.create({ threadId, ...turn });
+        return message;
+      });
+      daos.threadSessionDao.save({ threadId, harness: 'claude', resumeState: { sessionId: 's1' } });
+      return { threadId, other, said };
+    }
+
+    it('takes everything kept of a thread from a place on out of it, with the tokens of those turns, and leaves the rest', () => {
+      // Arrange
+      const { threadId, other, said } = seedTwoTurns();
+      const second = said[1];
+
+      // Act
+      daos.threadDao.rewind({ id: threadId, seq: second?.seq ?? 0, sessionBefore: { sessionId: 's1', lastMessageId: 'm1' } });
+
+      // Assert
+      expect(daos.threadMessageDao.listByThread({ threadId }).map(({ content }) => content)).toEqual(['one', 'Reply to one']);
+      expect(daos.threadToolCallDao.listByThread({ threadId })).toHaveLength(1);
+      expect(daos.threadTurnDao.listByThread({ threadId })).toHaveLength(1);
+      expect(daos.threadDao.get({ id: threadId })).toMatchObject({ inputTokens: 100, cachedInputTokens: 40, outputTokens: 5 });
+      expect(daos.threadMessageDao.listByThread({ threadId: other.id })).toHaveLength(1);
+    });
+
+    it('has the session go back to what continued it then, and keeps where it is', () => {
+      const { threadId, said } = seedTwoTurns();
+
+      daos.threadDao.rewind({ id: threadId, seq: said[1]?.seq ?? 0, sessionBefore: { sessionId: 's1', lastMessageId: 'm1' } });
+
+      expect(daos.threadSessionDao.get({ threadId })).toMatchObject({
+        resumeState: { sessionId: 's1' },
+        rewindTo: { sessionId: 's1', lastMessageId: 'm1' }
+      });
+      expect(daos.threadMessageDao.listByThread({ threadId })[0]?.sessionBefore).toEqual({ before: 'one' });
+    });
+
+    it('forgets the session when nothing continued it then, with what the messages of that thread keep of it', () => {
+      const { threadId, other, said } = seedTwoTurns();
+
+      daos.threadDao.rewind({ id: threadId, seq: said[1]?.seq ?? 0, sessionBefore: null });
+
+      expect(daos.threadSessionDao.get({ threadId })).toBeNull();
+      expect(daos.threadMessageDao.listByThread({ threadId }).map(({ sessionBefore }) => sessionBefore)).toEqual([null, null]);
+      expect(daos.threadMessageDao.listByThread({ threadId: other.id })[0]?.sessionBefore).toEqual({ sessionId: 'other' });
+    });
+  });
+
   it.each([
     ['update', () => daos.threadDao.update({ id: crypto.randomUUID(), title: 'x' })],
     [

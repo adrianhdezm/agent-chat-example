@@ -4,6 +4,9 @@ import { type RunChange, runChange } from '~/helpers/run.helper';
 import { lastRun } from '~/state/open-thread/open-thread.selectors';
 
 export interface SpokenMessage extends Pick<ThreadMessage, 'role' | 'content'> {
+  /** The server's id for it, and when it was said there: none while only this client has it. A thread is rewound to a message by its id. */
+  readonly id?: string;
+  readonly createdAt?: string;
   /** Set on a reply the agent is still writing. */
   readonly isPartial?: boolean;
   /** Set on a message that waited for its turn, which can start while the reader is at something else. */
@@ -151,10 +154,10 @@ function runOf(
 /** Adds a message of the user's, which may be the first of those that waited: its `send` says so. */
 function addUserMessage(
   state: OpenThreadState,
-  { role, content, commandId, model, effort }: ThreadMessage
+  { id, role, content, commandId, model, effort, createdAt }: ThreadMessage
 ): Pick<OpenThreadState, 'entries' | 'queuedMessages'> {
   const [first, ...rest] = state.queuedMessages;
-  const entry = { role, content, ...runOf(state.entries, { model, effort }) };
+  const entry = { id, role, content, createdAt, ...runOf(state.entries, { model, effort }) };
   if (first?.commandId !== commandId) {
     return { entries: [...state.entries, entry], queuedMessages: state.queuedMessages };
   }
@@ -283,7 +286,7 @@ function receive(current: OpenThreadState, event: ServerEvent): OpenThreadState 
   const state = event.type === 'message_queued' ? current : { ...current, trouble: null };
   switch (event.type) {
     case 'subscribed': {
-      // Also follows a reconnect, which may have missed the end of the turn.
+      // Also follows a reconnect, which may have missed the end of the turn, and a rewind, after which the thread holds less.
       const { isWorking, queuedMessages } = event;
       const received = new Set([...event.messages.map(({ commandId }) => commandId), ...queuedMessages.map(({ commandId }) => commandId)]);
       return {

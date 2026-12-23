@@ -13,7 +13,7 @@ import { INTERRUPT_TIMEOUT_MS, RESET_MESSAGE, STOP_FAILED_MESSAGE, STOP_TIMEOUT_
 import type { ThreadService } from '../thread.service.ts';
 import type { Workspace } from '../workspace.service.ts';
 import type { ThreadContext, ThreadEvent, ThreadInput, ThreadTag } from './thread.context.ts';
-import { isForgotten, notifySubscribers, runsAs } from './thread.utils.ts';
+import { isForgotten, notifySubscribers, runsAs, snapshotOf } from './thread.utils.ts';
 
 /** What an action is given of the event it is for. */
 interface Follower {
@@ -64,17 +64,13 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
       removeSubscriber: assign({
         subscribers: ({ context }, { connectionId }: Follower) => context.subscribers.filter((id) => id !== connectionId)
       }),
-      /** The messages, turns and tool calls so far, whether the agent is working, its reply so far and the messages that wait. */
-      notifySnapshot: ({ context: { threadId, partialReply, queue }, self }, { connectionId }: Follower) => {
-        notify(connectionId, {
-          type: 'subscribed',
-          threadId,
-          ...threads.history(threadId),
-          // The thread's state, as a subscribe changes none.
-          isWorking: self.getSnapshot().hasTag('working'),
-          partialReply: partialReply.trim() === '' ? null : partialReply,
-          queuedMessages: [...queue]
-        });
+      /** The thread as it is, to the one who comes. Whether the agent works is the thread's state, as a subscribe changes none. */
+      notifySnapshot: ({ context, self }, { connectionId }: Follower) => {
+        notify(connectionId, snapshotOf(threads, context, self.getSnapshot().hasTag('working')));
+      },
+      /** The thread as it is, to everyone who follows it: it holds less than they show, once it was rewound. Only between turns. */
+      notifyRewound: ({ context }) => {
+        notifySubscribers(notify, context, snapshotOf(threads, context, false));
       },
       /** What the agent finished is seen once someone opens the thread. */
       markSeen: enqueueActions(({ context: { threadId, parent }, enqueue }) => {
@@ -197,19 +193,13 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
         if (running) {
           enqueue.stopChild('harness');
         }
-        // Continues the saved session when there is one of this harness.
+        // Continues the saved session when there is one of this harness, from the earlier time the thread was rewound to when it was.
         const saved = threads.savedSession(threadId);
-        const resumeFrom = saved?.harness === thread.harness ? { resumeFrom: { harness: saved.harness, data: saved.resumeState } } : {};
+        const continued = saved?.resumeFrom.harness === thread.harness ? saved : {};
         enqueue.assign({
           // The harness is given this thread, to tell what its session does.
           harness: ({ spawn, self }) => {
-            const start = {
-              threadId,
-              harnessId: thread.harness,
-              profile,
-              cwd: workspace.open(threadId),
-              ...resumeFrom
-            };
+            const start = { threadId, harnessId: thread.harness, profile, cwd: workspace.open(threadId), ...continued };
             return spawn('harness', { id: 'harness', input: { start, parent: self } });
           },
           sessionAgent: toThreadAgent(thread),
@@ -297,6 +287,8 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
         on: {
           send: { target: 'running', actions: [{ type: 'setPending', params: ({ event }) => event }, 'saveUserMessage'] },
           agent_replaced: { actions: ['stopHarness', 'forgetHarness'] },
+          // Its session knows what was taken out: it ends, and the next one goes back to before that.
+          thread_rewound: { actions: ['stopHarness', 'forgetHarness', 'notifyRewound'] },
           turn_started: { target: 'running' },
           text_delta: { target: 'running', actions: 'raiseAgain' },
           text: { target: 'running', actions: 'raiseAgain' },

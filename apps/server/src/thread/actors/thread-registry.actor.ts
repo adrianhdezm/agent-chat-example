@@ -100,6 +100,8 @@ export function createRegistryMachine({ threadMachine, notify }: RegistryMachine
           thread_updated: { actions: 'emitThreadsChanged' },
           status_changed: { actions: 'emitThreadsChanged' },
           thread_deleted: { actions: [{ type: 'forward', params: ({ event }) => event }, 'emitThreadsChanged'] },
+          // Its tokens are fewer, and its title may be gone.
+          thread_rewound: { actions: [{ type: 'forward', params: ({ event }) => event }, 'emitThreadsChanged'] },
           agent_replaced: { actions: [{ type: 'replaceAgents', params: ({ event }) => event }, 'emitThreadsChanged'] },
           subscribe: [
             { guard: { type: 'isLive', params: ({ event }) => event }, actions: { type: 'forward', params: ({ event }) => event } },

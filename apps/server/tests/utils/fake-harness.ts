@@ -7,12 +7,13 @@ import { AsyncQueue } from '../../src/platform/lib/async-queue.ts';
 /** The model of an agent that names none, on each harness of the tests. */
 export const DEFAULT_MODELS = { claude: 'claude-opus-5-5', codex: 'gpt-6.1-sol' } as const;
 
-/** A session the test drives: it records what it continued and was sent, and yields what the test emits. */
+/** A session the test drives: it records what it continued, where it went back to and what it was sent, and yields what the test emits. */
 export class FakeHarnessSession implements HarnessSession {
   readonly harness: HarnessId;
   readonly profile: AgentProfile;
   readonly cwd: string;
   readonly resumedFrom: ResumeState | undefined;
+  readonly rewoundTo: ResumeState | undefined;
   readonly sent: string[] = [];
   readonly #events = new AsyncQueue<HarnessEvent>();
   interrupts = 0;
@@ -22,11 +23,12 @@ export class FakeHarnessSession implements HarnessSession {
     return this.#events;
   }
 
-  constructor(harness: HarnessId, { profile, cwd, resumeFrom }: Parameters<Harness['start']>[0]) {
+  constructor(harness: HarnessId, { profile, cwd, resumeFrom, rewindTo }: Parameters<Harness['start']>[0]) {
     this.harness = harness;
     this.profile = profile;
     this.cwd = cwd;
     this.resumedFrom = resumeFrom;
+    this.rewoundTo = rewindTo;
   }
 
   prompt(content: string): void {
@@ -90,9 +92,12 @@ export function fakeHarnesses(): { agents: FakeHarnessSession[]; harnesses: Harn
   };
 }
 
-/** What a session says to save, as Claude's says it. */
-export function sessionResumable(sessionId: string): HarnessEvent {
-  return { type: 'session_resumable', state: { harness: 'claude', data: { sessionId } } };
+/** What a session says to save, as Claude's says it, with where it is by then when the test says. */
+export function sessionResumable(sessionId: string, lastMessageId?: string): HarnessEvent {
+  return {
+    type: 'session_resumable',
+    state: { harness: 'claude', data: lastMessageId === undefined ? { sessionId } : { sessionId, lastMessageId } }
+  };
 }
 
 /** The last event of a turn that took a second, read 1200 tokens, 900 of them cached, and wrote 30. */

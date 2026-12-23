@@ -19,6 +19,8 @@ describe('commands', () => {
     ['blank content', { type: 'send', commandId, threadId, content: '   ' }],
     ['content over the limit', { type: 'send', commandId, threadId, content: 'x'.repeat(MAX_MESSAGE_LENGTH + 1) }],
     ['a thread id that is not a UUID', { type: 'subscribe', commandId, threadId: '1' }],
+    ['a message to rewind to that is not a UUID', { type: 'rewind', commandId, threadId, messageId: '1' }],
+    ['a message to take the place of that is not a UUID', { type: 'send', commandId, threadId, content: 'hi', rewindTo: '1' }],
     ['no command id', { type: 'stop', threadId }],
     ['a command id that is not a UUID', { type: 'stop', commandId: '1', threadId }],
     ['an unknown type', { type: 'shout', commandId, threadId }],

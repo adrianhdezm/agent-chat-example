@@ -29,17 +29,18 @@ await running.interrupt(); // ends the turn under way as `interrupted`, with its
 await running.close(); // ends the process, and settles once it has; Codex keeps the thread for `resume`
 ```
 
-| Claude Agent SDK             | Here                                                                         |
-| ---------------------------- | ---------------------------------------------------------------------------- |
-| `query({ prompt, options })` | `query({ prompt, options })`, one `codex app-server` for the query           |
-| `includePartialMessages`     | always: `item/agentMessage/delta`                                            |
-| `interrupt()`                | `interrupt()`, through `turn/interrupt`, and it ends the turn's commands     |
-| `resume`                     | `resume`, through `thread/resume`; `startNewIfResumeFails` for a thread lost |
-| `close()`                    | `close()`, which settles once the process has ended                          |
-| `SDKMessage`                 | `CodexEvent`: the app server's own notifications, typed as it generates them |
+| Claude Agent SDK             | Here                                                                          |
+| ---------------------------- | ----------------------------------------------------------------------------- |
+| `query({ prompt, options })` | `query({ prompt, options })`, one `codex app-server` for the query            |
+| `includePartialMessages`     | always: `item/agentMessage/delta`                                             |
+| `interrupt()`                | `interrupt()`, through `turn/interrupt`, and it ends the turn's commands      |
+| `resume`                     | `resume`, through `thread/resume`; `startNewIfResumeFails` for a thread lost  |
+| `resumeSessionAt`, forked    | `resumeSessionAt`, a turn's id: a fork that ends there, through `thread/fork` |
+| `close()`                    | `close()`, which settles once the process has ended                           |
+| `SDKMessage`                 | `CodexEvent`: the app server's own notifications, typed as it generates them  |
 
-**A thread that cannot be resumed** says why, as a `ResumeFailure`: `threadNotFound`, `providerChanged` or `providerGone`. Codex
-answers all three with the same error code, so `resumeFailureOf()` reads its words; `tests/real-codex.test.ts` runs the installed
+**A thread that cannot be resumed** says why, as a `ResumeFailure`: `threadNotFound`, `turnNotFound` for the turn to go on from,
+`providerChanged` or `providerGone`. Codex answers all of them with the same error code, so `resumeFailureOf()` reads its words; `tests/real-codex.test.ts` runs the installed
 Codex, with no key and no network, to keep them true. The query names the provider each time: without that Codex resumes a thread on the provider it
 was made with, whatever the configuration names now.
 

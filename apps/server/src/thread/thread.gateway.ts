@@ -30,6 +30,9 @@ export class ThreadGateway implements Gateway {
       case 'stop':
         this.#stop(command, connectionId);
         break;
+      case 'rewind':
+        this.#rewind(command, connectionId);
+        break;
     }
   }
 
@@ -49,14 +52,19 @@ export class ThreadGateway implements Gateway {
     this.#threadService.subscribe(threadId, connectionId);
   }
 
-  #send({ threadId, content, commandId, agentId, model, effort }: Command<'send'>, connectionId: string): void {
+  #send({ threadId, content, commandId, agentId, model, effort, rewindTo }: Command<'send'>, connectionId: string): void {
     this.#requireFollowed(threadId, connectionId);
-    this.#threadService.send(threadId, { content, commandId, agentId, model, effort });
+    this.#threadService.send(threadId, { content, commandId, agentId, model, effort, rewindTo });
   }
 
   #stop({ threadId }: Command<'stop'>, connectionId: string): void {
     this.#requireFollowed(threadId, connectionId);
     this.#threadService.stop(threadId);
+  }
+
+  #rewind({ threadId, messageId }: Command<'rewind'>, connectionId: string): void {
+    this.#requireFollowed(threadId, connectionId);
+    this.#threadService.rewind(threadId, messageId);
   }
 
   /** A client was sent what the thread it follows has, so only of that one can it follow what a command does. */

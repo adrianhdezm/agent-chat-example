@@ -19,9 +19,12 @@ export interface OpenThreadActions {
   readonly open: (threadId: string) => void;
   /** Closes the thread if it is the one that is open by now. */
   readonly close: (threadId: string) => void;
-  readonly send: (content: string) => void;
+  /** Sends a message; with `rewindTo`, in place of the message of the user's with that id, which the thread is rewound to first. */
+  readonly send: (content: string, rewindTo?: string) => void;
   /** Asks the agent to end its turn where it is. */
   readonly stop: () => void;
+  /** Takes the message of the user's with that id, and everything after it, out of the thread. */
+  readonly rewind: (messageId: string) => void;
   /** Picks the agent the thread is to be with, which its first message sends. */
   readonly chooseAgent: (agentId: string) => void;
   /** Picks the model the thread is to go on with, which its next message sends. */
