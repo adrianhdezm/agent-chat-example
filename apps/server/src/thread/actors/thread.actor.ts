@@ -91,10 +91,11 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
         const [next, ...rest] = context.queue;
         return next ? { pending: { ...next, isForgotten: isForgotten(threads, context) }, queue: rest } : {};
       }),
+      /** Saves the message whose turn starts, with the model that turn runs on: the thread's, as `startPending` takes it next. */
       saveUserMessage: ({ context }) => {
         const { pending, threadId } = context;
         if (pending) {
-          notifySubscribers(notify, context, threads.addMessage(threadId, 'user', pending.content, pending.commandId));
+          notifySubscribers(notify, context, threads.startMessage(threadId, pending));
         }
       },
       queueMessage: assign(({ context }, { content, commandId }: QueuedMessage) => ({ queue: [...context.queue, { content, commandId }] })),

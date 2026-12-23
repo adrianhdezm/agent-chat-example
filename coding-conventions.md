@@ -637,6 +637,10 @@ Boundaries, enforced in the package's `eslint.config.js`:
   thread's row keeps it. A session runs on the model it was started with, so the thread machine closes one that is on another as the
   message's turn starts, and the new one continues it: the agent knows what was said. What an earlier turn left running ends with
   the session. A `Thread` says the model its next turn runs on by name, its harness's when its row has none.
+- **A message of the user's is saved with the model its turn runs on**, as that turn starts, and one no turn answers with none. The
+  client says "Switched to" above the first message on another model than the one before it, from the messages alone, so it is
+  the same after a reload. A model that is picked and not sent yet is said at the end of the thread, with an Undo: that one is the
+  client's own, and gone once a message takes it to the server.
 - **The server runs the harnesses it has credentials for**, as `harness/adapters/harness.factory.ts` finds them. `HarnessService` says which, and has the machine of a session: nothing outside `harness/` holds a `Harness`. Everything an agent is told,
   its instructions or the default ones and what its commands cannot reach, is put together in `thread/helpers/agent-profile.helper.ts`, from the
   texts in `thread/thread.constants.ts`.

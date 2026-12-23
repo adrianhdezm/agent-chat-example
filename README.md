@@ -52,7 +52,7 @@ Each thread works in a folder of its own, `data/workspace/<thread id>/`, so that
 
 **Deleting a thread deletes its files.** To keep one, copy it out of the thread's folder; the agent can say where that is.
 
-A new thread is with Claude or Codex, whichever `DEFAULT_HARNESS` names, or else the first of them with credentials. Until its first message, the picker beside the message box can put it with another agent. The model beside it can be changed at any time, to another of the same harness: the next message runs on it, and the agent still knows what was said.
+A new thread is with Claude or Codex, whichever `DEFAULT_HARNESS` names, or else the first of them with credentials. Until its first message, the picker beside the message box can put it with another agent. The model beside it can be changed at any time, to another of the same harness: the next message runs on it, and the agent still knows what was said. The thread says where it was switched, and a switch can be taken back until that message is sent.
 
 ### Agents
 

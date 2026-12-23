@@ -35,6 +35,11 @@ export const threadMessageSchema = z.object({
   seq: seqSchema,
   /** The `send` that said it; null for what the agent said, and for a message said before ids were kept. */
   commandId: z.uuid().nullable(),
+  /**
+   * The model the turn of a message of the user's runs on, by name: where it is another than that of the message before, the thread
+   * was switched to it. Null for what the agent said, and for a message no turn answered.
+   */
+  model: modelIdSchema.nullable(),
   createdAt: z.iso.datetime()
 });
 export type ThreadMessage = z.infer<typeof threadMessageSchema>;

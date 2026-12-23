@@ -53,6 +53,14 @@
   }
 }
 
+/* A wavy line, for the rule across a thread where its model changes. The wave is a mask: its colour is the border's, in both themes. */
+@utility wavy-rule {
+  height: 0.375rem;
+  background-color: var(--color-border);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='6' viewBox='0 0 20 6'%3E%3Cpath d='M0 3 Q5 0.5 10 3 T20 3' fill='none' stroke='black' stroke-width='1.25'/%3E%3C/svg%3E")
+    repeat-x left center / 1.25rem 0.375rem;
+}
+
 /* What the agent writes, as rendered markdown: typeset.css has the styles, and these fit them to a thread. */
 .typeset-chat {
   --typeset-size: 0.9375rem;

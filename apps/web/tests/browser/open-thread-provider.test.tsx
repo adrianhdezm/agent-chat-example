@@ -28,6 +28,7 @@ const reply: ServerEvent = {
     content: 'hi',
     seq: 1,
     commandId: null,
+    model: null,
     createdAt: '2026-01-01T00:00:00.000Z'
   }
 };

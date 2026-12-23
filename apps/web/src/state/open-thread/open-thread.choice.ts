@@ -14,7 +14,8 @@ interface ThreadChoice {
   readonly chosenModel: ModelId | null;
   /** The same function for as long as the provider is there. */
   readonly chooseAgent: (agentId: string) => void;
-  readonly chooseModel: (model: ModelId) => void;
+  /** With none, takes the pick back. */
+  readonly chooseModel: (model: ModelId | null) => void;
   /**
    * What goes with a message. The agent only with the first: the server refuses another after. The model with any, which has the
    * thread go on with it.
@@ -47,7 +48,7 @@ export function useThreadChoice(state: OpenThreadState, dispatch: Dispatch<OpenT
     [dispatch]
   );
   const chooseModel = useCallback(
-    (model: ModelId) => {
+    (model: ModelId | null) => {
       dispatch({ type: 'model_chosen', model });
     },
     [dispatch]

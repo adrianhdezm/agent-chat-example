@@ -35,7 +35,7 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
         const commandId = crypto.randomUUID();
         // What is undefined is not sent: JSON leaves it out.
         sendCommand({ type: 'send', commandId, threadId, content, ...choice });
-        dispatch({ type: 'sent', content, commandId });
+        dispatch({ type: 'sent', content, commandId, model: choice.model ?? null });
       }
     },
     [threadId, isConnected, sendCommand, choice]

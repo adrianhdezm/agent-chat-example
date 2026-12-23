@@ -24,13 +24,14 @@ import { threadStatus } from './helpers/thread-status.helper.ts';
 import { titleFrom } from './helpers/thread-title.helper.ts';
 import { ThreadMessageDao } from './storage/thread-message.dao.ts';
 import { toThreadMessage } from './storage/thread-message.mapper.ts';
+import type { CreateThreadMessageInput } from './storage/thread-message.schema.ts';
 import { ThreadSessionDao } from './storage/thread-session.dao.ts';
 import { ThreadToolCallDao } from './storage/thread-tool-call.dao.ts';
 import { toThreadToolCall } from './storage/thread-tool-call.mapper.ts';
 import { ThreadTurnDao } from './storage/thread-turn.dao.ts';
 import { toThreadTurn } from './storage/thread-turn.mapper.ts';
 import { ThreadDao } from './storage/thread.dao.ts';
-import { toThread, toThreadAgentInput } from './storage/thread.mapper.ts';
+import { toThread, toThreadAgentInput, toTurnModel } from './storage/thread.mapper.ts';
 import type { ThreadModel } from './storage/thread.schema.ts';
 import { DEFAULT_TITLE } from './thread.constants.ts';
 import type { Workspace } from './workspace.service.ts';
@@ -213,13 +214,19 @@ export class ThreadService {
     return this.#daos.threadSessionDao.get({ threadId });
   }
 
-  /** Saves a message, with the `send` that said it; an untitled thread takes its title from the first user message. */
+  /**
+   * Saves a message, with the `send` that said it for one of the user's that no turn answers; an untitled thread takes its title
+   * from the first user message.
+   */
   addMessage(threadId: string, role: ThreadMessage['role'], content: string, commandId: string | null = null): Event<'message_added'> {
-    const message = this.#daos.threadMessageDao.create({ threadId, role, content, commandId });
-    if (role === 'user' && this.find(threadId)?.hasOwnTitle === false) {
-      this.#daos.threadDao.update({ id: threadId, title: titleFrom(content), hasOwnTitle: true });
-    }
-    return { type: 'message_added', threadId, message: toThreadMessage(message) };
+    return this.#keepMessage({ threadId, role, content, commandId, model: null });
+  }
+
+  /** Saves the message of the user's whose turn starts, with the model that turn runs on: the thread's by now, by name. */
+  startMessage(threadId: string, { content, commandId }: QueuedMessage): Event<'message_added'> {
+    const thread = this.find(threadId);
+    const model = thread ? toTurnModel(thread, this.#harnessService.defaultModel(thread.harness)) : null;
+    return this.#keepMessage({ threadId, role: 'user', content, commandId, model });
   }
 
   /** Marks the turn under way, so that one the server is stopped in is known for one when it starts again. */
@@ -268,6 +275,15 @@ export class ThreadService {
   resetSession(threadId: string, message: string): Event<'agent_reset'> {
     this.#daos.threadSessionDao.delete({ threadId });
     return { type: 'agent_reset', threadId, message };
+  }
+
+  #keepMessage(input: CreateThreadMessageInput): Event<'message_added'> {
+    const { threadId, role, content } = input;
+    const message = this.#daos.threadMessageDao.create(input);
+    if (role === 'user' && this.find(threadId)?.hasOwnTitle === false) {
+      this.#daos.threadDao.update({ id: threadId, title: titleFrom(content), hasOwnTitle: true });
+    }
+    return { type: 'message_added', threadId, message: toThreadMessage(message) };
   }
 
   /**

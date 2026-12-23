@@ -8,6 +8,11 @@ const MODELS = {
 
 const picker = (page: Parameters<typeof main>[0]) => page.getByRole('combobox', { name: 'Model' });
 
+/** The line across the thread that says its model was switched. */
+const switched = (page: Parameters<typeof main>[0], model: string) => main(page).getByText(`Switched to ${model}`);
+
+const undo = (page: Parameters<typeof main>[0]) => main(page).getByRole('button', { name: 'Undo' });
+
 async function pick(page: Parameters<typeof main>[0], model: string): Promise<void> {
   await picker(page).click();
   await page.getByRole('option', { name: model, exact: true }).click();
@@ -23,11 +28,31 @@ test.describe('models', () => {
       await expect(main(page)).toContainText(`Answer 1: ${first}`);
 
       await pick(page, other);
+      await expect(switched(page, other)).toBeVisible();
+      await expect(undo(page)).toBeVisible();
       await say(page, 'which model now');
 
-      await expect(main(page)).toContainText(`Answer 2: ${other}`);
+      // Where it was switched stays in the thread, with nothing left to take back.
+      await expect(main(page)).toContainText(new RegExp(`Answer 1: ${first}.*Switched to ${other}.*Answer 2: ${other}`, 's'));
+      await expect(undo(page)).toHaveCount(0);
       await page.reload();
       await expect(picker(page)).toContainText(other);
+      await expect(main(page)).toContainText(new RegExp(`Answer 1: ${first}.*Switched to ${other}.*Answer 2: ${other}`, 's'));
+    });
+
+    test(`leaves ${agent} on its model when the switch is taken back before the next message`, async ({ page }) => {
+      await startThread(page, agent);
+      await say(page, 'which model');
+      await expect(main(page)).toContainText(`Answer 1: ${first}`);
+      await pick(page, other);
+
+      await undo(page).click();
+      await expect(switched(page, other)).toHaveCount(0);
+      await expect(picker(page)).toContainText(first);
+      await say(page, 'which model now');
+
+      await expect(main(page)).toContainText(`Answer 2: ${first}`);
+      await expect(main(page)).not.toContainText('Switched to');
     });
 
     test(`has ${agent} answer a message that waited on the model picked for it, once the turn before has ended`, async ({ page }) => {

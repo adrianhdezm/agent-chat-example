@@ -12,9 +12,17 @@ export function toThreadAgent({ agentId, agentName, harness }: Pick<ThreadModel,
   return { id: agentId, name: agentName, harness };
 }
 
-/** A thread as the clients get it. `harnessModel` is the model its harness runs a thread on that names none, or none it still has. */
+/**
+ * The model a thread's next turn runs on, by name. `harnessModel` is the one its harness runs a thread on that names none, or none
+ * it still has.
+ */
+export function toTurnModel({ harness, model }: Pick<ThreadModel, 'harness' | 'model'>, harnessModel: ModelId): ModelId {
+  return model !== null && isModelOf(harness, model) ? model : harnessModel;
+}
+
+/** A thread as the clients get it, with the model of its next turn: see `toTurnModel`. */
 export function toThread(thread: ThreadModel, status: ThreadStatus, harnessModel: ModelId): Thread {
-  const { id, title, createdAt, updatedAt, inputTokens, cachedInputTokens, outputTokens, harness, model } = thread;
+  const { id, title, createdAt, updatedAt, inputTokens, cachedInputTokens, outputTokens } = thread;
   return {
     id,
     title,
@@ -22,7 +30,7 @@ export function toThread(thread: ThreadModel, status: ThreadStatus, harnessModel
     updatedAt: updatedAt.toISOString(),
     usage: { inputTokens, cachedInputTokens, outputTokens },
     agent: toThreadAgent(thread),
-    model: model !== null && isModelOf(harness, model) ? model : harnessModel,
+    model: toTurnModel(thread, harnessModel),
     status
   };
 }
