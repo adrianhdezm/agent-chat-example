@@ -13,6 +13,7 @@ interface ClaudeRequest {
 
 /** The same for OpenAI's Responses API. */
 interface CodexRequest {
+  readonly model: string;
   readonly input: readonly { type: string; role?: string; content?: readonly { text?: string }[] }[];
 }
 
@@ -42,11 +43,11 @@ async function write(res: ServerResponse, { pieces, pauseMs }: Extract<Answer, {
 /** What was said and done in a thread so far, as either API gives it: what the user wrote, and that a command ran. */
 type Step = { readonly type: 'said'; readonly text: string } | { readonly type: 'ran' };
 
-/** The answer to what the user said last, or to the end of the command it had the agent run. */
-function answerToSteps(steps: readonly Step[]): Answer {
+/** The answer of the model that was asked to what the user said last, or to the end of the command it had the agent run. */
+function answerToSteps(steps: readonly Step[], model: string): Answer {
   const messages = steps.flatMap((step) => (step.type === 'said' ? [step.text] : []));
   const lastSaid = steps.findLastIndex(({ type }) => type === 'said');
-  return answerTo(messages, lastSaid < steps.length - 1);
+  return answerTo(messages, lastSaid < steps.length - 1, model);
 }
 
 /** Without what the Agent SDK adds to what the user said, which is in tags of its own. */
@@ -64,7 +65,7 @@ function claudeSteps({ messages }: ClaudeRequest): Step[] {
 }
 
 async function answerClaude(request: ClaudeRequest, res: ServerResponse, send: Send): Promise<void> {
-  const answer = answerToSteps(claudeSteps(request));
+  const answer = answerToSteps(claudeSteps(request), request.model);
   // The SDK takes two with the same id for parts of one message.
   const message = {
     id: `msg_${randomUUID()}`,
@@ -106,7 +107,7 @@ function codexSteps({ input }: CodexRequest): Step[] {
 }
 
 async function answerCodex(request: CodexRequest, res: ServerResponse, send: Send): Promise<void> {
-  const answer = answerToSteps(codexSteps(request));
+  const answer = answerToSteps(codexSteps(request), request.model);
   const id = randomUUID();
   send('response.created', { response: { id: `resp_${id}` } });
   if (answer.type === 'text') {

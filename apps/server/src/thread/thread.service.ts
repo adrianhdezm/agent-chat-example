@@ -19,7 +19,7 @@ import { NotFoundError } from '../platform/errors/not-found.error.ts';
 import { logger } from '../platform/logger.ts';
 import { type ThreadRegistry, createRegistryMachine } from './actors/thread-registry.actor.ts';
 import { createThreadMachine } from './actors/thread.actor.ts';
-import { type ThreadChoice, chooseFor, refuseOther } from './helpers/thread-choice.helper.ts';
+import { type ThreadChoice, chooseFor, modelFor, refuseOther } from './helpers/thread-choice.helper.ts';
 import { threadStatus } from './helpers/thread-status.helper.ts';
 import { titleFrom } from './helpers/thread-title.helper.ts';
 import { ThreadMessageDao } from './storage/thread-message.dao.ts';
@@ -124,11 +124,11 @@ export class ThreadService {
   }
 
   /**
-   * Gives the thread's agent a message, which can choose the agent while nothing has been said in the thread. Throws `ConflictError`,
-   * which says why, when it cannot; then nothing changes and nothing is sent.
+   * Gives the thread's agent a message, which can choose the agent while nothing has been said in the thread, and at any time the
+   * model its harness goes on with. Throws `ConflictError`, which says why, when it cannot; then nothing changes and nothing is sent.
    */
-  send(threadId: string, { content, commandId, agentId }: QueuedMessage & ThreadChoice): void {
-    this.#choose(this.requireThread(threadId), { agentId });
+  send(threadId: string, { content, commandId, agentId, model }: QueuedMessage & ThreadChoice): void {
+    this.#choose(this.requireThread(threadId), { agentId, model });
     this.#registry.send({ type: 'send', threadId, content, commandId });
   }
 
@@ -270,15 +270,23 @@ export class ThreadService {
     return { type: 'agent_reset', threadId, message };
   }
 
-  /** Gives the thread the agent a message chooses while nothing has been said in it, or throws `ConflictError`. */
+  /**
+   * Gives the thread what a message chooses, or throws `ConflictError`: the agent while nothing has been said in it, then the model,
+   * which is one of the harness of the agent it is with by then. Its machine finds the model as the message's turn starts.
+   */
   #choose(thread: ThreadModel, choice: ThreadChoice): void {
-    const chosen = this.hasMessages(thread.id)
-      ? refuseOther(thread, choice)
+    const agent = this.hasMessages(thread.id)
+      ? (refuseOther(thread, choice) ?? {})
       : chooseFor(thread, choice, { agents: this.#agentService, harnesses: this.#harnessService });
-    if (typeof chosen === 'string') {
-      throw new ConflictError(chosen);
+    if (typeof agent === 'string') {
+      throw new ConflictError(agent);
     }
-    if (chosen !== undefined && Object.keys(chosen).length > 0) {
+    const model = modelFor({ ...thread, ...agent }, choice);
+    if (typeof model === 'string') {
+      throw new ConflictError(model);
+    }
+    const chosen = { ...agent, ...model };
+    if (Object.keys(chosen).length > 0) {
       this.#daos.threadDao.update({ id: thread.id, ...chosen });
       this.#registry.send({ type: 'thread_updated', threadId: thread.id });
     }
@@ -301,7 +309,7 @@ export class ThreadService {
     // Only a live thread can be on a turn, and only the registry knows it.
     const live = this.#registry.getSnapshot().context.threads[thread.id]?.getSnapshot();
     const isWorking = live?.hasTag('working') ?? false;
-    const described = toThread(thread, threadStatus(thread, isWorking));
+    const described = toThread(thread, threadStatus(thread, isWorking), this.#harnessService.defaultModel(thread.harness));
     const leavingAgent = isWorking ? live?.context.leavingAgent : undefined;
     return leavingAgent ? { ...described, agent: leavingAgent } : described;
   }

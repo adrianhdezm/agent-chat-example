@@ -1,4 +1,4 @@
-import type { Agent, Thread, ThreadAgent, ThreadStatus } from '@cortex/protocol';
+import { type Agent, type ModelId, type Thread, type ThreadAgent, type ThreadStatus, isModelOf } from '@cortex/protocol';
 
 import type { ThreadAgentInput, ThreadModel } from './thread.schema.ts';
 
@@ -12,15 +12,17 @@ export function toThreadAgent({ agentId, agentName, harness }: Pick<ThreadModel,
   return { id: agentId, name: agentName, harness };
 }
 
-export function toThread(model: ThreadModel, status: ThreadStatus): Thread {
-  const { id, title, createdAt, updatedAt, inputTokens, cachedInputTokens, outputTokens } = model;
+/** A thread as the clients get it. `harnessModel` is the model its harness runs a thread on that names none, or none it still has. */
+export function toThread(thread: ThreadModel, status: ThreadStatus, harnessModel: ModelId): Thread {
+  const { id, title, createdAt, updatedAt, inputTokens, cachedInputTokens, outputTokens, harness, model } = thread;
   return {
     id,
     title,
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString(),
     usage: { inputTokens, cachedInputTokens, outputTokens },
-    agent: toThreadAgent(model),
+    agent: toThreadAgent(thread),
+    model: model !== null && isModelOf(harness, model) ? model : harnessModel,
     status
   };
 }

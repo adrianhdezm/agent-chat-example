@@ -1,4 +1,4 @@
-import type { QueuedMessage, ServerEvent, ThreadMessage, ToolCallStatus, ToolInput, Turn } from '@cortex/protocol';
+import type { ModelId, QueuedMessage, ServerEvent, ThreadMessage, ToolCallStatus, ToolInput, Turn } from '@cortex/protocol';
 
 export interface SpokenMessage extends Pick<ThreadMessage, 'role' | 'content'> {
   /** Set on a reply the agent is still writing. */
@@ -48,6 +48,8 @@ export interface OpenThreadState {
   readonly goneThreadId: string | null;
   /** The agent picked for the thread before its first message, which sends it; null for the one the thread has. */
   readonly chosenAgentId: string | null;
+  /** The model picked for the thread, which its next message sends; null for the one the thread, or the agent picked, has. */
+  readonly chosenModel: ModelId | null;
   /** What holds the agent up in its turn, as a connection it has lost, until it goes on; null when nothing does. */
   readonly trouble: string | null;
 }
@@ -60,6 +62,7 @@ export type OpenThreadAction =
   | { readonly type: 'sent'; readonly content: string; readonly commandId: string }
   | { readonly type: 'stop_requested' }
   | { readonly type: 'agent_chosen'; readonly agentId: string }
+  | { readonly type: 'model_chosen'; readonly model: ModelId }
   | { readonly type: 'received'; readonly event: ServerEvent };
 
 export const noOpenThread: OpenThreadState = {
@@ -72,6 +75,7 @@ export const noOpenThread: OpenThreadState = {
   error: null,
   goneThreadId: null,
   chosenAgentId: null,
+  chosenModel: null,
   trouble: null
 };
 
@@ -281,7 +285,10 @@ export function openThreadReducer(state: OpenThreadState, action: OpenThreadActi
     case 'stop_requested':
       return { ...state, status: 'stopping' };
     case 'agent_chosen':
-      return { ...state, chosenAgentId: action.agentId };
+      // Another agent has a model of its own, and may run on a harness with other models.
+      return { ...state, chosenAgentId: action.agentId, chosenModel: null };
+    case 'model_chosen':
+      return { ...state, chosenModel: action.model };
     case 'received':
       return receive(state, action.event);
   }

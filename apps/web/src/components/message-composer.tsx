@@ -4,6 +4,7 @@ import { type KeyboardEvent, type MouseEvent, type SubmitEvent, useEffect, useId
 import { MAX_MESSAGE_LENGTH } from '@cortex/protocol';
 
 import { AgentPicker } from '~/components/agent-picker';
+import { ModelPicker } from '~/components/model-picker';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupText, InputGroupTextarea } from '~/components/ui/input-group';
 import { useDraft } from '~/hooks/use-draft';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
@@ -64,6 +65,15 @@ function ComposerButtons({ hasDraft, canSend }: ComposerButtonsProps) {
         {isStop ? <SquareIcon className="size-3 fill-current" /> : <ArrowUpIcon />}
       </InputGroupButton>
     </div>
+  );
+}
+
+/** Why a draft cannot be sent. Named by the message box, so that a screen reader says it there too. */
+function TooLongNote({ id }: { readonly id: string }) {
+  return (
+    <InputGroupText id={id} role="alert" className="text-destructive">
+      Too long to send. The limit is {MAX_MESSAGE_LENGTH.toLocaleString('en')} characters.
+    </InputGroupText>
   );
 }
 
@@ -134,11 +144,8 @@ export function MessageComposer() {
           {/* On a phone there is no room for both in one line, and cut short they say too little. */}
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
             <AgentPicker />
-            {isTooLong && (
-              <InputGroupText id={tooLongId} role="alert" className="text-destructive">
-                Too long to send. The limit is {MAX_MESSAGE_LENGTH.toLocaleString('en')} characters.
-              </InputGroupText>
-            )}
+            <ModelPicker />
+            {isTooLong && <TooLongNote id={tooLongId} />}
           </div>
           <ComposerButtons hasDraft={content !== ''} canSend={canSend} />
         </InputGroupAddon>

@@ -145,6 +145,17 @@ describe('thread.service', () => {
     expect(after.agents[0]?.resumedFrom).toEqual({ harness: 'claude', data: { sessionId: 's1' } });
   });
 
+  it('says the model a thread’s next turn runs on by name: its harness’s, until a message names one of the agent it chooses', () => {
+    const { agents, threads, open } = startServer();
+    const { id } = threads.create();
+    expect(threads.get(id).model).toBe('claude-opus-5-5');
+
+    open(id).send('hi', { agentId: BUILT_IN_AGENT_ID.codex, model: 'gpt-6.2-sol' });
+
+    expect(threads.get(id)).toMatchObject({ agent: { harness: 'codex' }, model: 'gpt-6.2-sol' });
+    expect(agents[0]).toMatchObject({ harness: 'codex', profile: { model: 'gpt-6.2-sol' } });
+  });
+
   it('forgets a thread’s session with the thread', () => {
     const { threads } = startServer();
     const { id } = threads.create();

@@ -49,9 +49,9 @@ export class ThreadGateway implements Gateway {
     this.#threadService.subscribe(threadId, connectionId);
   }
 
-  #send({ threadId, content, commandId, agentId }: Command<'send'>, connectionId: string): void {
+  #send({ threadId, content, commandId, agentId, model }: Command<'send'>, connectionId: string): void {
     this.#requireFollowed(threadId, connectionId);
-    this.#threadService.send(threadId, { content, commandId, agentId });
+    this.#threadService.send(threadId, { content, commandId, agentId, model });
   }
 
   #stop({ threadId }: Command<'stop'>, connectionId: string): void {

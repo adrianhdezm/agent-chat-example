@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { threadAgentSchema } from './agent.ts';
+import { modelIdSchema } from './model.ts';
 import { seqSchema, tokenUsageSchema } from './turn.ts';
 
 /**
@@ -19,6 +20,8 @@ export const threadSchema = z.object({
   usage: tokenUsageSchema,
   /** Who it is with: the default until its first message, which can choose another, and fixed from then on. */
   agent: threadAgentSchema,
+  /** The model its next turn runs on, by name: its agent's, or its harness's when that names none, until a message names another. */
+  model: modelIdSchema,
   status: threadStatusSchema
 });
 export type Thread = z.infer<typeof threadSchema>;

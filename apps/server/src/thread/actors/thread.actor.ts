@@ -168,7 +168,10 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
       checkIdle: raise({ type: 'check_idle' }),
 
       // What the thread asks of its harness, and what it keeps of it.
-      /** Starts a harness for the message on its way, unless one is up, or says why it cannot. */
+      /**
+       * Starts a harness for the message on its way, unless one is up on the thread's model, or says why it cannot. One that is up on
+       * another model, as a message named one since, is closed, and the new one continues its session on the thread's.
+       */
       startPending: enqueueActions(({ context, enqueue }) => {
         const { pending, threadId, harness: running } = context;
         if (!pending) {
@@ -186,8 +189,12 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
             notifySubscribers(notify, context, { type: 'agent_reset', threadId, message: RESET_MESSAGE });
           });
         }
-        if (running) {
+        const profile = toAgentProfile(thread);
+        if (running && context.sessionModel === profile.model) {
           return;
+        }
+        if (running) {
+          enqueue.stopChild('harness');
         }
         // Continues the saved session when there is one of this harness.
         const saved = threads.savedSession(threadId);
@@ -198,13 +205,14 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
             const start = {
               threadId,
               harnessId: thread.harness,
-              profile: toAgentProfile(thread),
+              profile,
               cwd: workspace.open(threadId),
               ...resumeFrom
             };
             return spawn('harness', { id: 'harness', input: { start, parent: self } });
           },
-          sessionAgent: toThreadAgent(thread)
+          sessionAgent: toThreadAgent(thread),
+          sessionModel: profile.model
         });
       }),
       // Through the reference, never by id: sending to an id with no child would stop this actor.
@@ -223,7 +231,7 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
       stopHarness: stopChild('harness'),
       // The thread may have nothing left to do without it.
       forgetHarness: enqueueActions(({ enqueue }) => {
-        enqueue.assign({ harness: undefined, sessionAgent: undefined });
+        enqueue.assign({ harness: undefined, sessionAgent: undefined, sessionModel: null });
         enqueue.raise({ type: 'check_idle' });
       }),
       setLeavingAgent: assign({ leavingAgent: ({ context }) => context.sessionAgent }),
@@ -231,7 +239,7 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
       leaveReplacedAgent: enqueueActions(({ context, enqueue }) => {
         if (context.leavingAgent) {
           enqueue.stopChild('harness');
-          enqueue.assign({ harness: undefined, sessionAgent: undefined, leavingAgent: undefined });
+          enqueue.assign({ harness: undefined, sessionAgent: undefined, sessionModel: null, leavingAgent: undefined });
           enqueue.raise({ type: 'check_idle' });
         }
       }),
@@ -256,6 +264,7 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
       ...input,
       harness: undefined,
       sessionAgent: undefined,
+      sessionModel: null,
       leavingAgent: undefined,
       pending: undefined,
       queue: [],

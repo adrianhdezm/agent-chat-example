@@ -52,6 +52,14 @@ const toolUse = (toolName: string, status: ToolUse['status'] = 'running'): ToolU
 });
 
 describe('open-thread', () => {
+  it('keeps the model that is picked until another agent is, which has models of its own', () => {
+    const picked = openThreadReducer(open, { type: 'model_chosen', model: 'claude-fable-5-2' });
+    const withOther = openThreadReducer(picked, { type: 'agent_chosen', agentId: 'reviewer' });
+
+    expect(picked.chosenModel).toBe('claude-fable-5-2');
+    expect(withOther).toMatchObject({ chosenAgentId: 'reviewer', chosenModel: null });
+  });
+
   it('shows nothing of the previous thread once another is opened', () => {
     const state = openThreadReducer({ ...open, entries: [message], status: 'working', error: 'x' }, { type: 'opened', threadId: 'b' });
 

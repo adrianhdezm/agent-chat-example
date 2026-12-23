@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
 
-import type { ServerEvent } from '@cortex/protocol';
+import type { ModelId, ServerEvent } from '@cortex/protocol';
 
 import { pathOfThread } from '~/paths';
 import { AgentListProvider } from '~/state/agent-list/agent-list.provider';
@@ -34,9 +34,19 @@ const reply: ServerEvent = {
 
 function Screen() {
   const { entries, isConnected } = useOpenThread();
-  const { open, send, stop, chooseAgent } = useOpenThreadActions();
+  const { open, send, stop, chooseAgent, chooseModel } = useOpenThreadActions();
   return (
     <>
+      {(['claude-fable-5-2', 'gpt-6.2-sol'] satisfies ModelId[]).map((model) => (
+        <button
+          key={model}
+          onClick={() => {
+            chooseModel(model);
+          }}
+        >
+          {model}
+        </button>
+      ))}
       <button
         onClick={() => {
           chooseAgent(codex.id);
@@ -184,6 +194,31 @@ describe('open-thread-provider', () => {
     expect(socket.sent.filter(({ type }) => type === 'send')).toEqual([
       { type: 'send', threadId, content: 'hi', ...chosen },
       { type: 'send', threadId, content: 'hi' }
+    ]);
+  });
+
+  it.each([
+    ['sends the model chosen with every message', 'claude-fable-5-2', { model: 'claude-fable-5-2' }],
+    ['does not send a model of another harness than the thread runs on', 'gpt-6.2-sol', {}]
+  ])('%s', async (_case, model, chosen) => {
+    // Arrange
+    const socket = await socketAt(0);
+    socket.accept();
+    requests.find(({ request }) => request === 'GET /api/threads')?.answer([threadOf(1, 'Plans')]);
+    await openThread(socket);
+
+    // Act
+    await click(model);
+    await click('Send');
+    const [first] = socket.commands.filter(({ type }) => type === 'send');
+    socket.receive({ ...reply, message: { ...reply.message, role: 'user', content: 'hi', commandId: first?.commandId ?? null } });
+    await expect.element(page.getByRole('status')).toHaveTextContent('hi');
+    await click('Send');
+
+    // Assert
+    expect(socket.sent.filter(({ type }) => type === 'send')).toEqual([
+      { type: 'send', threadId, content: 'hi', ...chosen },
+      { type: 'send', threadId, content: 'hi', ...chosen }
     ]);
   });
 

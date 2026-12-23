@@ -630,6 +630,10 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A thread copies its agent into its own row** with its first message, which can name one, and runs on the copy: an agent that is
   changed changes no thread. A harness gets the copy as an `AgentProfile`. The threads of one that is deleted go on with the
   built-in agent of the harness they run on, in a new session: the old one would stay the agent it began with.
+- **A thread's model can change, among those of its harness**, with any message: `send` names it, as the first names the agent, and the
+  thread's row keeps it. A session runs on the model it was started with, so the thread machine closes one that is on another as the
+  message's turn starts, and the new one continues it: the agent knows what was said. What an earlier turn left running ends with
+  the session. A `Thread` says the model its next turn runs on by name, its harness's when its row has none.
 - **The server runs the harnesses it has credentials for**, as `harness/adapters/harness.factory.ts` finds them. `HarnessService` says which, and has the machine of a session: nothing outside `harness/` holds a `Harness`. Everything an agent is told,
   its instructions or the default ones and what its commands cannot reach, is put together in `thread/helpers/agent-profile.helper.ts`, from the
   texts in `thread/thread.constants.ts`.
