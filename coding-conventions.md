@@ -278,8 +278,10 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 - **Every WebSocket command has a `commandId` the client makes**, which the server gives back with what answers it: the
   `command_rejected`, and for a `send` the `message_queued` and the `message_added` of its message, which keeps it. A client knows
   its own messages by it, never by what they say: two can say the same.
-- **Only `subscribe` follows a thread**, and a client follows one at a time. A `send`, a `stop` or a `rewind` for a thread it does not
-  follow is refused: it was not sent what the thread has, so it could not follow what the command does.
+- **Only `subscribe` follows a thread**, and a client follows one at a time. Any other command for a thread it does not follow is
+  refused: it was not sent what the thread has, so it could not follow what the command does.
+- **A message that waits is named by the `commandId` of its `send`**, as `sendId` in a `send_now` and an `unqueue`: it has no other
+  id until it is saved.
 
 ### The Codex package
 
@@ -302,6 +304,10 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 - **A thread goes on from an earlier turn in a fork of it**, `resumeSessionAt` with the turn's id, as the Claude Agent SDK's with
   `forkSession`: through `thread/fork`, which gives the fork an id of its own, the ids of its turns, and the tokens the thread had by
   that turn. A turn Codex has not is a `ResumeFailure` too, `turnNotFound`.
+- **A message that comes during a turn is given to that turn**, as the Claude Agent SDK does with one: through `turn/steer`, with the
+  id of the turn the package saw start. One Codex does not take, as the turn ended meanwhile, starts a turn of its own. Codex reads
+  it at once, unlike Claude: it leaves the reply it is writing, and lets the command it waits for run on. When to give one is the
+  server's to say.
 - **What is true for any app on Codex is the package's, what is this app's choice is the server's**: the package knows how a gateway,
   a login and a sandbox are set up, and the server says which, and which files are private.
 - **A query ends once its process has, and so does `close()`**: until then Codex can still write to its home and the folder it works
@@ -391,13 +397,20 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `hooks/use-reveal.ts`, not `scrollIntoView`. Its `autoScroll` follows a reply to the end until the reader scrolls up; what
   opens within the messages calls `hold` first, or the line that was clicked moves away, as a tool call does and the box a message of
   the user's is edited in. Its rows are only ever added to the end, or taken from it when the thread is rewound, so a passing state such as
-  "Thinking..." goes inside the last row; a row that is replaced sends the reader to an older question.
+  "Thinking..." goes inside the last row, and so do the messages that wait; a row that is replaced sends the reader to an older question.
 - **What can be done with a message of the user's is under it**, in `components/user-message-actions.tsx`: rewind the thread to it,
   edit it, copy it, beside when it was said. They show while the pointer or the focus is on the message, and always on a touch screen,
   in the space between two rows, which they take none of. Only a message the server has said it has shows them: the server knows it by
   its id. Rewinding and editing are offered between turns only, and say why when they are not, as the server refuses both while the
   agent works. An edit is sent as a `send` that names the message it takes the place of, so the server rewinds and sends in one
   step, or does neither; nothing changes on the screen until the server says what the thread holds by then.
+- **The messages that wait are at the end of the thread**, in `components/queued-messages.tsx`: each in a bubble like the one it will
+  be said in, with a dashed border, and under it whether it only waits or goes next and what can be done with it. Send now, Edit and
+  Remove each ask the server, and nothing changes on the screen until it says what waits by then, with a `queue_changed` or the
+  message's `message_added`: its turn may have started meanwhile. Edit takes the message out of the queue first, so that it cannot be
+  said while it is edited, and the reducer hands it to the message box once the server says it is out. The box has it to itself: what
+  was being written is set aside in `hooks/use-draft.ts`, and comes back once the message is sent again, changed or, with Cancel
+  edit, as it was. One is edited at a time.
 - **Pages are React Router routes**, in `router.tsx`, the children of a route without a path whose `element` is
   `MainLayout`. The layout is then mounted once and draws each page in its `Outlet`; as its element is made once, React Router hands
   the same one back on every navigation, and only the `Outlet` is drawn again. The layout has the state, the sidebar and the
@@ -408,7 +421,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   has the same brain; the tab and the sidebar both use that file.
 - **What deletes or archives goes through `ConfirmDestructive`**, which asks first, behind a red button, wherever that is. Rewinding
   a thread does: it takes messages out for good. Saving an edited message does not ask again: the box it is edited in says what
-  saving does, beside the button.
+  saving does, beside the button. Nor does removing a message that waits: it was never said.
 - **A form keeps what was changed, not a copy of what it changes**, with `hooks/use-form.ts`: the rest follows what the server
   says, and `UnsavedChangesGuard` knows when leaving would lose something.
 - **The URL says which thread is open**, as `#/threads/<id>`, and only `state/open-thread/use-routed-thread.ts` reads or changes it. Opening a
@@ -491,7 +504,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **An actor is three files**, which import one way: the context, then the utils, then the actor. `<actor>.context.ts` has the types of
   its input, its context and its events. `<actor>.actor.ts` is the one function that makes the machine, written as XState's own docs
   write one: `setup({ types, actors, guards, delays, actions }).createMachine({ … })`, with every action and every state inline. A
-  statechart is one declaration, read from top to bottom, so the limit on a function's length is off for these files.
+  statechart is one declaration, read from top to bottom, so the limits on the length of a function and of a file are off for these files.
   Every machine has an `id`, named for its actor, as `harness`, and every transition is written out, with no key or target built as
   the code runs: a tool that reads the file, as XState's visualiser, then shows the machine by name and every way into a state.
   The `<Actor>MachineOptions` interface, what the machine is given when it is made, is in the same file, above the function.
@@ -689,9 +702,21 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **The database keeps what was said, the tools the agent used and what each turn took**, with the thread's tokens as their sum. A tool
   call is saved as it starts and again as it finishes, with its input but not its output. One that was cut short stays `running`.
 - **A harness can use a tool call's id again in a later turn**, as Codex does: an id means the last call that has it.
-- **A message sent while the agent works waits in the thread machine**; nothing refuses it. The client shows it above the message box.
+- **A message sent while the agent works waits in the thread machine**; nothing refuses it. The client shows it at the end of the thread.
   It is saved and given to the agent, as a `message_added`, only once its turn starts, so each reply is saved after the
-  message it answers; until then it is a `message_queued`. Given sooner, the SDK would answer it within the turn it is on.
+  message it answers; until then it is a `message_queued`. Given sooner, the SDK would answer it within the turn it is on. An
+  `unqueue` takes it out, unsaid.
+- **A `send_now` has a message that waits go to the agent in the turn under way, while a tool call is under way**: at once when one
+  is, and else with the next one that starts. The message goes before the others meanwhile, `isNext`, and starts the next turn when
+  the turn ends first. That is when both harnesses read one within the turn, as the real ones showed against the stand-in models:
+  Claude reads it once the tool calls it is on have ended, and keeps one that comes while it only writes for a turn after, which
+  would start with no message saved; Codex takes one at any time, and leaves a reply it is writing unfinished. The SDK's `priority`
+  of `now` ends the turn for the message, which Stop does already. A thread that was asked to stop gives none: the message starts
+  the next turn.
+- **A message given to the turn under way starts no turn, and is saved as one that does not**: as it is given, with no model, no
+  effort and no session before it. The turn goes on with what it started with, also when the message named another model, which the
+  thread's next turn then runs on. A rewind to such a message forgets the session, as to any with no state before it: nothing says
+  where the session was in the middle of a turn.
 - **Stopping is not closing**: `interrupt` ends the turn and what it runs, and the agent goes on with the next message. Codex leaves
   the commands of an interrupted turn running, so `@cortex/codex-agent` ends each of them; one that an earlier turn left running stays.
   Neither SDK stops a turn that has not begun: Codex refuses before its `turn/started`, and Claude's drops it before its `init`. So
@@ -730,6 +755,6 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Complexity warns at 15, not 10**: ESLint counts every case, `??` and `?.`, so a flat `switch` passes 10 while it is the
   easiest form to read. Split a function by meaning, never only to bring the count down.
 - **On the server, lint holds what Code style above only asks for**: a file is one function or one class there, so a private
-  function beside the one that grew is refused. The limit on a function's length is off for the machines' files, as a statechart is
-  one declaration.
+  function beside the one that grew is refused. The limits on the length of a function and of a file are off for the machines'
+  files, as a statechart is one declaration and its file is that one function.
 - **ESLint stays on major 9** until `eslint-plugin-react` and `eslint-plugin-jsx-a11y` accept 10.

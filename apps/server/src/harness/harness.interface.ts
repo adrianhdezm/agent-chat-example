@@ -38,7 +38,9 @@ export type HarnessEvent =
 
 /**
  * A running agent: messages go in through `prompt`, and `events` yields what it does, across turns, until it is closed. One sent
- * during a turn may be answered within it, rather than in a turn of its own.
+ * during a turn is for that turn: the agent reads it once the tool call under way has ended, and answers it within the turn. With no
+ * tool call under way the harnesses differ, Claude keeps it for a turn of its own and Codex leaves the reply it is writing, so the
+ * thread machine gives one only while there is.
  */
 export interface HarnessSession {
   readonly events: AsyncIterable<HarnessEvent>;

@@ -1,34 +1,14 @@
 import { PencilIcon, RotateCcwIcon } from 'lucide-react';
-import type { ReactElement, Ref } from 'react';
+import type { Ref } from 'react';
 
 import { ConfirmDestructive } from '~/components/confirm-destructive';
+import { Hint } from '~/components/hint';
 import { Button } from '~/components/ui/button';
 import { CodeBlockCopyButton } from '~/components/ui/code-block';
 import { MessageFooter } from '~/components/ui/message';
-import { Tooltip, TooltipContent, TooltipTrigger } from '~/components/ui/tooltip';
+import { TooltipTrigger } from '~/components/ui/tooltip';
 import { formatSentAt } from '~/helpers/message.helper';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
-
-interface HintProps {
-  readonly title: string;
-  /** What it does, when its name does not say it all. */
-  readonly description?: string;
-  /** The button it is about, with a `TooltipTrigger` around or in it. */
-  readonly children: ReactElement;
-}
-
-/** What a button that shows only an icon does, said beside it while the pointer or the focus is on it. */
-function Hint({ title, description, children }: HintProps) {
-  return (
-    <Tooltip>
-      {children}
-      <TooltipContent className="flex-col items-start gap-0.5 py-2">
-        <span className="font-medium">{title}</span>
-        {description !== undefined && <span className="opacity-70">{description}</span>}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
 
 interface UserMessageActionsProps {
   readonly messageId: string;

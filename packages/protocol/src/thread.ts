@@ -48,8 +48,16 @@ export const threadMessageSchema = z.object({
 });
 export type ThreadMessage = z.infer<typeof threadMessageSchema>;
 
-/** A message that waits for the agent's turn to end, with the `send` that said it. */
-export const queuedMessageSchema = z.object({ content: z.string(), commandId: z.uuid() });
+/** A message of the user's on its way to the agent: what it says, with the `send` that said it. */
+export const sentMessageSchema = z.object({ content: z.string(), commandId: z.uuid() });
+export type SentMessage = z.infer<typeof sentMessageSchema>;
+
+/**
+ * A message that waits for the agent's turn to end. One that was asked to go now, with a `send_now`, is `isNext`: it goes to the
+ * agent with the next tool it uses, to be read in the turn under way, or starts the next turn when that one ends first. Those come
+ * before the others.
+ */
+export const queuedMessageSchema = sentMessageSchema.extend({ isNext: z.boolean() });
 export type QueuedMessage = z.infer<typeof queuedMessageSchema>;
 
 /** The body of `POST /api/threads`. */

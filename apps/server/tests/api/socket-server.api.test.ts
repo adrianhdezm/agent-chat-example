@@ -226,6 +226,39 @@ describe('socket-server', () => {
     expect(client.ofType('message_queued')).toMatchObject([{ content: 'two', commandId: second }]);
   });
 
+  it('has a message that waits go now, and takes another out of the queue, for every client on the thread', async () => {
+    // Arrange
+    const { id: threadId } = seedThread(server.daos);
+    const [client, other] = await Promise.all([TestClient.connect(server.wsUrl), TestClient.connect(server.wsUrl)]);
+    client.send({ type: 'subscribe', threadId });
+    other.send({ type: 'subscribe', threadId });
+    await vi.waitFor(() => {
+      expect(other.ofType('subscribed')).toHaveLength(1);
+    });
+    client.send({ type: 'send', threadId, content: 'one' });
+    await vi.waitFor(() => {
+      expect(server.agents).toHaveLength(1);
+    });
+    server.agents[0]?.emit({ type: 'tool_started', toolUseId: 't1', toolName: 'bash', nativeToolName: 'Bash', toolInput: {} });
+    const two = client.send({ type: 'send', threadId, content: 'two' });
+    const three = client.send({ type: 'send', threadId, content: 'three' });
+    await vi.waitFor(() => {
+      expect(other.ofType('message_queued')).toHaveLength(2);
+    });
+
+    // Act
+    client.send({ type: 'send_now', threadId, sendId: three });
+    client.send({ type: 'unqueue', threadId, sendId: two });
+
+    // Assert
+    await vi.waitFor(() => {
+      expect(other.ofType('queue_changed')).toEqual([{ type: 'queue_changed', threadId, queuedMessages: [] }]);
+    });
+    expect(server.agents[0]?.sent).toEqual(['one', 'three']);
+    expect(other.ofType('message_added').map(({ message }) => message.commandId)).toContain(three);
+    expect(client.ofType('command_rejected')).toEqual([]);
+  });
+
   it('rewinds a thread for every client on it, and has a message take the place of the one it names', async () => {
     // Arrange
     const { id: threadId } = seedThread(server.daos);
@@ -292,7 +325,7 @@ describe('socket-server', () => {
     expect(client.ofType('subscribed')).toHaveLength(1);
   });
 
-  it('refuses a message or a stop for a thread the client does not follow, and runs nothing', async () => {
+  it('refuses a command for a thread the client does not follow, and runs nothing', async () => {
     // Arrange
     const [followed, other] = [seedThread(server.daos), seedThread(server.daos)];
     const client = await TestClient.connect(server.wsUrl);
@@ -301,14 +334,15 @@ describe('socket-server', () => {
     // Act
     const send = client.send({ type: 'send', threadId: other.id, content: 'hi' });
     const stop = client.send({ type: 'stop', threadId: other.id });
+    const sendNow = client.send({ type: 'send_now', threadId: other.id, sendId: send });
+    const unqueue = client.send({ type: 'unqueue', threadId: other.id, sendId: send });
 
     // Assert
     const reason = 'Open this thread before you send to it.';
     await vi.waitFor(() => {
-      expect(client.ofType('command_rejected')).toEqual([
-        { type: 'command_rejected', threadId: other.id, commandId: send, reason },
-        { type: 'command_rejected', threadId: other.id, commandId: stop, reason }
-      ]);
+      expect(client.ofType('command_rejected')).toEqual(
+        [send, stop, sendNow, unqueue].map((commandId) => ({ type: 'command_rejected', threadId: other.id, commandId, reason }))
+      );
     });
     expect(server.agents).toHaveLength(0);
     expect(client.ofType('subscribed').map(({ threadId }) => threadId)).toEqual([followed.id]);

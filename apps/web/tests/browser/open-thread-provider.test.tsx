@@ -37,11 +37,36 @@ const reply: ServerEvent = {
 /** A message of the user's that the thread holds. */
 const messageId = '00000000-0000-4000-8000-000000000002';
 
+/** The `send` of a message that waits for the agent's turn to end. */
+const waitingId = '00000000-0000-4000-8000-000000000003';
+
 function Screen() {
-  const { entries, isConnected } = useOpenThread();
-  const { open, send, stop, rewind, chooseAgent, chooseModel } = useOpenThreadActions();
+  const { entries, isConnected, editedMessage } = useOpenThread();
+  const { open, send, stop, rewind, chooseAgent, chooseModel, sendNow, unqueue, editQueued } = useOpenThreadActions();
   return (
     <>
+      <button
+        onClick={() => {
+          sendNow(waitingId);
+        }}
+      >
+        Send now
+      </button>
+      <button
+        onClick={() => {
+          unqueue(waitingId);
+        }}
+      >
+        Remove
+      </button>
+      <button
+        onClick={() => {
+          editQueued(waitingId);
+        }}
+      >
+        Edit
+      </button>
+      <p>Editing: {editedMessage?.content ?? 'nothing'}</p>
       <button
         onClick={() => {
           rewind(messageId);
@@ -179,6 +204,39 @@ describe('open-thread-provider', () => {
       { type: 'send', threadId, content: 'hi again', rewindTo: messageId }
     ]);
     expect(new Set(socket.commands.map(({ commandId }) => commandId)).size).toBe(5);
+  });
+
+  it('asks the server to send a message that waits now, or to take it out, and edits one only once the server says it is out', async () => {
+    // Arrange
+    const socket = await socketAt(0);
+    socket.accept();
+    await openThread(socket);
+    socket.receive({
+      type: 'subscribed',
+      threadId,
+      messages: [],
+      turns: [],
+      toolCalls: [],
+      isWorking: true,
+      partialReply: null,
+      queuedMessages: [{ content: 'And the plan?', commandId: waitingId, isNext: false }]
+    });
+
+    // Act
+    await click('Send now');
+    await click('Remove');
+    await click('Edit');
+    const asked = page.getByText('Editing: nothing').query() !== null;
+    socket.receive({ type: 'queue_changed', threadId, queuedMessages: [] });
+
+    // Assert
+    await expect.element(page.getByText('Editing: And the plan?')).toBeVisible();
+    expect(asked).toBe(true);
+    expect(socket.sent.slice(1)).toEqual([
+      { type: 'send_now', threadId, sendId: waitingId },
+      { type: 'unqueue', threadId, sendId: waitingId },
+      { type: 'unqueue', threadId, sendId: waitingId }
+    ]);
   });
 
   it.each([

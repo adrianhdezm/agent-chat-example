@@ -40,7 +40,7 @@ export function createHarnessMachine({ session }: HarnessMachineOptions) {
     invoke: { id: 'session', src: 'session', input: ({ context }) => context.start },
     initial: 'ready',
     on: {
-      // A message given during a turn is the session's to take; the thread gives none then.
+      // A message given during a turn is the session's to take: the thread gives one then only when it was asked to go now.
       prompt: { actions: { type: 'forwardToSession', params: ({ event }) => event } },
       // What the session does and says goes to the thread, whichever state this is. A command does not: a stop with no turn to stop
       // is dropped here.

@@ -9,7 +9,7 @@ turn can be stopped without ending the process.
 import { query } from '@cortex/codex-agent';
 
 const running = query({
-  prompt: messages, // AsyncIterable<string | UserInput[]>: each one is a turn, once the turn before has ended
+  prompt: messages, // AsyncIterable<string | UserInput[]>: each one starts a turn, or goes into the one under way
   options: {
     cwd,
     model: 'gpt-6.1-sol',
@@ -49,6 +49,11 @@ answered. So the turn of a message that was given and has not begun is ended as 
 no turn to end it does nothing: it never reaches a message that is given later. `prompt` is read as its messages come, so that the
 query knows of those that wait.
 
+**A message that comes during a turn is for that turn**, as with the Claude Agent SDK: it is given with `turn/steer`, and Codex reads
+it at once. It leaves the reply it is writing, which never completes, and lets the command it waits for run on, whose `item/completed`
+then comes after the turn's. A message the turn does not take, as it ended meanwhile, starts a turn of its own. To have each message
+start one, give it once the turn before has ended.
+
 **The query ends once its process has**, and so does `close()`: until then Codex can still write to its home and to the folder it
 works in. One that does not end when asked to is killed after five seconds.
 
@@ -67,5 +72,5 @@ Codex leaves the commands of an interrupted turn running. `interrupt()` ends the
 for them. It spares what an earlier turn left running, and gives the errors of those it could not end. Such a command's
 `item/completed` still comes, after its turn's `turn/completed` and with that turn's id.
 
-Not yet: approvals (the app server's requests are refused, and `approvalPolicy` is `never` unless set), steering a turn under way
-(`turn/steer`), forking (`thread/fork`) and rewinding (`thread/revert`).
+Not yet: approvals (the app server's requests are refused, and `approvalPolicy` is `never` unless set), forking (`thread/fork`) and
+rewinding (`thread/revert`).

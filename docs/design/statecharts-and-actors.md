@@ -40,8 +40,12 @@ stateDiagram-v2
   closed --> [*]
 ```
 
-In `running`, a `send` joins the queue and gets a turn of its own later. `done` means the actor has nothing left that only it
-knows: the registry forgets it and the row stays.
+In `running`, a `send` joins the queue and gets a turn of its own later. An `unqueue` takes a message out of the queue again, and a
+`send_now` puts one before the others, to go to the harness in the turn under way: while `answering`, at once when a tool call is
+under way, and else as the next one starts. The context has the ids of those that started and have not finished. A turn that ends
+first takes the message from the front of the queue, as any other, and so does one that was asked to stop: `interrupting` gives the
+harness none. Neither command does anything for a message that waits no longer. `done` means the actor has nothing left that only
+it knows: the registry forgets it and the row stays.
 
 In `idle`, `thread_rewound` ends the harness, whose session knows what was taken out of the thread, and tells every subscriber the
 thread as it is now, with the `subscribed` a client gets when it comes. The next message starts a harness that goes back to where
@@ -80,10 +84,11 @@ it. A fact says what happened and cannot be refused.
 | `ThreadService` | registry  | `subscribe`, `unsubscribe`           | command | `threadId`, `connectionId`                |
 | `ThreadService` | registry  | `send`                               | command | `threadId`, `content`, `commandId`        |
 | `ThreadService` | registry  | `stop`                               | command | `threadId`                                |
+| `ThreadService` | registry  | `send_now`, `unqueue`                | command | `threadId`, `sendId` of a message waiting |
 | `ThreadService` | registry  | `close`                              | command | nothing                                   |
 | registry        | thread    | each but the first two, forwarded    |         | as it came, without its `threadId`        |
 | thread          | registry  | `status_changed`                     | fact    | `threadId`                                |
-| thread          | harness   | `prompt`                             | command | `content`                                 |
+| thread          | harness   | `prompt`, also during a turn         | command | `content`                                 |
 | thread          | harness   | `interrupt`                          | command | nothing                                   |
 | harness         | thread    | every `HarnessEvent`                 | fact    | as the harness gave it                    |
 | harness         | thread    | `harness_failed`, `interrupt_failed` | fact    | a message, for the first                  |

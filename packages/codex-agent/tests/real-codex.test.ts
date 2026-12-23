@@ -1,6 +1,6 @@
 // Runs the Codex that `@openai/codex` installed, with no key and no network, to keep what this package relies on true of it: the words
 // of each reason a thread cannot be resumed, or resumed at a turn, that a thread is held to its model provider only when the resume
-// names one, and when a turn can be stopped.
+// names one, and when a turn can be stopped or takes a message.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -136,6 +136,48 @@ describe('the Codex @openai/codex installed', { timeout: 30_000 }, () => {
     }
 
     expect(statuses).toEqual(['interrupted', 'interrupted', 'interrupted']);
+  });
+
+  // What the query relies on to give a turn under way a message that comes during it, and to start a turn with one that comes after.
+  it('takes a message into a turn from its turn/started on, and says so as an item of it', async () => {
+    const prompt = new AsyncQueue<string>();
+    const running = query({ prompt, options: { cwd, env: env(), ...WITH_GATEWAY } });
+    const said: { turnId: string; text: string }[] = [];
+    const ended: string[] = [];
+
+    prompt.push('hi');
+    for await (const event of running) {
+      if (event.method === 'turn/started') {
+        prompt.push('and this');
+      }
+      if (event.method === 'item/completed' && event.params.item.type === 'userMessage') {
+        const text = event.params.item.content.map((part) => (part.type === 'text' ? part.text : '')).join('');
+        said.push({ turnId: event.params.turnId, text });
+        if (said.length === 2) {
+          await running.interrupt();
+        }
+      }
+      if (event.method === 'turn/completed') {
+        ended.push(event.params.turn.id);
+        prompt.close();
+      }
+    }
+
+    expect(said).toEqual([
+      { turnId: ended[0], text: 'hi' },
+      { turnId: ended[0], text: 'and this' }
+    ]);
+    expect(ended).toHaveLength(1);
+  });
+
+  it('refuses a message for a turn that is not under way, in words of its own', async () => {
+    const refusal = await withServer({}, async (server) => {
+      const { thread } = await server.request('thread/start', { cwd });
+      return server.request('turn/steer', { threadId: thread.id, input: [], expectedTurnId: 'no-such-turn' }).catch((err: unknown) => err);
+    });
+
+    expect(refusal).toBeInstanceOf(Error);
+    expect(String(refusal)).toContain('CodexRpcError: turn/steer: no active turn to steer');
   });
 
   it('says a thread’s provider is no longer configured', async () => {

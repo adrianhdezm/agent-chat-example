@@ -3,6 +3,7 @@ import { useReducer } from 'react';
 
 import { MessageText } from '~/components/message-text';
 import { ModelSwitch } from '~/components/model-switch';
+import { QueuedMessages } from '~/components/queued-messages';
 import { ToolUses } from '~/components/tool-uses';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '~/components/ui/empty';
 import {
@@ -105,6 +106,7 @@ function Messages() {
         <Row
           block={block}
           agentName={agentName}
+          isLast={index === last}
           isLastWorking={isWorking && index === last}
           pending={index === last ? pending : null}
           isTurnOver={index === last ? !isWorking : next?.role === 'user' || next?.role === 'turn_ended'}
@@ -118,6 +120,8 @@ function Messages() {
 interface RowProps {
   readonly block: ReturnType<typeof groupToolUses>[number];
   readonly agentName: string;
+  /** Whether it is the last row, which has what comes and goes at the end of the thread. */
+  readonly isLast: boolean;
   /** Whether it is the last row while the agent works. */
   readonly isLastWorking: boolean;
   /** On the last row, what the thread is switched to by what is picked, which waits for the next message. */
@@ -127,7 +131,7 @@ interface RowProps {
   readonly turnEnd: TurnEnd | undefined;
 }
 
-function Row({ block, agentName, isLastWorking, pending, isTurnOver, turnEnd }: RowProps) {
+function Row({ block, agentName, isLast, isLastWorking, pending, isTurnOver, turnEnd }: RowProps) {
   const { trouble } = useOpenThread();
   const { undoSwitch } = useOpenThreadActions();
   // Tools show that they run, and a reply that it is written, though not when the agent is held up.
@@ -145,6 +149,8 @@ function Row({ block, agentName, isLastWorking, pending, isTurnOver, turnEnd }: 
       {isLastWorking && (!showsWork || trouble !== null) && <Thinking />}
       {/* Not a row of its own either: it comes and goes with the pick. */}
       {pending !== null && <ModelSwitch change={pending} onUndo={undoSwitch} className="mt-6" />}
+      {/* Nor are the messages that wait: one leaves as its turn starts, or as it is taken out. */}
+      {isLast && <QueuedMessages className="mt-6 flex flex-col gap-3" />}
     </>
   );
 }

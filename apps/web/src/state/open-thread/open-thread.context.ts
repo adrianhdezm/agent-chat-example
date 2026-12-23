@@ -25,6 +25,15 @@ export interface OpenThreadActions {
   readonly stop: () => void;
   /** Takes the message of the user's with that id, and everything after it, out of the thread. */
   readonly rewind: (messageId: string) => void;
+  /**
+   * Has a message that waits go to the agent in the turn under way, as soon as the agent uses a tool, or start the next turn. The
+   * message is named by the id of its `send`, as it is for the two below.
+   */
+  readonly sendNow: (sendId: string) => void;
+  /** Takes a message that waits out of the queue, unsaid. */
+  readonly unqueue: (sendId: string) => void;
+  /** Takes a message that waits out of the queue and into the message box, to be said in another wording. */
+  readonly editQueued: (sendId: string) => void;
   /** Picks the agent the thread is to be with, which its first message sends. */
   readonly chooseAgent: (agentId: string) => void;
   /** Picks the model the thread is to go on with, which its next message sends. */

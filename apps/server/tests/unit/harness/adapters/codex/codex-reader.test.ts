@@ -155,6 +155,30 @@ describe('codex-reader', () => {
     ]);
   });
 
+  it('keeps the reply Codex left for a message given to its turn, before what it says next', () => {
+    const events = read(
+      undefined,
+      turnStarted,
+      itemStarted({ id: 'u1', type: 'userMessage', content: [] }),
+      itemStarted({ id: 'm1', type: 'agentMessage', text: '' }),
+      delta('m1', 'Half of'),
+      itemStarted({ id: 'u2', type: 'userMessage', content: [] }),
+      itemStarted({ id: 'm2', type: 'agentMessage', text: '' }),
+      delta('m2', 'Sure.'),
+      itemCompleted({ id: 'm2', type: 'agentMessage', text: 'Sure.' }),
+      turnCompleted()
+    );
+
+    expect(events).toMatchObject([
+      { type: 'turn_started' },
+      { type: 'text_delta', text: 'Half of' },
+      { type: 'text', text: 'Half of' },
+      { type: 'text_delta', text: 'Sure.' },
+      { type: 'text', text: 'Sure.' },
+      { type: 'turn_ended' }
+    ]);
+  });
+
   it.each(['completed', 'interrupted'])(
     'leaves out what is said of a turn that is over, as a command it left running ends: %s',
     (status) => {

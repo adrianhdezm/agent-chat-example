@@ -2,6 +2,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useReducer } from 'rea
 
 import { useThreadChoice } from '~/state/open-thread/open-thread.choice';
 import { OpenThreadActionsContext, OpenThreadContext, OpenThreadSummaryContext } from '~/state/open-thread/open-thread.context';
+import { useQueueActions } from '~/state/open-thread/open-thread.queue';
 import { noOpenThread, openThreadReducer } from '~/state/open-thread/open-thread.reducer';
 import { useRoutedThread } from '~/state/open-thread/open-thread.routing';
 import { useServerConnection, useServerEvent } from '~/state/server-connection/server-connection.context';
@@ -35,7 +36,8 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
         const commandId = crypto.randomUUID();
         // What is undefined is not sent: JSON leaves it out.
         sendCommand({ type: 'send', commandId, threadId, content, ...choice, rewindTo });
-        dispatch({ type: 'sent', content, commandId, model: choice.model ?? null, effort: choice.effort ?? null });
+        const run = { model: choice.model ?? null, effort: choice.effort ?? null };
+        dispatch({ type: 'sent', content, commandId, ...run, isReplacement: rewindTo !== undefined });
       }
     },
     [threadId, isConnected, sendCommand, choice]
@@ -58,11 +60,13 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
     [threadId, isConnected, sendCommand]
   );
 
+  const { sendNow, unqueue, editQueued } = useQueueActions(threadId, dispatch);
+
   const value = useMemo(() => ({ ...state, chosenAgentId, chosenModel, isConnected }), [state, chosenAgentId, chosenModel, isConnected]);
   const summary = useMemo(() => ({ threadId, isConnected }), [threadId, isConnected]);
   const actions = useMemo(
-    () => ({ chooseAgent, chooseModel, chooseEffort, undoSwitch, open, close, send, stop, rewind }),
-    [chooseAgent, chooseModel, chooseEffort, undoSwitch, open, close, send, stop, rewind]
+    () => ({ chooseAgent, chooseModel, chooseEffort, undoSwitch, open, close, send, stop, rewind, sendNow, unqueue, editQueued }),
+    [chooseAgent, chooseModel, chooseEffort, undoSwitch, open, close, send, stop, rewind, sendNow, unqueue, editQueued]
   );
 
   return (

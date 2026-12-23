@@ -33,6 +33,12 @@ export class ThreadGateway implements Gateway {
       case 'rewind':
         this.#rewind(command, connectionId);
         break;
+      case 'send_now':
+        this.#sendNow(command, connectionId);
+        break;
+      case 'unqueue':
+        this.#unqueue(command, connectionId);
+        break;
     }
   }
 
@@ -65,6 +71,16 @@ export class ThreadGateway implements Gateway {
   #rewind({ threadId, messageId }: Command<'rewind'>, connectionId: string): void {
     this.#requireFollowed(threadId, connectionId);
     this.#threadService.rewind(threadId, messageId);
+  }
+
+  #sendNow({ threadId, sendId }: Command<'send_now'>, connectionId: string): void {
+    this.#requireFollowed(threadId, connectionId);
+    this.#threadService.sendNow(threadId, sendId);
+  }
+
+  #unqueue({ threadId, sendId }: Command<'unqueue'>, connectionId: string): void {
+    this.#requireFollowed(threadId, connectionId);
+    this.#threadService.unqueue(threadId, sendId);
   }
 
   /** A client was sent what the thread it follows has, so only of that one can it follow what a command does. */

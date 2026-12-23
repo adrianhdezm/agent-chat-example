@@ -47,6 +47,72 @@ describe('message-list', () => {
     await expect.element(page.getByText('The last one', { exact: false })).toBeInViewport();
   });
 
+  describe('messages that wait', () => {
+    const two = { content: 'And the plan?', commandId: '0b6f6a2e-3c1d-4f5e-8a9b-1c2d3e4f5a02', isNext: false };
+    const three = { content: 'And when?', commandId: '0b6f6a2e-3c1d-4f5e-8a9b-1c2d3e4f5a03', isNext: true };
+    const waiting: OpenThreadState = { ...threadOf('Hello'), status: 'working', queuedMessages: [three, two] };
+    const queued = () => page.getByRole('list', { name: 'Queued messages' }).getByRole('listitem');
+    const show = (stub: Partial<OpenThreadStub> = {}) =>
+      render(
+        <StubContexts open={{ ...waiting, ...stub }}>
+          <MessageList />
+        </StubContexts>
+      );
+
+    it('shows them at the end of the thread, in a dashed bubble each, those that go next first', async () => {
+      await show();
+
+      await expect.element(queued().nth(0)).toHaveTextContent('You, queued: And when?Up next');
+      await expect.element(queued().nth(1)).toHaveTextContent('You, queued: And the plan?Queued');
+      const bubble = queued().nth(1).element().querySelector('[data-slot=bubble-content]');
+      expect(bubble && getComputedStyle(bubble).borderStyle).toBe('dashed');
+      const reply = page.getByText('Hello').element();
+      expect(reply.compareDocumentPosition(queued().nth(0).element()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('sends one now, edits it or removes it, by the id of its send', async () => {
+      // Arrange
+      const [sendNow, editQueued, unqueue] = [vi.fn(), vi.fn(), vi.fn()];
+      await show({ sendNow, editQueued, unqueue });
+      const plan = queued().nth(1);
+
+      // Act
+      await plan.getByRole('button', { name: 'Send now' }).click();
+      await plan.getByRole('button', { name: 'Edit queued message' }).click();
+      await plan.getByRole('button', { name: 'Remove queued message' }).click();
+
+      // Assert
+      expect(sendNow).toHaveBeenCalledExactlyOnceWith(two.commandId);
+      expect(editQueued).toHaveBeenCalledExactlyOnceWith(two.commandId);
+      expect(unqueue).toHaveBeenCalledExactlyOnceWith(two.commandId);
+    });
+
+    it('does not offer to send one now that goes next already', async () => {
+      await show();
+
+      await expect.element(queued().nth(0).getByRole('button', { name: 'Send now' })).toBeDisabled();
+      await expect.element(queued().nth(1).getByRole('button', { name: 'Send now' })).toBeEnabled();
+    });
+
+    it.each<[string, Partial<OpenThreadStub>]>([
+      ['is asked out of the queue', { editRequest: three.commandId }],
+      ['is in the message box', { editedMessage: { content: 'And why?', commandId: '0b6f6a2e-3c1d-4f5e-8a9b-1c2d3e4f5a04' } }]
+    ])('edits one at a time: not while another %s', async (_case, stub) => {
+      await show(stub);
+
+      await expect.element(queued().nth(1).getByRole('button', { name: 'Edit queued message' })).toBeDisabled();
+      await expect.element(queued().nth(1).getByRole('button', { name: 'Remove queued message' })).toBeEnabled();
+    });
+
+    it('offers nothing while the server cannot be reached', async () => {
+      await show({ isConnected: false });
+
+      for (const name of ['Send now', 'Edit queued message', 'Remove queued message']) {
+        await expect.element(queued().nth(1).getByRole('button', { name })).toBeDisabled();
+      }
+    });
+  });
+
   describe('scrolling', () => {
     const question = (content: string): SpokenMessage => ({ role: 'user', content });
     const answer = (lines: number): SpokenMessage => ({

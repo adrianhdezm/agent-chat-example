@@ -12,6 +12,7 @@ import type { ThreadSetNameResponse } from './generated/v2/ThreadSetNameResponse
 import type { ThreadStartResponse } from './generated/v2/ThreadStartResponse.ts';
 import type { TurnInterruptResponse } from './generated/v2/TurnInterruptResponse.ts';
 import type { TurnStartResponse } from './generated/v2/TurnStartResponse.ts';
+import type { TurnSteerResponse } from './generated/v2/TurnSteerResponse.ts';
 
 /** What the app server answers each request this package sends with, and its tests. */
 export interface Responses {
@@ -22,6 +23,7 @@ export interface Responses {
   'thread/fork': ThreadForkResponse;
   'thread/name/set': ThreadSetNameResponse;
   'turn/start': TurnStartResponse;
+  'turn/steer': TurnSteerResponse;
   'turn/interrupt': TurnInterruptResponse;
   'thread/backgroundTerminals/terminate': ThreadBackgroundTerminalsTerminateResponse;
 }

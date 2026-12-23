@@ -2,7 +2,7 @@ import { createActor, toPromise } from 'xstate';
 
 import {
   type HarnessId,
-  type QueuedMessage,
+  type SentMessage,
   type ServerEvent,
   type Thread,
   type ThreadMessage,
@@ -68,7 +68,7 @@ export interface SavedSession {
 }
 
 /** What a `send` gives: the message, what it chooses, and the message of the user's it takes the place of, when it does. */
-type SentMessage = QueuedMessage & ThreadChoice & { readonly rewindTo?: string | undefined };
+type Sent = SentMessage & ThreadChoice & { readonly rewindTo?: string | undefined };
 
 /** A message of the user's that its thread can be rewound to, and whether nothing was said before it. */
 interface RewindTarget {
@@ -146,7 +146,7 @@ export class ThreadService {
    * model its harness goes on with. One that takes the place of an earlier one has the thread rewound to that one first. Throws
    * `ConflictError`, which says why, when it cannot; then nothing changes and nothing is sent.
    */
-  send(threadId: string, { content, commandId, rewindTo, ...choice }: SentMessage): void {
+  send(threadId: string, { content, commandId, rewindTo, ...choice }: Sent): void {
     const thread = this.requireThread(threadId);
     const target = rewindTo === undefined ? undefined : this.#rewindTarget(thread, rewindTo);
     // All that can refuse comes first: a thread is not rewound for a message it then does not take.
@@ -169,6 +169,21 @@ export class ThreadService {
   rewind(threadId: string, messageId: string): void {
     const thread = this.requireThread(threadId);
     this.#rewind(thread, this.#rewindTarget(thread, messageId));
+  }
+
+  /**
+   * Has a message that waits for the agent's turn to end, named by the id of its `send`, go to the agent in the turn under way:
+   * as soon as the agent uses a tool, and as the next turn when that one ends first. One that waits no longer is left as it is.
+   */
+  sendNow(threadId: string, sendId: string): void {
+    this.requireThread(threadId);
+    this.#registry.send({ type: 'send_now', threadId, sendId });
+  }
+
+  /** Takes a message that waits out of the queue, unsaid. One that waits no longer is left as it is: its turn has started. */
+  unqueue(threadId: string, sendId: string): void {
+    this.requireThread(threadId);
+    this.#registry.send({ type: 'unqueue', threadId, sendId });
   }
 
   /** Stops the turn under way. Its `turn_ended` tells everyone that it has. */
@@ -258,8 +273,8 @@ export class ThreadService {
   }
 
   /**
-   * Saves a message, with the `send` that said it for one of the user's that no turn answers; an untitled thread takes its title
-   * from the first user message.
+   * Saves a message, with the `send` that said it for one of the user's that starts no turn: one that no turn answers, or that was
+   * given to the agent in the turn under way. An untitled thread takes its title from the first user message.
    */
   addMessage(threadId: string, role: ThreadMessage['role'], content: string, commandId: string | null = null): Event<'message_added'> {
     return this.#keepMessage({ threadId, role, content, commandId, model: null, effort: null });
@@ -270,7 +285,7 @@ export class ThreadService {
    * with: the thread's by now. And with what continues the agent's session as it is before the turn, which a rewind to this message
    * goes back to: where the session is, or the earlier time it is itself to go back to.
    */
-  startMessage(threadId: string, { content, commandId }: QueuedMessage): Event<'message_added'> {
+  startMessage(threadId: string, { content, commandId }: SentMessage): Event<'message_added'> {
     const thread = this.find(threadId);
     const model = thread ? toTurnModel(thread, this.#harnessService.defaultModel(thread.harness)) : null;
     const effort = thread && model ? effortOn(model, effortSchema.safeParse(thread.effort).data ?? null) : null;
