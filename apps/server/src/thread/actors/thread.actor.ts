@@ -1,4 +1,4 @@
-import { assertEvent, assign, enqueueActions, raise, setup } from 'xstate';
+import { assertEvent, assign, enqueueActions, raise, sendParent, setup, stopChild } from 'xstate';
 
 import { HARNESS_NAME, type ServerEvent } from '@cortex/protocol';
 
@@ -12,7 +12,7 @@ import { toThreadAgent } from '../storage/thread.mapper.ts';
 import { INTERRUPT_TIMEOUT_MS, RESET_MESSAGE, STOP_FAILED_MESSAGE, STOP_TIMEOUT_MESSAGE } from '../thread.constants.ts';
 import type { ThreadService } from '../thread.service.ts';
 import type { Workspace } from '../workspace.service.ts';
-import type { ThreadContext, ThreadEvent, ThreadInput } from './thread.context.ts';
+import type { ThreadContext, ThreadEvent, ThreadInput, ThreadTag } from './thread.context.ts';
 import { isForgotten, notifySubscribers } from './thread.utils.ts';
 
 /** What a thread machine is given when it is made. */
@@ -32,7 +32,7 @@ export interface ThreadMachineOptions {
  */
 export function createThreadMachine({ threads, harnesses, workspace, notify }: ThreadMachineOptions) {
   return setup({
-    types: machineTypes<{ input: ThreadInput; context: ThreadContext; events: ThreadEvent }>(),
+    types: machineTypes<{ input: ThreadInput; context: ThreadContext; events: ThreadEvent; tags: ThreadTag }>(),
     actors: { harness: harnesses.machine },
     guards: {
       hasHarness: ({ context }) => context.harness !== undefined,
@@ -63,7 +63,7 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
           threadId,
           ...threads.history(threadId),
           // The thread's state, as a subscribe changes none.
-          isWorking: self.getSnapshot().matches('running'),
+          isWorking: self.getSnapshot().hasTag('working'),
           partialReply: partialReply.trim() === '' ? null : partialReply,
           queuedMessages: [...queue]
         });
@@ -76,11 +76,10 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
       }),
 
       // What happens to the messages the clients send.
-      setPending: assign(({ context, event }) =>
-        event.type === 'send'
-          ? { pending: { content: event.content, commandId: event.commandId, isForgotten: isForgotten(threads, context) } }
-          : {}
-      ),
+      setPending: assign(({ context, event }) => {
+        assertEvent(event, 'send');
+        return { pending: { content: event.content, commandId: event.commandId, isForgotten: isForgotten(threads, context) } };
+      }),
       takeQueued: assign(({ context }) => {
         const [next, ...rest] = context.queue;
         return next ? { pending: { ...next, isForgotten: isForgotten(threads, context) }, queue: rest } : {};
@@ -91,9 +90,10 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
           notifySubscribers(notify, context, threads.addMessage(threadId, 'user', pending.content, pending.commandId));
         }
       },
-      queueMessage: assign(({ context, event }) =>
-        event.type === 'send' ? { queue: [...context.queue, { content: event.content, commandId: event.commandId }] } : {}
-      ),
+      queueMessage: assign(({ context, event }) => {
+        assertEvent(event, 'send');
+        return { queue: [...context.queue, { content: event.content, commandId: event.commandId }] };
+      }),
       notifyQueued: ({ context, event }) => {
         assertEvent(event, 'send');
         notifySubscribers(notify, context, {
@@ -129,7 +129,10 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
           notifySubscribers(notify, context, { type: 'message_delta', threadId: context.threadId, text: wasShown ? event.text : reply });
         }
       },
-      addToReply: assign(({ context, event }) => (event.type === 'text_delta' ? { partialReply: context.partialReply + event.text } : {})),
+      addToReply: assign(({ context, event }) => {
+        assertEvent(event, 'text_delta');
+        return { partialReply: context.partialReply + event.text };
+      }),
       clearReply: assign({ partialReply: '' }),
       saveReply: ({ context, event }) => {
         assertEvent(event, 'text');
@@ -155,9 +158,7 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
         notifySubscribers(notify, context, threads.startTurn(context.threadId));
       },
       /** Has the registry say the list of threads changed, once this step is done. */
-      sendStatusChanged: enqueueActions(({ context, enqueue }) => {
-        enqueue.sendParent({ type: 'status_changed', threadId: context.threadId });
-      }),
+      sendStatusChanged: sendParent(({ context }) => ({ type: 'status_changed', threadId: context.threadId })),
       saveTurnResult: ({ context, event }) => {
         assertEvent(event, 'turn_ended');
         notifySubscribers(notify, context, threads.endTurn(context.threadId, event.turn));
@@ -232,9 +233,7 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
         }
       }),
       // Forgetting a child is always these two together: a finished child is not removed for you.
-      stopHarness: enqueueActions(({ enqueue }) => {
-        enqueue.stopChild('harness');
-      }),
+      stopHarness: stopChild('harness'),
       // The thread may have nothing left to do without it.
       forgetHarness: enqueueActions(({ enqueue }) => {
         enqueue.assign({ harness: undefined, sessionAgent: undefined });
@@ -296,7 +295,7 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
         on: {
           send: { target: 'running', actions: ['setPending', 'saveUserMessage'] },
           agent_replaced: { actions: ['stopHarness', 'forgetHarness'] },
-          turn_started: 'running',
+          turn_started: { target: 'running' },
           text_delta: { target: 'running', actions: 'raiseAgain' },
           text: { target: 'running', actions: 'raiseAgain' },
           tool_started: { target: 'running', actions: 'raiseAgain' },
@@ -319,6 +318,7 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
       },
       // While the agent is on a turn: what it says is saved and told, and a message waits for the next turn.
       running: {
+        tags: ['working'],
         entry: ['saveTurnStarted', 'sendStatusChanged', 'startPending', 'sendPrompt'],
         initial: 'answering',
         on: {

@@ -18,9 +18,9 @@ export function forThread(event: RegistryEvent): ThreadEvent | undefined {
 }
 
 /** The thread an event names: its own, or the actor's that ended, which XState names by its id. */
-export function threadIdOf(event: object): string | undefined {
-  if ('threadId' in event && typeof event.threadId === 'string') {
+export function threadIdOf(event: RegistryEvent): string | undefined {
+  if ('threadId' in event) {
     return event.threadId;
   }
-  return 'actorId' in event && typeof event.actorId === 'string' ? event.actorId : undefined;
+  return 'actorId' in event ? event.actorId : undefined;
 }

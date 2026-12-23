@@ -526,12 +526,16 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A machine's context is plain data, and its services are not in it.** `types` comes from `machineTypes<…>()` in
   `platform/lib/machine-types.ts`, the one place XState's `{} as` is written. Its actions are written inside its `setup`, with
   XState's `assign`, `enqueueActions`, `raise` and `sendTo` or as plain functions, so each takes its types from the setup around it.
+  An action that reads its event says which with `assertEvent`, never with a check that does nothing for another event. What
+  is asked of a running machine from outside is a tag, as `hasTag('working')`, typed in its `.context.ts`, and not the name of a state.
 - **What XState does that one would not guess**, checked on the exact version `apps/server` pins, so an upgrade checks it again
   (`docs/design/statecharts-and-actors.md` lists it all): a parent sends to a child
   through its reference in context, never by its id, which stops the sender when there is no such child, and from
   `enqueueActions` after a check, as `sendTo` takes no target that may be undefined. A child that ends stays until its parent
   removes it, with `stopChild` and an `assign` together. A parent handles `xstate.error.actor.*`, or its child's error stops it
-  too. An action that throws stops its actor.
+  too: a parent of many children writes that key as it is, and has XState's `DoneActorEvent` and `ErrorActorEvent` among its events.
+  An action that throws stops its actor. The name of an event in `on` is not checked when another name beside it is right, so a
+  test sends each event a machine takes.
 - **A type is in the file that defines what it is about**, as `Workspace` in `workspace.service.ts`, and an error class in an `.error.ts` of its
   own in `platform/errors/`. What a domain or another folder implements is an `.interface.ts` beside what asks for it: `Controller` and `HealthIndicator` in
   `platform/transport/http/`, `Gateway` in `platform/transport/socket/` and `Dao` in `platform/database/`.

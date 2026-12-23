@@ -1,4 +1,4 @@
-import { type ActorRefFrom, assign, enqueueActions, setup } from 'xstate';
+import { type ActorRefFrom, assertEvent, assign, emit, enqueueActions, setup } from 'xstate';
 
 import type { ServerEvent } from '@cortex/protocol';
 
@@ -30,10 +30,7 @@ export function createRegistryMachine({ threadMachine, notify }: RegistryMachine
         const threadId = threadIdOf(event);
         return threadId !== undefined && threadId in context.threads;
       },
-      hasNoThreads: ({ context }) => Object.keys(context.threads).length === 0,
-      // XState's own events for a child that ended, or failed, named by the child's id.
-      hasThreadEnded: ({ event }) => event.type.startsWith('xstate.done.actor.'),
-      hasThreadFailed: ({ event }) => event.type.startsWith('xstate.error.actor.')
+      hasNoThreads: ({ context }) => Object.keys(context.threads).length === 0
     },
     actions: {
       startThread: assign({
@@ -54,8 +51,8 @@ export function createRegistryMachine({ threadMachine, notify }: RegistryMachine
         }
       }),
       replaceAgents: enqueueActions(({ context, event, enqueue }) => {
-        const threadIds = event.type === 'agent_replaced' ? event.threadIds : [];
-        for (const threadId of threadIds) {
+        assertEvent(event, 'agent_replaced');
+        for (const threadId of event.threadIds) {
           const thread = context.threads[threadId];
           if (thread) {
             enqueue.sendTo(thread, { type: 'agent_replaced' });
@@ -68,9 +65,7 @@ export function createRegistryMachine({ threadMachine, notify }: RegistryMachine
           enqueue.sendTo(thread, { type: 'close' });
         }
       }),
-      emitThreadsChanged: enqueueActions(({ enqueue }) => {
-        enqueue.emit({ type: 'threads_changed' });
-      }),
+      emitThreadsChanged: emit({ type: 'threads_changed' }),
       // Forgetting a child is these two together: a child that has ended is not removed for you.
       forgetThread: enqueueActions(({ context, event, enqueue }) => {
         const threadId = threadIdOf(event);
@@ -97,11 +92,10 @@ export function createRegistryMachine({ threadMachine, notify }: RegistryMachine
     states: {
       running: {
         on: {
+          // XState's own events for a child that ended, or failed, whichever its id.
+          'xstate.done.actor.*': { actions: 'forgetThread' },
           // Unhandled, one thread's error would stop the registry and every thread under it.
-          '*': [
-            { guard: 'hasThreadEnded', actions: 'forgetThread' },
-            { guard: 'hasThreadFailed', actions: ['notifyThreadFailed', 'forgetThread'] }
-          ],
+          'xstate.error.actor.*': { actions: ['notifyThreadFailed', 'forgetThread'] },
           thread_created: { actions: 'emitThreadsChanged' },
           thread_updated: { actions: 'emitThreadsChanged' },
           status_changed: { actions: 'emitThreadsChanged' },
@@ -111,7 +105,7 @@ export function createRegistryMachine({ threadMachine, notify }: RegistryMachine
           send: [{ guard: 'isLive', actions: 'forward' }, { actions: ['startThread', 'forward'] }],
           unsubscribe: { guard: 'isLive', actions: 'forward' },
           stop: { guard: 'isLive', actions: 'forward' },
-          close: 'closing'
+          close: { target: 'closing' }
         }
       },
       // The server stops: what was said is kept, and a turn under way stays marked so, for a restart to tell.
@@ -119,10 +113,8 @@ export function createRegistryMachine({ threadMachine, notify }: RegistryMachine
         entry: 'closeAll',
         always: { guard: 'hasNoThreads', target: 'closed' },
         on: {
-          '*': [
-            { guard: 'hasThreadEnded', actions: 'forgetThread' },
-            { guard: 'hasThreadFailed', actions: ['notifyThreadFailed', 'forgetThread'] }
-          ]
+          'xstate.done.actor.*': { actions: 'forgetThread' },
+          'xstate.error.actor.*': { actions: ['notifyThreadFailed', 'forgetThread'] }
         }
       },
       closed: { type: 'final' }

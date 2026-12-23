@@ -35,6 +35,9 @@ export interface ThreadContext {
   readonly subscribers: readonly string[];
 }
 
+/** What a thread's state says of it, whichever state that is: `working` while its agent is on a turn. */
+export type ThreadTag = 'working';
+
 export type ThreadEvent =
   | { readonly type: 'subscribe'; readonly connectionId: string }
   | { readonly type: 'unsubscribe'; readonly connectionId: string }

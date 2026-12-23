@@ -1,4 +1,4 @@
-import type { ActorRefFrom } from 'xstate';
+import type { ActorRefFrom, DoneActorEvent, ErrorActorEvent } from 'xstate';
 
 import type { ThreadMachine } from './thread.actor.ts';
 
@@ -24,7 +24,11 @@ export type RegistryEvent =
   | { readonly type: 'send'; readonly threadId: string; readonly content: string; readonly commandId: string }
   | { readonly type: 'stop'; readonly threadId: string }
   | { readonly type: 'status_changed'; readonly threadId: string }
-  | { readonly type: 'close' };
+  | { readonly type: 'close' }
+  | ThreadEnded;
+
+/** XState's own events for a thread actor that ended, or failed: each names the actor by its id, which is its thread's. */
+export type ThreadEnded = DoneActorEvent | ErrorActorEvent;
 
 /** What the registry says to whoever listens: the list of threads has changed, or the status of one in it. */
 export interface RegistryEmitted {

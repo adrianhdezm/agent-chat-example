@@ -43,7 +43,7 @@ export function createHarnessMachine({ session }: HarnessMachineOptions) {
     },
     states: {
       ready: {
-        after: { IDLE_SESSION: 'stopped' },
+        after: { IDLE_SESSION: { target: 'stopped' } },
         on: {
           prompt: { target: 'starting', actions: 'forwardToSession' },
           // What shows that a turn has begun, though its own start did not come first. Also a turn the agent begins unasked, as
@@ -84,7 +84,7 @@ export function createHarnessMachine({ session }: HarnessMachineOptions) {
       },
       running: {
         on: {
-          interrupt: 'interrupting',
+          interrupt: { target: 'interrupting' },
           turn_ended: { target: 'ready', actions: 'forwardToThread' }
         }
       },
