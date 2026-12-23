@@ -35,9 +35,12 @@ export function toUserInput(input: QueryInput): UserInput[] {
   return typeof input === 'string' ? [{ type: 'text', text: input, text_elements: [] }] : [...input];
 }
 
-/** Starts the thread, or resumes it; a new one in its place when it cannot be resumed and the options say so. */
+/**
+ * Starts the thread, or resumes it, as a fork that ends with a turn of it when the options name one; a new one in its place when it
+ * cannot be resumed and the options say so.
+ */
 async function openThread(server: AppServer, options: QueryOptions): Promise<QueryStartedEvent['params']> {
-  const { cwd, model, developerInstructions, sandbox, resume } = options;
+  const { cwd, model, developerInstructions, sandbox, resume, resumeSessionAt } = options;
   const modelProvider = providerOf(options.gateway);
   const settings = { cwd, model, modelProvider, developerInstructions, sandbox, approvalPolicy: options.approvalPolicy ?? 'never' };
   if (resume === undefined) {
@@ -45,7 +48,11 @@ async function openThread(server: AppServer, options: QueryOptions): Promise<Que
     return { thread, resumeError: null, resumeFailure: null };
   }
   try {
-    const { thread } = await server.request('thread/resume', { ...settings, threadId: resume, excludeTurns: true });
+    const resumed = { ...settings, threadId: resume, excludeTurns: true };
+    const { thread } =
+      resumeSessionAt === undefined
+        ? await server.request('thread/resume', resumed)
+        : await server.request('thread/fork', { ...resumed, lastTurnId: resumeSessionAt });
     return { thread, resumeError: null, resumeFailure: null };
   } catch (err) {
     const failure = err instanceof CodexRpcError ? resumeFailureOf(err) : undefined;

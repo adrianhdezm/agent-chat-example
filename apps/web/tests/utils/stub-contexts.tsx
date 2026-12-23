@@ -48,6 +48,7 @@ const stubOpenThread: OpenThreadStub = {
   close: () => undefined,
   send: () => undefined,
   stop: () => undefined,
+  rewind: () => undefined,
   chooseAgent: () => undefined,
   chooseModel: () => undefined,
   chooseEffort: () => undefined,

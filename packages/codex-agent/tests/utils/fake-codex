@@ -6,7 +6,8 @@
 // retry, `approve` asks the client to approve a command, and `crash` ends the process; one with `slow start` is answered late. One
 // with `sleep` starts a command that goes on after its turn until it is terminated, as with Codex, also when the turn is interrupted;
 // a `stubborn` one cannot be terminated. A thread to resume whose id starts with `gone-` is not found, one with `moved-` was made
-// with OpenAI, and is refused when resumed for another provider, and one with `stranded-` is from a provider that is gone.
+// with OpenAI, and is refused when resumed for another provider, and one with `stranded-` is from a provider that is gone. A thread
+// is forked for the same reasons or not, and has no turn whose id starts with `missing-`.
 //
 // As Codex, it refuses to interrupt a turn that has not begun, which one with `late` does a while after its start was answered.
 import { randomUUID } from 'node:crypto';
@@ -66,7 +67,7 @@ let hasExperimentalApi = false;
 const answered = new Map();
 let nextServerRequest = 0;
 
-const threadOf = (id) => ({ id, turns: [], cwd: process.cwd() });
+const threadOf = (id, forkedFromId = null) => ({ id, forkedFromId, turns: [], cwd: process.cwd() });
 const turnOf = (id, status, error = null) => ({ id, items: [], status, error, clientTurnId: null, rootTurnId: id });
 
 function complete(turnId, status, error) {
@@ -180,13 +181,29 @@ async function runTurn(turnId, text) {
   complete(turnId, 'completed', null);
 }
 
-function resume({ threadId, modelProvider }) {
+/** Why a thread cannot be loaded, to resume it or to fork it; nothing for one that can. */
+function loadError({ threadId, modelProvider }) {
   const prefix = Object.keys(RESUME_ERRORS).find((start) => threadId.startsWith(start));
-  const message = prefix && RESUME_ERRORS[prefix](threadId, modelProvider);
+  return prefix && RESUME_ERRORS[prefix](threadId, modelProvider);
+}
+
+function resume(params) {
+  const message = loadError(params);
   if (message) {
     return { error: { code: -32600, message } };
   }
-  thread = threadOf(threadId);
+  thread = threadOf(params.threadId);
+  return { result: { thread } };
+}
+
+/** A new thread that ends with a turn of another, as Codex 0.178 makes one, and refuses to for a turn the other has not. */
+function fork(params) {
+  const message = loadError(params) ?? (params.lastTurnId?.startsWith('missing-') ? `turn not found: ${params.lastTurnId}` : undefined);
+  if (message) {
+    return { error: { code: -32600, message } };
+  }
+  thread = threadOf(`thread-${randomUUID()}`, params.threadId);
+  notify('thread/started', { thread });
   return { result: { thread } };
 }
 
@@ -205,6 +222,7 @@ const handlers = {
     return { result: { thread } };
   },
   'thread/resume': resume,
+  'thread/fork': fork,
   'turn/start': async ({ input }) => {
     const turnId = `turn-${randomUUID()}`;
     const text = input.map((part) => part.text ?? '').join('\n');

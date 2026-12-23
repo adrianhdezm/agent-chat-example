@@ -1,7 +1,7 @@
 import { Markdown } from '~/components/markdown';
-import { Bubble, BubbleContent } from '~/components/ui/bubble';
 import { CodeBlockCopyButton } from '~/components/ui/code-block';
 import { Message, MessageContent, MessageFooter } from '~/components/ui/message';
+import { UserMessage } from '~/components/user-message';
 import type { SpokenMessage } from '~/state/open-thread/open-thread.reducer';
 
 interface MessageTextProps {
@@ -15,24 +15,13 @@ interface MessageTextProps {
 }
 
 /**
- * What someone said: the user's words as they typed them, in a bubble on the right; the agent's as markdown, as it is written, with
- * a copy button and what the turn took under its answer. A long message of the user's scrolls in its bubble, to leave room for the
- * reply.
+ * What someone said: the user's words in a `UserMessage`; the agent's as markdown, as it is written, with a copy button and what the
+ * turn took under its answer.
  */
 export function MessageText({ message, agentName, isTurnOver, turnStats }: MessageTextProps) {
   if (message.role === 'user') {
-    return (
-      <Message align="end">
-        <MessageContent>
-          <Bubble align="end" variant="muted">
-            <BubbleContent className="max-h-[40dvh] overflow-y-auto wrap-anywhere whitespace-pre-wrap">
-              <span className="sr-only">You: </span>
-              {message.content}
-            </BubbleContent>
-          </Bubble>
-        </MessageContent>
-      </Message>
-    );
+    // Keyed, so that an edit under way does not go on in another message that takes this one's row once the thread is rewound.
+    return <UserMessage key={message.id} message={message} />;
   }
 
   return (

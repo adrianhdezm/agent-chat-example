@@ -278,8 +278,8 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 - **Every WebSocket command has a `commandId` the client makes**, which the server gives back with what answers it: the
   `command_rejected`, and for a `send` the `message_queued` and the `message_added` of its message, which keeps it. A client knows
   its own messages by it, never by what they say: two can say the same.
-- **Only `subscribe` follows a thread**, and a client follows one at a time. A `send` or a `stop` for a thread it does not follow is
-  refused: it was not sent what the thread has, so it could not follow what the command does.
+- **Only `subscribe` follows a thread**, and a client follows one at a time. A `send`, a `stop` or a `rewind` for a thread it does not
+  follow is refused: it was not sent what the thread has, so it could not follow what the command does.
 
 ### The Codex package
 
@@ -299,6 +299,9 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
   that an upgrade that changes the words fails there, not in a thread.
 - **A thread is started and resumed with its provider named**, which the package does itself: unnamed, Codex resumes a thread on the provider it was made
   with, whatever the configuration names now.
+- **A thread goes on from an earlier turn in a fork of it**, `resumeSessionAt` with the turn's id, as the Claude Agent SDK's with
+  `forkSession`: through `thread/fork`, which gives the fork an id of its own, the ids of its turns, and the tokens the thread had by
+  that turn. A turn Codex has not is a `ResumeFailure` too, `turnNotFound`.
 - **What is true for any app on Codex is the package's, what is this app's choice is the server's**: the package knows how a gateway,
   a login and a sandbox are set up, and the server says which, and which files are private.
 - **A query ends once its process has, and so does `close()`**: until then Codex can still write to its home and the folder it works
@@ -386,8 +389,15 @@ Boundaries, enforced in the package's `eslint.config.js`:
   keystroke would render the messages again.
 - **The messages only scroll through their `MessageScroller`**, or it puts the last question back at the top: use
   `hooks/use-reveal.ts`, not `scrollIntoView`. Its `autoScroll` follows a reply to the end until the reader scrolls up; what
-  opens within the messages calls `hold` first, or the line that was clicked moves away. Its rows are only ever added to the end, so a passing state such as
+  opens within the messages calls `hold` first, or the line that was clicked moves away, as a tool call does and the box a message of
+  the user's is edited in. Its rows are only ever added to the end, or taken from it when the thread is rewound, so a passing state such as
   "Thinking..." goes inside the last row; a row that is replaced sends the reader to an older question.
+- **What can be done with a message of the user's is under it**, in `components/user-message-actions.tsx`: rewind the thread to it,
+  edit it, copy it, beside when it was said. They show while the pointer or the focus is on the message, and always on a touch screen,
+  in the space between two rows, which they take none of. Only a message the server has said it has shows them: the server knows it by
+  its id. Rewinding and editing are offered between turns only, and say why when they are not, as the server refuses both while the
+  agent works. An edit is sent as a `send` that names the message it takes the place of, so the server rewinds and sends in one
+  step, or does neither; nothing changes on the screen until the server says what the thread holds by then.
 - **Pages are React Router routes**, in `router.tsx`, the children of a route without a path whose `element` is
   `MainLayout`. The layout is then mounted once and draws each page in its `Outlet`; as its element is made once, React Router hands
   the same one back on every navigation, and only the `Outlet` is drawn again. The layout has the state, the sidebar and the
@@ -396,7 +406,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
   links to it share. A page about something that is deleted while it is open leads away with `replace`; a URL that never had anything shows a
   `NoticePage` and stays as it is. Its picture is one of `components/pictures.tsx`, in the theme's `brain`, `signal` and `spark`: shades of one blue, with grey for what is missing. The app's icon, `public/icon.svg`,
   has the same brain; the tab and the sidebar both use that file.
-- **What deletes or archives goes through `ConfirmDestructive`**, which asks first, behind a red button, wherever that is.
+- **What deletes or archives goes through `ConfirmDestructive`**, which asks first, behind a red button, wherever that is. Rewinding
+  a thread does: it takes messages out for good. Saving an edited message does not ask again: the box it is edited in says what
+  saving does, beside the button.
 - **A form keeps what was changed, not a copy of what it changes**, with `hooks/use-form.ts`: the rest follows what the server
   says, and `UnsavedChangesGuard` knows when leaving would lose something.
 - **The URL says which thread is open**, as `#/threads/<id>`, and only `state/open-thread/use-routed-thread.ts` reads or changes it. Opening a
@@ -584,6 +596,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **What is kept of a thread shares one order**: a message, the end of a turn and a tool call each take a `seq` from the thread's
   `last_seq`, in the transaction that keeps them, through `ThreadDao.takeSeq`. It orders them among each other, as two can
   share a millisecond, and the client puts a thread back together by it alone.
+- **A rewind takes everything from a `seq` on out of a thread**, in one transaction, `ThreadDao.rewind`: the messages, the ends of
+  turns and the tool calls, and the tokens of those turns from the thread's own, which stay the sum of its turns. `last_seq` stays,
+  so no `seq` is given twice.
 - **A turn under way is marked on its thread**, `active_turn_started_at`, until it ends. At start, before it listens, the server
   ends each marked turn as `interrupted`: no agent runs it any longer. A thread is `finished` while its `last_finished_at` is
   after its `last_seen_at`.
@@ -656,6 +671,19 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A thread's session is continued, not replayed**: the harness gives a `ResumeState` as soon as it knows one, the thread machine
   saves it in `thread_sessions` at once, and the next session starts from it. The state is opaque outside its harness and never
   goes to a client. A harness that cannot continue it says `session_reset`, and the thread goes on without what was said.
+- **A thread can be rewound to a message of the user's**, which takes that message and everything after it out of the thread, for the
+  agent too. Only between turns: `ThreadService` refuses while the agent works. The state a turn ends with also says where the
+  session is by then, Claude's last message and Codex's last turn, and a message of the user's is saved with the state as its turn
+  starts, `session_before`. A rewind puts that in `thread_sessions.rewind_to`, beside the state the session has now, and ends the
+  session; the next one is started with both, `resumeFrom` and `rewindTo`, and goes on from where the first was then. Both harnesses do
+  it in a fork, which keeps the ids of its messages or turns, so a thread can be rewound again, to before. Their tokens differ:
+  Claude's SDK goes on counting from the session as it is now, Codex from the turn the fork ends with. The state the fork gives
+  takes the place of both. A message with no state before it, the first or one whose session was forgotten since, has the session
+  forgotten: the agent starts anew, and the thread says so when messages remain. The same goes for a place the harness no longer has.
+- **A rewind leaves the files alone.** What the agent changed in its folder since stays as it is, which the client says before it
+  rewinds. The thread's title goes with its first message when that message gave it, and the next first one gives another.
+- **An edited message is a `send` with `rewindTo`**, the message it takes the place of. `ThreadService` checks all that can refuse,
+  the rewind and what the message chooses, before it changes anything: a thread is not rewound for a message it then does not take.
 - **A session idle for `IDLE_SESSION_MS` is closed**, and the next message continues it. The harness machine closes it itself,
   from `ready`, and its thread forgets it; closing on purpose is not a failure, so its end says nothing to the clients.
 - **The database keeps what was said, the tools the agent used and what each turn took**, with the thread's tokens as their sum. A tool
@@ -689,7 +717,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **`GET /api/threads` and `GET /api/agents` answer plain arrays**, without the list params and envelope: the client shows
   everything, and paging waits until there are too many threads to load at once.
 - **A thread is read over the WebSocket only**: its `subscribed` has what was said, the turns and the tool calls, and what follows
-  adds to it. There is no route that reads one thread, so the two never disagree on what a thread holds.
+  adds to it. It comes again, to everyone who follows the thread, when the thread is rewound: nothing else takes anything away. There
+  is no route that reads one thread, so the two never disagree on what a thread holds.
 - **Controllers, gateways, guards and filters have no unit tests with a mock request and response**: the API tests run them for real, as fast.
   So a new route gets its happy path and each error it can answer in its resource's API test. Unit tests are for what has logic
   of its own, such as the thread machines and `ThreadService`; their tests drive a thread as `ThreadGateway` does, through

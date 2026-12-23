@@ -8,6 +8,9 @@ export const MAX_MESSAGE_LENGTH = 100_000;
 /**
  * What the client asks for over the WebSocket. Each command has an id the client makes, which the server gives back with what answers
  * it: a `command_rejected`, and for a `send` the `message_queued` and the `message_added` of its message.
+ *
+ * A `rewind` takes a message of the user's and everything after it out of the thread, for the agent too: it goes on from what was
+ * said before. The files it changed since stay as they are. Only between turns: while the agent works it is refused.
  */
 export const clientCommandSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('subscribe'), commandId: z.uuid(), threadId: z.uuid() }),
@@ -24,8 +27,14 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
      */
     model: modelIdSchema.optional(),
     /** The effort the thread's model is to work with, from the turn of this message; with any message, as the model. */
-    effort: effortSchema.optional()
+    effort: effortSchema.optional(),
+    /**
+     * The message of the user's that this one takes the place of: the thread is rewound to it first, as a `rewind` does, and all of
+     * it is refused when that cannot be.
+     */
+    rewindTo: z.uuid().optional()
   }),
+  z.strictObject({ type: z.literal('rewind'), commandId: z.uuid(), threadId: z.uuid(), messageId: z.uuid() }),
   z.strictObject({ type: z.literal('stop'), commandId: z.uuid(), threadId: z.uuid() })
 ]);
 export type ClientCommand = z.infer<typeof clientCommandSchema>;

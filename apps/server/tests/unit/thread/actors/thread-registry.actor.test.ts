@@ -56,6 +56,23 @@ describe('thread-registry.actor', () => {
     expect(liveCount()).toBe(1);
   });
 
+  it('passes on to a live thread that it was rewound, and says the list of threads changed', () => {
+    // Arrange
+    const { registry, told, threadId } = startRegistry();
+    let changes = 0;
+    registry.on('threads_changed', () => {
+      changes += 1;
+    });
+    registry.send({ type: 'subscribe', threadId, connectionId });
+
+    // Act
+    registry.send({ type: 'thread_rewound', threadId });
+
+    // Assert
+    expect(told.map(({ type }) => type)).toEqual(['subscribed', 'subscribed']);
+    expect(changes).toBe(1);
+  });
+
   it('lets go of a live thread that was only looked at', () => {
     const { registry, liveCount, threadId } = startRegistry();
 

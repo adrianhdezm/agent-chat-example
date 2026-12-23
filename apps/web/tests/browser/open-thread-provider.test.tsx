@@ -34,11 +34,28 @@ const reply: ServerEvent = {
   }
 };
 
+/** A message of the user's that the thread holds. */
+const messageId = '00000000-0000-4000-8000-000000000002';
+
 function Screen() {
   const { entries, isConnected } = useOpenThread();
-  const { open, send, stop, chooseAgent, chooseModel } = useOpenThreadActions();
+  const { open, send, stop, rewind, chooseAgent, chooseModel } = useOpenThreadActions();
   return (
     <>
+      <button
+        onClick={() => {
+          rewind(messageId);
+        }}
+      >
+        Rewind
+      </button>
+      <button
+        onClick={() => {
+          send('hi again', messageId);
+        }}
+      >
+        Say instead
+      </button>
       {(['claude-fable-5-2', 'gpt-6.2-sol'] satisfies ModelId[]).map((model) => (
         <button
           key={model}
@@ -151,13 +168,17 @@ describe('open-thread-provider', () => {
     await openThread(socket);
     await click('Send');
     await click('Stop');
+    await click('Rewind');
+    await click('Say instead');
 
     expect(socket.sent).toEqual([
       { type: 'subscribe', threadId },
       { type: 'send', threadId, content: 'hi' },
-      { type: 'stop', threadId }
+      { type: 'stop', threadId },
+      { type: 'rewind', threadId, messageId },
+      { type: 'send', threadId, content: 'hi again', rewindTo: messageId }
     ]);
-    expect(new Set(socket.commands.map(({ commandId }) => commandId)).size).toBe(3);
+    expect(new Set(socket.commands.map(({ commandId }) => commandId)).size).toBe(5);
   });
 
   it.each([

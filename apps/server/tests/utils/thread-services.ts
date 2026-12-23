@@ -48,11 +48,19 @@ export class TestThread {
     }
   }
 
+  /** `rewindTo` is the message of the user's that this one takes the place of. */
   send(
     content: string,
-    { commandId = crypto.randomUUID(), ...choice }: { commandId?: string; agentId?: string; model?: ModelId; effort?: Effort } = {}
+    {
+      commandId = crypto.randomUUID(),
+      ...choice
+    }: { commandId?: string; agentId?: string; model?: ModelId; effort?: Effort; rewindTo?: string } = {}
   ): void {
     this.#threads.send(this.#threadId, { content, commandId, ...choice });
+  }
+
+  rewind(messageId: string): void {
+    this.#threads.rewind(this.#threadId, messageId);
   }
 
   stop(): Promise<void> {

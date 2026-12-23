@@ -1,5 +1,5 @@
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import { createInsertSchema, createSelectSchema, createUpdateSchema } from 'drizzle-zod';
+import { type Json, createInsertSchema, createSelectSchema, createUpdateSchema } from 'drizzle-zod';
 import { z } from 'zod';
 
 import type { HarnessId } from '@cortex/protocol';
@@ -77,3 +77,10 @@ export type CreateThreadInput = z.infer<typeof createThreadInputSchema>;
 export type ThreadAgentInput = Pick<CreateThreadInput, 'agentId' | 'agentName' | 'harness' | 'model' | 'effort' | 'instructions'>;
 export type ThreadOfAgentInput = Pick<ThreadModel, 'agentId' | 'harness'>;
 export type UpdateThreadInput = z.infer<typeof updateThreadInputSchema>;
+
+/** Where a thread is rewound to: the `seq` it loses everything from, and what continued its agent's session then, when something did. */
+export interface RewindThreadInput {
+  readonly id: string;
+  readonly seq: number;
+  readonly sessionBefore: Json | null;
+}

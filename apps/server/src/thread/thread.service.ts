@@ -13,7 +13,7 @@ import {
 } from '@cortex/protocol';
 
 import type { AgentService } from '../agent/agent.service.ts';
-import type { JsonValue } from '../harness/harness.interface.ts';
+import type { JsonValue, ResumeState } from '../harness/harness.interface.ts';
 import type { HarnessService } from '../harness/harness.service.ts';
 import type { DbClient } from '../platform/database/client.ts';
 import { ConflictError } from '../platform/errors/conflict.error.ts';
@@ -26,7 +26,7 @@ import { threadStatus } from './helpers/thread-status.helper.ts';
 import { titleFrom } from './helpers/thread-title.helper.ts';
 import { ThreadMessageDao } from './storage/thread-message.dao.ts';
 import { toThreadMessage } from './storage/thread-message.mapper.ts';
-import type { CreateThreadMessageInput } from './storage/thread-message.schema.ts';
+import type { CreateThreadMessageInput, ThreadMessageModel } from './storage/thread-message.schema.ts';
 import { ThreadSessionDao } from './storage/thread-session.dao.ts';
 import { ThreadToolCallDao } from './storage/thread-tool-call.dao.ts';
 import { toThreadToolCall } from './storage/thread-tool-call.mapper.ts';
@@ -34,7 +34,7 @@ import { ThreadTurnDao } from './storage/thread-turn.dao.ts';
 import { toThreadTurn } from './storage/thread-turn.mapper.ts';
 import { ThreadDao } from './storage/thread.dao.ts';
 import { toThread, toThreadAgentInput, toTurnModel } from './storage/thread.mapper.ts';
-import type { ThreadModel } from './storage/thread.schema.ts';
+import type { ThreadAgentInput, ThreadModel } from './storage/thread.schema.ts';
 import { DEFAULT_TITLE } from './thread.constants.ts';
 import type { Workspace } from './workspace.service.ts';
 
@@ -60,6 +60,21 @@ export interface ThreadServiceOptions {
 type Event<T extends ServerEvent['type']> = Extract<ServerEvent, { type: T }>;
 type ToolStarted = Omit<Event<'tool_started'>, 'type' | 'threadId' | 'seq'>;
 type ThreadHistory = Pick<Event<'subscribed'>, 'messages' | 'turns' | 'toolCalls'>;
+
+/** What continues a thread's session: what its harness gave last, and what it gave at the earlier time the thread was rewound to since. */
+export interface SavedSession {
+  readonly resumeFrom: ResumeState;
+  readonly rewindTo?: ResumeState;
+}
+
+/** What a `send` gives: the message, what it chooses, and the message of the user's it takes the place of, when it does. */
+type SentMessage = QueuedMessage & ThreadChoice & { readonly rewindTo?: string | undefined };
+
+/** A message of the user's that its thread can be rewound to, and whether nothing was said before it. */
+interface RewindTarget {
+  readonly message: ThreadMessageModel;
+  readonly isFirst: boolean;
+}
 
 /**
  * The threads, saved and live: the only way to read, change or drive one, for the controller, the gateway and the thread machines alike.
@@ -128,11 +143,32 @@ export class ThreadService {
 
   /**
    * Gives the thread's agent a message, which can choose the agent while nothing has been said in the thread, and at any time the
-   * model its harness goes on with. Throws `ConflictError`, which says why, when it cannot; then nothing changes and nothing is sent.
+   * model its harness goes on with. One that takes the place of an earlier one has the thread rewound to that one first. Throws
+   * `ConflictError`, which says why, when it cannot; then nothing changes and nothing is sent.
    */
-  send(threadId: string, { content, commandId, ...choice }: QueuedMessage & ThreadChoice): void {
-    this.#choose(this.requireThread(threadId), choice);
+  send(threadId: string, { content, commandId, rewindTo, ...choice }: SentMessage): void {
+    const thread = this.requireThread(threadId);
+    const target = rewindTo === undefined ? undefined : this.#rewindTarget(thread, rewindTo);
+    // All that can refuse comes first: a thread is not rewound for a message it then does not take.
+    const chosen = this.#chosen(thread, choice, target ? !target.isFirst : this.hasMessages(threadId));
+    if (target) {
+      this.#rewind(thread, target);
+    }
+    if (Object.keys(chosen).length > 0) {
+      this.#daos.threadDao.update({ id: threadId, ...chosen });
+      this.#registry.send({ type: 'thread_updated', threadId });
+    }
     this.#registry.send({ type: 'send', threadId, content, commandId });
+  }
+
+  /**
+   * Takes a message of the user's and everything after it out of the thread, for everyone who follows it and for its agent, whose
+   * next session goes on from what was said before. The files the agent changed since stay as they are. Throws `ConflictError`,
+   * which says why, while the agent works and for a message the thread no longer has.
+   */
+  rewind(threadId: string, messageId: string): void {
+    const thread = this.requireThread(threadId);
+    this.#rewind(thread, this.#rewindTarget(thread, messageId));
   }
 
   /** Stops the turn under way. Its `turn_ended` tells everyone that it has. */
@@ -211,9 +247,14 @@ export class ThreadService {
     return this.#daos.threadMessageDao.hasAny({ threadId });
   }
 
-  /** What continues the agent's session, when it was saved. */
-  savedSession(threadId: string): { readonly harness: HarnessId; readonly resumeState: JsonValue } | null {
-    return this.#daos.threadSessionDao.get({ threadId });
+  /** What continues the agent's session, when it was saved, as its harness takes it to start the next one. */
+  savedSession(threadId: string): SavedSession | null {
+    const saved = this.#daos.threadSessionDao.get({ threadId });
+    if (!saved) {
+      return null;
+    }
+    const { harness, resumeState, rewindTo } = saved;
+    return { resumeFrom: { harness, data: resumeState }, ...(rewindTo === null ? {} : { rewindTo: { harness, data: rewindTo } }) };
   }
 
   /**
@@ -226,13 +267,16 @@ export class ThreadService {
 
   /**
    * Saves the message of the user's whose turn starts, with the model that turn runs on, by name, and the effort the model works
-   * with: the thread's by now.
+   * with: the thread's by now. And with what continues the agent's session as it is before the turn, which a rewind to this message
+   * goes back to: where the session is, or the earlier time it is itself to go back to.
    */
   startMessage(threadId: string, { content, commandId }: QueuedMessage): Event<'message_added'> {
     const thread = this.find(threadId);
     const model = thread ? toTurnModel(thread, this.#harnessService.defaultModel(thread.harness)) : null;
     const effort = thread && model ? effortOn(model, effortSchema.safeParse(thread.effort).data ?? null) : null;
-    return this.#keepMessage({ threadId, role: 'user', content, commandId, model, effort });
+    const saved = this.savedSession(threadId);
+    const before = saved && saved.resumeFrom.harness === thread?.harness ? (saved.rewindTo ?? saved.resumeFrom) : null;
+    return this.#keepMessage({ threadId, role: 'user', content, commandId, model, effort, sessionBefore: before?.data ?? null });
   }
 
   /** Marks the turn under way, so that one the server is stopped in is known for one when it starts again. */
@@ -293,11 +337,12 @@ export class ThreadService {
   }
 
   /**
-   * Gives the thread what a message chooses, or throws `ConflictError`: the agent while nothing has been said in it, then the model,
-   * which is one of the harness of the agent it is with by then. Its machine finds the model as the message's turn starts.
+   * What the thread is to keep of what a message chooses, or throws `ConflictError`: the agent while nothing has been said in it,
+   * then the model, which is one of the harness of the agent it is with by then. Its machine finds the model as the message's turn
+   * starts.
    */
-  #choose(thread: ThreadModel, choice: ThreadChoice): void {
-    const agent = this.hasMessages(thread.id)
+  #chosen(thread: ThreadModel, choice: ThreadChoice, hasMessages: boolean): Partial<ThreadAgentInput> {
+    const agent = hasMessages
       ? (refuseOther(thread, choice) ?? {})
       : chooseFor(thread, choice, { agents: this.#agentService, harnesses: this.#harnessService });
     if (typeof agent === 'string') {
@@ -307,11 +352,38 @@ export class ThreadService {
     if (typeof model === 'string') {
       throw new ConflictError(model);
     }
-    const chosen = { ...agent, ...model, ...effortFor({ ...thread, ...agent }, choice) };
-    if (Object.keys(chosen).length > 0) {
-      this.#daos.threadDao.update({ id: thread.id, ...chosen });
-      this.#registry.send({ type: 'thread_updated', threadId: thread.id });
+    return { ...agent, ...model, ...effortFor({ ...thread, ...agent }, choice) };
+  }
+
+  /** The message of the user's the thread can be rewound to, or throws `ConflictError`: the agent works, or the message is gone. */
+  #rewindTarget(thread: ThreadModel, messageId: string): RewindTarget {
+    // A turn under way would go on writing to what is taken out.
+    if (this.#live(thread.id)?.hasTag('working') === true) {
+      throw new ConflictError('The agent is working. Stop it, or wait for it, then rewind.');
     }
+    const messages = this.#daos.threadMessageDao.listByThread({ threadId: thread.id });
+    const index = messages.findIndex(({ id, role }) => id === messageId && role === 'user');
+    const message = messages[index];
+    if (!message) {
+      throw new ConflictError('That message is no longer in this thread.');
+    }
+    return { message, isFirst: index === 0 };
+  }
+
+  /** Takes the message and what follows it out of the thread, and has its machine tell who follows it and end the agent's session. */
+  #rewind(thread: ThreadModel, { message, isFirst }: RewindTarget): void {
+    const { seq, sessionBefore } = message;
+    this.#daos.threadDao.rewind({ id: thread.id, seq, sessionBefore });
+    // A title the first message gave goes with it: the next first one gives another.
+    if (isFirst && thread.title === titleFrom(message.content)) {
+      this.#daos.threadDao.update({ id: thread.id, title: DEFAULT_TITLE, hasOwnTitle: false });
+    }
+    this.#registry.send({ type: 'thread_rewound', threadId: thread.id });
+  }
+
+  /** The thread as it runs, while it is live: only the registry knows it. */
+  #live(threadId: string) {
+    return this.#registry.getSnapshot().context.threads[threadId]?.getSnapshot();
   }
 
   /**
@@ -328,8 +400,8 @@ export class ThreadService {
 
   /** A thread as the clients see it, with its status, and with the agent that is on a turn when that is another by now. */
   #describe(thread: ThreadModel): Thread {
-    // Only a live thread can be on a turn, and only the registry knows it.
-    const live = this.#registry.getSnapshot().context.threads[thread.id]?.getSnapshot();
+    // Only a live thread can be on a turn.
+    const live = this.#live(thread.id);
     const isWorking = live?.hasTag('working') ?? false;
     const described = toThread(thread, threadStatus(thread, isWorking), this.#harnessService.defaultModel(thread.harness));
     const leavingAgent = isWorking ? live?.context.leavingAgent : undefined;

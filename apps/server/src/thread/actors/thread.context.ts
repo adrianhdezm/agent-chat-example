@@ -56,6 +56,8 @@ export type ThreadEvent =
   | { readonly type: 'stop' }
   | { readonly type: 'agent_replaced' }
   | { readonly type: 'thread_deleted' }
+  /** What is kept of the thread was cut back to an earlier message, and its session is to go back with it. */
+  | { readonly type: 'thread_rewound' }
   | { readonly type: 'close' }
   | { readonly type: 'harness_missing'; readonly message: string }
   /** Raised when something may have left the thread with nothing to do. */

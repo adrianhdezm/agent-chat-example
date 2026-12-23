@@ -5,17 +5,28 @@ import { logger } from '../../../platform/logger.ts';
 import type { HarnessEvent, HarnessSession, ResumeState } from '../../harness.interface.ts';
 import { CodexEventReader, type CodexResumeData, codexResumeDataSchema } from './codex-reader.ts';
 
-/** A session with Codex, which starts once its events are read: what it does as the thread shows it, and its messages. */
+/**
+ * A session with Codex, which starts once its events are read: what it does as the thread shows it, and its messages. One that is to
+ * go back to an earlier time of the thread it continues runs a fork of that thread, which ends with the turn that was its last then.
+ */
 export class CodexSession implements HarnessSession {
   readonly events: AsyncIterable<HarnessEvent>;
   readonly #resumed: CodexResumeData | undefined;
+  /** Whether nothing says which turn to go back to: the session then starts without what was said. */
+  readonly #isLost: boolean;
   /** Messages wait in the query while a turn is under way. */
   readonly #prompts = new AsyncQueue<string>();
   readonly #running: Query;
 
-  constructor(options: QueryOptions, resumeFrom: ResumeState | undefined) {
-    this.#resumed = codexResumeDataSchema.safeParse(resumeFrom?.data).data;
-    this.#running = query({ prompt: this.#prompts, options: { ...options, resume: this.#resumed?.threadId } });
+  constructor(options: QueryOptions, { resumeFrom, rewindTo }: { readonly resumeFrom?: ResumeState; readonly rewindTo?: ResumeState }) {
+    const saved = codexResumeDataSchema.safeParse(resumeFrom?.data).data;
+    const before = codexResumeDataSchema.safeParse(rewindTo?.data).data;
+    const resumeSessionAt = saved && before?.lastTurnId;
+    this.#isLost = saved !== undefined && rewindTo !== undefined && resumeSessionAt === undefined;
+    // A fork has the tokens the thread had at the turn it ends with: Codex goes on counting from there.
+    const rewound = saved && before && resumeSessionAt !== undefined ? { ...before, threadId: saved.threadId } : undefined;
+    this.#resumed = this.#isLost ? undefined : (rewound ?? saved);
+    this.#running = query({ prompt: this.#prompts, options: { ...options, resume: this.#resumed?.threadId, resumeSessionAt } });
     this.events = this.#run();
   }
 
@@ -37,6 +48,9 @@ export class CodexSession implements HarnessSession {
   }
 
   async *#run(): AsyncGenerator<HarnessEvent, void> {
+    if (this.#isLost) {
+      yield { type: 'session_reset' };
+    }
     const reader = new CodexEventReader(this.#resumed);
     for await (const event of this.#running) {
       // Such as a sandbox it runs without what it needs, which would otherwise go unsaid.

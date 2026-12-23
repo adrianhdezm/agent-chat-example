@@ -43,6 +43,11 @@ stateDiagram-v2
 In `running`, a `send` joins the queue and gets a turn of its own later. `done` means the actor has nothing left that only it
 knows: the registry forgets it and the row stays.
 
+In `idle`, `thread_rewound` ends the harness, whose session knows what was taken out of the thread, and tells every subscriber the
+thread as it is now, with the `subscribed` a client gets when it comes. The next message starts a harness that goes back to where
+the session was before the message the thread was rewound to. `ThreadService` refuses a rewind while the thread is `running`, so
+that state has no transition for it.
+
 ### The harness
 
 ```mermaid
@@ -70,7 +75,7 @@ it. A fact says what happened and cannot be refused.
 | From            | To        | Event                                | Kind    | Carries                                   |
 | --------------- | --------- | ------------------------------------ | ------- | ----------------------------------------- |
 | `ThreadService` | registry  | `thread_created`, `thread_updated`   | fact    | `threadId`                                |
-| `ThreadService` | registry  | `thread_deleted`                     | fact    | `threadId`                                |
+| `ThreadService` | registry  | `thread_deleted`, `thread_rewound`   | fact    | `threadId`                                |
 | `ThreadService` | registry  | `agent_replaced`                     | fact    | `threadIds`, all the threads of the agent |
 | `ThreadService` | registry  | `subscribe`, `unsubscribe`           | command | `threadId`, `connectionId`                |
 | `ThreadService` | registry  | `send`                               | command | `threadId`, `content`, `commandId`        |
@@ -87,7 +92,7 @@ it. A fact says what happened and cannot be refused.
 The commands are the clients': `ThreadGateway` takes them from the socket and calls `ThreadService`, which sends them on. A thread actor
 reaches a browser through a dependency, `notify(connectionId, event)`, with the `ServerEvent` the protocol has. What can be refused is
 refused before an event is sent, by a throw the socket server turns into `command_rejected`: a thread that is gone, one the client does
-not follow, and an agent the thread cannot change to.
+not follow, an agent the thread cannot change to, and a rewind while the agent works or to a message the thread no longer has.
 
 ### Four rules for the machines
 

@@ -17,9 +17,14 @@ import { COMMON_TOOL_NAMES } from './claude.constants.ts';
 
 /**
  * What a Claude session leaves to continue it: the SDK's own id for it, and the tokens it took so far, which the SDK goes on counting
- * from. A session saved before they were has none.
+ * from. A session saved before they were has none. `lastMessageId` is where it was when its last turn ended, the SDK's id of the
+ * last message of its transcript by then: a later session can go back to there.
  */
-export const claudeResumeDataSchema = z.object({ sessionId: z.uuid(), tokensSoFar: tokenUsageSchema.default(NO_TOKENS) });
+export const claudeResumeDataSchema = z.object({
+  sessionId: z.uuid(),
+  tokensSoFar: tokenUsageSchema.default(NO_TOKENS),
+  lastMessageId: z.uuid().optional()
+});
 export type ClaudeResumeData = z.infer<typeof claudeResumeDataSchema>;
 
 /**
@@ -30,10 +35,13 @@ export type ClaudeResumeData = z.infer<typeof claudeResumeDataSchema>;
 export class ClaudeEventReader {
   #tokensSoFar: TokenUsage;
   #sessionId: string | undefined;
+  /** The last message of the session's own transcript so far: a subagent's are in another. */
+  #lastMessageId: string | undefined;
 
   constructor(resumed?: ClaudeResumeData) {
     this.#tokensSoFar = resumed?.tokensSoFar ?? NO_TOKENS;
     this.#sessionId = resumed?.sessionId;
+    this.#lastMessageId = resumed?.lastMessageId;
   }
 
   read(message: SDKMessage): HarnessEvent[] {
@@ -46,16 +54,23 @@ export class ClaudeEventReader {
       case 'stream_event':
         return this.#readTextDelta(message);
       case 'user':
-        return this.#readToolResults(message);
       case 'assistant':
-        return this.#readReply(message);
+        if (message.parent_tool_use_id === null) {
+          this.#lastMessageId = message.uuid ?? this.#lastMessageId;
+        }
+        return message.type === 'user' ? this.#readToolResults(message) : this.#readReply(message);
       default:
         return [];
     }
   }
 
   #resumableFrom(id: string): HarnessEvent {
-    return { type: 'session_resumable', state: { harness: 'claude', data: { sessionId: id, tokensSoFar: this.#tokensSoFar } } };
+    const data = { sessionId: id, tokensSoFar: this.#tokensSoFar };
+    const lastMessageId = this.#lastMessageId;
+    return {
+      type: 'session_resumable',
+      state: { harness: 'claude', data: lastMessageId === undefined ? data : { ...data, lastMessageId } }
+    };
   }
 
   /** A turn starts; the first, and any that names another session, gives what continues the session. */

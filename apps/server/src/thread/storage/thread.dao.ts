@@ -1,11 +1,15 @@
-import { and, asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
 
 import type { DbClient } from '../../platform/database/client.ts';
 import type { Dao, IdInput } from '../../platform/database/dao.interface.ts';
 import { NotFoundError } from '../../platform/errors/not-found.error.ts';
+import { threadMessage } from './thread-message.schema.ts';
 import { threadSession } from './thread-session.schema.ts';
+import { threadToolCall } from './thread-tool-call.schema.ts';
+import { threadTurn } from './thread-turn.schema.ts';
 import {
   type CreateThreadInput,
+  type RewindThreadInput,
   type ThreadAgentInput,
   type ThreadModel,
   type ThreadOfAgentInput,
@@ -69,7 +73,7 @@ export class ThreadDao implements Dao<ThreadModel, CreateThreadInput, UpdateThre
 
   /**
    * Puts the threads that run an agent on one harness with another agent of it, and forgets their sessions, which hold what the agent
-   * before was told. Says which threads they were.
+   * before was told, with what their messages keep of them. Says which threads they were.
    */
   replaceAgent({ agentId, harness }: ThreadOfAgentInput, next: ThreadAgentInput): string[] {
     return this.#db.transaction((tx) => {
@@ -81,7 +85,44 @@ export class ThreadDao implements Dao<ThreadModel, CreateThreadInput, UpdateThre
         .all()
         .map(({ id }) => id);
       tx.delete(threadSession).where(inArray(threadSession.threadId, ids)).run();
+      tx.update(threadMessage).set({ sessionBefore: null }).where(inArray(threadMessage.threadId, ids)).run();
       return ids;
+    });
+  }
+
+  /**
+   * Takes everything kept of the thread from `seq` on out of it, and the tokens of those turns from its own. Its session is to go
+   * back to `sessionBefore`, what continued it then; with none, the session is forgotten, with what the messages keep of it.
+   */
+  rewind({ id, seq, sessionBefore }: RewindThreadInput): void {
+    this.#db.transaction((tx) => {
+      const turns = tx
+        .delete(threadTurn)
+        .where(and(eq(threadTurn.threadId, id), gte(threadTurn.seq, seq)))
+        .returning()
+        .all();
+      tx.delete(threadMessage)
+        .where(and(eq(threadMessage.threadId, id), gte(threadMessage.seq, seq)))
+        .run();
+      tx.delete(threadToolCall)
+        .where(and(eq(threadToolCall.threadId, id), gte(threadToolCall.seq, seq)))
+        .run();
+      const taken = (tokens: 'inputTokens' | 'cachedInputTokens' | 'outputTokens'): number =>
+        turns.reduce((sum, turn) => sum + turn[tokens], 0);
+      tx.update(thread)
+        .set({
+          inputTokens: sql`${thread.inputTokens} - ${taken('inputTokens')}`,
+          cachedInputTokens: sql`${thread.cachedInputTokens} - ${taken('cachedInputTokens')}`,
+          outputTokens: sql`${thread.outputTokens} - ${taken('outputTokens')}`
+        })
+        .where(eq(thread.id, id))
+        .run();
+      if (sessionBefore === null) {
+        tx.delete(threadSession).where(eq(threadSession.threadId, id)).run();
+        tx.update(threadMessage).set({ sessionBefore: null }).where(eq(threadMessage.threadId, id)).run();
+      } else {
+        tx.update(threadSession).set({ rewindTo: sessionBefore }).where(eq(threadSession.threadId, id)).run();
+      }
     });
   }
 

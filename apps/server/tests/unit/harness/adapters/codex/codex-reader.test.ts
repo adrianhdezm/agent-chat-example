@@ -13,9 +13,9 @@ function read(resumed: CodexResumeData | undefined, ...events: [string, Record<s
 
 const noTokens = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
 
-const started = (id: string, resumeError: unknown = null): [string, Record<string, unknown>] => [
+const started = (id: string, resumeError: unknown = null, forkedFromId: string | null = null): [string, Record<string, unknown>] => [
   'query/started',
-  { thread: { id }, resumeError }
+  { thread: { id, forkedFromId }, resumeError }
 ];
 const turnStarted: [string, Record<string, unknown>] = ['turn/started', { turn: { id: 'turn-1' } }];
 const turnCompleted = (status = 'completed', error: unknown = null): [string, Record<string, unknown>] => [
@@ -56,6 +56,23 @@ describe('codex-reader', () => {
       { type: 'turn_started' },
       { type: 'session_resumable' },
       { type: 'turn_ended', turn: { inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 } }
+    ]);
+  });
+
+  it('goes on in a fork of the thread it resumed, from the turn and with the tokens that one had by then', () => {
+    const events = read(
+      { threadId: 't1', tokensSoFar: { inputTokens: 1000, cachedInputTokens: 800, outputTokens: 20 }, lastTurnId: 'turn-0' },
+      started('t2', null, 't1'),
+      turnStarted,
+      tokens(1200, 900, 30),
+      turnCompleted()
+    );
+
+    expect(events).toMatchObject([
+      { type: 'session_resumable', state: { data: { threadId: 't2', tokensSoFar: { inputTokens: 1000 }, lastTurnId: 'turn-0' } } },
+      { type: 'turn_started' },
+      { type: 'session_resumable', state: { data: { threadId: 't2', tokensSoFar: { inputTokens: 1200 }, lastTurnId: 'turn-1' } } },
+      { type: 'turn_ended', turn: { inputTokens: 200, cachedInputTokens: 100, outputTokens: 10 } }
     ]);
   });
 

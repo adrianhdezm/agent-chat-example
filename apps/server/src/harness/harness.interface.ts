@@ -15,7 +15,8 @@ export interface ResumeState {
  * the agent up in a turn, as a connection it has lost, and does not end it.
  *
  * `session_resumable` gives the state to keep as soon as the harness knows it, and again when it changes: a crash would skip any
- * hook at the end. `session_reset` says the saved session could not be continued, so this one starts without what was said.
+ * hook at the end. The one a turn ends with also says where the session is by then, for a later session to go back to.
+ * `session_reset` says the saved session could not be continued, so this one starts without what was said.
  */
 export type HarnessEvent =
   | { readonly type: 'session_resumable'; readonly state: ResumeState }
@@ -70,8 +71,16 @@ export interface Harness {
   /**
    * Starts a session of the agent that `profile` makes, which continues `resumeFrom` when the harness still has it. `cwd` is the only
    * folder it can change, besides the temporary ones.
+   *
+   * With `rewindTo`, a state the session to continue gave at an earlier time, the new session goes on from where that one was then,
+   * and knows nothing of what came after. One that cannot go back there says `session_reset`, and starts without what was said.
    */
-  start(options: { readonly profile: AgentProfile; readonly cwd: string; readonly resumeFrom?: ResumeState }): HarnessSession;
+  start(options: {
+    readonly profile: AgentProfile;
+    readonly cwd: string;
+    readonly resumeFrom?: ResumeState;
+    readonly rewindTo?: ResumeState;
+  }): HarnessSession;
 }
 
 /** What a session is started with: all of it plain data. */
@@ -81,6 +90,7 @@ export interface SessionStart {
   readonly profile: AgentProfile;
   readonly cwd: string;
   readonly resumeFrom?: ResumeState;
+  readonly rewindTo?: ResumeState;
 }
 
 /** What a harness says of itself, besides what its agent does. */

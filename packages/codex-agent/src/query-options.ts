@@ -28,6 +28,12 @@ export interface QueryOptions {
   readonly permissions?: CodexPermissions;
   /** The id of a thread to continue rather than start one. */
   readonly resume?: string;
+  /**
+   * The id of a turn of the thread to `resume`, where it is to go on from, as the Claude Agent SDK's with `forkSession`: the query
+   * runs a fork of the thread that ends with that turn, through `thread/fork`. The fork has an id of its own and the ids of its
+   * turns, and the thread it was taken from stays whole.
+   */
+  readonly resumeSessionAt?: string;
   /** Why a thread to `resume` that cannot be is replaced by a new one; for any other reason, the query fails with the error. */
   readonly startNewIfResumeFails?: readonly ResumeFailure[];
   /**

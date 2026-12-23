@@ -7,10 +7,10 @@ import { CREDENTIAL_VARIABLES } from '../../harness.constants.ts';
 export const DEFAULT_MODEL: ModelId<'codex'> = 'gpt-6.1-sol';
 
 /**
- * Why a thread cannot be resumed and goes on in a new one: Codex no longer has it, it is from before the gateway was set or after it
- * was removed, or its gateway is set no longer. Anything else ends the session.
+ * Why a thread cannot be resumed and goes on in a new one: Codex no longer has it, or the turn it was rewound to, it is from before
+ * the gateway was set or after it was removed, or its gateway is set no longer. Anything else ends the session.
  */
-export const START_NEW_IF_RESUME_FAILS: readonly ResumeFailure[] = ['threadNotFound', 'providerChanged', 'providerGone'];
+export const START_NEW_IF_RESUME_FAILS: readonly ResumeFailure[] = ['threadNotFound', 'turnNotFound', 'providerChanged', 'providerGone'];
 
 /** Settings the app gives every thread, on top of those of its sandbox. */
 export const CONFIG: CodexConfigObject = {

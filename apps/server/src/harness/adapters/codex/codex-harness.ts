@@ -23,7 +23,7 @@ export class CodexHarness implements Harness {
     this.#options = options;
   }
 
-  start({ profile, cwd, resumeFrom }: Parameters<Harness['start']>[0]): HarnessSession {
-    return new CodexSession(codexOptionsIn(cwd, { home: this.#home, ...this.#options }, profile), resumeFrom);
+  start({ profile, cwd, ...continued }: Parameters<Harness['start']>[0]): HarnessSession {
+    return new CodexSession(codexOptionsIn(cwd, { home: this.#home, ...this.#options }, profile), continued);
   }
 }

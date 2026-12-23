@@ -17,7 +17,7 @@ export class ClaudeHarness implements Harness {
     this.#options = options;
   }
 
-  start({ profile, cwd, resumeFrom }: Parameters<Harness['start']>[0]): HarnessSession {
-    return new ClaudeSession(claudeOptionsIn(cwd, this.#options, profile), resumeFrom);
+  start({ profile, cwd, ...continued }: Parameters<Harness['start']>[0]): HarnessSession {
+    return new ClaudeSession(claudeOptionsIn(cwd, this.#options, profile), continued);
   }
 }

@@ -11,6 +11,7 @@ export function forThread(event: ForThread): ThreadEvent {
       return { type: 'send', content: event.content, commandId: event.commandId };
     case 'stop':
     case 'thread_deleted':
+    case 'thread_rewound':
       return { type: event.type };
   }
 }

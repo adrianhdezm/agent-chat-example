@@ -36,6 +36,12 @@ function stored(role: ThreadMessage['role'], content: string, seq = 1): ThreadMe
   };
 }
 
+/** A message of the user's as the screen holds it once the server said it: with the server's id for it, and when it was said. */
+function said(content: string): SpokenMessage {
+  const { id, role, createdAt } = stored('user', content);
+  return { id, role, content, createdAt };
+}
+
 function added(role: ThreadMessage['role'], content: string, threadId = 'a'): ServerEvent {
   return { type: 'message_added', threadId, message: { ...stored(role, content), threadId } };
 }
@@ -169,7 +175,7 @@ describe('open-thread', () => {
     // Assert
     expect(queued).toMatchObject({ entries: [], queuedMessages: [{ content: 'And?' }], status: 'working' });
     expect(started.queuedMessages).toEqual([]);
-    expect(started.entries.at(-1)).toEqual({ role: 'user', content: 'And?', hasWaited: true });
+    expect(started.entries.at(-1)).toEqual({ ...said('And?'), hasWaited: true });
   });
 
   it('works again when a message that waited starts its turn', () => {
@@ -313,7 +319,7 @@ describe('open-thread', () => {
 
     // Assert
     expect(state.entries).toEqual([
-      { role: 'user', content: 'list files' },
+      said('list files'),
       { role: 'tool_use', toolUseId: 't1', toolName: 'bash', toolInput: { command: 'ls' }, status: 'done' },
       { role: 'tool_use', toolUseId: 't2', toolName: 'read', toolInput: {}, status: 'failed' },
       { role: 'assistant', content: 'None.' }
@@ -327,14 +333,8 @@ describe('open-thread', () => {
     const whole = receive(written, added('assistant', 'Hello'));
 
     // Assert
-    expect(written.entries).toEqual([
-      { role: 'user', content: 'hi' },
-      { role: 'assistant', content: 'Hello', isPartial: true }
-    ]);
-    expect(whole.entries).toEqual([
-      { role: 'user', content: 'hi' },
-      { role: 'assistant', content: 'Hello' }
-    ]);
+    expect(written.entries).toEqual([said('hi'), { role: 'assistant', content: 'Hello', isPartial: true }]);
+    expect(whole.entries).toEqual([said('hi'), { role: 'assistant', content: 'Hello' }]);
   });
 
   it('keeps what the agent wrote of a reply it was stopped in', () => {
@@ -355,11 +355,7 @@ describe('open-thread', () => {
       added('assistant', 'Yes.')
     );
 
-    expect(state.entries).toEqual([
-      { role: 'assistant', content: 'As far as I' },
-      { role: 'user', content: 'Again?' },
-      { role: 'assistant', content: 'Yes.' }
-    ]);
+    expect(state.entries).toEqual([{ role: 'assistant', content: 'As far as I' }, said('Again?'), { role: 'assistant', content: 'Yes.' }]);
   });
 
   it('says the agent goes on without what was said, and keeps showing it at work', () => {

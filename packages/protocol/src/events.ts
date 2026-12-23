@@ -6,7 +6,8 @@ import { seqSchema, threadTurnSchema } from './turn.ts';
 
 /**
  * What the server sends over the WebSocket, each named for what happened. `subscribed` answers a `subscribe` and replaces what the
- * client shows; the events that follow add to it.
+ * client shows; the events that follow add to it. It comes again when the thread is rewound, to everyone who follows it: what is
+ * kept of the thread is then less than they show.
  *
  * What is kept of a thread, its messages, the ends of its turns and its tool calls, carries a `seq` that orders it among the rest:
  * `subscribed` gives each list in that order, and what follows comes in it.

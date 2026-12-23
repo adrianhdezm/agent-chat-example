@@ -1,6 +1,6 @@
 // Runs the Codex that `@openai/codex` installed, with no key and no network, to keep what this package relies on true of it: the words
-// of each reason a thread cannot be resumed, that a thread is held to its model provider only when the resume names one, and when a turn
-// can be stopped.
+// of each reason a thread cannot be resumed, or resumed at a turn, that a thread is held to its model provider only when the resume
+// names one, and when a turn can be stopped.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -86,6 +86,14 @@ describe('the Codex @openai/codex installed', { timeout: 30_000 }, () => {
     const started = await opened({ resume: '00000000-0000-4000-8000-000000000000', startNewIfResumeFails: ['threadNotFound'] });
 
     expect(started).toMatchObject({ params: { resumeFailure: 'threadNotFound' } });
+  });
+
+  it('says a thread has not the turn to go on from', async () => {
+    const threadId = await savedThread();
+
+    const started = await opened({ resume: threadId, resumeSessionAt: 'no-such-turn', startNewIfResumeFails: ['turnNotFound'] });
+
+    expect(started).toMatchObject({ params: { resumeFailure: 'turnNotFound' } });
   });
 
   it('holds a thread to its provider when the resume names another', async () => {
