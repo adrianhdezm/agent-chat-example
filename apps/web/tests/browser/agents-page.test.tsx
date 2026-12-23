@@ -116,6 +116,35 @@ describe('agents-page', () => {
     expect(field('Instructions').element().getBoundingClientRect().right).toBeLessThan(dialog.right);
   });
 
+  it('keeps Create in reach in the dialog when the skills make it longer than the screen', async () => {
+    // Arrange
+    await page.viewport(1280, 600);
+    const save = vi.fn(() => Promise.resolve(succeeded(writer)));
+    const skills = Array.from({ length: 9 }, (_, index) => skillOf(index + 1, `skill-${String(index + 1)}`));
+    await renderRoutes([
+      {
+        path: '*',
+        element: (
+          <StubContexts agents={{ agents: [claude], save }} skills={{ skills }}>
+            <PageFrame>
+              <AgentsPage />
+            </PageFrame>
+          </StubContexts>
+        )
+      }
+    ]);
+
+    // Act
+    await button('New agent').click();
+    await field('Name').fill('Reviewer');
+    await page.getByRole('checkbox', { name: 'skill-9' }).click();
+    await button('Create').click();
+
+    // Assert
+    expect(save).toHaveBeenCalledOnce();
+    expect(save.mock.calls[0]).toMatchObject([{ name: 'Reviewer', skillIds: [skills[8]?.id] }, undefined]);
+  });
+
   it('stays in the dialog with why when the server refuses', async () => {
     await show({ save: () => Promise.resolve(failed('There is already an agent named Claude')) });
 

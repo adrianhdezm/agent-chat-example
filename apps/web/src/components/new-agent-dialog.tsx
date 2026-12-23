@@ -23,8 +23,9 @@ function NewAgentForm({ onDone }: { readonly onDone: () => void }) {
   };
 
   return (
-    // Not wider than the dialog, whose grid would grow with a long link in the instructions.
-    <form onSubmit={handleSubmit} className="flex min-h-0 min-w-0 flex-col gap-4">
+    // Not wider than the dialog, whose grid would grow with a long link in the instructions, and scrolled in it: with its skills it
+    // can be longer than the screen. The space around it is for the rings of what has the focus, which the scrolling would cut off.
+    <form onSubmit={handleSubmit} className="-m-1 flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto p-1">
       <AgentFields fields={fields} onEdit={edit} />
       {error !== null && (
         <Alert variant="destructive">
@@ -49,7 +50,7 @@ export function NewAgentDialog() {
       <DialogTrigger render={<Button size="sm" />}>
         <PlusIcon /> New agent
       </DialogTrigger>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] sm:max-w-lg">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)] sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>New agent</DialogTitle>
           <DialogDescription>Leave the instructions empty to use those of the built-in agents.</DialogDescription>
