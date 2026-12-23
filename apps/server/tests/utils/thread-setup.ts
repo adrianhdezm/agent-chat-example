@@ -4,7 +4,7 @@ import type { ServerEvent } from '@cortex/protocol';
 
 import type { Harness } from '../../src/harness/harness.interface.ts';
 import { HarnessService } from '../../src/harness/harness.service.ts';
-import { fakeHarness } from './fake-harness.ts';
+import { DEFAULT_MODELS, fakeHarness } from './fake-harness.ts';
 import { fakeWorkspace } from './fake-workspace.ts';
 import { type TestDb, createTestDb, seedThread } from './test-db.ts';
 import { type TestThread, startThreadServices } from './thread-services.ts';
@@ -35,7 +35,8 @@ export function setUp({ start, title, isAlone = false }: { start?: Harness['star
   const { agents, harness } = fakeHarness();
   const harnesses = new HarnessService({
     harnesses: new Map([[harness.id, start ? { ...harness, start } : harness]]),
-    defaultHarness: harness.id
+    defaultHarness: harness.id,
+    defaultModels: DEFAULT_MODELS
   });
   const services = startThreadServices(daos, harnesses, fakeWorkspace());
   const liveThread = services.open(thread.id);

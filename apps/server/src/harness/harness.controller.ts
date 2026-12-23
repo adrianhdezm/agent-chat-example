@@ -5,7 +5,7 @@ import { type Harnesses, harnessIdSchema } from '@cortex/protocol';
 import type { Controller } from '../platform/transport/http/controller.interface.ts';
 import type { HarnessService } from './harness.service.ts';
 
-/** The route that says which harnesses this server can run. */
+/** The route that says which harnesses this server can run, and the model of each. */
 export class HarnessController implements Controller {
   readonly #harnessService: HarnessService;
 
@@ -18,7 +18,11 @@ export class HarnessController implements Controller {
   }
 
   readonly #listHarnesses: RequestHandler = async (req, res) => {
-    const harnesses = harnessIdSchema.options.map((id) => ({ id, isAvailable: this.#harnessService.has(id) }));
+    const harnesses = harnessIdSchema.options.map((id) => ({
+      id,
+      isAvailable: this.#harnessService.has(id),
+      defaultModel: this.#harnessService.defaultModel(id)
+    }));
     const body: Harnesses = { harnesses, defaultHarness: this.#harnessService.defaultHarness };
     res.json(body);
   };

@@ -1,12 +1,14 @@
 import path from 'node:path';
 
-import { type HarnessId, harnessIdSchema } from '@cortex/protocol';
+import { type HarnessId, type ModelId, harnessIdSchema } from '@cortex/protocol';
 
 import { logger } from '../../platform/logger.ts';
 import type { HarnessConfig } from '../harness.config.ts';
 import type { Harness } from '../harness.interface.ts';
 import { ClaudeHarness } from './claude/claude-harness.ts';
+import { DEFAULT_MODEL as CLAUDE_DEFAULT_MODEL } from './claude/claude.constants.ts';
 import { CodexHarness } from './codex/codex-harness.ts';
+import { DEFAULT_MODEL as CODEX_DEFAULT_MODEL } from './codex/codex.constants.ts';
 
 /** What the harnesses are built from: their config, and what `main.ts` knows besides. */
 export interface HarnessSettings extends HarnessConfig {
@@ -18,6 +20,8 @@ export interface HarnessSettings extends HarnessConfig {
 export interface AvailableHarnesses {
   readonly harnesses: ReadonlyMap<HarnessId, Harness>;
   readonly defaultHarness: HarnessId;
+  /** The model of an agent that names none, for every harness: one without credentials has agents to show too. */
+  readonly defaultModels: Readonly<Record<HarnessId, ModelId>>;
 }
 
 /**
@@ -32,17 +36,21 @@ export function harnessesFrom(settings: HarnessSettings): AvailableHarnesses {
     claude: [...appFiles, harnessHome.codex],
     codex: [...appFiles, harnessHome.claude, path.join(harnessHome.codex, 'auth.json'), path.join(harnessHome.codex, 'sessions')]
   };
+  const defaultModels = {
+    claude: claude.defaultModel ?? CLAUDE_DEFAULT_MODEL,
+    codex: codex.defaultModel ?? CODEX_DEFAULT_MODEL
+  };
   const hasCredentials: Record<HarnessId, () => boolean> = {
     claude: () => claude.hasCredentials,
     // Or what `codex login` keeps there, for a ChatGPT plan.
     codex: () => CodexHarness.hasCredentials(harnessHome.codex, { apiKey: codex.apiKey, gateway: codex.gateway })
   };
   const start: Record<HarnessId, () => Harness> = {
-    claude: () => new ClaudeHarness(harnessHome.claude, { privatePaths: kept.claude, defaultModel: claude.defaultModel }),
+    claude: () => new ClaudeHarness(harnessHome.claude, { privatePaths: kept.claude, defaultModel: defaultModels.claude }),
     codex: () =>
       new CodexHarness(harnessHome.codex, {
         privatePaths: kept.codex,
-        defaultModel: codex.defaultModel,
+        defaultModel: defaultModels.codex,
         apiKey: codex.apiKey,
         gateway: codex.gateway
       })
@@ -61,5 +69,5 @@ export function harnessesFrom(settings: HarnessSettings): AvailableHarnesses {
   if (!available.includes(defaultHarness)) {
     throw new Error(`DEFAULT_HARNESS is ${defaultHarness}, which has no credentials in .env`);
   }
-  return { harnesses: new Map(available.map((id) => [id, start[id]()])), defaultHarness };
+  return { harnesses: new Map(available.map((id) => [id, start[id]()])), defaultHarness, defaultModels };
 }

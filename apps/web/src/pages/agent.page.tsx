@@ -66,13 +66,14 @@ function DeleteSection({ agent }: { readonly agent: Agent }) {
 }
 
 function AgentDetails({ agent }: { readonly agent: Agent }) {
+  const { harnesses } = useAgentList();
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-4 sm:p-6">
       <div className="flex items-center gap-3">
         <HarnessIcon harness={agent.harness} className="size-8" />
         <div className="min-w-0">
           <h1 className="truncate text-lg font-medium">{agent.name}</h1>
-          <p className="truncate text-sm text-muted-foreground">{describeAgent(agent)}</p>
+          <p className="truncate text-sm text-muted-foreground">{describeAgent(agent, harnesses)}</p>
         </div>
       </div>
       {agent.isBuiltIn ? (

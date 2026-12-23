@@ -4,6 +4,9 @@ import type { AgentProfile, Harness, HarnessEvent, HarnessSession, ResumeState }
 import { HarnessService } from '../../src/harness/harness.service.ts';
 import { AsyncQueue } from '../../src/platform/lib/async-queue.ts';
 
+/** The model of an agent that names none, on each harness of the tests. */
+export const DEFAULT_MODELS = { claude: 'claude-opus-5-5', codex: 'gpt-6.1-sol' } as const;
+
 /** A session the test drives: it records what it continued and was sent, and yields what the test emits. */
 export class FakeHarnessSession implements HarnessSession {
   readonly harness: HarnessId;
@@ -81,7 +84,8 @@ export function fakeHarnesses(): { agents: FakeHarnessSession[]; harnesses: Harn
         ['claude', claude],
         ['codex', codex]
       ]),
-      defaultHarness: 'claude'
+      defaultHarness: 'claude',
+      defaultModels: DEFAULT_MODELS
     })
   };
 }

@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Textarea } from '~/components/ui/textarea';
 import type { AgentFieldValues } from '~/helpers/agent-form.helper';
 import { useAgentList } from '~/state/agent-list/agent-list.context';
-import { isAvailable } from '~/state/agent-list/agent-list.selectors';
+import { defaultModelOf, isAvailable } from '~/state/agent-list/agent-list.selectors';
 
 interface FieldsProps {
   readonly fields: AgentFieldValues;
@@ -28,8 +28,8 @@ function HarnessField({ fields, onEdit }: FieldsProps) {
         onValueChange={(next) => {
           const harness = harnessIdSchema.safeParse(next);
           if (harness.success) {
-            // The other harness has none of the models of this one.
-            onEdit(harness.data === fields.harness ? {} : { harness: harness.data, model: '' });
+            // The other harness has none of the models of this one: the agent starts on the one it runs with.
+            onEdit(harness.data === fields.harness ? {} : { harness: harness.data, model: defaultModelOf(harness.data, harnesses) ?? '' });
           }
         }}
       >
@@ -57,7 +57,6 @@ function HarnessField({ fields, onEdit }: FieldsProps) {
 
 function ModelField({ fields, onEdit }: FieldsProps) {
   const id = useId();
-  const defaultModel = `${HARNESS_NAME[fields.harness]}'s default`;
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>Model</Label>
@@ -69,11 +68,10 @@ function ModelField({ fields, onEdit }: FieldsProps) {
         }}
       >
         <SelectTrigger id={id} className="w-full">
-          <SelectValue>{fields.model === '' ? defaultModel : fields.model}</SelectValue>
+          <SelectValue>{fields.model === '' ? 'Pick a model' : fields.model}</SelectValue>
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
           <SelectGroup>
-            <SelectItem value="">{defaultModel}</SelectItem>
             {MODELS[fields.harness].map((model) => (
               <SelectItem key={model} value={model}>
                 {model}

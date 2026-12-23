@@ -27,8 +27,8 @@ export const codex = agentOf(2, 'Codex', 'codex');
 
 export const bothHarnesses: Harnesses = {
   harnesses: [
-    { id: 'claude', isAvailable: true },
-    { id: 'codex', isAvailable: true }
+    { id: 'claude', isAvailable: true, defaultModel: 'claude-opus-5-5' },
+    { id: 'codex', isAvailable: true, defaultModel: 'gpt-6.1-sol' }
   ],
   defaultHarness: 'claude'
 };

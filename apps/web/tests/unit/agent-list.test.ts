@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { type AgentListState, agentListReducer, emptyAgentList } from '~/state/agent-list/agent-list.reducer';
-import { isAvailable } from '~/state/agent-list/agent-list.selectors';
+import { defaultModelOf, describeAgent, isAvailable } from '~/state/agent-list/agent-list.selectors';
 
 const agent = (name: string, isBuiltIn = false) => ({
   id: name.toLowerCase(),
@@ -14,7 +14,10 @@ const agent = (name: string, isBuiltIn = false) => ({
   updatedAt: '2026-01-01T00:00:00Z'
 });
 
-const harnesses = { harnesses: [{ id: 'claude' as const, isAvailable: true }], defaultHarness: 'claude' as const };
+const harnesses = {
+  harnesses: [{ id: 'claude' as const, isAvailable: true, defaultModel: 'claude-opus-5-5' as const }],
+  defaultHarness: 'claude' as const
+};
 const ready: AgentListState = { ...emptyAgentList, status: 'ready', agents: [agent('Claude', true), agent('Writer')], harnesses };
 
 const names = ({ agents }: AgentListState) => agents.map(({ name }) => name);
@@ -50,5 +53,12 @@ describe('agent-list', () => {
     expect(isAvailable({ harness: 'claude' }, harnesses)).toBe(true);
     expect(isAvailable({ harness: 'codex' }, harnesses)).toBe(false);
     expect(isAvailable({ harness: 'claude' }, null)).toBe(false);
+  });
+
+  it('names the model an agent runs on: its own, or the one of its harness once the server said', () => {
+    expect(describeAgent({ harness: 'claude', model: 'claude-fable-5-2' }, harnesses)).toBe('Claude, claude-fable-5-2');
+    expect(describeAgent({ harness: 'claude', model: null }, harnesses)).toBe('Claude, claude-opus-5-5');
+    expect(describeAgent({ harness: 'claude', model: null }, null)).toBe('Claude');
+    expect(defaultModelOf('codex', harnesses)).toBeUndefined();
   });
 });

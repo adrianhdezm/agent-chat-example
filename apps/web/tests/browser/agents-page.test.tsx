@@ -8,7 +8,7 @@ import { AgentsPage } from '~/pages/agents.page';
 
 import { PageFrame } from '../utils/page-frame';
 import { renderRoutes } from '../utils/render-routes';
-import { agentOf, claude, codex } from '../utils/stub-api';
+import { agentOf, bothHarnesses, claude, codex } from '../utils/stub-api';
 import type { AgentListStub } from '../utils/stub-contexts';
 import { StubContexts } from '../utils/stub-contexts';
 
@@ -39,20 +39,20 @@ describe('agents-page', () => {
     await show();
 
     await expect.element(card('Writer')).toHaveTextContent('WriterCodex, gpt-6.2-solWrite.');
-    await expect.element(card('Claude')).toHaveTextContent('ClaudeClaude, default modelBuilt inNo instructions of its own.');
+    await expect.element(card('Claude')).toHaveTextContent('ClaudeClaude, claude-opus-5-5Built inNo instructions of its own.');
     await card('Writer').getByText('Write.', { exact: true }).click({ force: true });
 
     await expect.poll(() => window.location.hash).toBe(`#/agents/${writer.id}`);
   });
 
   it('marks the agents the server cannot run', async () => {
-    await show({ harnesses: { harnesses: [{ id: 'claude', isAvailable: true }], defaultHarness: 'claude' } });
+    await show({ harnesses: { ...bothHarnesses, harnesses: bothHarnesses.harnesses.filter(({ id }) => id === 'claude') } });
 
     await expect.element(card('Writer').getByText('Not set up')).toBeVisible();
     expect(card('Claude').getByText('Not set up').elements()).toHaveLength(0);
   });
 
-  it('makes an agent in a dialog, ready to type in, which closes once it is saved', async () => {
+  it('makes an agent in a dialog, ready to type in and on the model of what it runs on, which closes once it is saved', async () => {
     // Arrange
     const save = vi.fn(() => Promise.resolve(succeeded(writer)));
     await show({ save });
@@ -69,7 +69,7 @@ describe('agents-page', () => {
     // Assert
     await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
     expect(save).toHaveBeenCalledExactlyOnceWith(
-      { name: 'Reviewer', harness: 'codex', model: null, instructions: 'Review code.' },
+      { name: 'Reviewer', harness: 'codex', model: 'gpt-6.1-sol', instructions: 'Review code.' },
       undefined
     );
   });

@@ -621,6 +621,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
   or fewer when no more are offered. What a client sends, `CLAUDE_MODEL` and `CODEX_MODEL` are held to it. A new version goes in there
   and the oldest of its family out, once the installed SDK knows it: `codex debug models --bundled` lists Codex's. A saved agent or
   thread whose model was taken out needs no migration: `toAgent` and `toAgentProfile` read it as the harness's default.
+- **A model is shown by its name, never as "the default".** `GET /api/harnesses` gives the model each harness runs an agent on that
+  names none, also for a harness without credentials, and the client shows that one for such an agent, as the built-in ones. The agent
+  form starts on it and saves it, so an agent made there names its model.
 - **Each thread works in a folder of its own**, named for its id, in `data/workspace/`. `Workspace` in `thread/workspace.service.ts` is the only way to
   it: it is made when the thread's first session starts, and removed with the thread. It never changes, as Claude finds what was said
   by where it worked.
