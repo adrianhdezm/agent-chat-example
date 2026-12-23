@@ -10,6 +10,7 @@ import { failed, succeeded } from '~/lib/action-result';
 
 import { claude } from '../utils/stub-api';
 import { StubContexts } from '../utils/stub-contexts';
+import { pickForThread } from '../utils/thread-menu';
 
 const thread = (id: string, title: string): Thread => ({
   id,
@@ -174,7 +175,7 @@ describe('thread-sidebar', () => {
     );
 
     // Act
-    await page.getByRole('button', { name: 'Delete Plans' }).click();
+    await pickForThread('Plans', 'Delete');
     const dialog = page.getByRole('alertdialog', { name: 'Delete this thread?' });
     await expect.element(dialog).toHaveAccessibleDescription(/Plans.*files its agent made/);
     expect(remove).not.toHaveBeenCalled();
@@ -204,10 +205,12 @@ describe('thread-sidebar', () => {
 
     // Act
     page
-      .getByRole('button', { name: `Delete ${deleted}` })
+      .getByRole('button', { name: `Actions for ${deleted}` })
       .element()
       .focus();
     await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByRole('menuitem', { name: 'Rename' })).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}{Enter}');
     await expect.element(page.getByRole('button', { name: 'Cancel' })).toHaveFocus();
     await userEvent.keyboard('{Tab}{Enter}');
     await expect.poll(() => remove.mock.calls.length).toBe(1);
@@ -216,6 +219,93 @@ describe('thread-sidebar', () => {
     // Assert
     await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument();
     await expect.element(page.getByRole('button', { name: focused, exact: true })).toHaveFocus();
+  });
+
+  it('leaves the focus on the menu of a thread that is not deleted after all', async () => {
+    await render(
+      <StubContexts threads={{ threads }}>
+        <SidebarProvider>
+          <ThreadSidebar />
+        </SidebarProvider>
+      </StubContexts>
+    );
+
+    await pickForThread('Plans', 'Delete');
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
+
+    await expect.element(page.getByRole('button', { name: 'Actions for Plans' })).toHaveFocus();
+  });
+
+  it('renames a thread in its row with Enter, and leaves the focus on the row', async () => {
+    // Arrange
+    const rename = vi.fn(() => Promise.resolve(succeeded()));
+    await render(
+      <StubContexts threads={{ threads, rename }}>
+        <SidebarProvider>
+          <ThreadSidebar />
+        </SidebarProvider>
+      </StubContexts>
+    );
+
+    // Act
+    await pickForThread('Plans', 'Rename');
+    const field = page.getByRole('textbox', { name: 'Rename Plans' });
+    await expect.element(field).toHaveFocus();
+    await expect.element(field).toHaveValue('Plans');
+    // Typed over the title, which is selected.
+    await userEvent.keyboard(' Trips {Enter}');
+
+    // Assert
+    await expect.element(field).not.toBeInTheDocument();
+    expect(rename.mock.calls).toEqual([['a', 'Trips']]);
+    await expect.element(page.getByRole('button', { name: 'Plans', exact: true })).toHaveFocus();
+  });
+
+  it.each([
+    ['with Escape', 'Trips{Escape}', 'Plans'],
+    ['when the field is left', 'Trips{Tab}', 'Notes'],
+    ['when it is not changed', '{Enter}', 'Plans'],
+    ['when nothing is left of it', '{Backspace}{Enter}', 'Plans']
+  ])('leaves the title of a thread as it was %s', async (_case, keys, focused) => {
+    // Arrange
+    const rename = vi.fn(() => Promise.resolve(succeeded()));
+    await render(
+      <StubContexts threads={{ threads, rename }}>
+        <SidebarProvider>
+          <ThreadSidebar />
+        </SidebarProvider>
+      </StubContexts>
+    );
+
+    // Act
+    await pickForThread('Plans', 'Rename');
+    const field = page.getByRole('textbox', { name: 'Rename Plans' });
+    await expect.element(field).toHaveFocus();
+    await userEvent.keyboard(keys);
+
+    // Assert
+    await expect.element(field).not.toBeInTheDocument();
+    expect(rename).not.toHaveBeenCalled();
+    await expect.element(page.getByRole('button', { name: focused, exact: true })).toHaveFocus();
+  });
+
+  it('keeps the field, with what was written, when the title cannot be saved', async () => {
+    const rename = vi.fn(() => Promise.resolve(failed('Could not rename the thread')));
+    await render(
+      <StubContexts threads={{ threads, rename }}>
+        <SidebarProvider>
+          <ThreadSidebar />
+        </SidebarProvider>
+      </StubContexts>
+    );
+
+    await pickForThread('Plans', 'Rename');
+    await userEvent.keyboard('Trips{Enter}');
+
+    await expect.poll(() => rename.mock.calls).toEqual([['a', 'Trips']]);
+    const field = page.getByRole('textbox', { name: 'Rename Plans' });
+    await expect.element(field).toHaveValue('Trips');
+    await expect.element(field).toHaveFocus();
   });
 
   it('asks whether to delete a thread titled with one long word within its dialog', async () => {
@@ -227,7 +317,8 @@ describe('thread-sidebar', () => {
       </StubContexts>
     );
 
-    await page.getByRole('button', { name: /^Delete https/ }).click();
+    await page.getByRole('button', { name: /^Actions for https/ }).click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
 
     const dialog = page.getByRole('alertdialog').element();
     expect(dialog.scrollWidth).toBe(dialog.clientWidth);
@@ -249,6 +340,29 @@ describe('thread-sidebar', () => {
       await userEvent.keyboard(`{${modifier}>}k{/${modifier}}`);
 
       await expect.element(page.getByRole('searchbox', { name: 'Search threads' })).toHaveFocus();
+    });
+
+    it('renames a thread in the sidebar that lies over the page', async () => {
+      // Arrange
+      const rename = vi.fn(() => Promise.resolve(succeeded()));
+      await render(
+        <StubContexts threads={{ threads, rename }}>
+          <SidebarProvider>
+            <ThreadSidebar />
+            <SidebarTrigger />
+          </SidebarProvider>
+        </StubContexts>
+      );
+      await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+
+      // Act
+      await pickForThread('Notes', 'Rename');
+      await expect.element(page.getByRole('textbox', { name: 'Rename Notes' })).toHaveFocus();
+      await userEvent.keyboard('Ideas{Enter}');
+
+      // Assert
+      expect(rename.mock.calls).toEqual([['b', 'Ideas']]);
+      await expect.element(page.getByRole('button', { name: 'Notes', exact: true })).toHaveFocus();
     });
 
     it('gets out of the way once a thread is opened', async () => {

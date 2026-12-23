@@ -228,6 +228,16 @@ export class ThreadService {
     return thread;
   }
 
+  /**
+   * Gives the thread a title of its own, which no message changes any more, and tells the other clients. Throws `NotFoundError` when
+   * there is no such thread.
+   */
+  rename(threadId: string, title: string): Thread {
+    const renamed = this.#daos.threadDao.update({ id: threadId, title, hasOwnTitle: true });
+    this.#registry.send({ type: 'thread_updated', threadId });
+    return this.#describe(renamed);
+  }
+
   /** Deletes the thread for good, with its files, and stops its agent. Throws `NotFoundError` when there is no such thread. */
   delete(threadId: string): void {
     this.#daos.threadDao.delete({ id: threadId });

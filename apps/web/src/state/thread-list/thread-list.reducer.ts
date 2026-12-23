@@ -12,6 +12,7 @@ export interface ThreadListState {
 export type ThreadListAction =
   | { readonly type: 'loaded'; readonly threads: readonly Thread[] }
   | { readonly type: 'created'; readonly thread: Thread }
+  | { readonly type: 'renamed'; readonly threadId: string; readonly title: string }
   | { readonly type: 'deleted'; readonly threadId: string }
   | { readonly type: 'failed'; readonly error: string };
 
@@ -25,6 +26,12 @@ export function threadListReducer(state: ThreadListState, action: ThreadListActi
     case 'created':
       // The list can have been loaded with it before the answer to its own request came.
       return { ...state, threads: [action.thread, ...state.threads.filter(({ id }) => id !== action.thread.id)] };
+    case 'renamed':
+      // Only its title: the rest of it may be newer here than in the answer to the request.
+      return {
+        ...state,
+        threads: state.threads.map((thread) => (thread.id === action.threadId ? { ...thread, title: action.title } : thread))
+      };
     case 'deleted':
       return { ...state, threads: state.threads.filter(({ id }) => id !== action.threadId) };
     case 'failed':

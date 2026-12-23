@@ -2,7 +2,7 @@ import type { Express, RequestHandler } from 'express';
 import createError from 'http-errors';
 import { z } from 'zod';
 
-import { newThreadSchema } from '@cortex/protocol';
+import { newThreadSchema, threadChangesSchema } from '@cortex/protocol';
 
 import type { Controller } from '../platform/transport/http/controller.interface.ts';
 import type { ThreadService } from './thread.service.ts';
@@ -20,6 +20,7 @@ export class ThreadController implements Controller {
   addRoutes(app: Express): void {
     app.get('/api/threads', this.#listThreads);
     app.post('/api/threads', this.#createThread);
+    app.patch('/api/threads/:id', this.#updateThread);
     app.delete('/api/threads/:id', this.#deleteThread);
   }
 
@@ -34,6 +35,18 @@ export class ThreadController implements Controller {
       throw createError(400, 'Invalid thread', { expose: true, cause: z.flattenError(body.error) });
     }
     res.status(201).json(this.#threadService.create(body.data.title));
+  };
+
+  readonly #updateThread: RequestHandler = async (req, res) => {
+    const params = paramsSchema.safeParse(req.params);
+    if (!params.success) {
+      throw createError(400, 'Invalid thread id', { expose: true, cause: z.flattenError(params.error) });
+    }
+    const body = threadChangesSchema.safeParse(req.body);
+    if (!body.success) {
+      throw createError(400, 'Invalid thread', { expose: true, cause: z.flattenError(body.error) });
+    }
+    res.json(this.#threadService.rename(params.data.id, body.data.title));
   };
 
   readonly #deleteThread: RequestHandler = async (req, res) => {

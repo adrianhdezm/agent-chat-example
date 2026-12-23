@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { harnessesSchema, threadSchema } from '@cortex/protocol';
 
+import { seedThread } from '../utils/test-db.ts';
 import { type TestServer, startTestServer } from '../utils/test-server.ts';
 
 const UNKNOWN_ID = '7d8f7a52-5f0e-4d5e-9a3b-0c5f2d1e8a11';
@@ -12,6 +13,13 @@ describe('thread API', () => {
     server = await startTestServer();
   });
   afterEach(() => server.close());
+
+  const rename = (id: string, body: unknown): Promise<Response> =>
+    fetch(`${server.baseUrl}/api/threads/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
 
   it('creates a thread without a body, then lists and deletes it', async () => {
     const created = await fetch(`${server.baseUrl}/api/threads`, { method: 'POST' });
@@ -24,6 +32,42 @@ describe('thread API', () => {
     expect((await fetch(`${server.baseUrl}/api/threads/${thread.id}`, { method: 'DELETE' })).status).toBe(204);
     expect(await (await fetch(`${server.baseUrl}/api/threads`)).json()).toEqual([]);
     expect(server.removedFolders).toEqual([`/workspace/${thread.id}`]);
+  });
+
+  it('renames a thread to the title it is given, trimmed, in the list too', async () => {
+    const { id } = seedThread(server.daos);
+
+    const response = await rename(id, { title: '  Plans  ' });
+
+    expect(response.status).toBe(200);
+    const renamed = threadSchema.parse(await response.json());
+    expect(renamed).toMatchObject({ id, title: 'Plans' });
+    expect(await (await fetch(`${server.baseUrl}/api/threads`)).json()).toEqual([renamed]);
+  });
+
+  it.each([
+    ['a thread that is not there', UNKNOWN_ID, 404, 'Thread not found'],
+    ['an id that is none', '1', 400, 'Invalid thread id']
+  ])('answers renaming %s in the standard error body', async (_case, id, status, message) => {
+    const response = await rename(id, { title: 'Plans' });
+
+    expect(response.status).toBe(status);
+    expect(await response.json()).toEqual({ status: 'error', message });
+  });
+
+  it.each([
+    ['a blank title', { title: '  ' }],
+    ['a title over 200 characters', { title: 'x'.repeat(201) }],
+    ['no title', {}],
+    ['an unknown field', { title: 'Plans', status: 'working' }]
+  ])('answers 400 to renaming a thread with %s, and keeps its title', async (_case, body) => {
+    const thread = seedThread(server.daos, 'Notes');
+
+    const response = await rename(thread.id, body);
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ status: 'error', message: 'Invalid thread' });
+    expect(server.daos.threadDao.get(thread)?.title).toBe('Notes');
   });
 
   it.each([

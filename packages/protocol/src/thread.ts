@@ -4,6 +4,9 @@ import { threadAgentSchema } from './agent.ts';
 import { effortSchema, modelIdSchema } from './model.ts';
 import { seqSchema, tokenUsageSchema } from './turn.ts';
 
+/** The most characters a thread's title may have, once trimmed. */
+export const MAX_TITLE_LENGTH = 200;
+
 /**
  * `working` while its agent is on a turn, `finished` once the agent is done and nobody has had the thread open since, and `waiting` for
  * a message otherwise.
@@ -60,5 +63,11 @@ export type SentMessage = z.infer<typeof sentMessageSchema>;
 export const queuedMessageSchema = sentMessageSchema.extend({ isNext: z.boolean() });
 export type QueuedMessage = z.infer<typeof queuedMessageSchema>;
 
+/** A title someone gives a thread: trimmed, and not empty. */
+const givenTitleSchema = z.string().trim().min(1).max(MAX_TITLE_LENGTH);
+
 /** The body of `POST /api/threads`. */
-export const newThreadSchema = z.strictObject({ title: z.string().trim().min(1).max(200).optional() });
+export const newThreadSchema = z.strictObject({ title: givenTitleSchema.optional() });
+
+/** The body of `PATCH /api/threads/:id`: the title it is renamed to. */
+export const threadChangesSchema = z.strictObject({ title: givenTitleSchema });

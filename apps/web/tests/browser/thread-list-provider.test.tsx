@@ -14,11 +14,12 @@ const notes = threadOf(2, 'Notes');
 
 function Screen() {
   const { threads } = useThreadList();
-  const { refresh, create, remove } = useThreadListActions();
+  const { refresh, create, rename, remove } = useThreadListActions();
   return (
     <>
       <button onClick={() => void refresh()}>Refresh</button>
       <button onClick={() => void create()}>Create</button>
+      <button onClick={() => void rename(plans.id, ' Trips ')}>Rename</button>
       <button onClick={() => void remove(plans.id)}>Remove</button>
       <output>{threads.map(({ title }) => title).join(', ')}</output>
     </>
@@ -54,6 +55,23 @@ describe('thread-list-provider', () => {
 
     // Assert
     await expect.poll(titles).toBe('Notes');
+  });
+
+  it('shows a renamed thread by the title the server kept', async () => {
+    // Arrange
+    const requests = stubApi();
+    await render(<Screen />, { wrapper: Providers });
+    await click('Refresh');
+    requests[0]?.answer([plans, notes]);
+    await expect.poll(titles).toBe('Plans, Notes');
+
+    // Act
+    await click('Rename');
+    requests[1]?.answer({ ...plans, title: 'Trips' });
+
+    // Assert
+    await expect.poll(titles).toBe('Trips, Notes');
+    expect(requests[1]?.request).toBe(`PATCH /api/threads/${plans.id}`);
   });
 
   it('does not bring back a thread deleted while the list was loading', async () => {

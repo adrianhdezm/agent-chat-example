@@ -260,6 +260,28 @@ describe('thread.service', () => {
     expect(statusOf(idle.id)).toBe('waiting');
   });
 
+  it('says the list changed when a thread is renamed', () => {
+    const { threads } = startServer();
+    const { id } = threads.create();
+    const changed = vi.fn();
+    threads.onThreadsChange(changed);
+
+    const renamed = threads.rename(id, 'Plans');
+
+    expect(renamed).toEqual({ ...threads.get(id), title: 'Plans' });
+    expect(changed).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the title a thread was renamed to when its first message comes', () => {
+    const { threads, open } = startServer();
+    const { id } = threads.create();
+
+    threads.rename(id, 'Plans');
+    open(id).send('hi');
+
+    expect(threads.get(id).title).toBe('Plans');
+  });
+
   it('says a thread is gone once deleted, and only once', () => {
     const { threads } = startServer();
     const { id } = threads.create('Plans');

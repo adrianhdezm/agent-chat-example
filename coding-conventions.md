@@ -404,6 +404,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
   its id. Rewinding and editing are offered between turns only, and say why when they are not, as the server refuses both while the
   agent works. An edit is sent as a `send` that names the message it takes the place of, so the server rewinds and sends in one
   step, or does neither; nothing changes on the screen until the server says what the thread holds by then.
+- **What can be done with a thread is behind the three dots at the end of its row**, in `components/thread-menu.tsx`: rename it, or
+  delete it. They show while the pointer or the focus is on the row, and always on a narrow screen. A thread is renamed in its row,
+  in `components/thread-title-input.tsx`, with no button: Enter saves, and Escape or leaving the field leaves the title as it was.
+  What an item of a menu opens is not in the menu, which is gone by then: it takes the focus as it appears, and says where the
+  focus goes after it, as `ConfirmDestructive` does when it has no button of its own.
 - **The messages that wait are at the end of the thread**, in `components/queued-messages.tsx`: each in a bubble like the one it will
   be said in, with a dashed border, and under it whether it only waits or goes next and what can be done with it. Send now, Edit and
   Remove each ask the server, and nothing changes on the screen until it says what waits by then, with a `queue_changed` or the
@@ -587,7 +592,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   it, and saves what is said through `ThreadService`. The saved side knows nothing of actors, services or agents.
 - **Create, change and delete an agent through `AgentService`**, for the same reason as a thread through `ThreadService`, below. It
   also keeps the rules: the built-in ones stay as they are, and no two share a name.
-- **Create and delete a thread through `ThreadService`**, never through its DAO alone: the other clients would not hear of it,
+- **Create, rename and delete a thread through `ThreadService`**, never through its DAO alone: the other clients would not hear of it,
   and the agent of a deleted one would go on running.
 
 ### The database
@@ -694,7 +699,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   takes the place of both. A message with no state before it, the first or one whose session was forgotten since, has the session
   forgotten: the agent starts anew, and the thread says so when messages remain. The same goes for a place the harness no longer has.
 - **A rewind leaves the files alone.** What the agent changed in its folder since stays as it is, which the client says before it
-  rewinds. The thread's title goes with its first message when that message gave it, and the next first one gives another.
+  rewinds. The thread's title goes with its first message when that message gave it, and the next first one gives another. A title
+  the thread was given, as it was made or with `PATCH /api/threads/:id`, is its own: no message changes it, and a rewind keeps it.
 - **An edited message is a `send` with `rewindTo`**, the message it takes the place of. `ThreadService` checks all that can refuse,
   the rewind and what the message chooses, before it changes anything: a thread is not rewound for a message it then does not take.
 - **A session idle for `IDLE_SESSION_MS` is closed**, and the next message continues it. The harness machine closes it itself,

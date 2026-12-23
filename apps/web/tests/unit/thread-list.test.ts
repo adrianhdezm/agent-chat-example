@@ -30,6 +30,12 @@ describe('thread-list', () => {
     expect(state.threads.map(({ id }) => id)).toEqual(ids);
   });
 
+  it('gives a renamed thread its title, where it is in the list', () => {
+    const state = threadListReducer(ready, { type: 'renamed', threadId: 'b', title: 'Plans' });
+
+    expect(state.threads).toEqual([thread('a'), { ...thread('b'), title: 'Plans' }]);
+  });
+
   it('keeps the threads when they cannot be loaded again', () => {
     expect(threadListReducer(ready, { type: 'failed', error: 'No' })).toEqual(ready);
   });

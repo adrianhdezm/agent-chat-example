@@ -18,6 +18,10 @@ export class ThreadService {
     return this.#http.post('/api/threads', threadSchema);
   }
 
+  rename(threadId: string, title: string): Promise<Thread> {
+    return this.#http.patch(`/api/threads/${threadId}`, threadSchema, { title });
+  }
+
   delete(threadId: string): Promise<void> {
     return this.#http.delete(`/api/threads/${threadId}`);
   }
