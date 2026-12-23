@@ -11,7 +11,8 @@ const notes = {
   name: 'release-notes',
   description: 'Writes release notes. Use it when a release is cut.',
   instructions: 'Group the notes by what changed for the reader.',
-  files: [{ path: 'references/style.md', content: 'Short sentences.' }]
+  files: [{ path: 'references/style.md', content: 'Short sentences.' }],
+  isUserInvocable: true
 };
 
 describe('skill API', () => {
@@ -61,6 +62,16 @@ describe('skill API', () => {
     await toldTimes(3);
   });
 
+  it('keeps whether a message can call a skill, which can change without a new version', async () => {
+    const created = await send('POST', '', { ...notes, isUserInvocable: false });
+    const skill = skillSchema.parse(await created.json());
+
+    const changed = await send('PATCH', `/${skill.id}`, { isUserInvocable: true });
+
+    expect(skill.isUserInvocable).toBe(false);
+    expect(skillSchema.parse(await changed.json())).toMatchObject({ isUserInvocable: true, version: 1 });
+  });
+
   it('lists the versions of a skill, the latest first, each with what the skill said then', async () => {
     const created = await send('POST', '', notes);
     const { id } = skillSchema.parse(await created.json());
@@ -105,7 +116,14 @@ describe('skill API', () => {
       status: 400,
       message: 'Invalid skill'
     },
-    { what: 'an unknown field', method: 'PATCH', id: UNKNOWN_ID, body: { version: 3 }, status: 400, message: 'Invalid skill' }
+    { what: 'an unknown field', method: 'PATCH', id: UNKNOWN_ID, body: { version: 3 }, status: 400, message: 'Invalid skill' },
+    {
+      what: 'a skill that does not say whether a message can call it',
+      method: 'POST',
+      body: { name: 'other', description: notes.description, instructions: notes.instructions, files: [] },
+      status: 400,
+      message: 'Invalid skill'
+    }
   ])('refuses $what', async ({ method, id, body, status, message }) => {
     await send('POST', '', notes);
     const path = id === undefined ? '' : `/${id}`;

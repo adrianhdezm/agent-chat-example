@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { codexOptionsIn } from '../../../../../src/harness/adapters/codex/codex-options.ts';
@@ -21,7 +24,7 @@ describe('codex-options', () => {
   });
 
   it('gives Codex the folder of the skills, and leaves the agent’s instructions as they are: its thread is told of the skills apart', () => {
-    const skills = [{ name: 'release-notes', description: 'Writes release notes.' }];
+    const skills = [{ name: 'release-notes', description: 'Writes release notes.', isUserInvocable: true }];
 
     const { skillRoots, developerInstructions } = optionsOf({ skills }, '/app/skills/a/cortex');
 
@@ -29,8 +32,23 @@ describe('codex-options', () => {
     expect(developerInstructions).toBe('Be brief.');
   });
 
+  it('gives Codex the folder of the skills by where it really is, when a link leads there', () => {
+    // Arrange
+    const folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'codex-options-test-')));
+    mkdirSync(path.join(folder, 'real', 'skills'), { recursive: true });
+    symlinkSync(path.join(folder, 'real'), path.join(folder, 'link'));
+    const skills = [{ name: 'release-notes', description: 'Writes release notes.', isUserInvocable: true }];
+
+    // Act
+    const { skillRoots } = optionsOf({ skills }, path.join(folder, 'link'));
+
+    // Assert
+    expect(skillRoots).toEqual([path.join(folder, 'real', 'skills')]);
+    rmSync(folder, { recursive: true, force: true });
+  });
+
   it('leaves Codex’s own list of skills off, with or without skills, so that the machine’s are not told of', () => {
-    const skills = [{ name: 'release-notes', description: 'Writes release notes.' }];
+    const skills = [{ name: 'release-notes', description: 'Writes release notes.', isUserInvocable: true }];
 
     expect(optionsOf({}).config).toMatchObject({ skills: { include_instructions: false } });
     expect(optionsOf({ skills }, '/app/skills/a/cortex').config).toMatchObject({ skills: { include_instructions: false } });

@@ -16,17 +16,28 @@ export interface SkillFieldValues {
   readonly description: string;
   readonly instructions: string;
   readonly files: readonly SkillFile[];
+  /** Whether a message can call it, with `/name`. */
+  readonly isUserInvocable: boolean;
 }
 
-const emptyFields: SkillFieldValues = { name: '', description: '', instructions: '', files: [] };
+/** A new skill can be called, as most are. */
+const emptyFields: SkillFieldValues = { name: '', description: '', instructions: '', files: [], isUserInvocable: true };
 
 /** What the form starts from: a skill, or an empty one. */
 export function fieldsOf(skill: Skill | undefined): SkillFieldValues {
-  return skill ? { name: skill.name, description: skill.description, instructions: skill.instructions, files: skill.files } : emptyFields;
+  if (!skill) {
+    return emptyFields;
+  }
+  const { name, description, instructions, files, isUserInvocable } = skill;
+  return { name, description, instructions, files, isUserInvocable };
 }
 
-/** What a version said, as the changes that put it in the form again. */
-export function fieldsOfVersion({ description, instructions, files }: SkillVersion): Omit<SkillFieldValues, 'name'> {
+/** What a version said, as the changes that put it in the form again: what is the skill's own, and no version's, stays as it is. */
+export function fieldsOfVersion({
+  description,
+  instructions,
+  files
+}: SkillVersion): Pick<SkillFieldValues, 'description' | 'instructions' | 'files'> {
   return { description, instructions, files };
 }
 
@@ -48,7 +59,8 @@ const FIELD_ERROR: Record<keyof NewSkill, Readonly<Record<string, string>> & { r
   files: {
     too_big: `A skill can have up to ${String(MAX_SKILL_FILES)} files.`,
     other: `The instructions and the files are too long together. The limit is ${LIMIT} characters.`
-  }
+  },
+  isUserInvocable: { other: 'Say whether a message can call the skill.' }
 };
 
 const FILE_PATH_ERROR = 'is not a path in the skill: use letters, digits, ".", "_" and "-", with "/" after a folder, as scripts/check.sh.';

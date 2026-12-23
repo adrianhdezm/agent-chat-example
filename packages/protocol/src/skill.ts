@@ -58,7 +58,12 @@ const skillFieldsSchema = z.strictObject({
   description: z.string().trim().min(1).max(MAX_SKILL_DESCRIPTION_LENGTH),
   /** What an agent that uses the skill is told, in markdown: the body of its `SKILL.md`. */
   instructions: z.string().trim().min(1).max(MAX_SKILL_LENGTH),
-  files: skillFilesSchema
+  files: skillFilesSchema,
+  /**
+   * Whether a message can call it, with `/name`. One that cannot is the agent's alone to take up, when a task fits its description,
+   * as a skill whose `SKILL.md` says `user-invocable: false` is to Claude.
+   */
+  isUserInvocable: z.boolean()
 });
 
 /** The body of `POST /api/skills`. */

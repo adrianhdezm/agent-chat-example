@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { codexSkillsNoteOf } from '../../../../../src/harness/adapters/codex/codex-skills-note.ts';
 
 const skills = [
-  { name: 'release-notes', description: 'Writes release notes.' },
-  { name: 'code-review', description: 'Reviews a diff.' }
+  { name: 'release-notes', description: 'Writes release notes.', isUserInvocable: true },
+  { name: 'code-review', description: 'Reviews a diff.', isUserInvocable: true }
 ];
 
 describe('codex-skills-note', () => {

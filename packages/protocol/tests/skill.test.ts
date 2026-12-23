@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { MAX_SKILL_LENGTH, newSkillSchema, skillFileSchema, skillNameSchema } from '../src/index.ts';
 
-const notes = { name: 'release-notes', description: 'Writes release notes.', instructions: 'Group them.', files: [] };
+const notes = {
+  name: 'release-notes',
+  description: 'Writes release notes.',
+  instructions: 'Group them.',
+  files: [],
+  isUserInvocable: true
+};
 const file = (path: string, content = '') => ({ path, content });
 
 describe('skill', () => {

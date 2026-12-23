@@ -303,7 +303,13 @@ describe('thread.service', () => {
   });
 
   describe('the skills of a thread', () => {
-    const notes = { name: 'release-notes', description: 'Writes release notes.', instructions: 'Group them.', files: [] };
+    const notes = {
+      name: 'release-notes',
+      description: 'Writes release notes.',
+      instructions: 'Group them.',
+      files: [],
+      isUserInvocable: true
+    };
     const reviewer = { name: 'Reviewer', harness: 'claude', model: null, effort: null, instructions: '' } as const;
 
     it('are those of its agent as they are with its first message, which its agent reads from a folder of the thread’s', () => {
@@ -321,7 +327,7 @@ describe('thread.service', () => {
       expect(threads.skillsOf(id)).toMatchObject([
         { skillId: skill.id, name: 'release-notes', version: 2, instructions: 'Keep them short.' }
       ]);
-      expect(agents[0]?.profile.skills).toEqual([{ name: 'release-notes', description: 'Writes release notes.' }]);
+      expect(agents[0]?.profile.skills).toEqual([{ name: 'release-notes', description: 'Writes release notes.', isUserInvocable: true }]);
       expect(agents[0]?.skillsFolder).toBe(`/workspace/.skills/${id}/cortex`);
     });
 
@@ -331,7 +337,7 @@ describe('thread.service', () => {
       const skill = skillService.create(notes);
       const { id: agentId } = agentService.create({ ...reviewer, skillIds: [skill.id] });
       const [{ id }, { id: other }] = [threads.create(), threads.create()];
-      const told = { name: 'release-notes', description: 'Writes release notes.' };
+      const told = { name: 'release-notes', description: 'Writes release notes.', isUserInvocable: true };
 
       // Act
       open(id).send('hi', { agentId });
@@ -344,6 +350,22 @@ describe('thread.service', () => {
           [other, []]
         ])
       );
+    });
+
+    it('say whether a message can call them, as the skill said when the thread took it, to the agent and to the clients', () => {
+      // Arrange
+      const { agents, agentService, skillService, threads, open } = startServer();
+      const skill = skillService.create({ ...notes, isUserInvocable: false });
+      const { id: agentId } = agentService.create({ ...reviewer, skillIds: [skill.id] });
+      const { id } = threads.create();
+
+      // Act
+      open(id).send('hi', { agentId });
+      skillService.update(skill.id, { isUserInvocable: true });
+
+      // Assert
+      expect(agents[0]?.profile.skills).toEqual([{ name: 'release-notes', description: 'Writes release notes.', isUserInvocable: false }]);
+      expect(threads.get(id).skills).toEqual([{ name: 'release-notes', description: 'Writes release notes.', isUserInvocable: false }]);
     });
 
     it('are those of the built-in agent a thread was made with, as they are by its first message', () => {

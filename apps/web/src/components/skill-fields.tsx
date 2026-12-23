@@ -11,6 +11,33 @@ interface SkillFieldsProps {
   readonly onEdit: (changes: Partial<SkillFieldValues>) => void;
 }
 
+/** Whether a message can call the skill, with `/name`: one that cannot is the agent's alone to take up. */
+function CallableField({ isUserInvocable, onEdit }: Pick<SkillFieldValues, 'isUserInvocable'> & Pick<SkillFieldsProps, 'onEdit'>) {
+  const id = useId();
+  return (
+    // Named by its first line alone, with the second as its description.
+    <label className="grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] gap-x-3">
+      <input
+        type="checkbox"
+        name="isUserInvocable"
+        checked={isUserInvocable}
+        onChange={(event) => {
+          onEdit({ isUserInvocable: event.target.checked });
+        }}
+        aria-labelledby={`${id}-name`}
+        aria-describedby={`${id}-hint`}
+        className="row-span-2 mt-1 size-4 accent-primary"
+      />
+      <span id={`${id}-name`} className="text-sm font-medium">
+        Can be called with /
+      </span>
+      <span id={`${id}-hint`} className="text-sm text-muted-foreground">
+        In a message, by its name. Without this, only the agent takes it up, when a task fits its description.
+      </span>
+    </label>
+  );
+}
+
 /** What makes up a skill, to be filled in. */
 export function SkillFields({ fields, onEdit }: SkillFieldsProps) {
   const id = useId();
@@ -36,6 +63,7 @@ export function SkillFields({ fields, onEdit }: SkillFieldsProps) {
           Lowercase letters, digits and hyphens.
         </p>
       </div>
+      <CallableField isUserInvocable={fields.isUserInvocable} onEdit={onEdit} />
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={`${id}-description`}>Description</Label>
         <Textarea

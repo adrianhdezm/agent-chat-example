@@ -68,6 +68,8 @@ An agent has the skills that are picked for it on its page, the built-in agents 
 
 An agent takes up a skill by itself when a task fits what the skill says it is for. To call one yourself, type `/` in the message box: a menu lists the skills of the thread, narrowed by what you type after it. The arrows mark one, Enter or Tab puts it in the message, and Escape closes the menu. The message is sent as it reads, `/release-notes for v2`, and what follows the name is what the skill is asked. A name typed by hand calls the skill too, anywhere in a message where it is a word of its own; any other word with a `/`, as a path, is left as it is. Claude takes up the first skill a message calls, and Codex each of them. Until its first message a thread offers the skills of the agent that is picked.
 
+A skill is called this way unless **Can be called with /** is turned off on its page. It is then the agent's alone: the menu leaves it out, its name after a slash is ordinary text, and the agent still takes it up when a task fits its description. Turning it on or off adds no version.
+
 ## Layout
 
 ```
@@ -93,7 +95,7 @@ The instructions every agent has are in [thread.constants.ts](apps/server/src/th
 | `PATCH /api/agents/:id`        | change some of these, for new threads; of a built-in agent, only `skillIds`                      |
 | `DELETE /api/agents/:id`       | delete an agent; its threads go on with the built-in one                                         |
 | `GET /api/skills`              | list the skills, by name, each with what its latest version says                                 |
-| `POST /api/skills`             | create a skill, with a `name`, `description`, `instructions` and `files`                         |
+| `POST /api/skills`             | create a skill, with a `name`, `description`, `instructions`, `files` and `isUserInvocable`      |
 | `PATCH /api/skills/:id`        | change some of these; a change to what the skill says adds a version                             |
 | `DELETE /api/skills/:id`       | delete a skill, with every version of it; the agents that have it lose it                        |
 | `GET /api/skills/:id/versions` | list what a skill said at each version, the latest first                                         |

@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { type SkillMenuState, closedSkillMenu, skillMenuReducer, skillMenuView } from '~/hooks/use-skill-menu';
 
-const skills = ['code-review', 'release-notes', 'review-notes'].map((name) => ({ name, description: `What ${name} does.` }));
+const skills = ['code-review', 'release-notes', 'review-notes'].map((name) => ({
+  name,
+  description: `What ${name} does.`,
+  isUserInvocable: true
+}));
 
 /** The menu once the text was typed, with the caret at its end. */
 const typed = (text: string, state: SkillMenuState = closedSkillMenu) =>

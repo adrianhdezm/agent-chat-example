@@ -44,6 +44,13 @@ describe('skills-page', () => {
     await expect.poll(() => window.location.hash).toBe(`#/skills/${notes.id}`);
   });
 
+  it('marks a skill that only the agent takes up', async () => {
+    await show({ skills: [review, { ...notes, isUserInvocable: false }] });
+
+    await expect.element(card('release-notes').getByText('Agent only')).toBeVisible();
+    expect(card('code-review').getByText('Agent only').elements()).toHaveLength(0);
+  });
+
   it('says that there are none yet, once the server said so', async () => {
     await show({ skills: [] });
 
@@ -80,7 +87,8 @@ describe('skills-page', () => {
         name: 'docs',
         description: 'Writes the docs.',
         instructions: '# Docs\n\nRead `style.md` first.',
-        files: [{ path: 'style.md', content: 'Short sentences.' }]
+        files: [{ path: 'style.md', content: 'Short sentences.' }],
+        isUserInvocable: true
       },
       undefined
     );

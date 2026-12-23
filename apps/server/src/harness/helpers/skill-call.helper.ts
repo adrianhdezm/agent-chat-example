@@ -1,12 +1,16 @@
-/** Where a message calls a skill: the `/name` in it, from its `/` to the end of the name. */
+/**
+ * Where a message calls a skill: the `/name` in it, from its `/` to the end of the name, and where what follows it begins, which
+ * is past the mark that ends a clause when one comes right after the name, as in `/release-notes: for v2`.
+ */
 export interface SkillCall {
   readonly name: string;
   readonly start: number;
   readonly end: number;
+  readonly after: number;
 }
 
 /** A `/` and what a skill's name is made of, as a word of its own, which the mark that ends a sentence or a clause may follow. */
-const SLASH_NAME = /(?<=^|\s)\/([a-z0-9]+(?:-[a-z0-9]+)*)(?=[.,;:!?)]*(?:\s|$))/g;
+const SLASH_NAME = /(?<=^|\s)\/([a-z0-9]+(?:-[a-z0-9]+)*)([.,;:!?)]*)(?=\s|$)/g;
 
 /**
  * The skills a message calls, in the order it does: each `/name` that is a word of its own and names a skill the agent has. Any
@@ -14,7 +18,8 @@ const SLASH_NAME = /(?<=^|\s)\/([a-z0-9]+(?:-[a-z0-9]+)*)(?=[.,;:!?)]*(?:\s|$))/
  */
 export function skillCalls(content: string, names: readonly string[]): SkillCall[] {
   return [...content.matchAll(SLASH_NAME)].flatMap((match) => {
-    const [whole, name = ''] = match;
-    return names.includes(name) ? [{ name, start: match.index, end: match.index + whole.length }] : [];
+    const [, name = '', marks = ''] = match;
+    const end = match.index + name.length + 1;
+    return names.includes(name) ? [{ name, start: match.index, end, after: end + marks.length }] : [];
   });
 }

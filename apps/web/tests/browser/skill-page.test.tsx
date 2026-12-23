@@ -16,7 +16,13 @@ import { StubContexts } from '../utils/stub-contexts';
 
 const review = skillOf(2, 'code-review');
 const notes: Skill = { ...skillOf(1, 'release-notes'), version: 2, files: [{ path: 'style.md', content: 'Short.' }] };
-const saved = { name: notes.name, description: notes.description, instructions: notes.instructions, files: notes.files };
+const saved = {
+  name: notes.name,
+  description: notes.description,
+  instructions: notes.instructions,
+  files: notes.files,
+  isUserInvocable: true
+};
 
 const first: SkillVersion = {
   version: 1,
@@ -87,6 +93,19 @@ describe('skill-page', () => {
     expect(save).toHaveBeenCalledExactlyOnceWith({ ...saved, description: 'Writes a changelog.' }, notes.id);
   });
 
+  it('says whether a message can call the skill, which can be turned off and saved', async () => {
+    const save = vi.fn(() => Promise.resolve(succeeded(notes)));
+    await show(notes.id, { save });
+    const callable = page.getByRole('checkbox', { name: 'Can be called with /' });
+
+    await expect.element(callable).toBeChecked();
+    await expect.element(callable).toHaveAccessibleDescription(/only the agent takes it up/);
+    await callable.click();
+    await button('Save').click();
+
+    expect(save).toHaveBeenCalledExactlyOnceWith({ ...saved, isUserInvocable: false }, notes.id);
+  });
+
   it('adds a file and takes one out', async () => {
     // Arrange
     const save = vi.fn(() => Promise.resolve(succeeded(notes)));
@@ -137,10 +156,7 @@ describe('skill-page', () => {
     await expect.element(field('Description')).toHaveValue('As it began.');
     expect(field('Path of file 1').elements()).toHaveLength(0);
     await button('Save').click();
-    expect(save).toHaveBeenCalledExactlyOnceWith(
-      { name: notes.name, description: 'As it began.', instructions: 'Begin.', files: [] },
-      notes.id
-    );
+    expect(save).toHaveBeenCalledExactlyOnceWith({ ...saved, description: 'As it began.', instructions: 'Begin.', files: [] }, notes.id);
   });
 
   it('reads its versions again once it has a new one', async () => {
