@@ -21,6 +21,8 @@ export const threadMessage = sqliteTable(
     content: text('content').notNull(),
     // The client's id for the `send` that said it; null for what the agent said.
     commandId: text('command_id'),
+    // The model the turn of a message of the user's runs on, by name; null for what the agent said, and for one no turn answered.
+    model: text('model'),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date())
@@ -30,7 +32,7 @@ export const threadMessage = sqliteTable(
 
 export const selectThreadMessageSchema = createSelectSchema(threadMessage);
 export const createThreadMessageInputSchema = createInsertSchema(threadMessage)
-  .pick({ threadId: true, role: true, content: true, commandId: true })
+  .pick({ threadId: true, role: true, content: true, commandId: true, model: true })
   .strict();
 
 /** A message of a thread, as it is saved. */

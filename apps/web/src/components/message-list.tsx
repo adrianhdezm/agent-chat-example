@@ -1,7 +1,10 @@
 import { CircleAlertIcon, CircleCheckIcon, CircleSlashIcon, CircleStopIcon, LoaderCircleIcon } from 'lucide-react';
 import { useReducer } from 'react';
 
+import type { ModelId } from '@cortex/protocol';
+
 import { MessageText } from '~/components/message-text';
+import { ModelSwitch } from '~/components/model-switch';
 import { ToolUses } from '~/components/tool-uses';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '~/components/ui/empty';
 import {
@@ -14,9 +17,9 @@ import {
 } from '~/components/ui/message-scroller';
 import { Trace, TraceDescription, TraceIcon, TraceLine, TraceTitle } from '~/components/ui/trace';
 import { formatTurnStats } from '~/helpers/turn.helper';
-import { useOpenThread } from '~/state/open-thread/open-thread.context';
+import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 import { type OpenThreadState, type TurnEnd } from '~/state/open-thread/open-thread.reducer';
-import { groupToolUses } from '~/state/open-thread/open-thread.selectors';
+import { groupToolUses, pendingSwitch } from '~/state/open-thread/open-thread.selectors';
 import { useThreadList } from '~/state/thread-list/thread-list.context';
 
 function isAtWork(status: OpenThreadState['status']): boolean {
@@ -74,9 +77,11 @@ function isAnchor(block: ReturnType<typeof groupToolUses>[number] | undefined): 
 
 /** The rows of the open thread. */
 function Messages() {
-  const { threadId, entries, status } = useOpenThread();
+  const openThread = useOpenThread();
+  const { threadId, entries, status } = openThread;
   const { threads } = useThreadList();
   const thread = threads.find(({ id }) => id === threadId);
+  const pendingModel = pendingSwitch(openThread, thread?.model);
   // Until the list is in, nobody knows which one it is.
   const agentName = thread?.agent.name ?? 'Agent';
   const isWorking = isAtWork(status);
@@ -101,6 +106,7 @@ function Messages() {
           block={block}
           agentName={agentName}
           isLastWorking={isWorking && index === last}
+          pendingModel={index === last ? pendingModel : null}
           isTurnOver={index === last ? !isWorking : next?.role === 'user' || next?.role === 'turn_ended'}
           turnEnd={next?.role === 'turn_ended' && isInAnswer(index + 1) ? next : undefined}
         />
@@ -114,17 +120,22 @@ interface RowProps {
   readonly agentName: string;
   /** Whether it is the last row while the agent works. */
   readonly isLastWorking: boolean;
+  /** On the last row, the model that is picked and waits for the next message. */
+  readonly pendingModel: ModelId | null;
   readonly isTurnOver: boolean;
   /** The end of the turn, when it is shown under this row's answer. */
   readonly turnEnd: TurnEnd | undefined;
 }
 
-function Row({ block, agentName, isLastWorking, isTurnOver, turnEnd }: RowProps) {
+function Row({ block, agentName, isLastWorking, pendingModel, isTurnOver, turnEnd }: RowProps) {
   const { trouble } = useOpenThread();
+  const { chooseModel } = useOpenThreadActions();
   // Tools show that they run, and a reply that it is written, though not when the agent is held up.
   const showsWork = block.role === 'tool_uses' || (block.role === 'assistant' && block.isPartial === true);
   return (
     <>
+      {/* In the row of its message, which the scroller brings to the top with it. */}
+      {block.role === 'user' && block.switchedTo !== undefined && <ModelSwitch model={block.switchedTo} className="mb-6" />}
       {block.role === 'tool_uses' && <ToolUses toolUses={block.toolUses} isRunning={isLastWorking} />}
       {block.role === 'turn_ended' && <TurnEndLine turnEnd={block} />}
       {(block.role === 'user' || block.role === 'assistant') && (
@@ -132,6 +143,16 @@ function Row({ block, agentName, isLastWorking, isTurnOver, turnEnd }: RowProps)
       )}
       {/* Not a row of its own: when a reply takes the place of a row, the scroller goes to an older question. */}
       {isLastWorking && (!showsWork || trouble !== null) && <Thinking />}
+      {/* Not a row of its own either: it comes and goes with the pick. */}
+      {pendingModel !== null && (
+        <ModelSwitch
+          model={pendingModel}
+          onUndo={() => {
+            chooseModel(null);
+          }}
+          className="mt-6"
+        />
+      )}
     </>
   );
 }

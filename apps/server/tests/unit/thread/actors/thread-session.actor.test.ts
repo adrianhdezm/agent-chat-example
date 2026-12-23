@@ -205,6 +205,86 @@ describe('thread.actor, its session and its agent', () => {
     });
   });
 
+  describe('its model', () => {
+    const session = { harness: 'claude', data: { sessionId: 's1' } };
+
+    it('is the one a message names, from the turn of that message, in a session that continues the one before', async () => {
+      // Arrange
+      const { agents, daos, lastEventIs, liveThread, threadId } = setUp();
+      liveThread.send('one');
+      agents[0]?.emit(sessionResumable('s1'), turnEnded());
+      await lastEventIs('turn_ended');
+
+      // Act
+      liveThread.send('two', { model: 'claude-fable-5-2' });
+      agents[1]?.emit(turnEnded());
+      await lastEventIs('turn_ended');
+      liveThread.send('three', { model: 'claude-fable-5-2' });
+
+      // Assert
+      expect(agents).toHaveLength(2);
+      expect(agents[0]).toMatchObject({ isClosed: true, sent: ['one'], profile: { model: null } });
+      expect(agents[1]).toMatchObject({ resumedFrom: session, sent: ['two', 'three'], profile: { model: 'claude-fable-5-2' } });
+      expect(daos.threadDao.get({ id: threadId })?.model).toBe('claude-fable-5-2');
+    });
+
+    it('changes for a message that waited once the turn before it has ended', async () => {
+      // Arrange
+      const { agents, liveThread } = setUp();
+      liveThread.send('one');
+      liveThread.send('two', { model: 'claude-fable-5-2' });
+      expect(agents).toHaveLength(1);
+
+      // Act
+      agents[0]?.emit(sessionResumable('s1'), turnEnded());
+
+      // Assert
+      await vi.waitFor(() => {
+        expect(agents[1]).toMatchObject({ resumedFrom: session, sent: ['two'], profile: { model: 'claude-fable-5-2' } });
+      });
+      expect(agents[0]).toMatchObject({ isClosed: true, sent: ['one'] });
+    });
+
+    it('is kept by name with each message whose turn starts, and told with it; a message no turn answers has none', async () => {
+      // Arrange
+      const { agents, events, lastEventIs, liveThread, messagesOf, threadId } = setUp();
+      liveThread.send('one');
+      liveThread.send('two', { model: 'claude-fable-5-2' });
+      agents[0]?.emit(turnEnded());
+      await vi.waitFor(() => {
+        expect(agents[1]?.sent).toEqual(['two']);
+      });
+      liveThread.send('three');
+
+      // Act
+      void agents[1]?.close();
+      await lastEventIs('agent_failed');
+
+      // Assert
+      const kept = [
+        ['one', 'claude-opus-5-5'],
+        ['two', 'claude-fable-5-2'],
+        ['three', null]
+      ];
+      expect(messagesOf(threadId).map(({ content, model }) => [content, model])).toEqual(kept);
+      const told = events.flatMap((event) => (event.type === 'message_added' ? [[event.message.content, event.message.model]] : []));
+      expect(told).toEqual(kept);
+    });
+
+    it('is refused when it is none of the harness the thread runs on, and the message kept out', () => {
+      const { agents, daos, liveThread, messagesOf, threadId } = setUp();
+
+      const send = () => {
+        liveThread.send('hi', { model: 'gpt-6.1-sol' });
+      };
+
+      expect(send).toThrow('gpt-6.1-sol is not a model of Claude. Pick one of its own.');
+      expect(agents).toHaveLength(0);
+      expect(messagesOf(threadId)).toEqual([]);
+      expect(daos.threadDao.get({ id: threadId })?.model).toBeNull();
+    });
+  });
+
   describe('where it works', () => {
     it('is a folder of its own, the same for each session', async () => {
       const { agents, lastEventIs, liveThread, threadId } = setUp();

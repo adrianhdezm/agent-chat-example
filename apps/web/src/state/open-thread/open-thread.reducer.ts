@@ -1,10 +1,16 @@
-import type { QueuedMessage, ServerEvent, ThreadMessage, ToolCallStatus, ToolInput, Turn } from '@cortex/protocol';
+import type { ModelId, QueuedMessage, ServerEvent, ThreadMessage, ToolCallStatus, ToolInput, Turn } from '@cortex/protocol';
+
+import { lastModel } from '~/state/open-thread/open-thread.selectors';
 
 export interface SpokenMessage extends Pick<ThreadMessage, 'role' | 'content'> {
   /** Set on a reply the agent is still writing. */
   readonly isPartial?: boolean;
   /** Set on a message that waited for its turn, which can start while the reader is at something else. */
   readonly hasWaited?: boolean;
+  /** The model the turn of a message of the user's runs on, when the server says. */
+  readonly model?: ModelId | null;
+  /** That model, on a message with which the thread went on to another than it was on: "Switched to" is said above it. */
+  readonly switchedTo?: ModelId;
 }
 
 export interface ToolUse {
@@ -48,6 +54,10 @@ export interface OpenThreadState {
   readonly goneThreadId: string | null;
   /** The agent picked for the thread before its first message, which sends it; null for the one the thread has. */
   readonly chosenAgentId: string | null;
+  /** The model picked for the thread, which its next message sends; null for the one the thread, or the agent picked, has. */
+  readonly chosenModel: ModelId | null;
+  /** The model that went with the last message sent, until the server says the turn of one of the user's has started. */
+  readonly sentModel: ModelId | null;
   /** What holds the agent up in its turn, as a connection it has lost, until it goes on; null when nothing does. */
   readonly trouble: string | null;
 }
@@ -57,9 +67,11 @@ export type OpenThreadAction =
   | { readonly type: 'closed' }
   | { readonly type: 'not_found' }
   | { readonly type: 'deleted'; readonly threadId: string }
-  | { readonly type: 'sent'; readonly content: string; readonly commandId: string }
+  | { readonly type: 'sent'; readonly content: string; readonly commandId: string; readonly model: ModelId | null }
   | { readonly type: 'stop_requested' }
   | { readonly type: 'agent_chosen'; readonly agentId: string }
+  /** With none, the pick is taken back: the thread stays on the model it has. */
+  | { readonly type: 'model_chosen'; readonly model: ModelId | null }
   | { readonly type: 'received'; readonly event: ServerEvent };
 
 export const noOpenThread: OpenThreadState = {
@@ -72,6 +84,8 @@ export const noOpenThread: OpenThreadState = {
   error: null,
   goneThreadId: null,
   chosenAgentId: null,
+  chosenModel: null,
+  sentModel: null,
   trouble: null
 };
 
@@ -103,16 +117,26 @@ function keepPartialReply(entries: readonly ThreadEntry[]): readonly ThreadEntry
   return entries.map((entry) => (isPartialReply(entry) ? { role: entry.role, content: entry.content } : entry));
 }
 
+/** The model of a message's turn, and that the thread was switched to it when the messages before it were on another. */
+function modelOf(entries: readonly ThreadEntry[], model: ModelId | null): Pick<SpokenMessage, 'model' | 'switchedTo'> {
+  if (model === null) {
+    return {};
+  }
+  const before = lastModel(entries);
+  return before === undefined || before === model ? { model } : { model, switchedTo: model };
+}
+
 /** Adds a message of the user's, which may be the first of those that waited: its `send` says so. */
 function addUserMessage(
   state: OpenThreadState,
-  { role, content, commandId }: ThreadMessage
+  { role, content, commandId, model }: ThreadMessage
 ): Pick<OpenThreadState, 'entries' | 'queuedMessages'> {
   const [first, ...rest] = state.queuedMessages;
+  const entry = { role, content, ...modelOf(state.entries, model) };
   if (first?.commandId !== commandId) {
-    return { entries: [...state.entries, { role, content }], queuedMessages: state.queuedMessages };
+    return { entries: [...state.entries, entry], queuedMessages: state.queuedMessages };
   }
-  return { entries: [...state.entries, { role, content, hasWaited: true }], queuedMessages: rest };
+  return { entries: [...state.entries, { ...entry, hasWaited: true }], queuedMessages: rest };
 }
 
 /** Marks the last call with that id: Codex uses its ids again in each turn. */
@@ -129,15 +153,21 @@ function turnEndOf({ outcome, durationMs, inputTokens, cachedInputTokens, output
 
 /** What was said so far, with the tool calls and the ends of turns among it, in the order the server kept them, and the reply still being written. */
 function entriesOf({ messages, turns, toolCalls, partialReply }: Extract<ServerEvent, { type: 'subscribed' }>): readonly ThreadEntry[] {
-  const kept = [
-    ...messages.map((message): { seq: number; entry: ThreadEntry } => ({ seq: message.seq, entry: message })),
+  const kept: { seq: number; entry: ThreadEntry | ThreadMessage }[] = [
+    ...messages.map((message) => ({ seq: message.seq, entry: message })),
     ...turns.map((turn) => ({ seq: turn.seq, entry: turnEndOf(turn) })),
     ...toolCalls.map(({ toolUseId, toolName, toolInput, status, seq }) => ({
       seq,
       entry: { role: 'tool_use' as const, toolUseId, toolName, toolInput, status }
     }))
   ];
-  const entries = kept.toSorted((one, other) => one.seq - other.seq).map(({ entry }) => entry);
+  // One after the other: whether a message switched the model is told by those before it.
+  const entries = kept
+    .toSorted((one, other) => one.seq - other.seq)
+    .reduce<readonly ThreadEntry[]>(
+      (before, { entry }) => [...before, entry.role === 'user' ? { ...entry, ...modelOf(before, entry.model ?? null) } : entry],
+      []
+    );
   return partialReply === null ? entries : [...entries, { role: 'assistant', content: partialReply, isPartial: true }];
 }
 
@@ -169,7 +199,8 @@ function addContent(state: OpenThreadState, event: ContentEvent): OpenThreadStat
     case 'message_added':
       if (event.message.role === 'user') {
         const sentMessages = withoutSent(state.sentMessages, event.message.commandId);
-        return { ...state, ...addUserMessage(state, event.message), sentMessages, status, error: null };
+        // The messages say which model the thread is on from here.
+        return { ...state, ...addUserMessage(state, event.message), sentMessages, sentModel: null, status, error: null };
       }
       return { ...state, entries: addReply(state.entries, event.message) };
     case 'message_delta':
@@ -207,7 +238,9 @@ function refuse(
       : {
           ...state,
           sentMessages: withoutSent(state.sentMessages, commandId),
-          refusedMessages: [...state.refusedMessages, refused.content]
+          refusedMessages: [...state.refusedMessages, refused.content],
+          // The model that went with it was refused with it.
+          sentModel: null
         };
   return threadId === null ? { ...next, status: 'idle', error: reason } : loseThread(next, reason);
 }
@@ -276,12 +309,16 @@ export function openThreadReducer(state: OpenThreadState, action: OpenThreadActi
       return {
         ...state,
         sentMessages: [...state.sentMessages, { content: action.content, commandId: action.commandId }],
+        sentModel: action.model,
         status: state.status === 'idle' ? 'sending' : state.status
       };
     case 'stop_requested':
       return { ...state, status: 'stopping' };
     case 'agent_chosen':
-      return { ...state, chosenAgentId: action.agentId };
+      // Another agent has a model of its own, and may run on a harness with other models.
+      return { ...state, chosenAgentId: action.agentId, chosenModel: null };
+    case 'model_chosen':
+      return { ...state, chosenModel: action.model };
     case 'received':
       return receive(state, action.event);
   }

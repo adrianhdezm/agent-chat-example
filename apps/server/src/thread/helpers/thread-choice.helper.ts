@@ -1,13 +1,14 @@
-import { HARNESS_NAME } from '@cortex/protocol';
+import { HARNESS_NAME, MODELS, type ModelId } from '@cortex/protocol';
 
 import type { AgentService } from '../../agent/agent.service.ts';
 import type { HarnessService } from '../../harness/harness.service.ts';
 import { toThreadAgentInput } from '../storage/thread.mapper.ts';
 import type { ThreadAgentInput, ThreadModel } from '../storage/thread.schema.ts';
 
-/** What a thread's first message can choose. */
+/** What a message can choose for its thread: the agent, with the first one, and the model, with any. */
 export interface ThreadChoice {
   readonly agentId?: string | undefined;
+  readonly model?: ModelId | undefined;
 }
 
 /** What there is to choose from. */
@@ -40,4 +41,20 @@ export function refuseOther(thread: ThreadModel, { agentId }: ThreadChoice): str
   return agentId !== undefined && agentId !== thread.agentId
     ? `This thread is with ${thread.agentName}, which cannot change once something has been said in it.`
     : undefined;
+}
+
+/**
+ * What a thread is to keep of the model a message names, when it is another than the thread has; or why that cannot be. Any message
+ * can name one of the thread's harness: its agent goes on with what was said.
+ */
+export function modelFor(
+  { harness, model: current }: Pick<ThreadModel, 'harness' | 'model'>,
+  { model }: ThreadChoice
+): Pick<ThreadAgentInput, 'model'> | string {
+  if (model === undefined || model === current) {
+    return {};
+  }
+  // Not `isModelOf`: with every harness it could be, the guard leaves no model to name in the refusal.
+  const models: readonly string[] = MODELS[harness];
+  return models.includes(model) ? { model } : `${model} is not a model of ${HARNESS_NAME[harness]}. Pick one of its own.`;
 }

@@ -11,9 +11,9 @@ const COMMAND = /^(run|leave running): (.+)$/;
 /**
  * The answer to the last of the messages the model is given. `run: <command>` has the agent run it and wait for it, and
  * `leave running: <command>` go on while it runs; one that also says `slowly` has it write slowly after. Any other is said back with its number, which tells whether the agent still knows
- * the ones before.
+ * the ones before; one that says `which model` is answered with the name of the model that was asked, `model`.
  */
-export function answerTo(messages: readonly string[], hasRunCommand: boolean): Answer {
+export function answerTo(messages: readonly string[], hasRunCommand: boolean, model: string): Answer {
   const last = messages.at(-1) ?? '';
   const slowly: Answer = { type: 'text', pieces: SLOW_WORDS.map((word) => `${word} `), pauseMs: 75 };
   if (hasRunCommand) {
@@ -26,5 +26,5 @@ export function answerTo(messages: readonly string[], hasRunCommand: boolean): A
   if (last.includes('slowly')) {
     return slowly;
   }
-  return { type: 'text', pieces: [`Answer ${String(messages.length)}: `, last], pauseMs: 0 };
+  return { type: 'text', pieces: [`Answer ${String(messages.length)}: `, last.includes('which model') ? model : last], pauseMs: 0 };
 }

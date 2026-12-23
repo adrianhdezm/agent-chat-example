@@ -81,7 +81,7 @@ describe('thread-registry.actor', () => {
     // Arrange: a save that fails, which stops the thread's actor.
     const { registry, threads, told, liveCount, threadId } = startRegistry();
     registry.send({ type: 'subscribe', threadId, connectionId });
-    vi.spyOn(threads, 'addMessage').mockImplementationOnce(() => {
+    vi.spyOn(threads, 'startMessage').mockImplementationOnce(() => {
       throw new Error('disk full');
     });
 

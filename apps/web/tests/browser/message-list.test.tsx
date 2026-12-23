@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
 
@@ -6,7 +6,7 @@ import { MessageList } from '~/components/message-list';
 import { type OpenThreadState, type SpokenMessage, type ToolUse, noOpenThread } from '~/state/open-thread/open-thread.reducer';
 
 import { threadOf as listedThread } from '../utils/stub-api';
-import { StubContexts } from '../utils/stub-contexts';
+import { type OpenThreadStub, StubContexts } from '../utils/stub-contexts';
 
 function threadOf(...contents: string[]): OpenThreadState {
   return { ...noOpenThread, threadId: 'a', entries: contents.map((content) => ({ role: 'assistant', content })) };
@@ -246,6 +246,40 @@ describe('message-list', () => {
 
     await expect.element(page.getByText(title, { exact: true })).toBeVisible();
     await expect.element(page.getByText(description)).toBeVisible();
+  });
+
+  describe('a switch of model', () => {
+    const listed = listedThread(1, 'Plans');
+    const entries: SpokenMessage[] = [
+      { role: 'user', content: 'One', model: 'claude-opus-5-5' },
+      { role: 'assistant', content: 'First reply' },
+      { role: 'user', content: 'Two', model: 'claude-haiku-5-5', switchedTo: 'claude-haiku-5-5' },
+      { role: 'assistant', content: 'Second reply' }
+    ];
+    const show = (open: Partial<OpenThreadStub> = {}) =>
+      render(
+        <StubContexts threads={{ threads: [listed] }} open={{ threadId: listed.id, entries, ...open }}>
+          <MessageList />
+        </StubContexts>
+      );
+    const undo = page.getByRole('button', { name: 'Undo' });
+
+    it('is said above the message that first ran on the model, with nothing to take back', async () => {
+      await show();
+
+      await expect.element(page.getByRole('log')).toMatchTextContent(/First reply.*Switched to claude-haiku-5-5.*You: Two/);
+      expect(undo.elements()).toHaveLength(0);
+    });
+
+    it('is said at the end for the model that is picked, and can be taken back', async () => {
+      const chooseModel = vi.fn();
+      await show({ chosenModel: 'claude-sonnet-5-6', chooseModel });
+      await expect.element(page.getByText('Switched to claude-sonnet-5-6')).toBeVisible();
+
+      await undo.click();
+
+      expect(chooseModel).toHaveBeenCalledExactlyOnceWith(null);
+    });
   });
 
   it('shows files a harness changed without a tool as one more tool call', async () => {

@@ -416,6 +416,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **`components/ui/` comes from the shadcn CLI**, in the `base-nova` style, and is the project's code once added. So do
   `hooks/use-mobile.ts`, `hooks/use-highlighted-code.ts` and `lib/highlighter.tsx`; `eslint.config.js` names them, and another
   one is added there.
+- **A select whose items depend on something else has that as its `key`**, as the model select has its harness. Base UI clears the
+  value of a select when its items change under it, once they were shown, and calls `onValueChange` with none or with the value
+  it began with: the form would lose the model it was just given, and the picker would pick one by itself.
 - **`src/typeset.css` is [shadcn/typeset](https://ui.shadcn.com/docs/typeset)**, the styles for rendered markdown, imported by
   `app.css`. It is kept as published: `.typeset-chat` in `app.css` is what fits it to a thread.
 - **Icons come from `lucide-react`**; one that stands alone in a control needs an accessible name on that control. The marks of the
@@ -630,6 +633,14 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A thread copies its agent into its own row** with its first message, which can name one, and runs on the copy: an agent that is
   changed changes no thread. A harness gets the copy as an `AgentProfile`. The threads of one that is deleted go on with the
   built-in agent of the harness they run on, in a new session: the old one would stay the agent it began with.
+- **A thread's model can change, among those of its harness**, with any message: `send` names it, as the first names the agent, and the
+  thread's row keeps it. A session runs on the model it was started with, so the thread machine closes one that is on another as the
+  message's turn starts, and the new one continues it: the agent knows what was said. What an earlier turn left running ends with
+  the session. A `Thread` says the model its next turn runs on by name, its harness's when its row has none.
+- **A message of the user's is saved with the model its turn runs on**, as that turn starts, and one no turn answers with none. The
+  client says "Switched to" above the first message on another model than the one before it, from the messages alone, so it is
+  the same after a reload. A model that is picked and not sent yet is said at the end of the thread, with an Undo: that one is the
+  client's own, and gone once a message takes it to the server.
 - **The server runs the harnesses it has credentials for**, as `harness/adapters/harness.factory.ts` finds them. `HarnessService` says which, and has the machine of a session: nothing outside `harness/` holds a `Harness`. Everything an agent is told,
   its instructions or the default ones and what its commands cannot reach, is put together in `thread/helpers/agent-profile.helper.ts`, from the
   texts in `thread/thread.constants.ts`.

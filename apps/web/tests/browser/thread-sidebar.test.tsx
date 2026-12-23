@@ -18,6 +18,7 @@ const thread = (id: string, title: string): Thread => ({
   updatedAt: '2026-01-01T00:00:00Z',
   usage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },
   agent: { id: claude.id, name: 'Claude', harness: 'claude' },
+  model: 'claude-opus-5-5',
   status: 'waiting'
 });
 const modifier = navigator.userAgent.includes('Mac') ? 'Meta' : 'Control';

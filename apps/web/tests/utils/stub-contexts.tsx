@@ -48,7 +48,8 @@ const stubOpenThread: OpenThreadStub = {
   close: () => undefined,
   send: () => undefined,
   stop: () => undefined,
-  chooseAgent: () => undefined
+  chooseAgent: () => undefined,
+  chooseModel: () => undefined
 };
 
 interface StubContextsProps {

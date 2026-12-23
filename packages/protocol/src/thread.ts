@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { threadAgentSchema } from './agent.ts';
+import { modelIdSchema } from './model.ts';
 import { seqSchema, tokenUsageSchema } from './turn.ts';
 
 /**
@@ -19,6 +20,8 @@ export const threadSchema = z.object({
   usage: tokenUsageSchema,
   /** Who it is with: the default until its first message, which can choose another, and fixed from then on. */
   agent: threadAgentSchema,
+  /** The model its next turn runs on, by name: its agent's, or its harness's when that names none, until a message names another. */
+  model: modelIdSchema,
   status: threadStatusSchema
 });
 export type Thread = z.infer<typeof threadSchema>;
@@ -32,6 +35,11 @@ export const threadMessageSchema = z.object({
   seq: seqSchema,
   /** The `send` that said it; null for what the agent said, and for a message said before ids were kept. */
   commandId: z.uuid().nullable(),
+  /**
+   * The model the turn of a message of the user's runs on, by name: where it is another than that of the message before, the thread
+   * was switched to it. Null for what the agent said, and for a message no turn answered.
+   */
+  model: modelIdSchema.nullable(),
   createdAt: z.iso.datetime()
 });
 export type ThreadMessage = z.infer<typeof threadMessageSchema>;
