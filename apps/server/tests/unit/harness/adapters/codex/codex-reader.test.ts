@@ -315,7 +315,7 @@ describe('codex-reader', () => {
     const kept = events.flatMap((event) => (event.type === 'session_resumable' ? [event.state.data] : []));
 
     expect(kept).toHaveLength(2);
-    expect(kept).toEqual([expect.objectContaining({ skillsTold: 'the skills' }), expect.objectContaining({ skillsTold: 'the skills' })]);
+    expect(kept).toEqual([expect.objectContaining({ skillsNote: 'the skills' }), expect.objectContaining({ skillsNote: 'the skills' })]);
   });
 
   it('keeps nothing of skills for a session that tells its thread of none', () => {
