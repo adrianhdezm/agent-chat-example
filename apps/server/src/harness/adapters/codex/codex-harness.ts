@@ -26,11 +26,11 @@ export class CodexHarness implements Harness {
 
   start({ profile, cwd, skillsFolder, ...continued }: Parameters<Harness['start']>[0]): HarnessSession {
     const options = codexOptionsIn({ cwd, skillsFolder }, { home: this.#home, ...this.#options }, profile);
-    // Only those Codex was given the folder of, as it knows no other by name, and of them those a message can call: Codex has no
-    // word for a skill that is the agent's alone, and reads a `/name` of one as any other text.
-    const [skillsRoot] = options.skillRoots ?? [];
-    const callable = profile.skills.filter(({ isUserInvocable }) => isUserInvocable);
-    const skillNames = skillsRoot === undefined ? [] : callable.map(({ name }) => name);
-    return new CodexSession(options, { ...continued, skillNames, skillsNote: codexSkillsNoteOf(profile.skills, skillsRoot) });
+    // Only those Codex was given the folder of, and of them those a message can call: Codex has no word for a skill that is the
+    // agent's alone, and reads a `/name` of one as any other text.
+    const [root] = options.skillRoots ?? [];
+    const names = profile.skills.filter(({ isUserInvocable }) => isUserInvocable).map(({ name }) => name);
+    const skills = root === undefined ? undefined : { root, names };
+    return new CodexSession(options, { ...continued, skills, skillsNote: codexSkillsNoteOf(profile.skills, root) });
   }
 }

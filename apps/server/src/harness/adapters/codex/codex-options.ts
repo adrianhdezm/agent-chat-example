@@ -1,3 +1,4 @@
+import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 
 import type { QueryOptions } from '@cortex/codex-agent';
@@ -33,7 +34,10 @@ export function codexOptionsIn(
   { model, effort, instructions, skills }: AgentProfile
 ): QueryOptions {
   const runsOn = model ?? defaultModel;
-  const skillsRoot = skillsFolder !== undefined && skills.length > 0 ? path.join(skillsFolder, 'skills') : undefined;
+  const given = skillsFolder !== undefined && skills.length > 0 ? path.join(skillsFolder, 'skills') : undefined;
+  // As Codex knows it: it finds a skill by where its file really is, whatever link leads there, and takes one that a message
+  // calls only by that path.
+  const skillsRoot = given !== undefined && existsSync(given) ? realpathSync(given) : given;
   // Said each time, as a setting of the session, so that what the thread shows is what the model is asked.
   const asked = effortOn(runsOn, effort);
   // The variables of the server without its keys: Codex is given its own as an option.

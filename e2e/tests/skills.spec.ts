@@ -89,6 +89,11 @@ test.describe('skills', () => {
       await page.getByRole('option', { name: agent, exact: true }).click();
       await say(page, '/deploy which call');
       await expect(main(page)).toContainText('Answer 1: none');
+
+      // A colon right after the name is no part of it.
+      await startThreadWith(page, agent);
+      await say(page, `/${skill}: which call`);
+      await expect(main(page)).toContainText(`Answer 1: ${skill}`);
     });
 
     test(`tells an agent on ${harness} of a skill no message can call, which a slash and its name do not call`, async ({ page }) => {

@@ -1,17 +1,17 @@
-import { type Query, type QueryOptions, query } from '@cortex/codex-agent';
+import { type Query, type QueryInput, type QueryOptions, query } from '@cortex/codex-agent';
 
 import { AsyncQueue } from '../../../platform/lib/async-queue.ts';
 import { logger } from '../../../platform/logger.ts';
 import type { HarnessEvent, HarnessSession, ResumeState } from '../../harness.interface.ts';
 import { codexDeveloperNotesOf } from './codex-developer-notes.ts';
-import { codexPromptOf } from './codex-prompt.ts';
+import { type CodexSkills, codexPromptOf } from './codex-prompt.ts';
 import { CodexEventReader, type CodexResumeData, codexResumeDataSchema } from './codex-reader.ts';
 
 /** What a session is started with, besides its options: what it continues, and the skills a message can call. */
 export interface CodexSessionStart {
   readonly resumeFrom?: ResumeState | undefined;
   readonly rewindTo?: ResumeState | undefined;
-  readonly skillNames: readonly string[];
+  readonly skills: CodexSkills | undefined;
   /** What its thread is to be told of those skills, from `codexSkillsNoteOf`: nothing for an agent without any. */
   readonly skillsNote: string;
 }
@@ -30,14 +30,14 @@ export class CodexSession implements HarnessSession {
   /** Whether nothing says which turn to go back to: the session then starts without what was said. */
   readonly #isLost: boolean;
   /** Messages wait in the query while a turn is under way. */
-  readonly #prompts = new AsyncQueue<string>();
+  readonly #prompts = new AsyncQueue<QueryInput>();
   readonly #running: Query;
-  /** The names of the skills of its agent, which a message can call. */
-  readonly #skillNames: readonly string[];
+  /** The skills of its agent that a message can call; none for an agent without any. */
+  readonly #skills: CodexSkills | undefined;
   readonly #skillsNote: string;
 
-  constructor(options: QueryOptions, { resumeFrom, rewindTo, skillNames, skillsNote }: CodexSessionStart) {
-    this.#skillNames = skillNames;
+  constructor(options: QueryOptions, { resumeFrom, rewindTo, skills, skillsNote }: CodexSessionStart) {
+    this.#skills = skills;
     this.#skillsNote = skillsNote;
     const saved = codexResumeDataSchema.safeParse(resumeFrom?.data).data;
     const before = codexResumeDataSchema.safeParse(rewindTo?.data).data;
@@ -53,7 +53,7 @@ export class CodexSession implements HarnessSession {
   }
 
   prompt(content: string): void {
-    this.#prompts.push(codexPromptOf(content, this.#skillNames));
+    this.#prompts.push(codexPromptOf(content, this.#skills));
   }
 
   async interrupt(): Promise<void> {

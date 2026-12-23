@@ -798,8 +798,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
   - Claude takes up one skill a message, and only for a `/cortex:name` that starts the last piece of its text, with what follows as
     what the skill is asked. So a call at the start has its name written that way, and one further in is given after the message,
     in a piece of its own. A bare `/name` at the start the SDK answers itself, as a command it has not, with no word to the model.
-  - Codex takes `$name` anywhere in a message, for each skill that is named, and gives its model what the skill says with it. It
-    knows the skill by the folder it was given.
+  - Codex is given the message as it was typed, with each skill it calls beside it, as an input of its own that names the skill
+    and its file, and gives its model what the skill says with the message. It would also take a `$name` in the text for one,
+    and not before a colon, which is how it tells a plugin from its skill: so nothing is written into the text for it to read.
+  - A mark that ends a clause right after the name, as in `/release-notes: for v2`, is no part of the call: `skillCalls` says
+    where what follows begins. Claude reads a name up to the next space, so its call is written without the mark.
 - **A skill says whether a message can call it**, `isUserInvocable`, which is the skill's own as its name is: changing it adds no
   version, and a thread takes it with the skill. One that cannot be called is the agent's alone to take up, when a task fits its
   description. It is left out of the menu, `skillCalls` is given the names of the others only, and its `SKILL.md` says

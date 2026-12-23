@@ -63,11 +63,16 @@ describe('codex-session', () => {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  it('has a message name a skill of the agent as Codex does, and gives Codex the folder of the skills first', async () => {
+  it('gives Codex the skill a message calls beside the message, and the folder of the skills first', async () => {
     await turn('Please use /release-notes, not /deploy', notes);
 
     expect(requests('skills/extraRoots/set')[0]?.params).toEqual({ extraRoots: ['/skills/a/cortex/skills'] });
-    expect(requests('turn/start')[0]?.params).toMatchObject({ input: [{ type: 'text', text: 'Please use $release-notes, not /deploy' }] });
+    expect(requests('turn/start')[0]?.params).toMatchObject({
+      input: [
+        { type: 'text', text: 'Please use /release-notes, not /deploy' },
+        { type: 'skill', name: 'release-notes', path: '/skills/a/cortex/skills/release-notes/SKILL.md' }
+      ]
+    });
   });
 
   it('leaves a skill no message can call as it was typed, and tells the thread of it all the same', async () => {
@@ -75,7 +80,13 @@ describe('codex-session', () => {
 
     await turn('/style and /release-notes', [...notes, style]);
 
-    expect(requests('turn/start')[0]?.params).toMatchObject({ input: [{ type: 'text', text: '/style and $release-notes' }] });
+    expect(requests('turn/start')[0]?.params).toMatchObject({
+      input: [
+        { type: 'text', text: '/style and /release-notes' },
+        { type: 'skill', name: 'release-notes' }
+      ]
+    });
+    expect(JSON.stringify(requests('turn/start')[0]?.params)).not.toContain('"name":"style"');
     expect(JSON.stringify(requests('thread/inject_items')[0]?.params)).toContain('- style: How to write.');
   });
 
@@ -84,7 +95,9 @@ describe('codex-session', () => {
 
     expect(requests('skills/extraRoots/set')).toEqual([]);
     expect(requests('thread/inject_items')).toEqual([]);
-    expect(requests('turn/start')[0]?.params).toMatchObject({ input: [{ type: 'text', text: '/release-notes for v2' }] });
+    expect(requests('turn/start')[0]?.params).toEqual(
+      expect.objectContaining({ input: [{ type: 'text', text: '/release-notes for v2', text_elements: [] }] })
+    );
   });
 
   it('tells a thread of its skills as it starts, and again when it is continued only once they are others, or none', async () => {

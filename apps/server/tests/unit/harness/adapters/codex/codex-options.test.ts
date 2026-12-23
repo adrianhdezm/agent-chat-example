@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { codexOptionsIn } from '../../../../../src/harness/adapters/codex/codex-options.ts';
@@ -27,6 +30,21 @@ describe('codex-options', () => {
 
     expect(skillRoots).toEqual(['/app/skills/a/cortex/skills']);
     expect(developerInstructions).toBe('Be brief.');
+  });
+
+  it('gives Codex the folder of the skills by where it really is, when a link leads there', () => {
+    // Arrange
+    const folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'codex-options-test-')));
+    mkdirSync(path.join(folder, 'real', 'skills'), { recursive: true });
+    symlinkSync(path.join(folder, 'real'), path.join(folder, 'link'));
+    const skills = [{ name: 'release-notes', description: 'Writes release notes.', isUserInvocable: true }];
+
+    // Act
+    const { skillRoots } = optionsOf({ skills }, path.join(folder, 'link'));
+
+    // Assert
+    expect(skillRoots).toEqual([path.join(folder, 'real', 'skills')]);
+    rmSync(folder, { recursive: true, force: true });
   });
 
   it('leaves Codex’s own list of skills off, with or without skills, so that the machine’s are not told of', () => {

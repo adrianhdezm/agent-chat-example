@@ -38,7 +38,8 @@ export function claudePromptOf(content: string, skills: ClaudeSkills | undefined
     const [named] = skillCalls(content, skills.agentOnly);
     return { content, isAsWritten: named !== undefined && content.slice(0, named.start).trim() === '' };
   }
-  const calling = `/${skills.plugin}:${call.name}${content.slice(call.end)}`;
+  // What follows the name is what the skill is asked: Claude reads the name up to the next space, so a mark right after it goes.
+  const calling = `/${skills.plugin}:${call.name}${content.slice(call.after)}`;
   if (content.slice(0, call.start).trim() === '') {
     return { content: calling, isAsWritten: false };
   }

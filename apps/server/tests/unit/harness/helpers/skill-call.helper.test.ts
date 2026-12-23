@@ -31,12 +31,21 @@ describe('skill-call.helper', () => {
     expect(called(content)).toEqual([]);
   });
 
-  it('says where each call is, from its slash to the end of the name', () => {
+  it('says where each call is, from its slash to the end of the name, and where what follows it begins', () => {
     const content = 'Use /notes here';
 
     const [call] = skillCalls(content, names);
 
-    expect(call).toEqual({ name: 'notes', start: 4, end: 10 });
+    expect(call).toEqual({ name: 'notes', start: 4, end: 10, after: 10 });
     expect(content.slice(call?.start, call?.end)).toBe('/notes');
+  });
+
+  it.each([':', ',', '.', '?', '!', ';', ')', '?!'])('has what follows a call begin past a "%s" right after the name', (marks) => {
+    const content = `/notes${marks} for v2`;
+
+    const [call] = skillCalls(content, names);
+
+    expect(content.slice(call?.start, call?.end)).toBe('/notes');
+    expect(content.slice(call?.after)).toBe(' for v2');
   });
 });
