@@ -45,7 +45,7 @@ export class ClaudeSession implements HarnessSession {
   prompt(content: string): void {
     const { content: given, isAsWritten } = claudePromptOf(content, this.#skills);
     const message = { role: 'user' as const, content: given };
-    // `client_composed` has the SDK give the model the text as it is, and run no command of its own for a `/` at its start.
+    // `client_composed` has the SDK give the model the text as it is, and run no command of its own for the `/` at its start.
     this.#prompts.push({ type: 'user', message, parent_tool_use_id: null, ...(isAsWritten ? { client_composed: true } : {}) });
   }
 

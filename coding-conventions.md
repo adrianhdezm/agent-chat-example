@@ -808,8 +808,12 @@ Boundaries, enforced in the package's `eslint.config.js`:
   description. It is left out of the menu, `skillCalls` is given the names of the others only, and its `SKILL.md` says
   `user-invocable: false`, which is Claude's field and no part of the specification, so it is written for such a skill alone.
   Claude then tells its model of the skill and refuses a `/cortex:name` for it; Codex has no word for it, and reads the name as
-  any other text. So that Claude's model reads it too, a message that starts with the name of such a skill and calls none is given
-  with `client_composed`: the SDK then takes the text as it is written, and runs no command for the `/` at its start.
+  any other text.
+- **A message that starts with a `/` and calls no skill is given to Claude as it is written**, with `client_composed`, in
+  `claude-prompt.ts`. The SDK has commands of its own and would run one for it, as tried on the real one: `/clear` and `/compact`
+  it answers itself, with no word to the model, `/model` changes what the session runs on, the bare name of a skill no message
+  can call is refused the same way, and a path loses the model what it is told of its skills for that turn. Codex has no such
+  commands. `e2e/tests/slash.spec.ts` holds both to it.
 - **The message box offers the skills a message can call**, in a menu over it that a `/` at the start of a word opens:
   `components/skill-menu.tsx`, with `hooks/use-skill-menu.ts`. A `Thread` names its skills from its first message on; until then
   `hooks/use-thread-skills.ts` has those of the agent that is picked, which the thread will take, and again those of its agent

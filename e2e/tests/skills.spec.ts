@@ -52,10 +52,12 @@ test.describe('skills', () => {
 
       // The skill is a file beside the thread's folder. Whether a command can write it is not tried here: this app keeps all it has
       // in the temporary folder, where both sandboxes let commands write.
-      await say(page, `run: cat ../.skills/$(basename "$PWD")/cortex/skills/${skill}/SKILL.md > read.txt`);
+      // Into a file named for the skill: the tests of a worker share an app, which finds a thread's file by its name.
+      const copy = `${skill}.txt`;
+      await say(page, `run: cat ../.skills/$(basename "$PWD")/cortex/skills/${skill}/SKILL.md > ${copy}`);
       await expect(main(page)).toContainText('The command is done.');
-      expect(app.readFromThread('read.txt')).toContain(`name: ${skill}`);
-      expect(app.readFromThread('read.txt')).toContain('Group the notes by what changed.');
+      expect(app.readFromThread(copy)).toContain(`name: ${skill}`);
+      expect(app.readFromThread(copy)).toContain('Group the notes by what changed.');
     });
 
     test(`has an agent on ${harness} take up the skill a message calls with a slash, picked from the menu or typed`, async ({ page }) => {
