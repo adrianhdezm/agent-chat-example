@@ -9,6 +9,7 @@ import type { SkillsExtraRootsSetResponse } from './generated/v2/SkillsExtraRoot
 import type { SkillsListResponse } from './generated/v2/SkillsListResponse.ts';
 import type { ThreadBackgroundTerminalsTerminateResponse } from './generated/v2/ThreadBackgroundTerminalsTerminateResponse.ts';
 import type { ThreadForkResponse } from './generated/v2/ThreadForkResponse.ts';
+import type { ThreadInjectItemsResponse } from './generated/v2/ThreadInjectItemsResponse.ts';
 import type { ThreadResumeResponse } from './generated/v2/ThreadResumeResponse.ts';
 import type { ThreadSetNameResponse } from './generated/v2/ThreadSetNameResponse.ts';
 import type { ThreadStartResponse } from './generated/v2/ThreadStartResponse.ts';
@@ -25,6 +26,7 @@ export interface Responses {
   'thread/start': ThreadStartResponse;
   'thread/resume': ThreadResumeResponse;
   'thread/fork': ThreadForkResponse;
+  'thread/inject_items': ThreadInjectItemsResponse;
   'thread/name/set': ThreadSetNameResponse;
   'turn/start': TurnStartResponse;
   'turn/steer': TurnSteerResponse;

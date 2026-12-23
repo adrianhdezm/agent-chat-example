@@ -48,9 +48,9 @@ export function claudeOptionsIn(
     systemPrompt: instructions,
     // `tools` is what the agent has, `allowedTools` what runs unasked; `dontAsk` refuses the rest, as nobody can answer.
     tools: plugin === undefined ? TOOLS : [...TOOLS, SKILL_TOOL],
-    ...(plugin === undefined
-      ? {}
-      : { plugins: [{ type: 'local', path: plugin }], skills: skills.map(({ name }) => `${path.basename(plugin)}:${name}`) }),
+    ...(plugin === undefined ? {} : { plugins: [{ type: 'local', path: plugin }] }),
+    // Said also when there are none: a session that continues one with skills would go on with those otherwise.
+    skills: plugin === undefined ? [] : skills.map(({ name }) => `${path.basename(plugin)}:${name}`),
     // A rule for `Edit` is one for `Write` too.
     allowedTools: [...FREE_TOOLS, `Edit(/${cwd}/**)`],
     disallowedTools: privatePaths.flatMap((path) => [`Read(/${path})`, `Read(/${path}/**)`]),

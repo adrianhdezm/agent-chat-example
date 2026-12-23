@@ -148,6 +148,33 @@ describe('skill-menu', () => {
     expect(names()).toEqual(['/release-notes']);
   });
 
+  it('offers the skills its agent has by now once another model is picked for a thread that has begun, which it takes with that model', async () => {
+    // Arrange
+    const [notes, docs] = [skillOf(1, 'release-notes'), skillOf(3, 'docs')];
+    const agent = { ...claude, skillIds: [notes.id, docs.id] };
+    const screen = (chosenModel: 'claude-opus-5-6' | 'claude-opus-5-5' | null) => (
+      <StubContexts
+        threads={{ threads: [begun] }}
+        agents={{ agents: [agent] }}
+        skills={{ skills: [docs, notes] }}
+        open={{ ...open, chosenModel }}
+      >
+        <div className="mt-80">
+          <MessageComposer />
+        </div>
+      </StubContexts>
+    );
+
+    // Act and assert: its own, until a model it is not on is picked.
+    const { rerender } = await render(screen(null));
+    await input.fill('/');
+    expect(names()).toEqual(['/code-review', '/release-notes']);
+    await rerender(screen('claude-opus-5-5'));
+    expect(names()).toEqual(['/code-review', '/release-notes']);
+    await rerender(screen('claude-opus-5-6'));
+    expect(names()).toEqual(['/docs', '/release-notes']);
+  });
+
   it('opens no menu, and says nothing of skills, in a thread without any', async () => {
     const plain = threadOf(3, 'Plain');
     await render(

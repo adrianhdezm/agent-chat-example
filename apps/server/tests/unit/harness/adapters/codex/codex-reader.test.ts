@@ -305,4 +305,22 @@ describe('codex-reader', () => {
   it('leaves out a blank reply', () => {
     expect(read(undefined, itemCompleted({ id: 'm1', type: 'agentMessage', text: '\n' }))).toEqual([]);
   });
+
+  it('keeps what the session tells its thread of skills with what continues it, from the thread’s start and after each turn', () => {
+    const reader = new CodexEventReader(undefined, 'the skills');
+    const events = [started('t1'), turnStarted, turnCompleted()].flatMap(([method, params]) =>
+      reader.read({ method, params } as unknown as CodexEvent)
+    );
+
+    const kept = events.flatMap((event) => (event.type === 'session_resumable' ? [event.state.data] : []));
+
+    expect(kept).toHaveLength(2);
+    expect(kept).toEqual([expect.objectContaining({ skillsNote: 'the skills' }), expect.objectContaining({ skillsNote: 'the skills' })]);
+  });
+
+  it('keeps nothing of skills for a session that tells its thread of none', () => {
+    const [resumable] = read(undefined, started('t1'));
+
+    expect(resumable).toEqual({ type: 'session_resumable', state: { harness: 'codex', data: { threadId: 't1', tokensSoFar: noTokens } } });
+  });
 });

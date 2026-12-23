@@ -64,7 +64,10 @@ async function openThread(server: AppServer, options: QueryOptions): Promise<Que
   }
 }
 
-/** Says who the client is, then logs in with the key, if there is one, names the folders of skills, and opens the thread. */
+/**
+ * Says who the client is, then logs in with the key, if there is one, names the folders of skills, and opens the thread, which it
+ * tells what the options have for a thread that is opened that way.
+ */
 export async function open(server: AppServer, options: QueryOptions): Promise<QueryStartedEvent['params']> {
   // Codex refuses `thread/backgroundTerminals/terminate` without the experimental API.
   await server.request('initialize', { clientInfo: CLIENT_INFO, capabilities: { experimentalApi: true, requestAttestation: false } });
@@ -75,5 +78,13 @@ export async function open(server: AppServer, options: QueryOptions): Promise<Qu
   if (options.skillRoots !== undefined && options.skillRoots.length > 0) {
     await server.request('skills/extraRoots/set', { extraRoots: [...options.skillRoots] });
   }
-  return openThread(server, options);
+  const opened = await openThread(server, options);
+  const wasResumed = options.resume !== undefined && opened.resumeFailure === null;
+  const note = wasResumed ? options.developerNotes?.resumed : options.developerNotes?.started;
+  if (note !== undefined) {
+    // An item of the Responses API, as the thread keeps what its model is given.
+    const item = { type: 'message', role: 'developer', content: [{ type: 'input_text', text: note }] };
+    await server.request('thread/inject_items', { threadId: opened.thread.id, items: [item] });
+  }
+  return opened;
 }

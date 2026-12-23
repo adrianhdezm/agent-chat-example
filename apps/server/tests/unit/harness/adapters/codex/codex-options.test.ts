@@ -15,26 +15,18 @@ describe('codex-options', () => {
     expect(optionsOf({ model, effort }).config).toMatchObject({ model_reasoning_effort: expected });
   });
 
-  it('says nothing of skills to an agent without any', () => {
-    expect(optionsOf({}).developerInstructions).toBe('Be brief.');
+  it('gives Codex no folder of skills for an agent without any', () => {
     expect(optionsOf({})).not.toHaveProperty('skillRoots');
     expect(optionsOf({}, '/app/skills/a/cortex')).not.toHaveProperty('skillRoots');
   });
 
-  it('gives Codex the folder of the skills, and tells the agent of each after its instructions: its name, when to use it, and its file', () => {
-    const skills = [
-      { name: 'release-notes', description: 'Writes release notes.' },
-      { name: 'code-review', description: 'Reviews a diff.' }
-    ];
+  it('gives Codex the folder of the skills, and leaves the agent’s instructions as they are: its thread is told of the skills apart', () => {
+    const skills = [{ name: 'release-notes', description: 'Writes release notes.' }];
 
-    const { skillRoots, developerInstructions = '' } = optionsOf({ skills }, '/app/skills/a/cortex');
+    const { skillRoots, developerInstructions } = optionsOf({ skills }, '/app/skills/a/cortex');
 
     expect(skillRoots).toEqual(['/app/skills/a/cortex/skills']);
-    expect(developerInstructions).toMatch(/^Be brief\.\n\n## Skills\n/);
-    expect(developerInstructions.split('\n').slice(-2)).toEqual([
-      '- release-notes: Writes release notes. (file: /app/skills/a/cortex/skills/release-notes/SKILL.md)',
-      '- code-review: Reviews a diff. (file: /app/skills/a/cortex/skills/code-review/SKILL.md)'
-    ]);
+    expect(developerInstructions).toBe('Be brief.');
   });
 
   it('leaves Codex’s own list of skills off, with or without skills, so that the machine’s are not told of', () => {

@@ -16,7 +16,8 @@ export function AgentSkillsField({ skillIds, onEdit }: AgentSkillsFieldProps) {
     <fieldset className="flex min-w-0 flex-col gap-2">
       <legend className="text-sm font-medium">Skills</legend>
       <p className="text-sm text-muted-foreground">
-        What the agent takes up when a task calls for it. A thread has them as they are when it begins.
+        What the agent takes up when a task calls for it. A thread has them as they are when it begins, and takes them again when it is
+        switched to another model.
       </p>
       {status === 'loading' && <p className="text-sm text-muted-foreground">Loading the skills…</p>}
       {status === 'failed' && <p className="text-sm text-muted-foreground">The skills could not be loaded.</p>}

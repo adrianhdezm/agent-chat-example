@@ -304,6 +304,9 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 - **A thread goes on from an earlier turn in a fork of it**, `resumeSessionAt` with the turn's id, as the Claude Agent SDK's with
   `forkSession`: through `thread/fork`, which gives the fork an id of its own, the ids of its turns, and the tokens the thread had by
   that turn. A turn Codex has not is a `ResumeFailure` too, `turnNotFound`.
+- **A thread can be told something as its developer once it is open**, `developerNotes`, one text for a thread that is started and
+  one for a thread that is resumed, through `thread/inject_items`. Codex keeps the developer instructions a thread started with, and
+  takes no others when it resumes one, as its requests showed. `tests/real-codex.test.ts` holds that it takes the item.
 - **A message that comes during a turn is given to that turn**, as the Claude Agent SDK does with one: through `turn/steer`, with the
   id of the turn the package saw start. One Codex does not take, as the turn ended meanwhile, starts a turn of its own. Codex reads
   it at once, unlike Claude: it leaves the reply it is writing, and lets the command it waits for run on. When to give one is the
@@ -763,7 +766,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `AgentService.forgetSkill` take the skill from every agent that has it.
 - **A thread takes the skills of its agent with its first message**, each as its latest version says by then, and keeps them in
   `thread_skills`: `ThreadService` copies them where it copies the agent, and again when the thread is put with the built-in agent.
-  A skill that is changed, taken from the agent or deleted later changes no thread.
+  A skill that is changed, taken from the agent or deleted later changes no thread, until the thread takes them again: with a
+  message that switches it to another model, whose turn a new session runs anyway. Naming the model it is on, or another effort,
+  takes nothing.
 - **A thread's skills are written to disk each time a session of it starts**, by `WorkspaceService.putSkills`, in place of what was
   there: the database has them, and the files are only how an agent reads them. They are in
   `<workspace>/.skills/<thread id>/cortex/skills/<name>/`, a `SKILL.md` with the name and the description at its top and the skill's
@@ -775,11 +780,17 @@ Boundaries, enforced in the package's `eslint.config.js`:
   - Claude takes the folder as a local plugin, which needs no manifest and is named for the folder: a skill is
     `cortex:release-notes` to it, `SKILLS_FOLDER` in `thread.constants.ts`. `skills` names those of the agent, so that the SDK's own
     are neither listed nor taken up, and `tools` has `Skill` besides: without it the SDK tells the model of no skill at all. The
-    tool runs unasked under `dontAsk`.
+    tool runs unasked under `dontAsk`. `skills` is said for an agent without any too, as none: a session that continues one with
+    skills has the tool again whatever `tools` says. The SDK tells a continued session of the skills it has by now, and what the
+    thread was told before stays above that, so a skill it has no more can still be asked for, and is refused.
   - Codex is told of the folder with `skillRoots` of `@cortex/codex-agent`, the app server's `skills/extraRoots/set`. Its own list
     of skills for the model stays off, `skills.include_instructions`: it would have the machine's from `~/.agents/skills` and its
-    bundled ones with the agent's, and it names no description. `codex-options.ts` tells the agent of its skills in the developer
-    instructions instead, after `SKILLS_TEXT`: a name, the description and the file of each.
+    bundled ones with the agent's, and it names no description. The session tells its thread of the agent's skills instead, as
+    its developer: `codex-skills-note.ts` writes a name, the description and the file of each after `SKILLS_TEXT`. That is not in
+    the developer instructions, which a thread keeps from when it starts: Codex takes no others when it resumes one. It is a
+    message the session adds as it opens the thread, `developerNotes` of `@cortex/codex-agent`, the app server's
+    `thread/inject_items`: to a thread that starts, and to one that is continued only when the skills are not what it was told
+    last, which is `skillsNote` in what continues the session. A thread whose agent has none any more is told `NO_SKILLS_TEXT`.
 - **A message calls a skill of its thread with `/name`**, as a word of its own: `harness/helpers/skill-call.helper.ts` finds the
   calls, and a word with a `/` that names no skill of the agent, as a path, is what it was typed as. The message is saved and shown
   as it was typed. Each harness writes the call as its SDK takes one, in its `<harness>-prompt.ts`, as its session gives the message
@@ -791,12 +802,14 @@ Boundaries, enforced in the package's `eslint.config.js`:
     knows the skill by the folder it was given.
 - **The message box offers the skills a message can call**, in a menu over it that a `/` at the start of a word opens:
   `components/skill-menu.tsx`, with `hooks/use-skill-menu.ts`. A `Thread` names its skills from its first message on; until then
-  `hooks/use-thread-skills.ts` has those of the agent that is picked, which the thread will take. The box keeps the focus and the
+  `hooks/use-thread-skills.ts` has those of the agent that is picked, which the thread will take, and again those of its agent
+  while another model is picked that no message has taken to the server yet. The box keeps the focus and the
   keys while the menu is open, and says which skill is marked with `aria-activedescendant`: the arrows mark one, Enter and Tab put
   it in the text, and Escape closes the menu, which then does not stop the agent. The menu only writes the name: a name typed by
   hand calls the skill all the same.
 - **`e2e/tests/skills.spec.ts` holds that a skill reaches both models**: the stand-ins answer `which skills` with the names their
-  request tells them of, and `which call` with the names of the skills it gives them to follow.
+  request tells them of, by the last list in it, and `which call` with the names of the skills it gives them to follow since the
+  last reply. A thread that continues has what it was told and what it called before in every request.
 
 ### Departures from the sections above
 
