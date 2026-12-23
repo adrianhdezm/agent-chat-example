@@ -14,7 +14,7 @@ interface ThreadTitleInputProps {
 
 /**
  * A thread's title, to change where its row shows it. Enter saves it, and so does leaving the field; Escape leaves it as it was.
- * When it cannot be saved, the field stays, with what was written.
+ * When it cannot be saved, the field closes too, on the title the thread had.
  */
 export function ThreadTitleInput({ thread, onClose, children }: ThreadTitleInputProps) {
   const { rename } = useThreadListActions();
@@ -40,11 +40,9 @@ export function ThreadTitleInput({ thread, onClose, children }: ThreadTitleInput
       return;
     }
     isSavingRef.current = true;
-    const result = await rename(thread.id, title);
-    isSavingRef.current = false;
-    if (result.ok) {
-      onClose();
-    }
+    // Saved or not, the field is done: a title that could not be saved is said in a toast, and the thread keeps the one it had.
+    await rename(thread.id, title);
+    onClose();
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {

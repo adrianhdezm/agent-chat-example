@@ -336,7 +336,7 @@ describe('thread-sidebar', () => {
     expect(rename).toHaveBeenCalledOnce();
   });
 
-  it('keeps the field, with what was written, when the title cannot be saved', async () => {
+  it('closes the field on the title a thread had when the new one cannot be saved', async () => {
     const rename = vi.fn(() => Promise.resolve(failed('Could not rename the thread')));
     await render(
       <StubContexts threads={{ threads, rename }}>
@@ -350,9 +350,8 @@ describe('thread-sidebar', () => {
     await userEvent.keyboard('Trips{Enter}');
 
     await expect.poll(() => rename.mock.calls).toEqual([['a', 'Trips']]);
-    const field = page.getByRole('textbox', { name: 'Rename Plans' });
-    await expect.element(field).toHaveValue('Trips');
-    await expect.element(field).toHaveFocus();
+    await expect.element(page.getByRole('textbox', { name: 'Rename Plans' })).not.toBeInTheDocument();
+    await expect.element(page.getByRole('button', { name: 'Plans', exact: true })).toHaveFocus();
   });
 
   it('asks whether to delete a thread titled with one long word within its dialog', async () => {

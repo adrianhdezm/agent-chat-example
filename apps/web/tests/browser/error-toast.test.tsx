@@ -88,7 +88,7 @@ describe('error-toast', () => {
     await expect.poll(() => toasts().length).toBe(0);
   });
 
-  it('says that a thread could not be renamed, and keeps what was written for it', async () => {
+  it('says that a thread could not be renamed, and keeps its title', async () => {
     await start('/');
     await answerLists();
 
@@ -97,7 +97,8 @@ describe('error-toast', () => {
     await fail(`PATCH /api/threads/${plans.id}`);
 
     await expect.element(alert).toHaveTextContent('Could not rename the thread');
-    await expect.element(page.getByRole('textbox', { name: 'Rename Plans' })).toHaveValue('Trips');
+    await expect.element(button('Plans')).toBeVisible();
+    await expect.element(page.getByRole('textbox', { name: 'Rename Plans' })).not.toBeInTheDocument();
   });
 
   it('says that a thread could not be deleted, and keeps it', async () => {
