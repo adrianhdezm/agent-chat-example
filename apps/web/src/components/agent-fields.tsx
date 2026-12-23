@@ -60,7 +60,9 @@ function ModelField({ fields, onEdit }: FieldsProps) {
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>Model</Label>
+      {/* One for each harness: with other items under it, the select would drop the model it was just given. */}
       <Select
+        key={fields.harness}
         name="model"
         value={fields.model}
         onValueChange={(model) => {

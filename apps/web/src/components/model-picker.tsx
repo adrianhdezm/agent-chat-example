@@ -29,7 +29,9 @@ export function ModelPicker() {
     return null;
   }
   return (
+    // One for each harness: with other items under it, the select would pick a model by itself.
     <Select
+      key={harness}
       value={model}
       onValueChange={(next) => {
         if (next !== null && isModelOf(harness, next)) {

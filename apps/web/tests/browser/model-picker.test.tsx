@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 
 import { MODELS } from '@cortex/protocol';
 
@@ -61,6 +61,23 @@ describe('model-picker', () => {
     await picker().click();
 
     await expect.poll(options).toEqual([...MODELS.codex]);
+  });
+
+  it('picks nothing by itself when another agent is picked, also once its models were shown', async () => {
+    // Arrange
+    const chooseModel = vi.fn();
+    const screen = await render(<Screen open={{ chooseModel }} />);
+    await picker().click();
+    await userEvent.keyboard('{Escape}');
+
+    // Act
+    await screen.rerender(<Screen open={{ chooseModel, chosenAgentId: reviewer.id }} />);
+    await expect.poll(shown).toBe('gpt-6.2-sol');
+    await screen.rerender(<Screen open={{ chooseModel, chosenAgentId: claude.id }} />);
+
+    // Assert
+    await expect.poll(shown).toBe('claude-opus-5-5');
+    expect(chooseModel).not.toHaveBeenCalled();
   });
 
   it('goes by the thread’s own agent once something has been said, whichever was picked', async () => {

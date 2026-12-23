@@ -416,6 +416,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **`components/ui/` comes from the shadcn CLI**, in the `base-nova` style, and is the project's code once added. So do
   `hooks/use-mobile.ts`, `hooks/use-highlighted-code.ts` and `lib/highlighter.tsx`; `eslint.config.js` names them, and another
   one is added there.
+- **A select whose items depend on something else has that as its `key`**, as the model select has its harness. Base UI clears the
+  value of a select when its items change under it, once they were shown, and calls `onValueChange` with none or with the value
+  it began with: the form would lose the model it was just given, and the picker would pick one by itself.
 - **`src/typeset.css` is [shadcn/typeset](https://ui.shadcn.com/docs/typeset)**, the styles for rendered markdown, imported by
   `app.css`. It is kept as published: `.typeset-chat` in `app.css` is what fits it to a thread.
 - **Icons come from `lucide-react`**; one that stands alone in a control needs an accessible name on that control. The marks of the

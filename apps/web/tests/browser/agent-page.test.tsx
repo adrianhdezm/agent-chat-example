@@ -103,6 +103,23 @@ describe('agent-page', () => {
     );
   });
 
+  it('starts from the model of what it runs on each time that changes, also once its models were shown', async () => {
+    // Arrange
+    await show(writer.id);
+    const model = page.getByRole('combobox', { name: 'Model' });
+    const pick = async (field: string, option: string) => {
+      await page.getByRole('combobox', { name: field }).click();
+      await page.getByRole('option', { name: option, exact: true }).click();
+    };
+
+    // Act and assert
+    await pick('Model', 'gpt-6.3-astra');
+    await pick('Runs on', 'Claude');
+    await expect.element(model).toMatchTextContent(/^claude-opus-5-5/);
+    await pick('Runs on', 'Codex');
+    await expect.element(model).toMatchTextContent(/^gpt-6\.1-sol/);
+  });
+
   it('keeps what was typed, with why, when the server refuses', async () => {
     await show(writer.id, { save: () => Promise.resolve(failed('There is already an agent named Claude')) });
 
