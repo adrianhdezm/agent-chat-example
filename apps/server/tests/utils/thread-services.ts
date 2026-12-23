@@ -63,6 +63,15 @@ export class TestThread {
     this.#threads.rewind(this.#threadId, messageId);
   }
 
+  /** `sendId` is the `commandId` of the `send` whose message waits. */
+  sendNow(sendId: string): void {
+    this.#threads.sendNow(this.#threadId, sendId);
+  }
+
+  unqueue(sendId: string): void {
+    this.#threads.unqueue(this.#threadId, sendId);
+  }
+
   stop(): Promise<void> {
     this.#threads.stop(this.#threadId);
     return Promise.resolve();

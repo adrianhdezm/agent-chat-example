@@ -109,9 +109,10 @@ export default defineConfig([
     rules: { 'no-restricted-syntax': ['error', ...restrictedSyntax, ...oneConcept] }
   },
   {
-    // A statechart is one declaration, read from top to bottom: cutting it up to stay short would hide it.
+    // A statechart is one declaration, read from top to bottom: cutting it up to stay short would hide it. Its file is that one
+    // function, so a limit on the file would be the same limit.
     files: ['src/**/*.actor.ts'],
-    rules: { 'max-lines-per-function': 'off' }
+    rules: { 'max-lines-per-function': 'off', 'max-lines': 'off' }
   },
   {
     // Every handler is `async` for one shape, whether or not it awaits.

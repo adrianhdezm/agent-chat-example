@@ -1,12 +1,13 @@
-import { ArrowUpIcon, SquareIcon } from 'lucide-react';
-import { type KeyboardEvent, type MouseEvent, type SubmitEvent, useEffect, useId, useRef } from 'react';
+import { ArrowUpIcon, PencilIcon, SquareIcon } from 'lucide-react';
+import { type MouseEvent, type SubmitEvent, useId } from 'react';
 
 import { MAX_MESSAGE_LENGTH } from '@cortex/protocol';
 
 import { AgentPicker } from '~/components/agent-picker';
 import { EffortPicker } from '~/components/effort-picker';
+import { MessageInput } from '~/components/message-input';
 import { ModelPicker } from '~/components/model-picker';
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupText, InputGroupTextarea } from '~/components/ui/input-group';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupText } from '~/components/ui/input-group';
 import { useDraft } from '~/hooks/use-draft';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 
@@ -78,42 +79,49 @@ function TooLongNote({ id }: { readonly id: string }) {
   );
 }
 
+interface EditingNoteProps {
+  readonly id: string;
+  /** Whether a draft was set aside for the message. */
+  readonly hasSetAside: boolean;
+  readonly canCancel: boolean;
+  readonly onCancel: () => void;
+}
+
 /**
- * The message box. Enter sends, Shift+Enter starts a new line, and Escape stops the agent. A message sent while the agent works waits
- * for its turn, and one the server refuses comes back. Without a connection only sending has to wait: a disabled box would lose the cursor, and what is typed. The draft stays in here, so that typing does not render the messages again.
+ * Above the box while it holds a message taken out of the queue: sending says it again, in the wording it has by then, and
+ * cancelling says it again as it was. Named by the box, so that a screen reader says it there too.
+ */
+function EditingNote({ id, hasSetAside, canCancel, onCancel }: EditingNoteProps) {
+  return (
+    <InputGroupAddon align="block-start" className="justify-between">
+      <InputGroupText id={id} className="min-w-0">
+        <PencilIcon />
+        <span className="truncate">Editing a queued message{hasSetAside ? '. Your draft comes back once it is sent.' : ''}</span>
+      </InputGroupText>
+      <InputGroupButton variant="ghost" disabled={!canCancel} focusableWhenDisabled onClick={onCancel} className={BUTTON_CLASS}>
+        Cancel edit
+      </InputGroupButton>
+    </InputGroupAddon>
+  );
+}
+
+/**
+ * The message box: what is typed, what goes with it, and the buttons that send it. A message sent while the agent works waits for its
+ * turn, and one the server refuses comes back. One taken out of the queue to be edited is in here until it is sent again, with what
+ * was being written set aside. Without a connection only sending has to wait. The draft stays in here, so that typing does not render
+ * the messages again.
  */
 export function MessageComposer() {
-  const { status, isConnected, refusedMessages } = useOpenThread();
-  const { send, stop } = useOpenThreadActions();
-  const { draft, edit, clear } = useDraft(refusedMessages);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const { status, isConnected, refusedMessages, editedMessage } = useOpenThread();
+  const { send } = useOpenThreadActions();
+  const { draft, hasSetAside, edit, clear } = useDraft(refusedMessages, editedMessage);
   const tooLongId = useId();
+  const editingId = useId();
   const content = draft.trim();
   // Said here rather than cut off by `maxLength`, which would drop the end of a pasted text without a word.
   const isTooLong = content.length > MAX_MESSAGE_LENGTH;
-  const canSend = isConnected && status !== 'opening' && content !== '' && !isTooLong;
-
-  // Ready to type in once the thread is open. On a touch screen this would bring up the keyboard, over the messages.
-  useEffect(() => {
-    if (window.matchMedia('(pointer: fine)').matches) {
-      inputRef.current?.focus();
-    }
-  }, []);
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
-    // While an input method is composing, Enter picks a word and Escape drops it.
-    if (event.nativeEvent.isComposing) {
-      return;
-    }
-    if (event.key === 'Enter' && !event.shiftKey) {
-      event.preventDefault();
-      event.currentTarget.form?.requestSubmit();
-    }
-    if (event.key === 'Escape' && (status === 'sending' || status === 'working')) {
-      event.preventDefault();
-      stop();
-    }
-  };
+  const canReach = isConnected && status !== 'opening';
+  const canSend = canReach && content !== '' && !isTooLong;
 
   const handleSubmit = (event: SubmitEvent): void => {
     event.preventDefault();
@@ -123,23 +131,24 @@ export function MessageComposer() {
     }
   };
 
+  // Back in the queue as it was, at its end: it was out of it meanwhile.
+  const cancelEdit = (): void => {
+    if (canReach && editedMessage !== null) {
+      send(editedMessage.content);
+      clear();
+    }
+  };
+
   return (
     <form onSubmit={handleSubmit}>
       <InputGroup className="rounded-2xl">
-        <InputGroupTextarea
-          ref={inputRef}
-          name="message"
-          aria-label="Message"
-          aria-invalid={isTooLong}
-          aria-describedby={isTooLong ? tooLongId : undefined}
-          autoComplete="off"
+        {editedMessage !== null && <EditingNote id={editingId} hasSetAside={hasSetAside} canCancel={canReach} onCancel={cancelEdit} />}
+        <MessageInput
           value={draft}
-          onChange={(event) => {
-            edit(event.target.value);
-          }}
-          onKeyDown={handleKeyDown}
-          placeholder={isConnected ? 'Type a message...' : 'Connecting...'}
-          className="max-h-[min(15rem,35dvh)] min-h-12 px-3.5 pt-3"
+          onChange={edit}
+          isInvalid={isTooLong}
+          describedBy={[...(isTooLong ? [tooLongId] : []), ...(editedMessage === null ? [] : [editingId])]}
+          editedId={editedMessage?.commandId}
         />
         <InputGroupAddon align="block-end">
           {/* On a phone there is no room for both in one line, and cut short they say too little. */}

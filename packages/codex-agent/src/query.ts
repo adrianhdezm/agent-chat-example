@@ -6,8 +6,10 @@ export type { CodexEvent, Interrupted, Query, QueryInput, QueryOptions, QuerySta
 
 /**
  * Runs Codex through its app server, as the Claude Agent SDK's `query()` runs Claude: one process for the session, each message from
- * `prompt` a turn of one thread, and every notification as it comes, the reply's deltas among them. A message waits until the turn
- * before it has ended. The query ends once `prompt` has, and the last turn with it; the process ends with the query, before it does.
+ * `prompt` a turn of one thread, and every notification as it comes, the reply's deltas among them. A message that comes while a
+ * turn is under way is given to that turn, through `turn/steer`: Codex reads it at once, leaving the reply it is writing and letting
+ * a command it waits for run on. Hold a message back to have it start a turn of its own. The query ends once `prompt` has, and the
+ * last turn with it; the process ends with the query, before it does.
  */
 export function query({ prompt, options }: { prompt: AsyncIterable<QueryInput>; options: QueryOptions }): Query {
   requireGatewayKey(options);

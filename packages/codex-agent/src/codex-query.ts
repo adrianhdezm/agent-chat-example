@@ -1,5 +1,6 @@
 import { AppServer } from './app-server.ts';
 import { AsyncQueue } from './async-queue.ts';
+import { CodexRpcError } from './codex-rpc-error.ts';
 import type { ServerNotification } from './generated/ServerNotification.ts';
 import type { CodexEvent, Interrupted, QueryInput, QueryOptions } from './query-options.ts';
 import { open, processFor, toUserInput } from './query-setup.ts';
@@ -132,10 +133,37 @@ export class CodexQuery {
     }
   }
 
-  /** Gives Codex each message once no turn is under way, then ends the query once the last turn has ended. */
+  /**
+   * Gives a message to the turn under way, which Codex then reads at once. Whether it took it: not when there is no such turn, when
+   * it ended meanwhile, or when it is one that takes none, as a review. The message then starts a turn of its own.
+   */
+  async #steer(server: AppServer, threadId: string, input: QueryInput): Promise<boolean> {
+    const expectedTurnId = this.#turns.active;
+    if (expectedTurnId === undefined) {
+      return false;
+    }
+    try {
+      await server.request('turn/steer', { threadId, input: toUserInput(input), expectedTurnId });
+      return true;
+    } catch (err) {
+      if (err instanceof CodexRpcError) {
+        return false;
+      }
+      throw err;
+    }
+  }
+
+  /**
+   * Gives Codex each message: to the turn under way when there is one, as the Claude Agent SDK does, and else as a turn of its own,
+   * once none is starting. Then ends the query once the last turn has ended.
+   */
   async #pump(server: AppServer, threadId: string): Promise<void> {
     try {
       for await (const input of this.#prompt) {
+        const wasSteered = await this.#steer(server, threadId, input);
+        if (wasSteered) {
+          continue;
+        }
         await this.#turns.idle();
         if (this.#isClosed) {
           return;

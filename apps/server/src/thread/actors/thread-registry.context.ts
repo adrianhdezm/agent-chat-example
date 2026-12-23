@@ -24,6 +24,8 @@ export type RegistryEvent =
   | { readonly type: 'unsubscribe'; readonly threadId: string; readonly connectionId: string }
   | { readonly type: 'send'; readonly threadId: string; readonly content: string; readonly commandId: string }
   | { readonly type: 'stop'; readonly threadId: string }
+  | { readonly type: 'send_now'; readonly threadId: string; readonly sendId: string }
+  | { readonly type: 'unqueue'; readonly threadId: string; readonly sendId: string }
   | { readonly type: 'status_changed'; readonly threadId: string }
   | { readonly type: 'close' }
   | ThreadEnded;
@@ -31,7 +33,7 @@ export type RegistryEvent =
 /** What is passed on to the thread it names: the clients' commands, and that its row is gone, or holds less than it did. */
 export type ForThread = Extract<
   RegistryEvent,
-  { type: 'subscribe' | 'unsubscribe' | 'send' | 'stop' | 'thread_deleted' | 'thread_rewound' }
+  { type: 'subscribe' | 'unsubscribe' | 'send' | 'stop' | 'send_now' | 'unqueue' | 'thread_deleted' | 'thread_rewound' }
 >;
 
 /** XState's own events for a thread actor that ended, or failed: each names the actor by its id, which is its thread's. */

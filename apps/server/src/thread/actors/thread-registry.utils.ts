@@ -9,6 +9,9 @@ export function forThread(event: ForThread): ThreadEvent {
       return { type: event.type, connectionId: event.connectionId };
     case 'send':
       return { type: 'send', content: event.content, commandId: event.commandId };
+    case 'send_now':
+    case 'unqueue':
+      return { type: event.type, sendId: event.sendId };
     case 'stop':
     case 'thread_deleted':
     case 'thread_rewound':

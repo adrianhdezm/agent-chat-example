@@ -10,6 +10,8 @@
 // is forked for the same reasons or not, and has no turn whose id starts with `missing-`.
 //
 // As Codex, it refuses to interrupt a turn that has not begun, which one with `late` does a while after its start was answered.
+// It takes a message into the turn under way, with `turn/steer`, and refuses one for any other; a turn that says `ends when steered`
+// ends as one comes, which it then refuses, as Codex does one that comes just after a turn.
 import { randomUUID } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 import readline from 'node:readline';
@@ -141,11 +143,11 @@ async function runTurn(turnId, text) {
     startSleep(turnId, text.includes('stubborn'));
   }
   if (text.includes('hang')) {
-    await new Promise((resolve) => {
-      hanging = { turnId, resolve };
+    const status = await new Promise((resolve) => {
+      hanging = { turnId, resolve, endsWhenSteered: text.includes('ends when steered') };
     });
     addTokens(turnId);
-    complete(turnId, 'interrupted', null);
+    complete(turnId, status, null);
     return;
   }
   if (text.includes('fail')) {
@@ -238,10 +240,28 @@ const handlers = {
       return { error: { code: -32600, message: 'no active turn to interrupt' } };
     }
     if (hanging?.turnId === turnId) {
-      hanging.resolve();
+      hanging.resolve('interrupted');
       hanging = undefined;
     }
     return { result: {} };
+  },
+  // In the words of Codex 0.178, which names the turn it has when another was expected.
+  'turn/steer': ({ expectedTurnId, input }) => {
+    if (hanging?.endsWhenSteered) {
+      hanging.resolve('completed');
+      hanging = undefined;
+      return { error: { code: -32600, message: 'no active turn to steer' } };
+    }
+    if (activeTurn === undefined) {
+      return { error: { code: -32600, message: 'no active turn to steer' } };
+    }
+    if (activeTurn !== expectedTurnId) {
+      return { error: { code: -32600, message: `expected active turn id \`${expectedTurnId}\` but found \`${activeTurn}\`` } };
+    }
+    // Said as an item of the turn, as what started it is.
+    const message = { id: `u-${randomUUID()}`, type: 'userMessage', content: input };
+    setImmediate(() => item(expectedTurnId, message, message));
+    return { result: { turnId: expectedTurnId } };
   },
   'thread/backgroundTerminals/terminate': terminate
 };

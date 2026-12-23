@@ -1,6 +1,6 @@
 import { assign, enqueueActions, raise, sendTo, setup, stopChild } from 'xstate';
 
-import { HARNESS_NAME, type QueuedMessage, type ServerEvent } from '@cortex/protocol';
+import { HARNESS_NAME, type SentMessage, type ServerEvent } from '@cortex/protocol';
 
 import { AGENT_STOPPED_MESSAGE } from '../../harness/harness.constants.ts';
 import type { HarnessEvent } from '../../harness/harness.interface.ts';
@@ -24,6 +24,10 @@ interface Written {
 }
 interface Said {
   readonly message: string;
+}
+/** A message that waits, by the id of its `send`. */
+interface Waiting {
+  readonly sendId: string;
 }
 type ToolStarted = Extract<HarnessEvent, { type: 'tool_started' }>;
 type ToolFinished = Extract<HarnessEvent, { type: 'tool_finished' }>;
@@ -53,7 +57,11 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
       hasHarness: ({ context }) => context.harness !== undefined,
       hasQueued: ({ context }) => context.queue.length > 0,
       hasNothingLeft: ({ context }) => !context.harness && context.subscribers.length === 0 && context.queue.length === 0,
-      isToolError: (_, { isError }: ToolFinished) => isError
+      isToolError: (_, { isError }: ToolFinished) => isError,
+      isQueued: ({ context }, { sendId }: Waiting) => context.queue.some(({ commandId }) => commandId === sendId),
+      /** The agent takes a message into its turn once a tool call of it ends, so one is given while one is under way. */
+      isQueuedWithTool: ({ context }, { sendId }: Waiting) =>
+        context.harness !== undefined && context.toolsUnderWay.length > 0 && context.queue.some(({ commandId }) => commandId === sendId)
     },
     delays: { INTERRUPT_TIMEOUT: INTERRUPT_TIMEOUT_MS },
     actions: {
@@ -80,12 +88,16 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
       }),
 
       // What happens to the messages the clients send.
-      setPending: assign(({ context }, { content, commandId }: QueuedMessage) => ({
+      setPending: assign(({ context }, { content, commandId }: SentMessage) => ({
         pending: { content, commandId, isForgotten: isForgotten(threads, context) }
       })),
       takeQueued: assign(({ context }) => {
         const [next, ...rest] = context.queue;
-        return next ? { pending: { ...next, isForgotten: isForgotten(threads, context) }, queue: rest } : {};
+        if (!next) {
+          return {};
+        }
+        const { content, commandId } = next;
+        return { pending: { content, commandId, isForgotten: isForgotten(threads, context) }, queue: rest };
       }),
       /** Saves the message whose turn starts, with the model that turn runs on: the thread's, as `startPending` takes it next. */
       saveUserMessage: ({ context }) => {
@@ -94,10 +106,42 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
           notifySubscribers(notify, context, threads.startMessage(threadId, pending));
         }
       },
-      queueMessage: assign(({ context }, { content, commandId }: QueuedMessage) => ({ queue: [...context.queue, { content, commandId }] })),
-      notifyQueued: ({ context }, { content, commandId }: QueuedMessage) => {
+      queueMessage: assign(({ context }, { content, commandId }: SentMessage) => ({
+        queue: [...context.queue, { content, commandId, isNext: false }]
+      })),
+      notifyQueued: ({ context }, { content, commandId }: SentMessage) => {
         notifySubscribers(notify, context, { type: 'message_queued', threadId: context.threadId, content, commandId });
       },
+      /** Has a message that waits go next: before those that only wait, after those that go next already. */
+      putNext: assign(({ context }, { sendId }: Waiting) => {
+        const others = context.queue.filter(({ commandId }) => commandId !== sendId);
+        const asked = context.queue.filter(({ commandId }) => commandId === sendId).map((message) => ({ ...message, isNext: true }));
+        return { queue: [...others.filter(({ isNext }) => isNext), ...asked, ...others.filter(({ isNext }) => !isNext)] };
+      }),
+      removeQueued: assign({ queue: ({ context }, { sendId }: Waiting) => context.queue.filter(({ commandId }) => commandId !== sendId) }),
+      /** The messages that wait, as they are by now, to everyone who follows the thread. */
+      notifyQueue: ({ context }) => {
+        notifySubscribers(notify, context, { type: 'queue_changed', threadId: context.threadId, queuedMessages: [...context.queue] });
+      },
+      /**
+       * Gives the agent the messages that go next, for the turn it is on, and saves each as it is given. Only while a tool call is
+       * under way: the agent reads them once that ends. Given while it writes a reply, Claude would keep one for the turn after, which
+       * would then start with no message saved, and Codex would leave the reply unfinished. With no model: no turn starts with them.
+       */
+      handOver: enqueueActions(({ context, enqueue }) => {
+        const { queue, harness, threadId, toolsUnderWay } = context;
+        const next = queue.filter(({ isNext }) => isNext);
+        if (!harness || toolsUnderWay.length === 0 || next.length === 0) {
+          return;
+        }
+        for (const { content, commandId } of next) {
+          enqueue.sendTo(harness, { type: 'prompt', content });
+          enqueue(() => {
+            notifySubscribers(notify, context, threads.addMessage(threadId, 'user', content, commandId));
+          });
+        }
+        enqueue.assign({ queue: queue.filter(({ isNext }) => !isNext) });
+      }),
       /** Saves the reply so far, and what waited for it: said all the same, though the agent will not finish the one or answer the other. */
       saveUnfinished: enqueueActions(({ context, enqueue }) => {
         const { partialReply, queue, threadId } = context;
@@ -134,6 +178,12 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
       saveToolEnd: ({ context }, { toolUseId, isError }: ToolFinished) => {
         notifySubscribers(notify, context, threads.finishTool(context.threadId, toolUseId, isError));
       },
+      addTool: assign({ toolsUnderWay: ({ context }, { toolUseId }: ToolStarted) => [...context.toolsUnderWay, toolUseId] }),
+      removeTool: assign({
+        toolsUnderWay: ({ context }, { toolUseId }: ToolFinished) => context.toolsUnderWay.filter((id) => id !== toolUseId)
+      }),
+      // A turn begins with none: one that was cut short never finishes.
+      forgetTools: assign({ toolsUnderWay: [] }),
       notifyTrouble: ({ context }, { message }: Said) => {
         logger.warn({ threadId: context.threadId, trouble: message }, 'agent is held up');
         notifySubscribers(notify, context, { type: 'agent_trouble', threadId: context.threadId, message });
@@ -259,6 +309,7 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
       leavingAgent: undefined,
       pending: undefined,
       queue: [],
+      toolsUnderWay: [],
       partialReply: '',
       subscribers: []
     }),
@@ -324,10 +375,10 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
           check_idle: { guard: 'hasNothingLeft', target: 'done' }
         }
       },
-      // While the agent is on a turn: what it says is saved and told, and a message waits for the next turn.
+      // While the agent is on a turn: what it says is saved and told, and a message waits for the next turn, unless it is asked to go now.
       running: {
         tags: ['working'],
-        entry: ['saveTurnStarted', 'sendStatusChanged', 'startPending', 'sendPrompt'],
+        entry: ['forgetTools', 'saveTurnStarted', 'sendStatusChanged', 'startPending', 'sendPrompt'],
         initial: 'answering',
         on: {
           send: {
@@ -335,6 +386,15 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
               { type: 'queueMessage', params: ({ event }) => event },
               { type: 'notifyQueued', params: ({ event }) => event }
             ]
+          },
+          // One that waits no longer has its turn by now, which the clients were told: nothing is left to do for it.
+          send_now: {
+            guard: { type: 'isQueued', params: ({ event }) => event },
+            actions: [{ type: 'putNext', params: ({ event }) => event }, 'notifyQueue']
+          },
+          unqueue: {
+            guard: { type: 'isQueued', params: ({ event }) => event },
+            actions: [{ type: 'removeQueued', params: ({ event }) => event }, 'notifyQueue']
           },
           agent_replaced: { actions: 'setLeavingAgent' },
           turn_started: { actions: 'clearReply' },
@@ -345,8 +405,20 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
             ]
           },
           text: { actions: ['clearReply', { type: 'saveReply', params: ({ event }) => event }] },
-          tool_started: { actions: ['clearReply', { type: 'saveToolStart', params: ({ event }) => event }] },
-          tool_finished: { actions: ['clearReply', { type: 'saveToolEnd', params: ({ event }) => event }] },
+          tool_started: {
+            actions: [
+              'clearReply',
+              { type: 'saveToolStart', params: ({ event }) => event },
+              { type: 'addTool', params: ({ event }) => event }
+            ]
+          },
+          tool_finished: {
+            actions: [
+              'clearReply',
+              { type: 'saveToolEnd', params: ({ event }) => event },
+              { type: 'removeTool', params: ({ event }) => event }
+            ]
+          },
           trouble: { actions: { type: 'notifyTrouble', params: ({ event }) => event } },
           turn_ended: [
             {
@@ -398,8 +470,26 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
           }
         },
         states: {
-          answering: { on: { stop: { guard: 'hasHarness', target: 'interrupting' } } },
+          // A message that is to go now is given to the agent while a tool call is under way, and else with the next one.
+          answering: {
+            on: {
+              stop: { guard: 'hasHarness', target: 'interrupting' },
+              send_now: {
+                guard: { type: 'isQueuedWithTool', params: ({ event }) => event },
+                actions: [{ type: 'putNext', params: ({ event }) => event }, 'handOver']
+              },
+              tool_started: {
+                actions: [
+                  'clearReply',
+                  { type: 'saveToolStart', params: ({ event }) => event },
+                  { type: 'addTool', params: ({ event }) => event },
+                  'handOver'
+                ]
+              }
+            }
+          },
           // While the agent is asked to stop its turn: it ends the turn itself, or refuses, or is ended once it has had its time.
+          // A message that is to go now is given none of this turn: it starts the next.
           interrupting: {
             entry: 'sendInterrupt',
             // An agent that has not ended its turn by then may never: it is ended, and what it wrote kept.

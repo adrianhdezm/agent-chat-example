@@ -23,6 +23,8 @@ describe('commands', () => {
     ['a message to take the place of that is not a UUID', { type: 'send', commandId, threadId, content: 'hi', rewindTo: '1' }],
     ['no command id', { type: 'stop', threadId }],
     ['a command id that is not a UUID', { type: 'stop', commandId: '1', threadId }],
+    ['a message that waits named by no UUID', { type: 'send_now', commandId, threadId, sendId: '1' }],
+    ['no message to take out of the queue', { type: 'unqueue', commandId, threadId }],
     ['an unknown type', { type: 'shout', commandId, threadId }],
     ['an unknown field', { type: 'subscribe', commandId, threadId, admin: true }]
   ])('rejects %s', (_case, command) => {

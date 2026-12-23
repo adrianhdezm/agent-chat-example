@@ -19,6 +19,10 @@ export class CodexItemReader {
   readonly #replies = new Map<string, string>();
 
   started(item: ThreadItem): HarnessEvent[] {
+    // A message given to the turn under way: Codex leaves the reply it was writing, which is kept as it was shown, before what follows.
+    if (item.type === 'userMessage') {
+      return this.unfinished();
+    }
     // Codex says what a search is for only once it is done: it is shown then, rather than for good without it.
     const isUnknownSearch = item.type === 'webSearch' && item.query === '';
     return isUnknownSearch ? [] : this.#start(item);

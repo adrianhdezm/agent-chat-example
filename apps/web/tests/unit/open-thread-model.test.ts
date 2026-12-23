@@ -82,7 +82,8 @@ describe('open-thread, its model and effort', () => {
       content: 'two',
       commandId: 'send-two',
       model: 'claude-haiku-5-5',
-      effort: null
+      effort: null,
+      isReplacement: false
     });
     const started = receive(sent, said(user('two', 2, 'claude-haiku-5-5')));
 
@@ -94,6 +95,28 @@ describe('open-thread, its model and effort', () => {
     expect(pendingSwitch(sent, thread, onHaiku)).toBeNull();
     expect(pendingSwitch(started, thread, onHaiku)).toBeNull();
     expect(pendingSwitch(started, thread, onOpus)).toEqual({ model: 'claude-opus-5-5' });
+  });
+
+  it('has no switch wait for what went with a message that was given to the turn under way, which names no model', () => {
+    // Arrange
+    const thread = { model: 'claude-haiku-5-5', effort: null } as const;
+    const onHaiku: Run = { model: 'claude-haiku-5-5', effort: 'medium' };
+    const begun = receive(open, said(user('one', 1, 'claude-opus-5-5')));
+    const sent = openThreadReducer(begun, {
+      type: 'sent',
+      content: 'two',
+      commandId: 'send-two',
+      model: 'claude-haiku-5-5',
+      effort: null,
+      isReplacement: false
+    });
+
+    // Act
+    const given = receive(sent, said(user('two', 2, null)));
+
+    // Assert: the thread is on its way to the model, which the next message that starts a turn says.
+    expect(pendingSwitch(given, thread, onHaiku)).toBeNull();
+    expect(given.entries.at(-1)).not.toHaveProperty('switched');
   });
 
   it('says which model ran a turn and with what effort by the message before its end, as it ends and when the thread is opened', () => {

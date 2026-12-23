@@ -59,37 +59,86 @@ describe('query', () => {
     expect(deltas.join('')).toBe('You said: hi');
   });
 
-  it('runs each message as a turn of one thread, in one process, each once the turn before has ended', async () => {
+  it('runs a message that comes between turns as a turn of the same thread, in one process', async () => {
     // Arrange
-    const { prompt, running, events, done, turnsEnded } = start(folder);
-    prompt.push('hang');
-    prompt.push('next');
-    await vi.waitFor(() => {
-      expect(events.map(({ method }) => method)).toContain('turn/started');
-    });
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    const whileHanging = requests('turn/start').length;
+    const { prompt, done, turnsEnded } = start(folder);
+    prompt.push('one');
+    await turnsEnded(1);
 
     // Act
-    await running.interrupt();
+    prompt.push('next');
     await turnsEnded(2);
     prompt.close();
     await done;
 
     // Assert
-    expect(whileHanging).toBe(1);
     expect(requests('turn/start').map(({ params }) => params?.threadId)).toEqual([
       expect.any(String),
       requests('turn/start')[0]?.params?.threadId
     ]);
     expect(requests('turn/start')[1]?.params).toMatchObject({ input: [{ type: 'text', text: 'next', text_elements: [] }] });
+    expect(requests('turn/steer')).toEqual([]);
     expect(entries().filter(({ kind }) => kind === 'process')).toHaveLength(1);
   });
 
+  it('gives a message that comes during a turn to that turn, and starts none for it', async () => {
+    // Arrange
+    const { prompt, running, events, done, turnsEnded } = start(folder);
+    prompt.push('hang');
+    await vi.waitFor(() => {
+      expect(events.map(({ method }) => method)).toContain('turn/started');
+    });
+
+    // Act
+    prompt.push('next');
+    await vi.waitFor(() => {
+      expect(events.filter(({ method }) => method === 'item/completed')).toHaveLength(1);
+    });
+    await running.interrupt();
+    await turnsEnded(1);
+    prompt.close();
+    await done;
+
+    // Assert
+    const turn = events.flatMap((event) => (event.method === 'turn/started' ? [event.params.turn.id] : []));
+    expect(requests('turn/start')).toHaveLength(1);
+    expect(requests('turn/steer').map(({ params }) => params)).toEqual([
+      {
+        threadId: requests('turn/start')[0]?.params?.threadId,
+        input: [{ type: 'text', text: 'next', text_elements: [] }],
+        expectedTurnId: turn[0]
+      }
+    ]);
+    expect(events.filter(({ method }) => method === 'turn/completed')).toHaveLength(1);
+  });
+
+  it('starts a turn with a message that the turn under way did not take, as it ended meanwhile', async () => {
+    // Arrange
+    const { prompt, events, done, turnsEnded } = start(folder);
+    prompt.push('hang, ends when steered');
+    await vi.waitFor(() => {
+      expect(events.map(({ method }) => method)).toContain('turn/started');
+    });
+
+    // Act
+    prompt.push('next');
+    await turnsEnded(2);
+    prompt.close();
+    await done;
+
+    // Assert
+    expect(requests('turn/steer')).toHaveLength(1);
+    expect(requests('turn/start').map(({ params }) => params?.input)).toEqual([
+      [{ type: 'text', text: 'hang, ends when steered', text_elements: [] }],
+      [{ type: 'text', text: 'next', text_elements: [] }]
+    ]);
+  });
+
   it('ends once its messages have, after the last turn', async () => {
-    const { prompt, events, done } = start(folder);
+    const { prompt, events, done, turnsEnded } = start(folder);
 
     prompt.push('one');
+    await turnsEnded(1);
     prompt.push('two');
     prompt.close();
     await done;

@@ -21,6 +21,10 @@ function receive(state: OpenThreadState, ...events: ServerEvent[]): OpenThreadSt
 /** The id of the `send` of a message, which the server gives back with what answers it. */
 const sendOf = (content: string) => `send-${content}`;
 
+/** A message is sent from the message box, with nothing picked for it. */
+const sending = (content: string, commandId = sendOf(content)) =>
+  ({ type: 'sent', content, commandId, model: null, effort: null, isReplacement: false }) as const;
+
 function stored(role: ThreadMessage['role'], content: string, seq = 1): ThreadMessage {
   const commandId = role === 'user' ? sendOf(content) : null;
   return {
@@ -112,14 +116,14 @@ describe('open-thread', () => {
       toolCalls: [],
       isWorking: true,
       partialReply: 'Hel',
-      queuedMessages: [{ content: 'And?', commandId: sendOf('And?') }]
+      queuedMessages: [{ content: 'And?', commandId: sendOf('And?'), isNext: false }]
     });
 
     expect(state).toEqual({
       ...open,
       entries: [{ role: 'assistant', content: 'Hel', isPartial: true }],
       status: 'working',
-      queuedMessages: [{ content: 'And?', commandId: sendOf('And?') }]
+      queuedMessages: [{ content: 'And?', commandId: sendOf('And?'), isNext: false }]
     });
   });
 
@@ -158,10 +162,7 @@ describe('open-thread', () => {
     ['working', 'working'],
     ['stopping', 'stopping']
   ])('is, when a message is sent while it is %s, %s', (before, after) => {
-    expect(
-      openThreadReducer({ ...open, status: before }, { type: 'sent', content: 'hi', commandId: sendOf('hi'), model: null, effort: null })
-        .status
-    ).toBe(after);
+    expect(openThreadReducer({ ...open, status: before }, sending('hi')).status).toBe(after);
   });
 
   it('keeps a message sent while the agent works apart, until its turn starts', () => {
@@ -397,7 +398,7 @@ describe('open-thread', () => {
           ...open,
           entries: [{ ...message, isPartial: true }],
           status: 'working',
-          queuedMessages: [{ content: 'And?', commandId: sendOf('And?') }]
+          queuedMessages: [{ content: 'And?', commandId: sendOf('And?'), isNext: false }]
         },
         rejected
       )
@@ -412,8 +413,7 @@ describe('open-thread', () => {
     // Arrange
     const rejected = (commandId: string): ServerEvent => ({ type: 'command_rejected', threadId: 'a', commandId, reason: 'No' });
     const sent = ['one', 'two', 'three', 'four', 'four'].reduce(
-      (state, content, index) =>
-        openThreadReducer(state, { type: 'sent', content, commandId: `${sendOf(content)}-${String(index)}`, model: null, effort: null }),
+      (state, content, index) => openThreadReducer(state, sending(content, `${sendOf(content)}-${String(index)}`)),
       open
     );
 
@@ -433,7 +433,7 @@ describe('open-thread', () => {
   });
 
   it('does not give back a message that had arrived when the connection was lost', () => {
-    const sent = openThreadReducer(open, { type: 'sent', content: 'hi', commandId: sendOf('hi'), model: null, effort: null });
+    const sent = openThreadReducer(open, sending('hi'));
 
     const state = receive(
       sent,

@@ -363,10 +363,53 @@ describe('thread-page', () => {
     await expect.element(page.getByText('Total: 52.7K tokens in (9.7K cached), 161 out')).toBeVisible();
   });
 
-  it('shows the messages that wait for the agent', async () => {
-    await render(<Screen status="working" queuedMessages={[{ content: 'And the plan?', commandId: crypto.randomUUID() }]} />);
+  describe('with a message taken out of the queue to be edited', () => {
+    const editedMessage = { content: 'And the plan?', commandId: crypto.randomUUID() };
 
-    await expect.element(page.getByRole('list', { name: 'Queued messages' })).toHaveTextContent('And the plan?Queued');
+    it('edits it in the message box, and has the draft back once it is sent', async () => {
+      // Arrange
+      const send = vi.fn();
+      const screen = await render(<Screen send={send} status="working" />);
+      const input = page.getByRole('textbox', { name: 'Message' });
+      await input.fill('my draft');
+
+      // Act
+      await screen.rerender(<Screen send={send} status="working" editedMessage={editedMessage} />);
+      await expect.element(input).toHaveValue('And the plan?');
+      await expect.element(input).toHaveAccessibleDescription(/Editing a queued message\. Your draft comes back once it is sent\./);
+      await userEvent.keyboard(' And when?{Enter}');
+      await screen.rerender(<Screen send={send} status="working" />);
+
+      // Assert
+      expect(send).toHaveBeenCalledExactlyOnceWith('And the plan? And when?');
+      await expect.element(input).toHaveValue('my draft');
+      expect(page.getByText('Editing a queued message', { exact: false }).query()).toBeNull();
+    });
+
+    it('says it again as it was when the edit is cancelled', async () => {
+      // Arrange
+      const send = vi.fn();
+      await render(<Screen send={send} status="working" editedMessage={editedMessage} />);
+      const input = page.getByRole('textbox', { name: 'Message' });
+      await input.fill('Never mind');
+
+      // Act
+      await page.getByRole('button', { name: 'Cancel edit' }).click();
+
+      // Assert
+      expect(send).toHaveBeenCalledExactlyOnceWith('And the plan?');
+      await expect.element(input).toHaveValue('');
+    });
+
+    it('keeps it while the server cannot be reached, which could not take it back', async () => {
+      const send = vi.fn();
+      await render(<Screen send={send} status="working" editedMessage={editedMessage} isConnected={false} />);
+
+      await page.getByRole('button', { name: 'Cancel edit' }).click({ force: true });
+
+      expect(send).not.toHaveBeenCalled();
+      await expect.element(page.getByRole('textbox', { name: 'Message' })).toHaveValue('And the plan?');
+    });
   });
 
   it('announces why the agent stopped', async () => {

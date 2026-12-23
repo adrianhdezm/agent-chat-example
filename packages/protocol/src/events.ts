@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { queuedMessageSchema, threadMessageSchema } from './thread.ts';
+import { queuedMessageSchema, sentMessageSchema, threadMessageSchema } from './thread.ts';
 import { threadToolCallSchema, toolInputSchema } from './tools.ts';
 import { seqSchema, threadTurnSchema } from './turn.ts';
 
@@ -16,7 +16,9 @@ import { seqSchema, threadTurnSchema } from './turn.ts';
  * that holds it whole, and each tool the agent uses is a `tool_started`, then a `tool_finished` with the same `toolUseId`, unless the
  * turn was stopped first. A tool is named as every harness names it, where they share one: see `CommonToolName`. Files a harness
  * changed with no tool of its own come the same way, as a `fileChange`. A message sent while the agent works is `message_queued`; when the turns before it have ended, it is a
- * `message_added` just before its own `turn_started`. The agent can also start a turn with no message, as when a command it left
+ * `message_added` just before its own `turn_started`. One that was asked to go now is a `message_added` within the turn under way,
+ * as it is given to the agent, with no `turn_started` of its own. `queue_changed` has the messages that wait, as they are by then,
+ * when one was taken out or put before the others. The agent can also start a turn with no message, as when a command it left
  * running ends.
  *
  * In a turn, `agent_trouble` says what holds the agent up, as a connection it has lost: it goes on once it can, and the turn has not
@@ -45,7 +47,9 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     /** Messages that wait for the agent's turn to end, in order. */
     queuedMessages: z.array(queuedMessageSchema)
   }),
-  z.object({ type: z.literal('message_queued'), threadId: z.uuid(), ...queuedMessageSchema.shape }),
+  z.object({ type: z.literal('message_queued'), threadId: z.uuid(), ...sentMessageSchema.shape }),
+  /** The messages that wait, in order, once one of them left the queue unsaid or was put before the others. */
+  z.object({ type: z.literal('queue_changed'), threadId: z.uuid(), queuedMessages: z.array(queuedMessageSchema) }),
   z.object({ type: z.literal('message_added'), threadId: z.uuid(), message: threadMessageSchema }),
   z.object({ type: z.literal('message_delta'), threadId: z.uuid(), text: z.string() }),
   z.object({

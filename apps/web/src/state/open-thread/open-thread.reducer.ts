@@ -1,4 +1,14 @@
-import type { Effort, ModelId, QueuedMessage, ServerEvent, ThreadMessage, ToolCallStatus, ToolInput, Turn } from '@cortex/protocol';
+import type {
+  Effort,
+  ModelId,
+  QueuedMessage,
+  SentMessage,
+  ServerEvent,
+  ThreadMessage,
+  ToolCallStatus,
+  ToolInput,
+  Turn
+} from '@cortex/protocol';
 
 import { type RunChange, runChange } from '~/helpers/run.helper';
 import { lastRun } from '~/state/open-thread/open-thread.selectors';
@@ -51,10 +61,17 @@ export interface OpenThreadState {
    * with `stopping` at the end of it when it was asked to stop. `not_found` when the URL names a thread there is not.
    */
   readonly status: 'not_found' | 'opening' | 'idle' | 'sending' | 'working' | 'stopping';
-  /** Messages that wait for the agent's turn to end, in order; each joins the entries when its turn starts. */
+  /**
+   * Messages that wait for the agent's turn to end, in order, those that are to go now first; each joins the entries when its turn
+   * starts, or when it is given to the agent in the turn under way.
+   */
   readonly queuedMessages: readonly QueuedMessage[];
+  /** The message that waits which this client asked to take out to edit it, by the id of its `send`, until the server says it is out. */
+  readonly editRequest: string | null;
+  /** The message that was taken out of the queue to be edited, which the message box has until it is sent again. */
+  readonly editedMessage: SentMessage | null;
   /** Messages sent that the server has not answered, in order, each with the id of its `send`, which the answer gives back. */
-  readonly sentMessages: readonly QueuedMessage[];
+  readonly sentMessages: readonly SentMessage[];
   /** Messages the server refused, in order. They are nowhere else, so the message box takes them back. */
   readonly refusedMessages: readonly string[];
   readonly error: string | null;
@@ -84,8 +101,12 @@ export type OpenThreadAction =
       readonly commandId: string;
       readonly model: ModelId | null;
       readonly effort: Effort | null;
+      /** Whether it takes the place of a message in the thread, and so is not the one the message box had taken out of the queue. */
+      readonly isReplacement: boolean;
     }
   | { readonly type: 'stop_requested' }
+  /** A message that waits was asked out of the queue, to be edited: `commandId` is the id of its `send`. */
+  | { readonly type: 'edit_requested'; readonly commandId: string }
   | { readonly type: 'agent_chosen'; readonly agentId: string }
   | { readonly type: 'model_chosen'; readonly model: ModelId }
   | { readonly type: 'effort_chosen'; readonly effort: Effort }
@@ -98,6 +119,8 @@ export const noOpenThread: OpenThreadState = {
   entries: [],
   status: 'idle',
   queuedMessages: [],
+  editRequest: null,
+  editedMessage: null,
   sentMessages: [],
   refusedMessages: [],
   error: null,
@@ -151,17 +174,36 @@ function runOf(
   return { model, effort, ...(switched === null ? {} : { switched }) };
 }
 
-/** Adds a message of the user's, which may be the first of those that waited: its `send` says so. */
+/**
+ * Adds a message of the user's, which may be one of those that waited: its `send` says so. It waits no longer then, and one that was
+ * asked out of the queue to be edited is not: it was said first.
+ */
 function addUserMessage(
   state: OpenThreadState,
   { id, role, content, commandId, model, effort, createdAt }: ThreadMessage
-): Pick<OpenThreadState, 'entries' | 'queuedMessages'> {
-  const [first, ...rest] = state.queuedMessages;
+): Pick<OpenThreadState, 'entries' | 'queuedMessages' | 'editRequest'> {
+  const { queuedMessages, editRequest } = state;
   const entry = { id, role, content, createdAt, ...runOf(state.entries, { model, effort }) };
-  if (first?.commandId !== commandId) {
-    return { entries: [...state.entries, entry], queuedMessages: state.queuedMessages };
+  if (!queuedMessages.some((queued) => queued.commandId === commandId)) {
+    return { entries: [...state.entries, entry], queuedMessages, editRequest };
   }
-  return { entries: [...state.entries, { ...entry, hasWaited: true }], queuedMessages: rest };
+  return {
+    entries: [...state.entries, { ...entry, hasWaited: true }],
+    queuedMessages: queuedMessages.filter((queued) => queued.commandId !== commandId),
+    editRequest: editRequest === commandId ? null : editRequest
+  };
+}
+
+/**
+ * The messages that wait, as the server says they are by now. One that this client asked out of the queue to edit it, and that is
+ * out, goes to the message box: had its turn started instead, its `message_added` would have said so first.
+ */
+function changeQueue(state: OpenThreadState, queuedMessages: readonly QueuedMessage[]): OpenThreadState {
+  const asked = state.queuedMessages.find(({ commandId }) => commandId === state.editRequest);
+  if (asked === undefined || queuedMessages.some(({ commandId }) => commandId === asked.commandId)) {
+    return { ...state, queuedMessages };
+  }
+  return { ...state, queuedMessages, editRequest: null, editedMessage: { content: asked.content, commandId: asked.commandId } };
 }
 
 /** Marks the last call with that id: Codex uses its ids again in each turn. */
@@ -210,7 +252,7 @@ type ContentEvent = Extract<
 >;
 
 /** The messages sent, without the one of that `send`, which the server has by now. */
-function withoutSent(sentMessages: readonly QueuedMessage[], commandId: string | null): readonly QueuedMessage[] {
+function withoutSent(sentMessages: readonly SentMessage[], commandId: string | null): readonly SentMessage[] {
   return sentMessages.filter((sent) => sent.commandId !== commandId);
 }
 
@@ -222,7 +264,7 @@ function addContent(state: OpenThreadState, event: ContentEvent): OpenThreadStat
     case 'message_queued':
       return {
         ...state,
-        queuedMessages: [...state.queuedMessages, { content: event.content, commandId: event.commandId }],
+        queuedMessages: [...state.queuedMessages, { content: event.content, commandId: event.commandId, isNext: false }],
         sentMessages: withoutSent(state.sentMessages, event.commandId),
         status,
         error: null
@@ -230,8 +272,9 @@ function addContent(state: OpenThreadState, event: ContentEvent): OpenThreadStat
     case 'message_added':
       if (event.message.role === 'user') {
         const sentMessages = withoutSent(state.sentMessages, event.message.commandId);
-        // The messages say what the thread runs with from here.
-        return { ...state, ...addUserMessage(state, event.message), sentMessages, sentModel: null, sentEffort: null, status, error: null };
+        // The messages say what the thread runs with from here, once one starts a turn: one given to the turn under way names no model.
+        const run = event.message.model === null ? {} : { sentModel: null, sentEffort: null };
+        return { ...state, ...addUserMessage(state, event.message), sentMessages, ...run, status, error: null };
       }
       return { ...state, entries: addReply(state.entries, event.message) };
     case 'message_delta':
@@ -254,7 +297,14 @@ function loseThread(state: OpenThreadState, reason: string): OpenThreadState {
     return { ...noOpenThread, threadId: state.threadId, status: 'not_found' };
   }
   const unanswered = state.queuedMessages.map(({ content }) => ({ role: 'user' as const, content, hasWaited: true }));
-  return { ...state, entries: [...keepPartialReply(state.entries), ...unanswered], status: 'idle', queuedMessages: [], error: reason };
+  return {
+    ...state,
+    entries: [...keepPartialReply(state.entries), ...unanswered],
+    status: 'idle',
+    queuedMessages: [],
+    editRequest: null,
+    error: reason
+  };
 }
 
 /** Gives the message box back a message the server refused, which the refusal names by the id of its `send`. */
@@ -277,13 +327,17 @@ function refuse(
   return threadId === null ? { ...next, status: 'idle', error: reason } : loseThread(next, reason);
 }
 
+/** What holds the agent up, after an event: the messages that wait say nothing of it, and anything else it would not do while it is held up. */
+function troubleAfter(trouble: string | null, { type }: ServerEvent): string | null {
+  return type === 'message_queued' || type === 'queue_changed' ? trouble : null;
+}
+
 function receive(current: OpenThreadState, event: ServerEvent): OpenThreadState {
   // An event of the thread that was open a moment ago can still arrive; a rejection without a thread is about this one.
   if (!('threadId' in event) || (event.threadId !== null && event.threadId !== current.threadId)) {
     return current;
   }
-  // A message that waits says nothing of the agent; anything else it would not do while it is held up.
-  const state = event.type === 'message_queued' ? current : { ...current, trouble: null };
+  const state = { ...current, trouble: troubleAfter(current.trouble, event) };
   switch (event.type) {
     case 'subscribed': {
       // Also follows a reconnect, which may have missed the end of the turn, and a rewind, after which the thread holds less.
@@ -294,10 +348,14 @@ function receive(current: OpenThreadState, event: ServerEvent): OpenThreadState 
         entries: entriesOf(event),
         status: isWorking ? 'working' : 'idle',
         queuedMessages,
+        // Asked before the connection was lost, it may never have arrived: the message stays where the server says it is.
+        editRequest: null,
         sentMessages: state.sentMessages.filter(({ commandId }) => !received.has(commandId)),
         error: null
       };
     }
+    case 'queue_changed':
+      return changeQueue(state, event.queuedMessages);
     case 'turn_started':
       return { ...state, status: 'working' };
     case 'turn_ended':
@@ -324,6 +382,19 @@ function receive(current: OpenThreadState, event: ServerEvent): OpenThreadState 
   }
 }
 
+/** A message is on its way to the server. One sent while the agent works waits: the agent is still on its turn. */
+function sendMessage(state: OpenThreadState, action: Extract<OpenThreadAction, { type: 'sent' }>): OpenThreadState {
+  return {
+    ...state,
+    sentMessages: [...state.sentMessages, { content: action.content, commandId: action.commandId }],
+    sentModel: action.model,
+    sentEffort: action.effort,
+    // What the message box had taken out of the queue is said again with it, as it is by now.
+    editedMessage: action.isReplacement ? state.editedMessage : null,
+    status: state.status === 'idle' ? 'sending' : state.status
+  };
+}
+
 export function openThreadReducer(state: OpenThreadState, action: OpenThreadAction): OpenThreadState {
   switch (action.type) {
     case 'opened':
@@ -337,16 +408,11 @@ export function openThreadReducer(state: OpenThreadState, action: OpenThreadActi
       // Another one may have been opened before the server answered.
       return action.threadId === state.threadId ? closeGone(state) : state;
     case 'sent':
-      // One sent while the agent works waits: the agent is still on its turn.
-      return {
-        ...state,
-        sentMessages: [...state.sentMessages, { content: action.content, commandId: action.commandId }],
-        sentModel: action.model,
-        sentEffort: action.effort,
-        status: state.status === 'idle' ? 'sending' : state.status
-      };
+      return sendMessage(state, action);
     case 'stop_requested':
       return { ...state, status: 'stopping' };
+    case 'edit_requested':
+      return { ...state, editRequest: action.commandId };
     case 'agent_chosen':
       // Another agent has a model and an effort of its own, and may run on a harness with other models.
       return { ...state, chosenAgentId: action.agentId, chosenModel: null, chosenEffort: null };

@@ -1,6 +1,6 @@
 import type { ActorRef, ActorRefFrom, Snapshot } from 'xstate';
 
-import type { QueuedMessage, ThreadAgent } from '@cortex/protocol';
+import type { QueuedMessage, SentMessage, ThreadAgent } from '@cortex/protocol';
 
 import type { AgentProfile, HarnessEvent, HarnessFailure } from '../../harness/harness.interface.ts';
 import type { HarnessService } from '../../harness/harness.service.ts';
@@ -21,7 +21,7 @@ export interface ThreadInput {
 }
 
 /** A message on its way to the agent, and whether the agent will not know what was said before it. */
-export interface Pending extends QueuedMessage {
+export interface Pending extends SentMessage {
   readonly isForgotten: boolean;
 }
 
@@ -37,9 +37,12 @@ export interface ThreadContext extends ThreadInput {
   readonly pending: Pending | undefined;
   /**
    * Messages that wait for the agent's turn to end, each then saved and given a turn of its own. The agent does not have them yet: it
-   * would answer one within the turn it is on. Saved at once, they would come before the reply they wait for.
+   * would answer one within the turn it is on. Saved at once, they would come before the reply they wait for. Those that were asked
+   * to go now are first, and are for the turn under way: they go to the agent with the next tool it uses.
    */
   readonly queue: readonly QueuedMessage[];
+  /** The tool calls of the turn that have started and not finished, by their ids: the agent takes a message in once one has. */
+  readonly toolsUnderWay: readonly string[];
   /** What the agent has written so far of the reply it is writing, empty between replies. */
   readonly partialReply: string;
   /** The ids of the connections that follow the thread, each told every event. */
@@ -54,6 +57,10 @@ export type ThreadEvent =
   | { readonly type: 'unsubscribe'; readonly connectionId: string }
   | { readonly type: 'send'; readonly content: string; readonly commandId: string }
   | { readonly type: 'stop' }
+  /** A message that waits, named by the id of its `send`, is to go to the agent in the turn under way. */
+  | { readonly type: 'send_now'; readonly sendId: string }
+  /** A message that waits, named the same way, is not to be said after all. */
+  | { readonly type: 'unqueue'; readonly sendId: string }
   | { readonly type: 'agent_replaced' }
   | { readonly type: 'thread_deleted' }
   /** What is kept of the thread was cut back to an earlier message, and its session is to go back with it. */
