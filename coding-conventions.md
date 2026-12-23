@@ -437,7 +437,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Every action of a slice says how it ended**, as an `ActionResult` from `lib/action-result.ts`: with what it gives, or with why
   it failed. The provider shows a toast when it fails, unless what failed is said in place: a list that cannot be read says so where
   it would be, and a form says why it was refused. Lists that could not be read again share the one toast of `lib/refresh-lists.ts`.
-- **Both lists read themselves alike**, with `use-list-refresh.ts`: the latest answer wins, and one read while this client changed
+- **The lists read themselves alike**, with `use-list-refresh.ts`: the latest answer wins, and one read while this client changed
   the list is read again. `agent-list` also holds the harnesses, as an agent is shown and made with what it can run on.
 - **Component tests stub the contexts** with `tests/utils/stub-contexts.tsx`, so they need no server; a list provider's own test
   puts it in `OfflineConnection`. One about the URL renders with
@@ -459,8 +459,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 ### The server's folders
 
 - **`src/` has a folder for each domain**, which holds all of its parts, whatever their role: `agent/` is who a thread can be with,
-  `harness/` what runs an agent, `thread/` a thread, saved and live, and its folder on disk. `main.ts`
-  builds them all, with what `config.ts` read from the environment.
+  `skill/` what an agent can be taught, `harness/` what runs an agent, `thread/` a thread, saved and live, and its folder on disk.
+  `main.ts` builds them all, with what `config.ts` read from the environment.
 - **What the domains share is in `platform/`, a folder for each thing**, and none of it knows a domain:
 
   | In           | Is                                                                                                          | Imports of the others              |
@@ -491,7 +491,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 - **A file's name says whether another domain may import it**: only a `.service.ts`, as a type, an `.interface.ts`, a `.constants.ts` or
   a `.config.ts`. Every other file is private to its domain, and there is no `index.ts`. `main.ts` may also import a controller or
-  a gateway, as it builds them. `thread/` may import `agent/` and `harness/`, which import no other domain, and neither does what they share,
+  a gateway, as it builds them. `thread/` may import `agent/`, `harness/` and `skill/`, which import no other domain, and neither does what they share,
   whose files anyone may import. Where one that may not know another needs something of it, `main.ts` passes it in, as `beforeDelete` to the agents. Tests
   import any file.
 - **A file is named for what it does, with a suffix for its role**: `.controller`, `.gateway`, `.service`, `.interface`, `.constants`,
@@ -530,9 +530,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
   is about. Each has one job, of two kinds:
   - **An outbound service** connects the server to something outside it, as `claude-harness.ts` does to Claude; the rest
     sees it through its interface, as `Harness` in `harness/harness.interface.ts`.
-  - **An entity service** keeps an entity's rules and records, and is the only way to read or change it: `AgentService` and
-    `ThreadService`. A method does its work and returns or throws, as a machine cannot answer. `AgentService` says what changed
-    with `onAgentsChange`; `ThreadService` tells its registry what it did, `thread_created` and the like, the registry says the list
+  - **An entity service** keeps an entity's rules and records, and is the only way to read or change it: `AgentService`,
+    `SkillService` and `ThreadService`. A method does its work and returns or throws, as a machine cannot answer. `AgentService` says
+    what changed with `onAgentsChange`, and `SkillService` with `onSkillsChange`; `ThreadService` tells its registry what it did, `thread_created` and the like, the registry says the list
     changed, and `onThreadsChange` passes that on. The thread machine reads and writes through `ThreadService` too, and there each write gives back the
     event that says what was saved, so that the machine tells nothing that is not saved.
 - **A service imports another only as a type**: it takes it in its constructor. Services depend on
@@ -594,6 +594,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   also keeps the rules: the built-in ones stay as they are, and no two share a name.
 - **Create, rename and delete a thread through `ThreadService`**, never through its DAO alone: the other clients would not hear of it,
   and the agent of a deleted one would go on running.
+- **Create, change and delete a skill through `SkillService`**, which also says when a change is a new version, below.
 
 ### The database
 
@@ -741,12 +742,27 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Requests are checked by `LocalOnlyGuard`**, in `platform/transport/guards/local-only.guard.ts`, HTTP and WebSocket alike. The agent has Bash, so a website that could
   open the socket could run commands. Never add `cors()` or listen on another address without adding authentication.
 
+### Skills
+
+- **A skill is an [Agent Skill](https://agentskills.io/specification), kept in the database instead of a folder**: a name by the
+  specification's rules, and what it says, which is a description, the instructions, the body of its `SKILL.md`, and the text files
+  beside it, each by its path in the skill's folder. The protocol's `skill.ts` has the rules and the limits. A skill's
+  instructions and files may have `MAX_SKILL_LENGTH` characters together, so that one fits in a request, which may have 100 kB.
+- **What a skill says is in its versions, and a version never changes.** `skills` has the name and the number of the latest
+  version, `skill_versions` what the skill said at each. A change to what it says adds a version, which `SkillVersionDao.create`
+  numbers in its transaction with `SkillDao.takeVersion`, as a thread's `seq`. One that says the same as the latest adds none, and
+  neither does another name, which is the skill's and not a version's. A skill is made with its first version, both or neither.
+- **An earlier version comes back as a new one**: nothing takes a version out but deleting the skill. The client puts what the
+  version said in the skill's form, and saving it is a change like any other.
+- **The client holds every skill with what its latest version says**, in the `skill-list` slice, as it does the agents. The
+  versions of one are read by its page alone, with `hooks/use-skill-versions.ts`, again whenever the skill has a new one.
+
 ### Departures from the sections above
 
 - **The server runs as TypeScript, not compiled**: it ships no image, and Node can then import `packages/protocol` as it is.
   Imports end in `.ts`.
-- **`GET /api/threads` and `GET /api/agents` answer plain arrays**, without the list params and envelope: the client shows
-  everything, and paging waits until there are too many threads to load at once.
+- **`GET /api/threads`, `GET /api/agents`, `GET /api/skills` and `GET /api/skills/:id/versions` answer plain arrays**, without the
+  list params and envelope: the client shows everything, and paging waits until there are too many threads to load at once.
 - **A thread is read over the WebSocket only**: its `subscribed` has what was said, the turns and the tool calls, and what follows
   adds to it. It comes again, to everyone who follows the thread, when the thread is rewound: nothing else takes anything away. There
   is no route that reads one thread, so the two never disagree on what a thread holds.

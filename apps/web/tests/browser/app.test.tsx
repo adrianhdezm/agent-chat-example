@@ -37,7 +37,8 @@ describe('app', () => {
   it.each([
     ['a page it does not have', '#/settings/theme', 'Page not found', { link: 'Go to the start', to: 'Welcome to Cortex' }],
     ['a thread no id can be of', '#/threads/plans', 'Thread not found', { link: 'Go to the start', to: 'Welcome to Cortex' }],
-    ['an agent there is not', '#/agents/nobody', 'Agent not found', { link: 'See all agents', to: 'Agents' }]
+    ['an agent there is not', '#/agents/nobody', 'Agent not found', { link: 'See all agents', to: 'Agents' }],
+    ['a skill there is not', '#/skills/nobody', 'Skill not found', { link: 'See all skills', to: 'Skills' }]
   ])('says that it cannot find %s, and leads on', async (_case, hash, title, { link, to }) => {
     // Arrange
     const requests = stubApi();
@@ -53,6 +54,7 @@ describe('app', () => {
     };
     await answer('/api/agents', [claude]);
     await answer('/api/harnesses', bothHarnesses);
+    await answer('/api/skills', []);
 
     // Act and assert
     await expect.element(page.getByRole('heading', { name: title })).toBeVisible();
@@ -159,16 +161,16 @@ describe('app', () => {
     }
   });
 
-  it('goes from a thread to the agents and back', async () => {
+  it.each(['Agents', 'Skills'])('goes from a thread to the %s and back', async (name) => {
     const requests = stubApi();
     await renderRoutes(routes);
     await page.getByRole('button', { name: 'New Thread', exact: true }).click();
     requests[0]?.answer(threadOf(1, 'Plans'));
     await expect.element(page.getByRole('heading', { name: 'Plans' })).toBeVisible();
 
-    const link = page.getByRole('link', { name: 'Agents' });
+    const link = page.getByRole('link', { name });
     await link.click();
-    await expect.element(page.getByRole('heading', { name: 'Agents' })).toBeVisible();
+    await expect.element(page.getByRole('heading', { name })).toBeVisible();
     await expect.element(link).toHaveAttribute('aria-current', 'page');
     window.history.back();
 

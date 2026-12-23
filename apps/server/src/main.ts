@@ -17,6 +17,8 @@ import { closeSocketServer } from './platform/transport/socket/close-socket-serv
 import { Connections } from './platform/transport/socket/connections.ts';
 import { createSocketServer } from './platform/transport/socket/socket-server.factory.ts';
 import { HOST } from './platform/transport/transport.constants.ts';
+import { SkillController } from './skill/skill.controller.ts';
+import { SkillService } from './skill/skill.service.ts';
 import { ThreadController } from './thread/thread.controller.ts';
 import { ThreadGateway } from './thread/thread.gateway.ts';
 import { ThreadService } from './thread/thread.service.ts';
@@ -48,6 +50,7 @@ const agentService = new AgentService(db, {
     threadService.moveToBuiltIn(agentId);
   }
 });
+const skillService = new SkillService(db);
 const threadService = new ThreadService({
   db,
   agentService,
@@ -63,10 +66,18 @@ threadService.onThreadsChange(() => {
 agentService.onAgentsChange(() => {
   connections.broadcast({ type: 'agents_changed' });
 });
+skillService.onSkillsChange(() => {
+  connections.broadcast({ type: 'skills_changed' });
+});
 threadService.start();
 
 const app = createApp({
-  controllers: [new HarnessController(harnessService), new AgentController(agentService), new ThreadController(threadService)],
+  controllers: [
+    new HarnessController(harnessService),
+    new AgentController(agentService),
+    new SkillController(skillService),
+    new ThreadController(threadService)
+  ],
   healthIndicators: [new DatabaseHealth(db)],
   webRoot: config.webRoot
 });
