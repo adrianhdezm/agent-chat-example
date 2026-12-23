@@ -3,7 +3,15 @@ import { type Query, type QueryOptions, query } from '@cortex/codex-agent';
 import { AsyncQueue } from '../../../platform/lib/async-queue.ts';
 import { logger } from '../../../platform/logger.ts';
 import type { HarnessEvent, HarnessSession, ResumeState } from '../../harness.interface.ts';
+import { codexPromptOf } from './codex-prompt.ts';
 import { CodexEventReader, type CodexResumeData, codexResumeDataSchema } from './codex-reader.ts';
+
+/** What a session is started with, besides its options: what it continues, and the skills a message can call. */
+export interface CodexSessionStart {
+  readonly resumeFrom?: ResumeState | undefined;
+  readonly rewindTo?: ResumeState | undefined;
+  readonly skillNames?: readonly string[] | undefined;
+}
 
 /**
  * A session with Codex, which starts once its events are read: what it does as the thread shows it, and its messages. One that is to
@@ -17,8 +25,11 @@ export class CodexSession implements HarnessSession {
   /** Messages wait in the query while a turn is under way. */
   readonly #prompts = new AsyncQueue<string>();
   readonly #running: Query;
+  /** The names of the skills of its agent, which a message can call. */
+  readonly #skillNames: readonly string[];
 
-  constructor(options: QueryOptions, { resumeFrom, rewindTo }: { readonly resumeFrom?: ResumeState; readonly rewindTo?: ResumeState }) {
+  constructor(options: QueryOptions, { resumeFrom, rewindTo, skillNames = [] }: CodexSessionStart) {
+    this.#skillNames = skillNames;
     const saved = codexResumeDataSchema.safeParse(resumeFrom?.data).data;
     const before = codexResumeDataSchema.safeParse(rewindTo?.data).data;
     const resumeSessionAt = saved && before?.lastTurnId;
@@ -31,7 +42,7 @@ export class CodexSession implements HarnessSession {
   }
 
   prompt(content: string): void {
-    this.#prompts.push(content);
+    this.#prompts.push(codexPromptOf(content, this.#skillNames));
   }
 
   async interrupt(): Promise<void> {

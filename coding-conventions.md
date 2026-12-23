@@ -627,9 +627,10 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **`harness/adapters/` is what fits each SDK to `Harness`**, a folder for each. What only one needs is in its folder, and
   what both need is in `harness/`: a constant in `harness.constants.ts`, a pure function in `helpers/`, as `tokensSince`. Only
   `adapters/harness.factory.ts` builds one, from the settings: it leaves out a harness without credentials.
-- **Each harness is five files, laid out alike**, each one class or one function: `harness/adapters/<harness>/<harness>-harness.ts` has the
+- **Each harness is six files, laid out alike**, each one class or one function: `harness/adapters/<harness>/<harness>-harness.ts` has the
   `<Harness>Harness` class that starts a session, and `<harness>-session.ts` the `<Harness>Session` that turns a query of its SDK into a
-  `HarnessSession`. `<harness>-options.ts` says what a session runs with, `<harness>-reader.ts` has the `<Harness>EventReader` that reads what
+  `HarnessSession`. `<harness>-options.ts` says what a session runs with, `<harness>-prompt.ts` how a message is given to its SDK,
+  `<harness>-reader.ts` has the `<Harness>EventReader` that reads what
   the SDK says into `HarnessEvent`s, and `<harness>.constants.ts` has its model, its tools and its settings. What only one needs is beside
   them, as Codex's `codex-item-reader.ts`. Only these import its SDK. Everything else sees
   `Harness` and `HarnessSession`, so tests drive a `fakeHarness` and need no credentials. The Codex harness is tested through its
@@ -779,8 +780,23 @@ Boundaries, enforced in the package's `eslint.config.js`:
     of skills for the model stays off, `skills.include_instructions`: it would have the machine's from `~/.agents/skills` and its
     bundled ones with the agent's, and it names no description. `codex-options.ts` tells the agent of its skills in the developer
     instructions instead, after `SKILLS_TEXT`: a name, the description and the file of each.
+- **A message calls a skill of its thread with `/name`**, as a word of its own: `harness/helpers/skill-call.helper.ts` finds the
+  calls, and a word with a `/` that names no skill of the agent, as a path, is what it was typed as. The message is saved and shown
+  as it was typed. Each harness writes the call as its SDK takes one, in its `<harness>-prompt.ts`, as its session gives the message
+  on, which was tried on the real ones:
+  - Claude takes up one skill a message, and only for a `/cortex:name` that starts the last piece of its text, with what follows as
+    what the skill is asked. So a call at the start has its name written that way, and one further in is given after the message,
+    in a piece of its own. A bare `/name` at the start the SDK answers itself, as a command it has not, with no word to the model.
+  - Codex takes `$name` anywhere in a message, for each skill that is named, and gives its model what the skill says with it. It
+    knows the skill by the folder it was given.
+- **The message box offers the skills a message can call**, in a menu over it that a `/` at the start of a word opens:
+  `components/skill-menu.tsx`, with `hooks/use-skill-menu.ts`. A `Thread` names its skills from its first message on; until then
+  `hooks/use-thread-skills.ts` has those of the agent that is picked, which the thread will take. The box keeps the focus and the
+  keys while the menu is open, and says which skill is marked with `aria-activedescendant`: the arrows mark one, Enter and Tab put
+  it in the text, and Escape closes the menu, which then does not stop the agent. The menu only writes the name: a name typed by
+  hand calls the skill all the same.
 - **`e2e/tests/skills.spec.ts` holds that a skill reaches both models**: the stand-ins answer `which skills` with the names their
-  request tells them of.
+  request tells them of, and `which call` with the names of the skills it gives them to follow.
 
 ### Departures from the sections above
 

@@ -325,6 +325,27 @@ describe('thread.service', () => {
       expect(agents[0]?.skillsFolder).toBe(`/workspace/.skills/${id}/cortex`);
     });
 
+    it('are told to the clients by name, with the thread and in the list of threads, and none before its first message', () => {
+      // Arrange
+      const { agentService, skillService, threads, open } = startServer();
+      const skill = skillService.create(notes);
+      const { id: agentId } = agentService.create({ ...reviewer, skillIds: [skill.id] });
+      const [{ id }, { id: other }] = [threads.create(), threads.create()];
+      const told = { name: 'release-notes', description: 'Writes release notes.' };
+
+      // Act
+      open(id).send('hi', { agentId });
+
+      // Assert
+      expect(threads.get(id).skills).toEqual([told]);
+      expect(threads.list().map((thread) => [thread.id, thread.skills])).toEqual(
+        expect.arrayContaining([
+          [id, [told]],
+          [other, []]
+        ])
+      );
+    });
+
     it('are those of the built-in agent a thread was made with, as they are by its first message', () => {
       const { agents, agentService, skillService, threads, open } = startServer();
       const { id } = threads.create();

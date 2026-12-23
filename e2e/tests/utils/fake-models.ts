@@ -51,6 +51,15 @@ function skillsIn(text: string): string[] {
   return [...list.matchAll(/^- (?:[\w-]+:)?([a-z0-9-]+): /gm)].map(([, name = '']) => name);
 }
 
+/**
+ * The skills a request gives the model to follow, by name, as a message called them: Claude's SDK says the command it ran for one,
+ * named for the folder the skill comes from too, and Codex puts what the skill says in tags, with its name.
+ */
+function calledIn(text: string): string[] {
+  const calls = text.matchAll(/<command-name>\/(?:[\w-]+:)?([a-z0-9-]+)<\/command-name>|<skill>\s*<name>([a-z0-9-]+)<\/name>/g);
+  return [...new Set([...calls].map(([, ofClaude, ofCodex]) => ofClaude ?? ofCodex ?? ''))];
+}
+
 /** What was said and done in a thread so far, as either API gives it: what the user wrote, and that a command ran. */
 type Step = { readonly type: 'said'; readonly text: string } | { readonly type: 'ran' };
 
@@ -61,23 +70,29 @@ function answerToSteps(steps: readonly Step[], asked: Asked): Answer {
   return answerTo(messages, lastSaid < steps.length - 1, asked);
 }
 
-/** Without what the Agent SDK adds to what the user said, which is in tags of its own. */
+/**
+ * Without what the Agent SDK adds to what the user said, which is in tags of its own. A message that called a skill comes as the
+ * command the SDK ran for it, which is read as what was typed, and what the skill says after it, which the user did not say.
+ */
 function claudeSteps({ messages }: ClaudeRequest): Step[] {
   return messages
     .filter(({ role }) => role === 'user')
     .flatMap(({ content }) => (typeof content === 'string' ? [{ type: 'text', text: content }] : content))
     .flatMap(({ type, text = '' }): Step[] => {
-      const said = text.replaceAll(/<system-reminder>.*?<\/system-reminder>/gs, '').trim();
+      const [, command, asked = ''] = /<command-name>(\S+)<\/command-name>\s*<command-args>(.*)<\/command-args>/s.exec(text) ?? [];
+      const typed = command === undefined ? text : `${command} ${asked}`;
+      const said = typed.replaceAll(/<system-reminder>.*?<\/system-reminder>/gs, '').trim();
       if (type === 'tool_result') {
         return [{ type: 'ran' }];
       }
-      return said === '' ? [] : [{ type: 'said', text: said }];
+      return said === '' || said.startsWith('Base directory for this skill:') ? [] : [{ type: 'said', text: said }];
     });
 }
 
 async function answerClaude(request: ClaudeRequest, res: ServerResponse, send: Send): Promise<void> {
   const said = request.messages.flatMap(({ content }) => (typeof content === 'string' ? [content] : content.map(({ text = '' }) => text)));
-  const asked = { model: request.model, effort: request.output_config?.effort, skills: skillsIn(said.join('\n')) };
+  const all = said.join('\n');
+  const asked = { model: request.model, effort: request.output_config?.effort, skills: skillsIn(all), called: calledIn(all) };
   const answer = answerToSteps(claudeSteps(request), asked);
   // The SDK takes two with the same id for parts of one message.
   const message = {
@@ -121,7 +136,8 @@ function codexSteps({ input }: CodexRequest): Step[] {
 
 async function answerCodex(request: CodexRequest, res: ServerResponse, send: Send): Promise<void> {
   const said = request.input.flatMap(({ content = [] }) => content.map(({ text = '' }) => text));
-  const asked = { model: request.model, effort: request.reasoning?.effort, skills: skillsIn(said.join('\n')) };
+  const all = said.join('\n');
+  const asked = { model: request.model, effort: request.reasoning?.effort, skills: skillsIn(all), called: calledIn(all) };
   const answer = answerToSteps(codexSteps(request), asked);
   const id = randomUUID();
   send('response.created', { response: { id: `resp_${id}` } });

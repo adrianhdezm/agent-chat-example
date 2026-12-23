@@ -24,6 +24,9 @@ export class CodexHarness implements Harness {
   }
 
   start({ profile, cwd, skillsFolder, ...continued }: Parameters<Harness['start']>[0]): HarnessSession {
-    return new CodexSession(codexOptionsIn({ cwd, skillsFolder }, { home: this.#home, ...this.#options }, profile), continued);
+    const options = codexOptionsIn({ cwd, skillsFolder }, { home: this.#home, ...this.#options }, profile);
+    // Only those Codex was given the folder of: it knows no other by name.
+    const skillNames = options.skillRoots === undefined ? [] : profile.skills.map(({ name }) => name);
+    return new CodexSession(options, { ...continued, skillNames });
   }
 }

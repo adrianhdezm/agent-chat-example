@@ -216,6 +216,35 @@ describe('codex-harness', () => {
     expect(requests('thread/start')[0]?.params).toMatchObject({ model: 'gpt-6-luna' });
   });
 
+  it('has a message name a skill of the agent as Codex does, and gives Codex the folder of the skills first', async () => {
+    // Arrange
+    const harness = new CodexHarness(home, { codexPath: FAKE_CODEX });
+    const skills = [{ name: 'release-notes', description: 'Writes release notes.' }];
+    const session = harness.start({ cwd: folder, profile: { ...profile, skills }, skillsFolder: '/skills/a/cortex' });
+    const { turnsEnded } = follow(session);
+
+    // Act
+    session.prompt('Please use /release-notes, not /deploy');
+    await turnsEnded(1);
+    await session.close();
+
+    // Assert
+    expect(requests('skills/extraRoots/set')[0]?.params).toEqual({ extraRoots: ['/skills/a/cortex/skills'] });
+    expect(requests('turn/start')[0]?.params).toMatchObject({ input: [{ type: 'text', text: 'Please use $release-notes, not /deploy' }] });
+  });
+
+  it('gives Codex a message with a slash as it was typed, for an agent without skills', async () => {
+    const session = new CodexHarness(home, { codexPath: FAKE_CODEX }).start({ cwd: folder, profile });
+    const { turnsEnded } = follow(session);
+
+    session.prompt('/release-notes for v2');
+    await turnsEnded(1);
+    await session.close();
+
+    expect(requests('skills/extraRoots/set')).toEqual([]);
+    expect(requests('turn/start')[0]?.params).toMatchObject({ input: [{ type: 'text', text: '/release-notes for v2' }] });
+  });
+
   it('logs Codex in with the key it is given, for this process alone', async () => {
     const session = new CodexHarness(home, { codexPath: FAKE_CODEX, apiKey: 'sk-test' }).start({
       cwd: folder,

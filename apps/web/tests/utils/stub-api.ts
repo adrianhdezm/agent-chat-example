@@ -60,6 +60,7 @@ export function threadOf(digit: number, title: string): Thread {
     agent: { id: claude.id, name: 'Claude', harness: 'claude' },
     model: 'claude-opus-5-5',
     effort: null,
+    skills: [],
     status: 'waiting'
   };
 }
