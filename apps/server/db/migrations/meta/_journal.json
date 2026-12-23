@@ -29,6 +29,13 @@
       "when": 1798034410518,
       "tag": "20261223140010_rewind",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798058094445,
+      "tag": "20261223203454_skills",
+      "breakpoints": true
     }
   ]
 }

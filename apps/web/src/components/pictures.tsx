@@ -196,6 +196,16 @@ export function AgentNotFoundPicture() {
   );
 }
 
+/** For a skill there is not: the page it was written on is gone. */
+export function SkillNotFoundPicture() {
+  return (
+    <NetworkWithout title="A network around the empty outline of a written page">
+      <path d="M118 46H186L206 66V160H118Z" className={cn(ABSENT, 'fill-muted')} />
+      <path d="M186 46V66H206M136 92H188M136 114H188M136 136H168" className={ABSENT} />
+    </NetworkWithout>
+  );
+}
+
 /** For an error: a dizzy brain with a connection torn. */
 export function ErrorPicture() {
   return (

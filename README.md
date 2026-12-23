@@ -60,6 +60,10 @@ Under each message of yours, while the pointer is on it, is when you sent it and
 
 An agent is Claude or Codex with a name, a model, an effort and instructions of its own. **Agents** in the sidebar shows them all and makes new ones; each has a page of its own, where it is changed and deleted. They are kept in the database. Claude and Codex as they are come built in, and cannot be changed. The model is one of a fixed list for each, in [model.ts](packages/protocol/src/model.ts): the three latest versions of each family, or fewer when there are no more. A new agent starts on the model its harness runs with, the one `CLAUDE_MODEL` or `CODEX_MODEL` names, and keeps it when that changes; the built-in agents follow it. Every agent is shown with the name of its model. The effort is one of `low`, `medium`, `high`, `xhigh` and `max`, in [model.ts](packages/protocol/src/model.ts) too, with the one each model works with unless asked for another; `claude-haiku-4-5` takes none. A thread keeps its agent as it was at the first message: changing the agent later is for new threads only. When an agent is deleted, its threads go on with plain Claude or Codex, which does not remember what was said in them before.
 
+### Skills
+
+A skill is instructions an agent reads when a task calls for them, in the [Agent Skills](https://agentskills.io) format: a name, a description of what it does and when to use it, the instructions themselves, and text files beside them, as scripts and references. **Skills** in the sidebar shows them all and makes new ones; each has a page of its own, where it is changed and deleted. They are kept in the database, with every version of each: a save that changes what a skill says adds a version, and renaming it adds none. **Restore** beside an earlier version puts what it said in the form, where saving makes it the latest. The instructions and the files of a skill may have 60,000 characters together. No agent uses them yet.
+
 ## Layout
 
 ```
@@ -77,17 +81,22 @@ The instructions every agent has are in [thread.constants.ts](apps/server/src/th
 
 ## Protocol
 
-| REST                      |                                                                                                  |
-| ------------------------- | ------------------------------------------------------------------------------------------------ |
-| `GET /api/harnesses`      | the harnesses an agent can run on, which this server can run, the model of each, and the default |
-| `GET /api/agents`         | list the agents a thread can be with, the built-in ones first                                    |
-| `POST /api/agents`        | create an agent, with a `name`, `harness`, `model`, `effort` and `instructions`                  |
-| `PATCH /api/agents/:id`   | change some of these, for new threads                                                            |
-| `DELETE /api/agents/:id`  | delete an agent; its threads go on with the built-in one                                         |
-| `GET /api/threads`        | list threads, the most recently active first, with the status of each                            |
-| `POST /api/threads`       | create a thread, with an optional `title`                                                        |
-| `DELETE /api/threads/:id` | delete a thread and stop its agent                                                               |
-| `GET /health`             | check the server and its database are up                                                         |
+| REST                           |                                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `GET /api/harnesses`           | the harnesses an agent can run on, which this server can run, the model of each, and the default |
+| `GET /api/agents`              | list the agents a thread can be with, the built-in ones first                                    |
+| `POST /api/agents`             | create an agent, with a `name`, `harness`, `model`, `effort` and `instructions`                  |
+| `PATCH /api/agents/:id`        | change some of these, for new threads                                                            |
+| `DELETE /api/agents/:id`       | delete an agent; its threads go on with the built-in one                                         |
+| `GET /api/skills`              | list the skills, by name, each with what its latest version says                                 |
+| `POST /api/skills`             | create a skill, with a `name`, `description`, `instructions` and `files`                         |
+| `PATCH /api/skills/:id`        | change some of these; a change to what the skill says adds a version                             |
+| `DELETE /api/skills/:id`       | delete a skill, with every version of it                                                         |
+| `GET /api/skills/:id/versions` | list what a skill said at each version, the latest first                                         |
+| `GET /api/threads`             | list threads, the most recently active first, with the status of each                            |
+| `POST /api/threads`            | create a thread, with an optional `title`                                                        |
+| `DELETE /api/threads/:id`      | delete a thread and stop its agent                                                               |
+| `GET /health`                  | check the server and its database are up                                                         |
 
 | WebSocket, at `/ws`        |                                                                                                                                                                                                                                                                                      |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -109,6 +118,7 @@ The instructions every agent has are in [thread.constants.ts](apps/server/src/th
 | server: `turn_ended`       | the turn ended, completed, stopped or failed, with how long it took and the tokens it used                                                                                                                                                                                           |
 | server: `threads_changed`  | to every client: a thread was created or deleted, or its status changed                                                                                                                                                                                                              |
 | server: `agents_changed`   | to every client: an agent was created, changed or deleted                                                                                                                                                                                                                            |
+| server: `skills_changed`   | to every client: a skill was created, changed or deleted                                                                                                                                                                                                                             |
 | server: `thread_deleted`   | the thread was deleted, here or elsewhere                                                                                                                                                                                                                                            |
 | server: `command_rejected` | a command could not be read, its thread was not found, it named another agent than the thread's, or it would rewind a thread whose agent works                                                                                                                                       |
 | server: `agent_trouble`    | something holds the agent up, as a connection it has lost; it goes on once it can                                                                                                                                                                                                    |

@@ -5,8 +5,10 @@ import { AgentPage } from '~/pages/agent.page';
 import { AgentsPage } from '~/pages/agents.page';
 import { ErrorPage } from '~/pages/error.page';
 import { NotFoundPage } from '~/pages/not-found.page';
+import { SkillPage } from '~/pages/skill.page';
+import { SkillsPage } from '~/pages/skills.page';
 import { ThreadPage } from '~/pages/thread.page';
-import { AGENTS_PATH, AGENT_PATH, THREAD_PATH } from '~/paths';
+import { AGENTS_PATH, AGENT_PATH, SKILLS_PATH, SKILL_PATH, THREAD_PATH } from '~/paths';
 
 /**
  * The app's pages, each in the main layout. The layout is a route without a path, the parent of the pages, so it is mounted once and
@@ -27,6 +29,8 @@ export const routes: RouteObject[] = [
           { path: THREAD_PATH, element: <ThreadPage /> },
           { path: AGENTS_PATH, element: <AgentsPage /> },
           { path: AGENT_PATH, element: <AgentPage /> },
+          { path: SKILLS_PATH, element: <SkillsPage /> },
+          { path: SKILL_PATH, element: <SkillPage /> },
           { path: '*', element: <NotFoundPage /> }
         ]
       }

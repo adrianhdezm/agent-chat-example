@@ -13,6 +13,8 @@ import {
 } from '~/state/open-thread/open-thread.context';
 import { noOpenThread } from '~/state/open-thread/open-thread.reducer';
 import { type ServerConnection, ServerConnectionContext } from '~/state/server-connection/server-connection.context';
+import { type SkillListActions, SkillListActionsContext, SkillListContext } from '~/state/skill-list/skill-list.context';
+import { type SkillListState, emptySkillList } from '~/state/skill-list/skill-list.reducer';
 import { type ThreadListActions, ThreadListActionsContext, ThreadListContext } from '~/state/thread-list/thread-list.context';
 import { type ThreadListState, emptyThreadList } from '~/state/thread-list/thread-list.reducer';
 
@@ -21,6 +23,7 @@ import { bothHarnesses, claude, codex } from './stub-api';
 /** A slice as a test stubs it: what it holds and what changes it, in one. */
 export type ThreadListStub = ThreadListState & ThreadListActions;
 export type AgentListStub = AgentListState & AgentListActions;
+export type SkillListStub = SkillListState & SkillListActions;
 export type OpenThreadStub = OpenThreadValue & OpenThreadActions;
 
 const stubThreadList: ThreadListStub = {
@@ -39,6 +42,14 @@ const stubAgentList: AgentListStub = {
   harnesses: bothHarnesses,
   refresh: () => Promise.resolve(succeeded()),
   save: () => Promise.resolve(failed('Could not save the agent')),
+  remove: () => Promise.resolve(succeeded())
+};
+
+const stubSkillList: SkillListStub = {
+  ...emptySkillList,
+  status: 'ready',
+  refresh: () => Promise.resolve(succeeded()),
+  save: () => Promise.resolve(failed('Could not save the skill')),
   remove: () => Promise.resolve(succeeded())
 };
 
@@ -63,6 +74,7 @@ interface StubContextsProps {
   readonly threads?: Partial<ThreadListStub>;
   readonly open?: Partial<OpenThreadStub>;
   readonly agents?: Partial<AgentListStub>;
+  readonly skills?: Partial<SkillListStub>;
   readonly children: ReactNode;
 }
 
@@ -71,21 +83,26 @@ interface StubContextsProps {
  * slice's state and actions come from the one object, as a component would not know which context they are in. Also a router for their
  * links, unless the test has one.
  */
-export function StubContexts({ threads, open, agents, children }: StubContextsProps) {
+export function StubContexts({ threads, open, agents, skills, children }: StubContextsProps) {
   const isRouted = useInRouterContext();
   const threadList: ThreadListStub = { ...stubThreadList, ...threads };
   const agentList: AgentListStub = { ...stubAgentList, ...agents };
+  const skillList: SkillListStub = { ...stubSkillList, ...skills };
   const openThread: OpenThreadStub = { ...stubOpenThread, ...open };
   const screen = (
     <ThreadListContext value={threadList}>
       <ThreadListActionsContext value={threadList}>
         <AgentListContext value={agentList}>
           <AgentListActionsContext value={agentList}>
-            <OpenThreadContext value={openThread}>
-              <OpenThreadSummaryContext value={openThread}>
-                <OpenThreadActionsContext value={openThread}>{children}</OpenThreadActionsContext>
-              </OpenThreadSummaryContext>
-            </OpenThreadContext>
+            <SkillListContext value={skillList}>
+              <SkillListActionsContext value={skillList}>
+                <OpenThreadContext value={openThread}>
+                  <OpenThreadSummaryContext value={openThread}>
+                    <OpenThreadActionsContext value={openThread}>{children}</OpenThreadActionsContext>
+                  </OpenThreadSummaryContext>
+                </OpenThreadContext>
+              </SkillListActionsContext>
+            </SkillListContext>
           </AgentListActionsContext>
         </AgentListContext>
       </ThreadListActionsContext>

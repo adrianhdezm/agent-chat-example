@@ -1,6 +1,8 @@
 import { AgentDao } from '../../src/agent/storage/agent.dao.ts';
 import { type DbClient, createDbClient } from '../../src/platform/database/client.ts';
 import { applyMigrations } from '../../src/platform/database/migrations.ts';
+import { SkillVersionDao } from '../../src/skill/storage/skill-version.dao.ts';
+import { SkillDao } from '../../src/skill/storage/skill.dao.ts';
 import { ThreadMessageDao } from '../../src/thread/storage/thread-message.dao.ts';
 import { ThreadSessionDao } from '../../src/thread/storage/thread-session.dao.ts';
 import { ThreadToolCallDao } from '../../src/thread/storage/thread-tool-call.dao.ts';
@@ -11,6 +13,8 @@ import type { ThreadDaos } from '../../src/thread/thread.service.ts';
 
 export interface TestDb extends ThreadDaos {
   readonly agentDao: AgentDao;
+  readonly skillDao: SkillDao;
+  readonly skillVersionDao: SkillVersionDao;
   readonly db: DbClient;
   readonly close: () => void;
 }
@@ -22,6 +26,8 @@ export function createTestDb(): TestDb {
   return {
     db,
     agentDao: new AgentDao(db),
+    skillDao: new SkillDao(db),
+    skillVersionDao: new SkillVersionDao(db),
     threadDao: new ThreadDao(db),
     threadMessageDao: new ThreadMessageDao(db),
     threadTurnDao: new ThreadTurnDao(db),

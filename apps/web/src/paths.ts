@@ -9,6 +9,10 @@ export const THREAD_PATH = '/threads/:threadId';
 export const AGENTS_PATH = '/agents';
 export const AGENT_PATH = '/agents/:agentId';
 
+/** Where the skills are. */
+export const SKILLS_PATH = '/skills';
+export const SKILL_PATH = '/skills/:skillId';
+
 /** The thread the URL names; null when it names none, or what it names is no id of one. */
 export function readThreadId(param: string | undefined): string | null {
   return threadSchema.shape.id.safeParse(param).data ?? null;
@@ -20,4 +24,8 @@ export function pathOfThread(threadId: string): string {
 
 export function pathOfAgent(agentId: string): string {
   return generatePath(AGENT_PATH, { agentId });
+}
+
+export function pathOfSkill(skillId: string): string {
+  return generatePath(SKILL_PATH, { skillId });
 }
