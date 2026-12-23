@@ -10,7 +10,7 @@ import { type TestServer, startTestServer } from '../utils/test-server.ts';
 
 const UNKNOWN_ID = '7d8f7a52-5f0e-4d5e-9a3b-0c5f2d1e8a11';
 
-const writer = { name: 'Writer', harness: 'codex', model: 'gpt-x', instructions: 'Write release notes.' } as const;
+const writer = { name: 'Writer', harness: 'codex', model: 'gpt-6.2-sol', instructions: 'Write release notes.' } as const;
 
 describe('agent API', () => {
   let server: TestServer;
@@ -57,6 +57,30 @@ describe('agent API', () => {
     expect((await send('DELETE', `/${agent.id}`)).status).toBe(204);
     expect(await names()).toEqual(['Claude', 'Codex']);
     await toldTimes(3);
+  });
+
+  it.each([
+    ['harness', { harness: 'claude' }, 'Claude has no model gpt-6.2-sol'],
+    ['model', { model: 'claude-opus-5-6' }, 'Codex has no model claude-opus-5-6']
+  ])('refuses a change of only the %s that leaves the agent with a model of the other harness', async (_case, changes, message) => {
+    const created = await send('POST', '', writer);
+    const { id } = agentSchema.parse(await created.json());
+
+    const response = await send('PATCH', `/${id}`, changes);
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ status: 'error', message });
+  });
+
+  it('gives an agent whose saved model is no longer there the default, also when what it runs on changes', async () => {
+    const { id } = server.daos.agentDao.create({ ...writer, model: 'gpt-x' });
+
+    const listed = agentSchema.array().parse(await (await send('GET', '')).json());
+    const changed = await send('PATCH', `/${id}`, { harness: 'claude' });
+
+    expect(listed.find((agent) => agent.id === id)?.model).toBeNull();
+    expect(changed.status).toBe(200);
+    expect(agentSchema.parse(await changed.json())).toMatchObject({ harness: 'claude', model: null });
   });
 
   it('puts a thread of a deleted agent with the built-in one once its turn has ended, and tells every client', async () => {
@@ -120,7 +144,14 @@ describe('agent API', () => {
     { what: 'deleting one there is not', method: 'DELETE', id: UNKNOWN_ID, status: 404, message: 'Agent not found' },
     { what: 'an id that is none', method: 'DELETE', id: '1', status: 400, message: 'Invalid agent id' },
     { what: 'an agent without a name', method: 'POST', body: { ...writer, name: ' ' }, status: 400, message: 'Invalid agent' },
-    { what: 'a model like an option', method: 'POST', body: { ...writer, model: '--yolo' }, status: 400, message: 'Invalid agent' },
+    { what: 'a model there is not', method: 'POST', body: { ...writer, model: 'gpt-x' }, status: 400, message: 'Invalid agent' },
+    {
+      what: 'a model of the other harness',
+      method: 'POST',
+      body: { ...writer, model: 'claude-opus-5-6' },
+      status: 400,
+      message: 'Invalid agent'
+    },
     { what: 'an unknown field', method: 'PATCH', id: UNKNOWN_ID, body: { isBuiltIn: true }, status: 400, message: 'Invalid agent' }
   ])('refuses $what', async ({ method, id, body, status, message }) => {
     const path = id === undefined ? '' : `/${id}`;

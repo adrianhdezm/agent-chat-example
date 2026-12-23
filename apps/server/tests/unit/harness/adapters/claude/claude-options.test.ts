@@ -10,10 +10,10 @@ const options = claudeOptionsIn(cwd, { privatePaths }, profile);
 
 describe('claude-options', () => {
   it.each([
-    ['the one the agent names', 'claude-x', 'claude-y', 'claude-x'],
-    ['the default it is given, for an agent that names none', null, 'claude-y', 'claude-y'],
+    ['the one the agent names', 'claude-opus-5-6', 'claude-sonnet-5-6', 'claude-opus-5-6'],
+    ['the default it is given, for an agent that names none', null, 'claude-sonnet-5-6', 'claude-sonnet-5-6'],
     ['its own, without either', null, undefined, 'claude-opus-5-5']
-  ])('runs on a model: %s', (_case, model, defaultModel, expected) => {
+  ] as const)('runs on a model: %s', (_case, model, defaultModel, expected) => {
     expect(claudeOptionsIn(cwd, { privatePaths, defaultModel }, { ...profile, model }).model).toBe(expected);
   });
 

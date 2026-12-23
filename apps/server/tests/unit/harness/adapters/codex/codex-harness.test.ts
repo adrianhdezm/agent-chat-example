@@ -191,7 +191,7 @@ describe('codex-harness', () => {
     const harness = new CodexHarness(home, { codexPath: FAKE_CODEX });
     const session = harness.start({
       cwd: folder,
-      profile: { model: 'gpt-x', instructions: 'Review code.' }
+      profile: { model: 'gpt-6.2-sol', instructions: 'Review code.' }
     });
     const { turnsEnded } = follow(session);
 
@@ -199,11 +199,11 @@ describe('codex-harness', () => {
     await turnsEnded(1);
     await session.close();
 
-    expect(requests('thread/start')[0]?.params).toMatchObject({ model: 'gpt-x', developerInstructions: 'Review code.' });
+    expect(requests('thread/start')[0]?.params).toMatchObject({ model: 'gpt-6.2-sol', developerInstructions: 'Review code.' });
   });
 
   it('runs an agent that names no model on the default it is given', async () => {
-    const session = new CodexHarness(home, { codexPath: FAKE_CODEX, defaultModel: 'gpt-y' }).start({
+    const session = new CodexHarness(home, { codexPath: FAKE_CODEX, defaultModel: 'gpt-6-luna' }).start({
       cwd: folder,
       profile
     });
@@ -213,7 +213,7 @@ describe('codex-harness', () => {
     await turnsEnded(1);
     await session.close();
 
-    expect(requests('thread/start')[0]?.params).toMatchObject({ model: 'gpt-y' });
+    expect(requests('thread/start')[0]?.params).toMatchObject({ model: 'gpt-6-luna' });
   });
 
   it('logs Codex in with the key it is given, for this process alone', async () => {

@@ -1,11 +1,11 @@
 import { useId } from 'react';
 
-import { HARNESS_NAME, harnessIdSchema } from '@cortex/protocol';
+import { HARNESS_NAME, MODELS, harnessIdSchema } from '@cortex/protocol';
 
 import { HarnessIcon } from '~/components/harness-icon';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/components/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '~/components/ui/select';
 import { Textarea } from '~/components/ui/textarea';
 import type { AgentFieldValues } from '~/helpers/agent-form.helper';
 import { useAgentList } from '~/state/agent-list/agent-list.context';
@@ -28,7 +28,8 @@ function HarnessField({ fields, onEdit }: FieldsProps) {
         onValueChange={(next) => {
           const harness = harnessIdSchema.safeParse(next);
           if (harness.success) {
-            onEdit({ harness: harness.data });
+            // The other harness has none of the models of this one.
+            onEdit(harness.data === fields.harness ? {} : { harness: harness.data, model: '' });
           }
         }}
       >
@@ -39,13 +40,46 @@ function HarnessField({ fields, onEdit }: FieldsProps) {
           </SelectValue>
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
-          {harnessIdSchema.options.map((harness) => (
-            <SelectItem key={harness} value={harness}>
-              <HarnessIcon harness={harness} className="mt-0.5" />
-              {HARNESS_NAME[harness]}
-              {!isAvailable({ harness }, harnesses) && <span className="text-muted-foreground"> Not set up</span>}
-            </SelectItem>
-          ))}
+          <SelectGroup>
+            {harnessIdSchema.options.map((harness) => (
+              <SelectItem key={harness} value={harness}>
+                <HarnessIcon harness={harness} className="mt-0.5" />
+                {HARNESS_NAME[harness]}
+                {!isAvailable({ harness }, harnesses) && <span className="text-muted-foreground"> Not set up</span>}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+function ModelField({ fields, onEdit }: FieldsProps) {
+  const id = useId();
+  const defaultModel = `${HARNESS_NAME[fields.harness]}'s default`;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>Model</Label>
+      <Select
+        name="model"
+        value={fields.model}
+        onValueChange={(model) => {
+          onEdit({ model: model ?? '' });
+        }}
+      >
+        <SelectTrigger id={id} className="w-full">
+          <SelectValue>{fields.model === '' ? defaultModel : fields.model}</SelectValue>
+        </SelectTrigger>
+        <SelectContent alignItemWithTrigger={false}>
+          <SelectGroup>
+            <SelectItem value="">{defaultModel}</SelectItem>
+            {MODELS[fields.harness].map((model) => (
+              <SelectItem key={model} value={model}>
+                {model}
+              </SelectItem>
+            ))}
+          </SelectGroup>
         </SelectContent>
       </Select>
     </div>
@@ -73,20 +107,7 @@ export function AgentFields({ fields, onEdit }: FieldsProps) {
         </div>
         <HarnessField fields={fields} onEdit={onEdit} />
       </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${id}-model`}>Model</Label>
-        <Input
-          id={`${id}-model`}
-          name="model"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder={`${HARNESS_NAME[fields.harness]}'s default`}
-          value={fields.model}
-          onChange={(event) => {
-            onEdit({ model: event.target.value });
-          }}
-        />
-      </div>
+      <ModelField fields={fields} onEdit={onEdit} />
       <div className="flex min-h-0 flex-col gap-1.5">
         <Label htmlFor={`${id}-instructions`}>Instructions</Label>
         <Textarea

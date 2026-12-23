@@ -2,6 +2,8 @@ import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import { realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
+import type { ModelId } from '@cortex/protocol';
+
 import { CREDENTIAL_VARIABLES, SANDBOX_VARIABLES } from '../../harness.constants.ts';
 import type { AgentProfile } from '../../harness.interface.ts';
 import { DEFAULT_MODEL, FREE_TOOLS, TOOLS } from './claude.constants.ts';
@@ -10,7 +12,7 @@ export interface ClaudeHarnessOptions {
   /** What agents cannot read. */
   readonly privatePaths: readonly string[];
   /** The model of an agent that names none. */
-  readonly defaultModel?: string | undefined;
+  readonly defaultModel?: ModelId<'claude'> | undefined;
 }
 
 /**

@@ -1,4 +1,4 @@
-import type { Agent, HarnessId, NewAgent } from '@cortex/protocol';
+import { type Agent, type AgentChanges, HARNESS_NAME, type HarnessId, type NewAgent, isModelOf } from '@cortex/protocol';
 
 import type { DbClient } from '../platform/database/client.ts';
 import { ConflictError } from '../platform/errors/conflict.error.ts';
@@ -7,6 +7,7 @@ import { Emitter } from '../platform/lib/emitter.ts';
 import { BUILT_IN_AGENT_ID } from './agent.constants.ts';
 import { AgentDao } from './storage/agent.dao.ts';
 import { toAgent } from './storage/agent.mapper.ts';
+import type { AgentModel } from './storage/agent.schema.ts';
 
 /** What the server connects the agents to. */
 export interface AgentHooks {
@@ -58,11 +59,18 @@ export class AgentService {
     return toAgent(created);
   }
 
-  /** Throws `NotFoundError` when there is no such agent, and `ConflictError` for a built-in one or a name another has. */
-  update(id: string, changes: Partial<NewAgent>): Agent {
-    this.#requireOwn(id);
+  /** Throws `NotFoundError` when there is no such agent, and `ConflictError` for a built-in one, a name another has or a model its harness has not. */
+  update(id: string, changes: AgentChanges): Agent {
+    const saved = this.#requireOwn(id);
     if (changes.name !== undefined) {
       this.#requireFreeName(changes.name, id);
+    }
+    if (changes.harness !== undefined || changes.model !== undefined) {
+      const { harness, ...changed } = { ...toAgent(saved), ...changes };
+      const model: string | null = changed.model;
+      if (model !== null && !isModelOf(harness, model)) {
+        throw new ConflictError(`${HARNESS_NAME[harness]} has no model ${model}`);
+      }
     }
     const updated = this.#agentDao.update({ ...changes, id });
     this.#changes.emit();
@@ -77,8 +85,8 @@ export class AgentService {
     this.#changes.emit();
   }
 
-  /** Throws unless there is such an agent, and someone made it. */
-  #requireOwn(id: string): void {
+  /** The agent, as it is saved. Throws unless there is one, and someone made it. */
+  #requireOwn(id: string): AgentModel {
     const agent = this.#agentDao.get({ id });
     if (!agent) {
       throw new NotFoundError('Agent', id);
@@ -86,6 +94,7 @@ export class AgentService {
     if (agent.isBuiltIn) {
       throw new ConflictError(`${agent.name} is built in, and cannot be changed or deleted`);
     }
+    return agent;
   }
 
   #requireFreeName(name: string, ownId?: string): void {

@@ -19,13 +19,13 @@ export function fieldsOf(agent: Agent | undefined, harness: HarnessId): AgentFie
 const FIELD_ERROR: Record<keyof NewAgent, string> = {
   name: 'Give the agent a name of up to 50 characters.',
   harness: 'Pick what it runs on.',
-  model: 'Write the model as its maker names it, without spaces.',
+  model: 'Pick one of the models.',
   instructions: `The instructions are too long. The limit is ${MAX_INSTRUCTIONS_LENGTH.toLocaleString('en')} characters.`
 };
 
 /** The agent the form describes, or why it is none. */
 export function readFields({ model, ...fields }: AgentFieldValues): NewAgent | string {
-  const parsed = newAgentSchema.safeParse({ ...fields, model: model.trim() === '' ? null : model });
+  const parsed = newAgentSchema.safeParse({ ...fields, model: model === '' ? null : model });
   if (parsed.success) {
     return parsed.data;
   }

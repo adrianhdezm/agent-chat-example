@@ -158,7 +158,7 @@ describe('thread.service', () => {
   it('puts the threads of a deleted agent with the built-in one of the harness they run on, which starts anew', () => {
     // Arrange
     const { agents, agentService, threads, open } = startServer();
-    const reviewer = agentService.create({ name: 'Reviewer', harness: 'claude', model: 'opus', instructions: 'Review.' });
+    const reviewer = agentService.create({ name: 'Reviewer', harness: 'claude', model: 'claude-opus-5-6', instructions: 'Review.' });
     const other = agentService.create({ name: 'Other', harness: 'claude', model: null, instructions: '' });
     const begin = (agentId: string): string => {
       const { id } = threads.create();
@@ -167,7 +167,7 @@ describe('thread.service', () => {
       return id;
     };
     const onClaude = begin(reviewer.id);
-    agentService.update(reviewer.id, { harness: 'codex' });
+    agentService.update(reviewer.id, { harness: 'codex', model: null });
     const onCodex = begin(reviewer.id);
     const withOther = begin(other.id);
     const onThreadsChange = vi.fn();

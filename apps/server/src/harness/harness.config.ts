@@ -1,4 +1,4 @@
-import type { HarnessId } from '@cortex/protocol';
+import type { HarnessId, ModelId } from '@cortex/protocol';
 
 /** Where Codex logs in, when not at OpenAI. */
 export interface CodexGatewayConfig {
@@ -13,12 +13,12 @@ export interface HarnessConfig {
    * others, so that the Claude Code and the Codex set up on the machine stay out of the threads.
    */
   readonly harnessHome: Readonly<Record<HarnessId, string>>;
-  readonly claude: { readonly hasCredentials: boolean; readonly defaultModel: string | undefined };
+  readonly claude: { readonly hasCredentials: boolean; readonly defaultModel: ModelId<'claude'> | undefined };
   readonly codex: {
     /** The key Codex logs in with: its app server reads none from its environment. */
     readonly apiKey: string | undefined;
     readonly gateway: CodexGatewayConfig | undefined;
-    readonly defaultModel: string | undefined;
+    readonly defaultModel: ModelId<'codex'> | undefined;
   };
   /** The harness new threads run on, when `.env` names one. */
   readonly defaultHarness: HarnessId | undefined;
