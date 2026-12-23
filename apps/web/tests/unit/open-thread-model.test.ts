@@ -81,6 +81,34 @@ describe('open-thread, its model', () => {
     expect(pending(pick(started, 'claude-opus-5-5'))).toBe('claude-opus-5-5');
   });
 
+  it('says which model ran a turn by the message before its end, as it ends and when the thread is opened', () => {
+    // Arrange
+    const turn = { outcome: 'completed', durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 } as const;
+    const ended = (seq: number): ServerEvent => ({ type: 'turn_ended', threadId: 'a', ...turn, seq });
+    const ranOn = ({ entries }: OpenThreadState) => entries.flatMap((entry) => (entry.role === 'turn_ended' ? [entry.model ?? null] : []));
+    const one = user('one', 1, 'claude-opus-5-5');
+    const two = user('two', 3, 'claude-haiku-5-5');
+
+    // Act: two turns the messages started, and one the agent began by itself after.
+    const live = receive(open, said(one), ended(2), said(two), ended(4), ended(5));
+    const opened = receive(open, {
+      type: 'subscribed',
+      threadId: 'a',
+      messages: [one, two],
+      turns: [2, 4, 5].map((seq) => ({ ...turn, seq })),
+      toolCalls: [],
+      isWorking: false,
+      partialReply: null,
+      queuedMessages: []
+    });
+    const unnamed = receive(open, said(user('one', 1, null)), ended(2));
+
+    // Assert
+    expect(ranOn(live)).toEqual(['claude-opus-5-5', 'claude-haiku-5-5', 'claude-haiku-5-5']);
+    expect(ranOn(opened)).toEqual(ranOn(live));
+    expect(ranOn(unnamed)).toEqual([null]);
+  });
+
   it('keeps the model that is picked until another agent is, which has models of its own', () => {
     const picked = openThreadReducer(open, { type: 'model_chosen', model: 'claude-fable-5-2' });
     const withOther = openThreadReducer(picked, { type: 'agent_chosen', agentId: 'reviewer' });

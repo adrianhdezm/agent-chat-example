@@ -35,6 +35,8 @@ test.describe('models', () => {
       // Where it was switched stays in the thread, with nothing left to take back.
       await expect(main(page)).toContainText(new RegExp(`Answer 1: ${first}.*Switched to ${other}.*Answer 2: ${other}`, 's'));
       await expect(undo(page)).toHaveCount(0);
+      // The footer of each turn names the model that wrote its reply.
+      await expect(main(page)).toContainText(new RegExp(`Answer 1: ${first}.*${first} · .*Answer 2: ${other}.*${other} · `, 's'));
       await page.reload();
       await expect(picker(page)).toContainText(other);
       await expect(main(page)).toContainText(new RegExp(`Answer 1: ${first}.*Switched to ${other}.*Answer 2: ${other}`, 's'));

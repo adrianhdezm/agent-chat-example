@@ -248,6 +248,19 @@ describe('message-list', () => {
     await expect.element(page.getByText(description)).toBeVisible();
   });
 
+  it('names the model that wrote a reply in the footer of its turn, before what the turn took', async () => {
+    const turnEnd = { outcome: 'completed', durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 } as const;
+    const entries: OpenThreadState['entries'] = [
+      { role: 'user', content: 'hi', model: 'claude-haiku-5-5' },
+      { role: 'assistant', content: 'Hello' },
+      { role: 'turn_ended', ...turnEnd, model: 'claude-haiku-5-5' }
+    ];
+
+    await render(<Screen thread={{ ...noOpenThread, threadId: 'a', entries }} />);
+
+    await expect.element(page.getByText('claude-haiku-5-5 · 1.2s · 1.2K tokens in (900 cached), 30 out')).toBeVisible();
+  });
+
   describe('a switch of model', () => {
     const listed = listedThread(1, 'Plans');
     const entries: SpokenMessage[] = [
