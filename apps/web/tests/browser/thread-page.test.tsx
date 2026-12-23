@@ -123,16 +123,35 @@ describe('thread-page', () => {
     expect(page.getByRole('button', { name: 'Send' }).query()).toBeNull();
   });
 
-  it('stops the agent with the button or Escape, and keeps the draft', async () => {
+  it('offers only to send while the agent works once there is a draft, and to stop again without one', async () => {
+    // Arrange
+    await render(<Screen status="working" />);
+    const input = page.getByRole('textbox', { name: 'Message' });
+
+    // Act
+    await input.fill('next');
+    const withDraft = {
+      send: page.getByRole('button', { name: 'Send' }).query() !== null,
+      stop: page.getByRole('button', { name: 'Stop' }).query() !== null
+    };
+    await input.fill('');
+
+    // Assert
+    expect(withDraft).toEqual({ send: true, stop: false });
+    await expect.element(page.getByRole('button', { name: 'Stop' })).toBeVisible();
+    expect(page.getByRole('button', { name: 'Send' }).query()).toBeNull();
+  });
+
+  it('stops the agent with the button, and with Escape also when there is a draft, which it keeps', async () => {
     // Arrange
     const stop = vi.fn();
     await render(<Screen stop={stop} status="working" />);
     const input = page.getByRole('textbox', { name: 'Message' });
-    await input.fill('next');
 
     // Act
-    await userEvent.keyboard('{Escape}');
     await page.getByRole('button', { name: 'Stop' }).click();
+    await input.fill('next');
+    await userEvent.keyboard('{Escape}');
 
     // Assert
     expect(stop).toHaveBeenCalledTimes(2);
