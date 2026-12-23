@@ -25,6 +25,8 @@ export interface ToolUse {
 /** Where a turn of the agent ended, how, and what it took. */
 export interface TurnEnd extends Turn {
   readonly role: 'turn_ended';
+  /** The model that ran it, when the messages before its end say: its footer names it. */
+  readonly model?: ModelId;
 }
 
 /** Anything the screen shows in a thread: what was said, and what happened in between. */
@@ -147,27 +149,41 @@ function finishTool(entries: readonly ThreadEntry[], toolUseId: string, isError:
   );
 }
 
-function turnEndOf({ outcome, durationMs, inputTokens, cachedInputTokens, outputTokens }: Turn): TurnEnd {
-  return { role: 'turn_ended', outcome, durationMs, inputTokens, cachedInputTokens, outputTokens };
+/**
+ * The end of a turn, with the model that ran it: that of the last message of the user's before it, which started the turn or the
+ * session the agent began it in.
+ */
+function turnEndOf(before: readonly ThreadEntry[], { outcome, durationMs, inputTokens, cachedInputTokens, outputTokens }: Turn): TurnEnd {
+  const model = lastModel(before);
+  return {
+    role: 'turn_ended',
+    outcome,
+    durationMs,
+    inputTokens,
+    cachedInputTokens,
+    outputTokens,
+    ...(model === undefined ? {} : { model })
+  };
 }
 
 /** What was said so far, with the tool calls and the ends of turns among it, in the order the server kept them, and the reply still being written. */
 function entriesOf({ messages, turns, toolCalls, partialReply }: Extract<ServerEvent, { type: 'subscribed' }>): readonly ThreadEntry[] {
-  const kept: { seq: number; entry: ThreadEntry | ThreadMessage }[] = [
-    ...messages.map((message) => ({ seq: message.seq, entry: message })),
-    ...turns.map((turn) => ({ seq: turn.seq, entry: turnEndOf(turn) })),
+  // Each as a function of those before it: they tell whether a message switched the model, and which one ran a turn.
+  const kept: { seq: number; entryAfter: (before: readonly ThreadEntry[]) => ThreadEntry }[] = [
+    ...messages.map((message) => ({
+      seq: message.seq,
+      entryAfter: (before: readonly ThreadEntry[]) =>
+        message.role === 'user' ? { ...message, ...modelOf(before, message.model) } : message
+    })),
+    ...turns.map((turn) => ({ seq: turn.seq, entryAfter: (before: readonly ThreadEntry[]) => turnEndOf(before, turn) })),
     ...toolCalls.map(({ toolUseId, toolName, toolInput, status, seq }) => ({
       seq,
-      entry: { role: 'tool_use' as const, toolUseId, toolName, toolInput, status }
+      entryAfter: () => ({ role: 'tool_use' as const, toolUseId, toolName, toolInput, status })
     }))
   ];
-  // One after the other: whether a message switched the model is told by those before it.
   const entries = kept
     .toSorted((one, other) => one.seq - other.seq)
-    .reduce<readonly ThreadEntry[]>(
-      (before, { entry }) => [...before, entry.role === 'user' ? { ...entry, ...modelOf(before, entry.model ?? null) } : entry],
-      []
-    );
+    .reduce<readonly ThreadEntry[]>((before, { entryAfter }) => [...before, entryAfter(before)], []);
   return partialReply === null ? entries : [...entries, { role: 'assistant', content: partialReply, isPartial: true }];
 }
 
@@ -271,7 +287,7 @@ function receive(current: OpenThreadState, event: ServerEvent): OpenThreadState 
     case 'turn_ended':
       return {
         ...state,
-        entries: [...keepPartialReply(state.entries), turnEndOf(event)],
+        entries: [...keepPartialReply(state.entries), turnEndOf(state.entries, event)],
         status: 'idle',
         // What was said during the turn stays until the next message: the turn may be over before it is read.
         error: event.outcome === 'failed' ? 'The agent stopped before it was done' : state.error
