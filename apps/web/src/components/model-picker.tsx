@@ -45,11 +45,11 @@ export function ModelPicker() {
           <span className="truncate">{model}</span>
         </SelectValue>
       </SelectTrigger>
-      <SelectContent side="top" align="start" sideOffset={8} alignItemWithTrigger={false} className="rounded-xl p-1.5">
+      <SelectContent side="top" align="start" sideOffset={8} alignItemWithTrigger={false} className="w-64 rounded-xl p-1.5">
         <SelectGroup className="p-0">
           <SelectLabel className="px-2.5 pt-1.5 pb-2">Model from the next message on</SelectLabel>
           {MODELS[harness].map((option) => (
-            <SelectItem key={option} value={option} className="rounded-lg py-2 pl-2.5">
+            <SelectItem key={option} value={option} className="rounded-lg py-2 pr-9 pl-2.5">
               {option}
             </SelectItem>
           ))}
