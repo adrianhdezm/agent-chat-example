@@ -6,7 +6,7 @@ import type { Thread } from '@cortex/protocol';
 
 import { ThreadSidebar } from '~/components/thread-sidebar';
 import { SidebarProvider, SidebarTrigger } from '~/components/ui/sidebar';
-import { failed, succeeded } from '~/lib/action-result';
+import { type ActionResult, failed, succeeded } from '~/lib/action-result';
 
 import { claude } from '../utils/stub-api';
 import { StubContexts } from '../utils/stub-contexts';
@@ -263,8 +263,8 @@ describe('thread-sidebar', () => {
 
   it.each([
     ['with Escape', 'Trips{Escape}', 'Plans'],
-    ['when the field is left', 'Trips{Tab}', 'Notes'],
     ['when it is not changed', '{Enter}', 'Plans'],
+    ['when the field is left with it unchanged', '{ArrowRight}{Tab}', 'Notes'],
     ['when nothing is left of it', '{Backspace}{Enter}', 'Plans']
   ])('leaves the title of a thread as it was %s', async (_case, keys, focused) => {
     // Arrange
@@ -287,6 +287,53 @@ describe('thread-sidebar', () => {
     await expect.element(field).not.toBeInTheDocument();
     expect(rename).not.toHaveBeenCalled();
     await expect.element(page.getByRole('button', { name: focused, exact: true })).toHaveFocus();
+  });
+
+  it('renames a thread when its field is left, and leaves the focus where it went', async () => {
+    // Arrange
+    const rename = vi.fn(() => Promise.resolve(succeeded()));
+    await render(
+      <StubContexts threads={{ threads, rename }}>
+        <SidebarProvider>
+          <ThreadSidebar />
+        </SidebarProvider>
+      </StubContexts>
+    );
+
+    // Act
+    await pickForThread('Plans', 'Rename');
+    const field = page.getByRole('textbox', { name: 'Rename Plans' });
+    await expect.element(field).toHaveFocus();
+    await userEvent.keyboard('Trips{Tab}');
+
+    // Assert
+    await expect.element(field).not.toBeInTheDocument();
+    expect(rename.mock.calls).toEqual([['a', 'Trips']]);
+    await expect.element(page.getByRole('button', { name: 'Notes', exact: true })).toHaveFocus();
+  });
+
+  it('saves a title once when its field is left while Enter still saves it', async () => {
+    // Arrange
+    const saved = Promise.withResolvers<ActionResult>();
+    const rename = vi.fn(() => saved.promise);
+    await render(
+      <StubContexts threads={{ threads, rename }}>
+        <SidebarProvider>
+          <ThreadSidebar />
+        </SidebarProvider>
+      </StubContexts>
+    );
+
+    // Act
+    await pickForThread('Plans', 'Rename');
+    const field = page.getByRole('textbox', { name: 'Rename Plans' });
+    await expect.element(field).toHaveFocus();
+    await userEvent.keyboard('Trips{Enter}{Enter}{Tab}');
+    saved.resolve(succeeded());
+
+    // Assert
+    await expect.element(field).not.toBeInTheDocument();
+    expect(rename).toHaveBeenCalledOnce();
   });
 
   it('keeps the field, with what was written, when the title cannot be saved', async () => {

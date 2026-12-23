@@ -13,12 +13,13 @@ interface ThreadTitleInputProps {
 }
 
 /**
- * A thread's title, to change where its row shows it. Enter saves it; Escape and leaving the field leave it as it was. When it
- * cannot be saved, the field stays, with what was written.
+ * A thread's title, to change where its row shows it. Enter saves it, and so does leaving the field; Escape leaves it as it was.
+ * When it cannot be saved, the field stays, with what was written.
  */
 export function ThreadTitleInput({ thread, onClose, children }: ThreadTitleInputProps) {
   const { rename } = useThreadListActions();
   const inputRef = useRef<HTMLInputElement>(null);
+  const isSavingRef = useRef(false);
 
   // As it appears, and not in the menu's `finalFocus`: that comes once the menu has faded out, and what is typed until then would be lost.
   const attach = useCallback((input: HTMLInputElement | null) => {
@@ -28,13 +29,19 @@ export function ThreadTitleInput({ thread, onClose, children }: ThreadTitleInput
   }, []);
 
   const save = async (): Promise<void> => {
+    // Enter and then leaving the field, or Enter twice, is one title to save.
+    if (isSavingRef.current) {
+      return;
+    }
     const title = inputRef.current?.value.trim() ?? '';
     // A thread is not left without a title, and there is nothing to ask the server when it has this one.
     if (title === '' || title === thread.title) {
       onClose();
       return;
     }
+    isSavingRef.current = true;
     const result = await rename(thread.id, title);
+    isSavingRef.current = false;
     if (result.ok) {
       onClose();
     }
@@ -52,7 +59,7 @@ export function ThreadTitleInput({ thread, onClose, children }: ThreadTitleInput
   const handleBlur = (event: FocusEvent<HTMLInputElement>): void => {
     // The field still has the focus when it is the window that lost it: whoever comes back goes on writing.
     if (document.activeElement !== event.target) {
-      onClose();
+      void save();
     }
   };
 

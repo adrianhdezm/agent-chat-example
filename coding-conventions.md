@@ -406,7 +406,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   step, or does neither; nothing changes on the screen until the server says what the thread holds by then.
 - **What can be done with a thread is behind the three dots at the end of its row**, in `components/thread-menu.tsx`: rename it, or
   delete it. They show while the pointer or the focus is on the row, and always on a narrow screen. A thread is renamed in its row,
-  in `components/thread-title-input.tsx`, with no button: Enter saves, and Escape or leaving the field leaves the title as it was.
+  in `components/thread-title-input.tsx`, with no button: Enter saves, and so does leaving the field, while Escape leaves the title as it was.
   What an item of a menu opens is not in the menu, which is gone by then: it takes the focus as it appears, and says where the
   focus goes after it, as `ConfirmDestructive` does when it has no button of its own.
 - **The messages that wait are at the end of the thread**, in `components/queued-messages.tsx`: each in a bubble like the one it will
