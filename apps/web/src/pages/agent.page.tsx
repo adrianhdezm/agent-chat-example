@@ -33,7 +33,9 @@ function EditAgentForm({ agent }: { readonly agent: Agent }) {
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <AgentFields fields={fields} onEdit={edit} />
-      <p className="text-sm text-muted-foreground">Changes apply to new threads. Threads already using this agent stay as they are.</p>
+      <p className="text-sm text-muted-foreground">
+        Changes apply to new threads. Threads already using this agent stay as they are, but for its skills.
+      </p>
       <FormActions status={status} error={error} isChanged={isChanged} discard={discard} />
       <UnsavedChangesGuard isChanged={isChanged} what="agent" />
     </form>
@@ -57,7 +59,9 @@ function BuiltInAgentForm({ agent }: { readonly agent: Agent }) {
           edit({ skillIds });
         }}
       />
-      <p className="text-sm text-muted-foreground">Changes apply to new threads. Threads already using this agent stay as they are.</p>
+      <p className="text-sm text-muted-foreground">
+        Changes apply to new threads, and to a thread already using this agent once it is switched to another model.
+      </p>
       <FormActions status={status} error={error} isChanged={isChanged} discard={discard} />
       <UnsavedChangesGuard isChanged={isChanged} what="agent" />
     </form>
