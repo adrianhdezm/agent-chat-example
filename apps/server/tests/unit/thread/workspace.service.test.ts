@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -41,5 +41,66 @@ describe('workspace.service', () => {
     await expect(workspace.remove('..')).rejects.toThrow("is no thread's folder");
 
     expect(existsSync(elsewhere)).toBe(true);
+  });
+
+  describe('the skills of a thread', () => {
+    const skill = {
+      id: 'kept-1',
+      threadId,
+      skillId: 'skill-1',
+      version: 1,
+      name: 'release-notes',
+      description: 'Writes release notes.',
+      instructions: 'Group them.',
+      files: [
+        { path: 'scripts/list.sh', content: '#!/bin/sh\ngit log' },
+        { path: 'style.md', content: 'Short.' }
+      ]
+    };
+
+    it('are laid out beside the folders of the threads, each skill in one of its own, and a script can be run', () => {
+      const workspace = new WorkspaceService(root);
+
+      const folder = workspace.putSkills(threadId, [skill]);
+
+      expect(folder).toBe(path.join(root, '.skills', threadId, 'cortex'));
+      const inSkill = (file: string): string => path.join(folder ?? '', 'skills/release-notes', file);
+      expect(readFileSync(inSkill('SKILL.md'), 'utf8')).toContain('name: release-notes');
+      expect(readFileSync(inSkill('style.md'), 'utf8')).toBe('Short.');
+      expect(statSync(inSkill('scripts/list.sh')).mode & 0o111).not.toBe(0);
+      expect(statSync(inSkill('style.md')).mode & 0o111).toBe(0);
+    });
+
+    it('take the place of those that were there, and leave nothing when there are none', () => {
+      const workspace = new WorkspaceService(root);
+      const folder = workspace.putSkills(threadId, [skill]) ?? '';
+
+      workspace.putSkills(threadId, [{ ...skill, name: 'code-review', files: [] }]);
+      expect(existsSync(path.join(folder, 'skills/release-notes'))).toBe(false);
+      expect(existsSync(path.join(folder, 'skills/code-review/SKILL.md'))).toBe(true);
+
+      expect(workspace.putSkills(threadId, [])).toBeUndefined();
+      expect(existsSync(folder)).toBe(false);
+    });
+
+    it('are written nowhere but in their folder', () => {
+      const workspace = new WorkspaceService(root);
+
+      expect(() => workspace.putSkills(threadId, [{ ...skill, files: [{ path: '../../../../out.md', content: '' }] }])).toThrow(
+        "is not in the folder of the thread's skills"
+      );
+      expect(() => workspace.putSkills('../elsewhere', [skill])).toThrow("is no thread's id");
+      expect(existsSync(path.join(root, 'out.md'))).toBe(false);
+    });
+
+    it('are removed with the thread', async () => {
+      const workspace = new WorkspaceService(root);
+      workspace.open(threadId);
+      workspace.putSkills(threadId, [skill]);
+
+      await workspace.remove(threadId);
+
+      expect(existsSync(path.join(root, '.skills', threadId))).toBe(false);
+    });
   });
 });

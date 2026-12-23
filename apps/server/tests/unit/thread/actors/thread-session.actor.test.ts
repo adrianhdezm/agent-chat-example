@@ -93,7 +93,14 @@ describe('thread.actor, its session and its agent', () => {
   });
 
   describe('its agent', () => {
-    const reviewer = { name: 'Reviewer', harness: 'claude', model: 'claude-opus-5-6', effort: null, instructions: 'Review code.' } as const;
+    const reviewer = {
+      name: 'Reviewer',
+      harness: 'claude',
+      model: 'claude-opus-5-6',
+      effort: null,
+      instructions: 'Review code.',
+      skillIds: [] as string[]
+    } as const;
 
     it('is taken as it is with the first message, and stays so when it is changed', () => {
       // Arrange

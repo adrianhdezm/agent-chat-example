@@ -58,6 +58,12 @@ export interface HarnessSession {
   close(): Promise<void>;
 }
 
+/** A skill an agent has: what it is called, and what tells the agent when to use it. */
+export interface AgentSkill {
+  readonly name: string;
+  readonly description: string;
+}
+
 /** What makes one agent of a harness differ from another. */
 export interface AgentProfile {
   /** As the harness names it; null for the harness's default. */
@@ -65,6 +71,8 @@ export interface AgentProfile {
   /** The effort asked of the model; null for the model's own. A harness gives its SDK what `effortOn` says for the model it runs. */
   readonly effort: Effort | null;
   readonly instructions: string;
+  /** The skills it has, which a session reads from its `skillsFolder`. */
+  readonly skills: readonly AgentSkill[];
 }
 
 /** An agent runtime, such as Claude through its Agent SDK, that runs the sessions of threads. */
@@ -74,12 +82,16 @@ export interface Harness {
    * Starts a session of the agent that `profile` makes, which continues `resumeFrom` when the harness still has it. `cwd` is the only
    * folder it can change, besides the temporary ones.
    *
+   * `skillsFolder` has the skills of the profile, each in `skills/<name>/` with its `SKILL.md`, as an Agent Skill is laid out. The
+   * harness has its SDK read them from there, and tells the agent of them as that SDK does. There is none for an agent without skills.
+   *
    * With `rewindTo`, a state the session to continue gave at an earlier time, the new session goes on from where that one was then,
    * and knows nothing of what came after. One that cannot go back there says `session_reset`, and starts without what was said.
    */
   start(options: {
     readonly profile: AgentProfile;
     readonly cwd: string;
+    readonly skillsFolder?: string | undefined;
     readonly resumeFrom?: ResumeState;
     readonly rewindTo?: ResumeState;
   }): HarnessSession;
@@ -91,6 +103,7 @@ export interface SessionStart {
   readonly harnessId: HarnessId;
   readonly profile: AgentProfile;
   readonly cwd: string;
+  readonly skillsFolder?: string | undefined;
   readonly resumeFrom?: ResumeState;
   readonly rewindTo?: ResumeState;
 }

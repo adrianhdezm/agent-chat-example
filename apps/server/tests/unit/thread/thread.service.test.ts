@@ -21,10 +21,10 @@ describe('thread.service', () => {
   /** A server that starts on the database the last one left. */
   function startServer() {
     const { agents, harnesses } = fakeHarnesses();
-    const { agentService, threads, open, close } = startThreadServices(daos, harnesses, fakeWorkspace());
+    const { agentService, skillService, threads, open, close } = startThreadServices(daos, harnesses, fakeWorkspace());
     const statusOf = (id: string) => threads.get(id).status;
     const closeAll = () => void close();
-    return { agents, agentService, threads, open, closeAll, close, statusOf };
+    return { agents, agentService, skillService, threads, open, closeAll, close, statusOf };
   }
 
   /** What a client that opens the thread is told first. */
@@ -174,9 +174,10 @@ describe('thread.service', () => {
       harness: 'claude',
       model: 'claude-opus-5-6',
       effort: null,
-      instructions: 'Review.'
+      instructions: 'Review.',
+      skillIds: []
     });
-    const other = agentService.create({ name: 'Other', harness: 'claude', model: null, effort: null, instructions: '' });
+    const other = agentService.create({ name: 'Other', harness: 'claude', model: null, effort: null, instructions: '', skillIds: [] });
     const begin = (agentId: string): string => {
       const { id } = threads.create();
       open(id).send('hi', { agentId: agentId });
@@ -210,7 +211,14 @@ describe('thread.service', () => {
   it('says a thread is with its deleted agent until the turn that agent is on has ended', async () => {
     // Arrange
     const { agents, agentService, threads, open } = startServer();
-    const reviewer = agentService.create({ name: 'Reviewer', harness: 'claude', model: null, effort: null, instructions: 'Review.' });
+    const reviewer = agentService.create({
+      name: 'Reviewer',
+      harness: 'claude',
+      model: null,
+      effort: null,
+      instructions: 'Review.',
+      skillIds: []
+    });
     const { id } = threads.create();
     open(id).send('hi', { agentId: reviewer.id });
     const agentOf = () => threads.get(id).agent.name;
@@ -292,5 +300,99 @@ describe('thread.service', () => {
       threads.delete(id);
     }).toThrow(NotFoundError);
     expect(() => threads.get(id)).toThrow(NotFoundError);
+  });
+
+  describe('the skills of a thread', () => {
+    const notes = { name: 'release-notes', description: 'Writes release notes.', instructions: 'Group them.', files: [] };
+    const reviewer = { name: 'Reviewer', harness: 'claude', model: null, effort: null, instructions: '' } as const;
+
+    it('are those of its agent as they are with its first message, which its agent reads from a folder of the thread’s', () => {
+      // Arrange
+      const { agents, agentService, skillService, threads, open } = startServer();
+      const skill = skillService.create(notes);
+      skillService.update(skill.id, { instructions: 'Keep them short.' });
+      const { id: agentId } = agentService.create({ ...reviewer, skillIds: [skill.id] });
+      const { id } = threads.create();
+
+      // Act
+      open(id).send('hi', { agentId });
+
+      // Assert
+      expect(threads.skillsOf(id)).toMatchObject([
+        { skillId: skill.id, name: 'release-notes', version: 2, instructions: 'Keep them short.' }
+      ]);
+      expect(agents[0]?.profile.skills).toEqual([{ name: 'release-notes', description: 'Writes release notes.' }]);
+      expect(agents[0]?.skillsFolder).toBe(`/workspace/.skills/${id}/cortex`);
+    });
+
+    it('are those of the built-in agent a thread was made with, as they are by its first message', () => {
+      const { agents, agentService, skillService, threads, open } = startServer();
+      const { id } = threads.create();
+      const skill = skillService.create(notes);
+      agentService.update(BUILT_IN_AGENT_ID.claude, { skillIds: [skill.id] });
+
+      open(id).send('hi');
+
+      expect(threads.skillsOf(id).map(({ name }) => name)).toEqual(['release-notes']);
+      expect(agents[0]?.profile.skills).toHaveLength(1);
+    });
+
+    it('stay as they were when a skill changes, leaves the agent or is deleted, also for the thread’s next session', async () => {
+      // Arrange
+      const { agents, agentService, skillService, threads, open } = startServer();
+      const skill = skillService.create(notes);
+      const other = skillService.create({ ...notes, name: 'code-review' });
+      const { id: agentId } = agentService.create({ ...reviewer, skillIds: [skill.id, other.id] });
+      const { id } = threads.create();
+      open(id).send('hi', { agentId });
+      agents[0]?.emit(turnEnded());
+
+      // Act
+      skillService.update(skill.id, { instructions: 'Keep them short.' });
+      agentService.update(agentId, { skillIds: [] });
+      skillService.delete(other.id);
+      open(id).send('more', { model: 'claude-opus-5-6' });
+      await vi.waitFor(() => {
+        expect(agents).toHaveLength(2);
+      });
+
+      // Assert
+      expect(threads.skillsOf(id).map(({ name, version, instructions }) => [name, version, instructions])).toEqual([
+        ['code-review', 1, 'Group them.'],
+        ['release-notes', 1, 'Group them.']
+      ]);
+      expect(agents[1]?.profile.skills.map(({ name }) => name)).toEqual(['code-review', 'release-notes']);
+    });
+
+    it('leave the agents with a deleted skill, and a thread that starts later has it no more', () => {
+      const { agents, agentService, skillService, threads, open } = startServer();
+      const skill = skillService.create(notes);
+      const { id: agentId } = agentService.create({ ...reviewer, skillIds: [skill.id] });
+
+      skillService.delete(skill.id);
+      const { id } = threads.create();
+      open(id).send('hi', { agentId });
+
+      expect(agentService.find(agentId)?.skillIds).toEqual([]);
+      expect(threads.skillsOf(id)).toEqual([]);
+      expect(agents[0]).toMatchObject({ profile: { skills: [] }, skillsFolder: undefined });
+    });
+
+    it('become those of the built-in agent when the thread’s own agent is deleted', () => {
+      // Arrange
+      const { agentService, skillService, threads, open } = startServer();
+      const skill = skillService.create(notes);
+      const other = skillService.create({ ...notes, name: 'code-review' });
+      const { id: agentId } = agentService.create({ ...reviewer, skillIds: [skill.id] });
+      agentService.update(BUILT_IN_AGENT_ID.claude, { skillIds: [other.id] });
+      const { id } = threads.create();
+      open(id).send('hi', { agentId });
+
+      // Act
+      agentService.delete(agentId);
+
+      // Assert
+      expect(threads.skillsOf(id).map(({ name }) => name)).toEqual(['code-review']);
+    });
   });
 });

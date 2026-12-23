@@ -36,6 +36,13 @@
       "when": 1798058094445,
       "tag": "20261223203454_skills",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798059401946,
+      "tag": "20261223205641_agent-skills",
+      "breakpoints": true
     }
   ]
 }

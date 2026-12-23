@@ -41,6 +41,11 @@ export interface QueryOptions {
    * kept nowhere on disk, so a login saved in `CODEX_HOME` stays as it is.
    */
   readonly apiKey?: string;
+  /**
+   * Folders of skills, each skill in a folder of its own with its `SKILL.md`, besides those Codex looks in itself. A message can
+   * then name one of them, as `$name`, and Codex gives its model what the skill says.
+   */
+  readonly skillRoots?: readonly string[];
   /** Settings as in `config.toml`, given as `-c` overrides. */
   readonly config?: CodexConfigObject;
   /** The whole environment of the process, which then has none of this one's. */

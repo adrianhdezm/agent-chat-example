@@ -17,6 +17,7 @@ export function agentOf(digit: number, name: string, harness: HarnessId = 'claud
     model: null,
     effort: null,
     instructions: '',
+    skillIds: [],
     isBuiltIn: name.toLowerCase() === harness,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z'

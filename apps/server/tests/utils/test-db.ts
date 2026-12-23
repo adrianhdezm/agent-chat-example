@@ -5,6 +5,7 @@ import { SkillVersionDao } from '../../src/skill/storage/skill-version.dao.ts';
 import { SkillDao } from '../../src/skill/storage/skill.dao.ts';
 import { ThreadMessageDao } from '../../src/thread/storage/thread-message.dao.ts';
 import { ThreadSessionDao } from '../../src/thread/storage/thread-session.dao.ts';
+import { ThreadSkillDao } from '../../src/thread/storage/thread-skill.dao.ts';
 import { ThreadToolCallDao } from '../../src/thread/storage/thread-tool-call.dao.ts';
 import { ThreadTurnDao } from '../../src/thread/storage/thread-turn.dao.ts';
 import { ThreadDao } from '../../src/thread/storage/thread.dao.ts';
@@ -33,6 +34,7 @@ export function createTestDb(): TestDb {
     threadTurnDao: new ThreadTurnDao(db),
     threadToolCallDao: new ThreadToolCallDao(db),
     threadSessionDao: new ThreadSessionDao(db),
+    threadSkillDao: new ThreadSkillDao(db),
     close: () => {
       sqlite.close();
     }

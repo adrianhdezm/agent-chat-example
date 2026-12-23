@@ -264,6 +264,22 @@ describe('query', () => {
     expect(entries().map(({ method }) => method)).toEqual([undefined, 'initialize', 'initialized', 'account/login/start', 'thread/start']);
   });
 
+  it('names the folders of skills it is given before it opens the thread', async () => {
+    const { prompt, done } = start(folder, { skillRoots: ['/skills/a'], env: { PATH: process.env.PATH ?? '', FAKE_CODEX_LOG: log } });
+
+    prompt.close();
+    await done;
+
+    expect(requests('skills/extraRoots/set')[0]?.params).toEqual({ extraRoots: ['/skills/a'] });
+    expect(entries().map(({ method }) => method)).toEqual([
+      undefined,
+      'initialize',
+      'initialized',
+      'skills/extraRoots/set',
+      'thread/start'
+    ]);
+  });
+
   it('gives Codex the settings as overrides, the permissions after, and only the environment it is given', async () => {
     vi.stubEnv('FAKE_CODEX_PROJECT', 'the machine’s');
     const config = { web_search: 'live', features: { apps: false } };

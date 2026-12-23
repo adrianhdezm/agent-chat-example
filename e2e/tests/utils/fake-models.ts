@@ -42,6 +42,15 @@ async function write(res: ServerResponse, { pieces, pauseMs }: Extract<Answer, {
   }
 }
 
+/**
+ * The skills a request tells the model of, by name, from all it says. Claude's SDK lists them where it says which are there for its
+ * `Skill` tool, each named for the folder it comes from too; the server lists Codex's under a heading of its own, in its instructions.
+ */
+function skillsIn(text: string): string[] {
+  const [, list = ''] = /(?:skills are available for use with the Skill tool:|## Skills\n[^\n]*)\n+((?:- .*\n?)*)/.exec(text) ?? [];
+  return [...list.matchAll(/^- (?:[\w-]+:)?([a-z0-9-]+): /gm)].map(([, name = '']) => name);
+}
+
 /** What was said and done in a thread so far, as either API gives it: what the user wrote, and that a command ran. */
 type Step = { readonly type: 'said'; readonly text: string } | { readonly type: 'ran' };
 
@@ -67,7 +76,9 @@ function claudeSteps({ messages }: ClaudeRequest): Step[] {
 }
 
 async function answerClaude(request: ClaudeRequest, res: ServerResponse, send: Send): Promise<void> {
-  const answer = answerToSteps(claudeSteps(request), { model: request.model, effort: request.output_config?.effort });
+  const said = request.messages.flatMap(({ content }) => (typeof content === 'string' ? [content] : content.map(({ text = '' }) => text)));
+  const asked = { model: request.model, effort: request.output_config?.effort, skills: skillsIn(said.join('\n')) };
+  const answer = answerToSteps(claudeSteps(request), asked);
   // The SDK takes two with the same id for parts of one message.
   const message = {
     id: `msg_${randomUUID()}`,
@@ -109,7 +120,9 @@ function codexSteps({ input }: CodexRequest): Step[] {
 }
 
 async function answerCodex(request: CodexRequest, res: ServerResponse, send: Send): Promise<void> {
-  const answer = answerToSteps(codexSteps(request), { model: request.model, effort: request.reasoning?.effort });
+  const said = request.input.flatMap(({ content = [] }) => content.map(({ text = '' }) => text));
+  const asked = { model: request.model, effort: request.reasoning?.effort, skills: skillsIn(said.join('\n')) };
+  const answer = answerToSteps(codexSteps(request), asked);
   const id = randomUUID();
   send('response.created', { response: { id: `resp_${id}` } });
   if (answer.type === 'text') {

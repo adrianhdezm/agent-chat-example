@@ -4,6 +4,7 @@ import {
   FileTextIcon,
   FolderSearchIcon,
   GlobeIcon,
+  GraduationCapIcon,
   LinkIcon,
   type LucideIcon,
   PencilIcon,
@@ -28,7 +29,7 @@ import { toolCounts, toolInputText, toolLabel, toolSummary } from '~/helpers/too
 import { useReveal } from '~/hooks/use-reveal';
 import type { ToolUse } from '~/state/open-thread/open-thread.reducer';
 
-/** By a tool's common name, or by Claude's own for `WebFetch`, which has none. */
+/** By a tool's common name, or by Claude's own for `WebFetch` and `Skill`, which have none. */
 const TOOL_ICON: Partial<Record<string, LucideIcon>> = {
   bash: TerminalIcon,
   read: FileTextIcon,
@@ -38,7 +39,8 @@ const TOOL_ICON: Partial<Record<string, LucideIcon>> = {
   grep: SearchIcon,
   webSearch: GlobeIcon,
   fileChange: FilePenIcon,
-  WebFetch: LinkIcon
+  WebFetch: LinkIcon,
+  Skill: GraduationCapIcon
 };
 
 interface ToolSectionProps {

@@ -1,12 +1,13 @@
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import { realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import path from 'node:path';
 
 import { type ModelId, effortOn } from '@cortex/protocol';
 
 import { CREDENTIAL_VARIABLES, SANDBOX_VARIABLES } from '../../harness.constants.ts';
 import type { AgentProfile } from '../../harness.interface.ts';
-import { DEFAULT_MODEL, FREE_TOOLS, TOOLS } from './claude.constants.ts';
+import { DEFAULT_MODEL, FREE_TOOLS, SKILL_TOOL, TOOLS } from './claude.constants.ts';
 
 export interface ClaudeHarnessOptions {
   /** What agents cannot read. */
@@ -15,16 +16,26 @@ export interface ClaudeHarnessOptions {
   readonly defaultModel?: ModelId<'claude'> | undefined;
 }
 
+/** Where a session works, and where it reads the skills of its agent from, when the agent has some. */
+export interface ClaudeFolders {
+  readonly cwd: string;
+  readonly skillsFolder?: string | undefined;
+}
+
 /**
  * Where a session runs and what it can do: the same for a session that continues another. The sandbox is for commands only: what
  * the file tools may touch is up to the rules, which take an absolute path after one more `/`.
+ *
+ * The skills are a plugin to Claude, the folder they are in, which it names each of them for. Only those of the agent are on: the
+ * SDK's own, and any other it finds, are neither listed nor taken up.
  */
 export function claudeOptionsIn(
-  cwd: string,
+  { cwd, skillsFolder }: ClaudeFolders,
   { privatePaths, defaultModel = DEFAULT_MODEL }: ClaudeHarnessOptions,
-  { model, effort, instructions }: AgentProfile
+  { model, effort, instructions, skills }: AgentProfile
 ): Options {
   const runsOn = model ?? defaultModel;
+  const plugin = skillsFolder !== undefined && skills.length > 0 ? skillsFolder : undefined;
   // Said each time, so that what the thread shows is what the model is asked; left out for a model that takes none.
   const asked = effortOn(runsOn, effort);
   return {
@@ -36,7 +47,10 @@ export function claudeOptionsIn(
     includePartialMessages: true,
     systemPrompt: instructions,
     // `tools` is what the agent has, `allowedTools` what runs unasked; `dontAsk` refuses the rest, as nobody can answer.
-    tools: TOOLS,
+    tools: plugin === undefined ? TOOLS : [...TOOLS, SKILL_TOOL],
+    ...(plugin === undefined
+      ? {}
+      : { plugins: [{ type: 'local', path: plugin }], skills: skills.map(({ name }) => `${path.basename(plugin)}:${name}`) }),
     // A rule for `Edit` is one for `Write` too.
     allowedTools: [...FREE_TOOLS, `Edit(/${cwd}/**)`],
     disallowedTools: privatePaths.flatMap((path) => [`Read(/${path})`, `Read(/${path}/**)`]),

@@ -1,4 +1,4 @@
-import type { Agent, NewAgent } from '@cortex/protocol';
+import type { Agent, AgentChanges, NewAgent } from '@cortex/protocol';
 
 import type { ActionResult } from '~/lib/action-result';
 import type { AgentListState } from '~/state/agent-list/agent-list.reducer';
@@ -6,13 +6,15 @@ import { createStateContext } from '~/state/create-state-context';
 
 /**
  * What changes the agents. The same functions for as long as the provider is there. Each says how it ended; the provider has shown
- * why it failed, but for `refresh`, whose list says it, and `save`, whose form does.
+ * why it failed, but for `refresh`, whose list says it, and `save` and `change`, whose forms do.
  */
 export interface AgentListActions {
   /** Reads the agents, and what the server can run them on. */
   readonly refresh: () => Promise<ActionResult>;
   /** Creates an agent, or changes the one with the id. */
   readonly save: (input: NewAgent, agentId?: string) => Promise<ActionResult<Agent>>;
+  /** Changes only what is given of an agent, as the skills of a built-in one, of which nothing else can change. */
+  readonly change: (agentId: string, changes: AgentChanges) => Promise<ActionResult<Agent>>;
   readonly remove: (agentId: string) => Promise<ActionResult>;
 }
 

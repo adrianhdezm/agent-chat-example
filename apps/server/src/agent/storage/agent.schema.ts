@@ -17,6 +17,8 @@ export const agent = sqliteTable(
     // The effort asked of its model; null for the model's own.
     effort: text('effort'),
     instructions: text('instructions').notNull(),
+    // The ids of its skills. Those are another domain's, so nothing here holds them to the skills there are: `AgentService` does.
+    skillIds: text('skill_ids', { mode: 'json' }).$type<string[]>().notNull().default([]),
     isBuiltIn: integer('is_built_in', { mode: 'boolean' }).notNull().default(false),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
@@ -28,12 +30,14 @@ export const agent = sqliteTable(
   (table) => [uniqueIndex('agents_name_idx').on(sql`lower(${table.name})`)]
 );
 
-export const selectAgentSchema = createSelectSchema(agent);
-export const createAgentInputSchema = createInsertSchema(agent)
-  .pick({ name: true, harness: true, model: true, effort: true, instructions: true })
+const skillIdsSchema = z.array(z.uuid());
+
+export const selectAgentSchema = createSelectSchema(agent, { skillIds: skillIdsSchema });
+export const createAgentInputSchema = createInsertSchema(agent, { skillIds: skillIdsSchema })
+  .pick({ name: true, harness: true, model: true, effort: true, instructions: true, skillIds: true })
   .strict();
-export const updateAgentInputSchema = createUpdateSchema(agent)
-  .pick({ name: true, harness: true, model: true, effort: true, instructions: true })
+export const updateAgentInputSchema = createUpdateSchema(agent, { skillIds: skillIdsSchema.optional() })
+  .pick({ name: true, harness: true, model: true, effort: true, instructions: true, skillIds: true })
   .extend({ id: z.uuid() })
   .strict();
 

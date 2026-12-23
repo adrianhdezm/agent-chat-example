@@ -64,13 +64,16 @@ async function openThread(server: AppServer, options: QueryOptions): Promise<Que
   }
 }
 
-/** Says who the client is, then logs in with the key, if there is one, and opens the thread. */
+/** Says who the client is, then logs in with the key, if there is one, names the folders of skills, and opens the thread. */
 export async function open(server: AppServer, options: QueryOptions): Promise<QueryStartedEvent['params']> {
   // Codex refuses `thread/backgroundTerminals/terminate` without the experimental API.
   await server.request('initialize', { clientInfo: CLIENT_INFO, capabilities: { experimentalApi: true, requestAttestation: false } });
   server.initialized();
   if (options.apiKey !== undefined) {
     await server.request('account/login/start', { type: 'apiKey', apiKey: options.apiKey });
+  }
+  if (options.skillRoots !== undefined && options.skillRoots.length > 0) {
+    await server.request('skills/extraRoots/set', { extraRoots: [...options.skillRoots] });
   }
   return openThread(server, options);
 }

@@ -223,6 +223,7 @@ const handlers = {
     notify('thread/started', { thread });
     return { result: { thread } };
   },
+  'skills/extraRoots/set': () => ({ result: {} }),
   'thread/resume': resume,
   'thread/fork': fork,
   'turn/start': async ({ input }) => {

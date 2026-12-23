@@ -13,7 +13,7 @@ describe('skill.service', () => {
   let skills: SkillService;
   beforeEach(() => {
     daos = createTestDb();
-    skills = new SkillService(daos.db);
+    skills = new SkillService(daos.db, { beforeDelete: () => undefined });
   });
   afterEach(() => {
     daos.close();

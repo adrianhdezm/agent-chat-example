@@ -2,7 +2,7 @@ import { useEffect, useReducer } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
-import { type Agent, MODELS } from '@cortex/protocol';
+import { type Agent, MODELS, type NewAgent } from '@cortex/protocol';
 
 import { failed, succeeded } from '~/lib/action-result';
 import { AgentPage } from '~/pages/agent.page';
@@ -10,10 +10,12 @@ import { AGENT_PATH, pathOfAgent } from '~/paths';
 
 import { PageFrame } from '../utils/page-frame';
 import { renderRoutes } from '../utils/render-routes';
-import { agentOf, claude, codex } from '../utils/stub-api';
+import { agentOf, claude, codex, skillOf } from '../utils/stub-api';
 import type { AgentListStub } from '../utils/stub-contexts';
 import { StubContexts } from '../utils/stub-contexts';
 
+const review = skillOf(2, 'code-review');
+const notes = skillOf(1, 'release-notes');
 const writer: Agent = { ...agentOf(3, 'Writer', 'codex'), model: 'gpt-6.2-sol', instructions: 'Write.' };
 
 /** The agents, as the server tells of them. */
@@ -25,7 +27,7 @@ function Screen(stubs: Partial<AgentListStub>) {
     tell = setAgents;
   }, []);
   return (
-    <StubContexts agents={{ agents, ...stubs }}>
+    <StubContexts agents={{ agents, ...stubs }} skills={{ skills: [review, notes] }}>
       <PageFrame>
         <AgentPage />
       </PageFrame>
@@ -43,6 +45,7 @@ const show = (agentId: string, stubs: Partial<AgentListStub> = {}) => {
 
 const button = (name: string) => page.getByRole('button', { name, exact: true });
 const field = (name: string) => page.getByRole('textbox', { name });
+const skill = (name: string) => page.getByRole('checkbox', { name });
 const agentsLink = page.getByRole('link', { name: 'Agents', exact: true });
 const elsewhere = page.getByRole('heading', { name: 'Elsewhere' });
 
@@ -65,7 +68,7 @@ describe('agent-page', () => {
     await expect.element(page.getByRole('heading', { name: 'Editor' })).toBeVisible();
     await expect.element(button('Save')).toHaveAttribute('aria-disabled', 'true');
     expect(save).toHaveBeenCalledExactlyOnceWith(
-      { name: 'Editor', harness: 'codex', model: 'gpt-6.2-sol', effort: 'low', instructions: 'Write.' },
+      { name: 'Editor', harness: 'codex', model: 'gpt-6.2-sol', effort: 'low', instructions: 'Write.', skillIds: [] },
       writer.id
     );
   });
@@ -98,7 +101,7 @@ describe('agent-page', () => {
     await button('Save').click();
 
     expect(save).toHaveBeenCalledExactlyOnceWith(
-      { name: 'Writer', harness: 'claude', model: 'claude-opus-5-6', effort: 'medium', instructions: 'Write.' },
+      { name: 'Writer', harness: 'claude', model: 'claude-opus-5-6', effort: 'medium', instructions: 'Write.', skillIds: [] },
       writer.id
     );
   });
@@ -145,7 +148,7 @@ describe('agent-page', () => {
     await button('Save').click();
 
     expect(save).toHaveBeenCalledExactlyOnceWith(
-      { name: 'Writer', harness: 'claude', model: 'claude-opus-5', effort: 'xhigh', instructions: 'Write.' },
+      { name: 'Writer', harness: 'claude', model: 'claude-opus-5', effort: 'xhigh', instructions: 'Write.', skillIds: [] },
       writer.id
     );
   });
@@ -223,11 +226,50 @@ describe('agent-page', () => {
     expect(window.location.hash).toBe('#/agents');
   });
 
-  it('lets a built-in agent be seen, and not changed or deleted', async () => {
-    await show(claude.id);
+  it('gives an agent the skills that are picked, in the order they are listed, and takes one from it', async () => {
+    // Arrange
+    const save = vi.fn(({ skillIds }: NewAgent) => {
+      tell([claude, codex, { ...writer, skillIds }]);
+      return Promise.resolve(succeeded({ ...writer, skillIds }));
+    });
+    await show(writer.id, { save });
+    tell([claude, codex, { ...writer, skillIds: [notes.id] }]);
+    await expect.element(skill('release-notes')).toBeChecked();
+    await expect.element(skill('code-review')).not.toBeChecked();
 
-    await expect.element(page.getByText(/This agent is built in/)).toBeVisible();
+    // Act
+    await skill('code-review').click();
+    await button('Save').click();
+    await skill('release-notes').click();
+    await button('Save').click();
+
+    // Assert
+    const saved = { name: 'Writer', harness: 'codex', model: 'gpt-6.2-sol', effort: 'low', instructions: 'Write.' };
+    expect(save.mock.calls).toEqual([
+      [{ ...saved, skillIds: [review.id, notes.id] }, writer.id],
+      [{ ...saved, skillIds: [review.id] }, writer.id]
+    ]);
+  });
+
+  it('says what each skill does beside it', async () => {
+    await show(writer.id);
+
+    await expect.element(skill('release-notes')).toHaveAccessibleDescription('What release-notes does.');
+  });
+
+  it('lets the skills of a built-in agent change, and nothing else of it', async () => {
+    // Arrange
+    const change = vi.fn(() => Promise.resolve(succeeded({ ...claude, skillIds: [notes.id] })));
+    await show(claude.id, { change });
+
+    // Act and assert
+    await expect.element(page.getByText(/This agent is built in: only its skills can be changed/)).toBeVisible();
     expect(page.getByRole('textbox').elements()).toHaveLength(0);
     expect(page.getByRole('button', { name: /Delete/ }).elements()).toHaveLength(0);
+    await expect.element(button('Save')).toHaveAttribute('aria-disabled', 'true');
+    await skill('release-notes').click();
+    await button('Save').click();
+
+    expect(change).toHaveBeenCalledExactlyOnceWith(claude.id, { skillIds: [notes.id] });
   });
 });

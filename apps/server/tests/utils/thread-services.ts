@@ -4,6 +4,7 @@ import { BUILT_IN_AGENT_ID } from '../../src/agent/agent.constants.ts';
 import { AgentService } from '../../src/agent/agent.service.ts';
 import type { HarnessService } from '../../src/harness/harness.service.ts';
 import { Connections } from '../../src/platform/transport/socket/connections.ts';
+import { SkillService } from '../../src/skill/skill.service.ts';
 import { ThreadService } from '../../src/thread/thread.service.ts';
 import type { Workspace } from '../../src/thread/workspace.service.ts';
 import type { TestDb } from './test-db.ts';
@@ -87,17 +88,24 @@ export class TestThread {
   }
 }
 
-/** The agents and the threads, started as `main.ts` starts them, on the harnesses and the workspace of a test. */
+/** The agents, the skills and the threads, started as `main.ts` starts them, on the harnesses and the workspace of a test. */
 export function startThreadServices({ db }: TestDb, harnessService: HarnessService, workspaceService: Workspace) {
   const connections = new Connections();
+  const skillService = new SkillService(db, {
+    beforeDelete: (skillId) => {
+      agentService.forgetSkill(skillId);
+    }
+  });
   const agentService = new AgentService(db, {
     beforeDelete: (agentId) => {
       threads.moveToBuiltIn(agentId);
-    }
+    },
+    hasSkill: (skillId) => skillService.find(skillId) !== null
   });
   const threads = new ThreadService({
     db,
     agentService,
+    skillService,
     harnessService,
     workspaceService,
     notify: (connectionId, event) => {
@@ -109,6 +117,7 @@ export function startThreadServices({ db }: TestDb, harnessService: HarnessServi
   const fronts = new Map<string, TestThread>();
   return {
     agentService,
+    skillService,
     threads,
     connections,
     close: () => threads.close(),

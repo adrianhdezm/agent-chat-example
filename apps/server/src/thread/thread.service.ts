@@ -19,6 +19,7 @@ import type { DbClient } from '../platform/database/client.ts';
 import { ConflictError } from '../platform/errors/conflict.error.ts';
 import { NotFoundError } from '../platform/errors/not-found.error.ts';
 import { logger } from '../platform/logger.ts';
+import type { SkillService } from '../skill/skill.service.ts';
 import { type ThreadRegistry, createRegistryMachine } from './actors/thread-registry.actor.ts';
 import { createThreadMachine } from './actors/thread.actor.ts';
 import { type ThreadChoice, chooseFor, effortFor, modelFor, refuseOther } from './helpers/thread-choice.helper.ts';
@@ -28,6 +29,9 @@ import { ThreadMessageDao } from './storage/thread-message.dao.ts';
 import { toThreadMessage } from './storage/thread-message.mapper.ts';
 import type { CreateThreadMessageInput, ThreadMessageModel } from './storage/thread-message.schema.ts';
 import { ThreadSessionDao } from './storage/thread-session.dao.ts';
+import { ThreadSkillDao } from './storage/thread-skill.dao.ts';
+import { toThreadSkillInput } from './storage/thread-skill.mapper.ts';
+import type { ThreadSkillModel } from './storage/thread-skill.schema.ts';
 import { ThreadToolCallDao } from './storage/thread-tool-call.dao.ts';
 import { toThreadToolCall } from './storage/thread-tool-call.mapper.ts';
 import { ThreadTurnDao } from './storage/thread-turn.dao.ts';
@@ -45,12 +49,14 @@ export interface ThreadDaos {
   readonly threadTurnDao: ThreadTurnDao;
   readonly threadToolCallDao: ThreadToolCallDao;
   readonly threadSessionDao: ThreadSessionDao;
+  readonly threadSkillDao: ThreadSkillDao;
 }
 
 /** What the service of the threads is built with. */
 export interface ThreadServiceOptions {
   readonly db: DbClient;
   readonly agentService: AgentService;
+  readonly skillService: SkillService;
   readonly harnessService: HarnessService;
   readonly workspaceService: Workspace;
   /** Tells one client what happens in a thread it follows, by the id of its connection. How it reaches the client is not the threads' to know. */
@@ -89,20 +95,23 @@ interface RewindTarget {
 export class ThreadService {
   readonly #daos: ThreadDaos;
   readonly #agentService: AgentService;
+  readonly #skillService: SkillService;
   readonly #harnessService: HarnessService;
   readonly #workspaceService: Workspace;
   /** The live threads. */
   readonly #registry: ThreadRegistry;
 
-  constructor({ db, agentService, harnessService, workspaceService, notify }: ThreadServiceOptions) {
+  constructor({ db, agentService, skillService, harnessService, workspaceService, notify }: ThreadServiceOptions) {
     this.#daos = {
       threadDao: new ThreadDao(db),
       threadMessageDao: new ThreadMessageDao(db),
       threadTurnDao: new ThreadTurnDao(db),
       threadToolCallDao: new ThreadToolCallDao(db),
-      threadSessionDao: new ThreadSessionDao(db)
+      threadSessionDao: new ThreadSessionDao(db),
+      threadSkillDao: new ThreadSkillDao(db)
     };
     this.#agentService = agentService;
+    this.#skillService = skillService;
     this.#harnessService = harnessService;
     this.#workspaceService = workspaceService;
     // The machines save through this service, which they call only once the registry has started.
@@ -143,20 +152,25 @@ export class ThreadService {
 
   /**
    * Gives the thread's agent a message, which can choose the agent while nothing has been said in the thread, and at any time the
-   * model its harness goes on with. One that takes the place of an earlier one has the thread rewound to that one first. Throws
-   * `ConflictError`, which says why, when it cannot; then nothing changes and nothing is sent.
+   * model its harness goes on with. With the first one, the thread takes the skills of its agent, as they are by then. One that
+   * takes the place of an earlier one has the thread rewound to that one first. Throws `ConflictError`, which says why, when it
+   * cannot; then nothing changes and nothing is sent.
    */
   send(threadId: string, { content, commandId, rewindTo, ...choice }: Sent): void {
     const thread = this.requireThread(threadId);
     const target = rewindTo === undefined ? undefined : this.#rewindTarget(thread, rewindTo);
+    const hasMessages = target ? !target.isFirst : this.hasMessages(threadId);
     // All that can refuse comes first: a thread is not rewound for a message it then does not take.
-    const chosen = this.#chosen(thread, choice, target ? !target.isFirst : this.hasMessages(threadId));
+    const chosen = this.#chosen(thread, choice, hasMessages);
     if (target) {
       this.#rewind(thread, target);
     }
     if (Object.keys(chosen).length > 0) {
       this.#daos.threadDao.update({ id: threadId, ...chosen });
       this.#registry.send({ type: 'thread_updated', threadId });
+    }
+    if (!hasMessages) {
+      this.#takeSkills(threadId, chosen.agentId ?? thread.agentId);
     }
     this.#registry.send({ type: 'send', threadId, content, commandId });
   }
@@ -250,12 +264,23 @@ export class ThreadService {
    * been changed since. A session would stay the agent it began with, so they start anew, without what was said before.
    */
   moveToBuiltIn(agentId: string): void {
-    const moved = harnessIdSchema.options.flatMap((harness) =>
-      this.#daos.threadDao.replaceAgent({ agentId, harness }, toThreadAgentInput(this.#agentService.builtIn(harness)))
-    );
+    const moved = harnessIdSchema.options.flatMap((harness) => {
+      const builtIn = this.#agentService.builtIn(harness);
+      const threadIds = this.#daos.threadDao.replaceAgent({ agentId, harness }, toThreadAgentInput(builtIn));
+      // The skills were the agent's too: the thread goes on with those of the one it is with now.
+      for (const threadId of threadIds) {
+        this.#takeSkills(threadId, builtIn.id);
+      }
+      return threadIds;
+    });
     if (moved.length > 0) {
       this.#registry.send({ type: 'agent_replaced', threadIds: moved });
     }
+  }
+
+  /** The skills the thread took of its agent, by name, each as it was then. */
+  skillsOf(threadId: string): ThreadSkillModel[] {
+    return this.#daos.threadSkillDao.listByThread({ threadId });
   }
 
   /** What is saved of the thread, as the clients get it: what was said, the turns that ended and the tool calls. */
@@ -378,6 +403,16 @@ export class ThreadService {
       throw new ConflictError(model);
     }
     return { ...agent, ...model, ...effortFor({ ...thread, ...agent }, choice) };
+  }
+
+  /**
+   * Has the thread keep the skills of an agent, each as its latest version says by now, in place of those it had: a skill that is
+   * changed or deleted later changes no thread. An agent that is gone has none.
+   */
+  #takeSkills(threadId: string, agentId: string): void {
+    const skillIds = this.#agentService.find(agentId)?.skillIds ?? [];
+    const skills = skillIds.flatMap((skillId) => this.#skillService.find(skillId) ?? []);
+    this.#daos.threadSkillDao.replace({ threadId, skills: skills.map(toThreadSkillInput) });
   }
 
   /** The message of the user's the thread can be rewound to, or throws `ConflictError`: the agent works, or the message is gone. */

@@ -44,16 +44,23 @@ logger.info(`Threads work in ${config.workspace}`);
 logger.info(`Claude keeps its files in ${harnessHome.claude}, Codex in ${harnessHome.codex}`);
 
 const connections = new Connections();
+const skillService = new SkillService(db, {
+  // First, so that no agent is left with a skill that is gone. The threads keep what they copied of it.
+  beforeDelete: (skillId) => {
+    agentService.forgetSkill(skillId);
+  }
+});
 const agentService = new AgentService(db, {
   // First, so that no thread is left with an agent that is gone.
   beforeDelete: (agentId) => {
     threadService.moveToBuiltIn(agentId);
-  }
+  },
+  hasSkill: (skillId) => skillService.find(skillId) !== null
 });
-const skillService = new SkillService(db);
 const threadService = new ThreadService({
   db,
   agentService,
+  skillService,
   harnessService,
   workspaceService: new WorkspaceService(config.workspace),
   notify: (connectionId, event) => {

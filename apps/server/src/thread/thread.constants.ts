@@ -7,6 +7,15 @@ export const TITLE_LENGTH = 50;
 /** What a thread's folder is called: an id, and nothing that leads elsewhere. */
 export const THREAD_ID_PATTERN = /^[0-9a-f-]{36}$/;
 
+/** Where the skills of the threads are, in the folder all threads work in: beside their folders, in none of them. */
+export const SKILLS_ROOT = '.skills';
+
+/**
+ * What the folder of a thread's skills is called. Claude names a skill for the folder its skills come from, as
+ * `cortex:release-notes`, so the name is said in every thread.
+ */
+export const SKILLS_FOLDER = 'cortex';
+
 /** What an agent without instructions of its own is told about its work, whichever harness runs it. */
 export const AGENT_INSTRUCTIONS = `You are a helpful AI assistant. You can help users with a wide variety of tasks including:
 - Answering questions
