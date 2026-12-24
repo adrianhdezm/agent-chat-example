@@ -1,9 +1,13 @@
+import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { AgentController } from '../../src/agent/agent.controller.ts';
 import { HarnessController } from '../../src/harness/harness.controller.ts';
+import { McpServerController } from '../../src/mcp-server/mcp-server.controller.ts';
+import { McpServerService } from '../../src/mcp-server/mcp-server.service.ts';
 import { DatabaseHealth } from '../../src/platform/database/database.health.ts';
+import { SecretBox } from '../../src/platform/lib/secret-box.ts';
 import { createApp } from '../../src/platform/transport/http/app.factory.ts';
 import { closeSocketServer } from '../../src/platform/transport/socket/close-socket-server.ts';
 import { createSocketServer } from '../../src/platform/transport/socket/socket-server.factory.ts';
@@ -41,11 +45,16 @@ export async function startTestServer(): Promise<TestServer> {
   skillService.onSkillsChange(() => {
     connections.broadcast({ type: 'skills_changed' });
   });
+  const mcpServerService = new McpServerService(daos.db, { secretBox: new SecretBox(randomBytes(32)) });
+  mcpServerService.onMcpServersChange(() => {
+    connections.broadcast({ type: 'mcp_servers_changed' });
+  });
   const app = createApp({
     controllers: [
       new HarnessController(harnesses),
       new AgentController(agentService),
       new SkillController(skillService),
+      new McpServerController(mcpServerService),
       new ThreadController(threadService)
     ],
     healthIndicators: [new DatabaseHealth(daos.db)]

@@ -13,6 +13,10 @@ export const AGENT_PATH = '/agents/:agentId';
 export const SKILLS_PATH = '/skills';
 export const SKILL_PATH = '/skills/:skillId';
 
+/** Where the MCP servers are. */
+export const MCP_SERVERS_PATH = '/mcp-servers';
+export const MCP_SERVER_PATH = '/mcp-servers/:serverId';
+
 /** The thread the URL names; null when it names none, or what it names is no id of one. */
 export function readThreadId(param: string | undefined): string | null {
   return threadSchema.shape.id.safeParse(param).data ?? null;
@@ -28,4 +32,8 @@ export function pathOfAgent(agentId: string): string {
 
 export function pathOfSkill(skillId: string): string {
   return generatePath(SKILL_PATH, { skillId });
+}
+
+export function pathOfMcpServer(serverId: string): string {
+  return generatePath(MCP_SERVER_PATH, { serverId });
 }

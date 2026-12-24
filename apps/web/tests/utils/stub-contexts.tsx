@@ -5,6 +5,12 @@ import { failed, succeeded } from '~/lib/action-result';
 import { type AgentListActions, AgentListActionsContext, AgentListContext } from '~/state/agent-list/agent-list.context';
 import { type AgentListState, emptyAgentList } from '~/state/agent-list/agent-list.reducer';
 import {
+  type McpServerListActions,
+  McpServerListActionsContext,
+  McpServerListContext
+} from '~/state/mcp-server-list/mcp-server-list.context';
+import { type McpServerListState, emptyMcpServerList } from '~/state/mcp-server-list/mcp-server-list.reducer';
+import {
   type OpenThreadActions,
   OpenThreadActionsContext,
   OpenThreadContext,
@@ -24,6 +30,7 @@ import { bothHarnesses, claude, codex } from './stub-api';
 export type ThreadListStub = ThreadListState & ThreadListActions;
 export type AgentListStub = AgentListState & AgentListActions;
 export type SkillListStub = SkillListState & SkillListActions;
+export type McpServerListStub = McpServerListState & McpServerListActions;
 export type OpenThreadStub = OpenThreadValue & OpenThreadActions;
 
 const stubThreadList: ThreadListStub = {
@@ -54,6 +61,15 @@ const stubSkillList: SkillListStub = {
   remove: () => Promise.resolve(succeeded())
 };
 
+const stubMcpServerList: McpServerListStub = {
+  ...emptyMcpServerList,
+  status: 'ready',
+  refresh: () => Promise.resolve(succeeded()),
+  create: () => Promise.resolve(failed('Could not save the MCP server')),
+  change: () => Promise.resolve(failed('Could not save the MCP server')),
+  remove: () => Promise.resolve(succeeded())
+};
+
 const stubOpenThread: OpenThreadStub = {
   ...noOpenThread,
   isConnected: true,
@@ -77,6 +93,7 @@ interface StubContextsProps {
   readonly open?: Partial<OpenThreadStub>;
   readonly agents?: Partial<AgentListStub>;
   readonly skills?: Partial<SkillListStub>;
+  readonly mcpServers?: Partial<McpServerListStub>;
   readonly children: ReactNode;
 }
 
@@ -85,11 +102,12 @@ interface StubContextsProps {
  * slice's state and actions come from the one object, as a component would not know which context they are in. Also a router for their
  * links, unless the test has one.
  */
-export function StubContexts({ threads, open, agents, skills, children }: StubContextsProps) {
+export function StubContexts({ threads, open, agents, skills, mcpServers, children }: StubContextsProps) {
   const isRouted = useInRouterContext();
   const threadList: ThreadListStub = { ...stubThreadList, ...threads };
   const agentList: AgentListStub = { ...stubAgentList, ...agents };
   const skillList: SkillListStub = { ...stubSkillList, ...skills };
+  const mcpServerList: McpServerListStub = { ...stubMcpServerList, ...mcpServers };
   const openThread: OpenThreadStub = { ...stubOpenThread, ...open };
   const screen = (
     <ThreadListContext value={threadList}>
@@ -98,11 +116,15 @@ export function StubContexts({ threads, open, agents, skills, children }: StubCo
           <AgentListActionsContext value={agentList}>
             <SkillListContext value={skillList}>
               <SkillListActionsContext value={skillList}>
-                <OpenThreadContext value={openThread}>
-                  <OpenThreadSummaryContext value={openThread}>
-                    <OpenThreadActionsContext value={openThread}>{children}</OpenThreadActionsContext>
-                  </OpenThreadSummaryContext>
-                </OpenThreadContext>
+                <McpServerListContext value={mcpServerList}>
+                  <McpServerListActionsContext value={mcpServerList}>
+                    <OpenThreadContext value={openThread}>
+                      <OpenThreadSummaryContext value={openThread}>
+                        <OpenThreadActionsContext value={openThread}>{children}</OpenThreadActionsContext>
+                      </OpenThreadSummaryContext>
+                    </OpenThreadContext>
+                  </McpServerListActionsContext>
+                </McpServerListContext>
               </SkillListActionsContext>
             </SkillListContext>
           </AgentListActionsContext>

@@ -57,6 +57,13 @@
       "when": 1798104952482,
       "tag": "20261224093552_skill-invocable-by",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798128316068,
+      "tag": "20261224160516_mcp-servers",
+      "breakpoints": true
     }
   ]
 }

@@ -201,6 +201,7 @@ errors:  thrown, or no route took the request ─► httpExceptionFilter ─► 
 - **One logger in `src/platform/logger.ts`**, writing JSON to stdout; nothing else creates one.
 - **The level comes from `LOG_LEVEL`**: `debug` by default, `info` in production, `silent` in tests.
 - **Errors are logged as `{ err }`** with a short message.
+- **What can hold a secret is taken out by the logger's `redact`**, as the body the JSON parser puts in its error.
 - **Pretty output is a pipe in the `dev` script only**, never an import or a transport.
 
 ## Express + Pino
@@ -462,7 +463,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 ### The server's folders
 
 - **`src/` has a folder for each domain**, which holds all of its parts, whatever their role: `agent/` is who a thread can be with,
-  `skill/` what an agent can be taught, `harness/` what runs an agent, `thread/` a thread, saved and live, and its folder on disk.
+  `skill/` what an agent can be taught, `mcp-server/` the servers that can give it tools, `harness/` what runs an agent, `thread/` a thread, saved and live, and its folder on disk.
   `main.ts` builds them all, with what `config.ts` read from the environment.
 - **What the domains share is in `platform/`, a folder for each thing**, and none of it knows a domain:
 
@@ -472,7 +473,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   | `database/`  | the connection, the migrations, the `Dao` contract, and whether it answers                                  | `HealthIndicator`, of `transport/` |
   | `errors/`    | what a service or a DAO throws to refuse                                                                    | nothing                            |
   | `logger.ts`  | the one logger                                                                                              | nothing                            |
-  | `lib/`       | what knows nothing of this project, as `AsyncQueue`, `Emitter` and `PendingWork`                            | nothing                            |
+  | `lib/`       | what knows nothing of this project, as `AsyncQueue`, `Emitter`, `PendingWork` and `SecretBox`                | nothing                            |
 
   `transport/` knows nothing of the database: how requests come in and how rows are kept change apart. Of each other they import
   only an `.interface.ts`, and `errors/` and the logger, which import nothing, are for everyone. Lint holds all of it.
@@ -494,7 +495,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 - **A file's name says whether another domain may import it**: only a `.service.ts`, as a type, an `.interface.ts`, a `.constants.ts` or
   a `.config.ts`. Every other file is private to its domain, and there is no `index.ts`. `main.ts` may also import a controller or
-  a gateway, as it builds them. `thread/` may import `agent/`, `harness/` and `skill/`, which import no other domain, and neither does what they share,
+  a gateway, as it builds them. `thread/` may import `agent/`, `harness/` and `skill/`, which import no other domain, and neither does `mcp-server/` or what they share,
   whose files anyone may import. Where one that may not know another needs something of it, `main.ts` passes it in, as `beforeDelete` to the agents. Tests
   import any file.
 - **A file is named for what it does, with a suffix for its role**: `.controller`, `.gateway`, `.service`, `.interface`, `.constants`,
@@ -534,8 +535,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   - **An outbound service** connects the server to something outside it, as `claude-harness.ts` does to Claude; the rest
     sees it through its interface, as `Harness` in `harness/harness.interface.ts`.
   - **An entity service** keeps an entity's rules and records, and is the only way to read or change it: `AgentService`,
-    `SkillService` and `ThreadService`. A method does its work and returns or throws, as a machine cannot answer. `AgentService` says
-    what changed with `onAgentsChange`, and `SkillService` with `onSkillsChange`; `ThreadService` tells its registry what it did, `thread_created` and the like, the registry says the list
+    `SkillService`, `McpServerService` and `ThreadService`. A method does its work and returns or throws, as a machine cannot answer. `AgentService` says
+    what changed with `onAgentsChange`, `SkillService` with `onSkillsChange` and `McpServerService` with `onMcpServersChange`; `ThreadService` tells its registry what it did, `thread_created` and the like, the registry says the list
     changed, and `onThreadsChange` passes that on. The thread machine reads and writes through `ThreadService` too, and there each write gives back the
     event that says what was saved, so that the machine tells nothing that is not saved.
 - **A service imports another only as a type**: it takes it in its constructor. Services depend on
@@ -841,11 +842,30 @@ Boundaries, enforced in the package's `eslint.config.js`:
   request tells them of, by the last list in it, and `which call` with the names of the skills it gives them to follow since the
   last reply. A thread that continues has what it was told and what it called before in every request.
 
+### MCP servers
+
+- **An MCP server is a name, an address and maybe a token**, a row in `mcp_servers` with the token apart in `mcp_server_tokens`. No agent
+  has one yet. The protocol's `mcp-server.ts` has the rules: the name is one both harnesses take in the name of a tool, and the
+  address is over HTTPS, or over HTTP to this computer, written one way however it was typed.
+- **A token comes in and never goes out.** `newMcpServerSchema` has it and `mcpServerSchema` does not: a client is told `hasToken`. It is
+  in no answer, event, error or log, which `e2e/tests/mcp-servers.spec.ts` holds with a token it then looks for in all the app keeps
+  and says. What an MCP server needs to log in is always a token: no field asks the user whether it is secret.
+- **A token is saved encrypted or not at all.** `McpServerService` seals it with `SecretBox`, AES-256-GCM, before anything is saved, and
+  refuses the whole change when it has no key. It is sealed for the id and the address of its server, so one that is put beside
+  another in the database does not open, and is none. So is each once the key is lost: `hasToken` says whether it opens, not whether
+  a row is there. Another address deletes the token, unless a new one comes with it, in the one transaction of `McpServerDao.update`.
+- **The key is a file of 32 bytes, `secret.key` in `CORTEX_HOME`**, `~/.cortex` unless `.env` names another: away from `data/`, so that who
+  copies the one has not the other. `loadKey` makes it as the server starts, before an agent runs, for this account alone, and
+  never writes over what is there. It is among the `appFiles`, which no agent may read. A server that cannot have it starts all the
+  same, and says so in its log.
+- **The client keeps a token only while it is typed**: `useForm` drops it once it is saved. The field is a password with
+  `autoComplete="new-password"`, as a browser fills one that says `off` with what it keeps for the page.
+
 ### Departures from the sections above
 
 - **The server runs as TypeScript, not compiled**: it ships no image, and Node can then import `packages/protocol` as it is.
   Imports end in `.ts`.
-- **`GET /api/threads`, `GET /api/agents`, `GET /api/skills` and `GET /api/skills/:id/versions` answer plain arrays**, without the
+- **`GET /api/threads`, `GET /api/agents`, `GET /api/skills`, `GET /api/skills/:id/versions` and `GET /api/mcp-servers` answer plain arrays**, without the
   list params and envelope: the client shows everything, and paging waits until there are too many threads to load at once.
 - **A thread is read over the WebSocket only**: its `subscribed` has what was said, the turns and the tool calls, and what follows
   adds to it. It comes again, to everyone who follows the thread, when the thread is rewound: nothing else takes anything away. There
