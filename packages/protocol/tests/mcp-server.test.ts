@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { mcpServerNameSchema, mcpServerTokenSchema, mcpServerUrlSchema } from '../src/index.ts';
+import {
+  mcpServerHeaderNameSchema,
+  mcpServerHeaderSchema,
+  mcpServerNameSchema,
+  mcpServerUrlSchema,
+  newMcpServerSchema
+} from '../src/index.ts';
+
+const tokenId = '7d8f7a52-5f0e-4d5e-9a3b-0c5f2d1e8a11';
 
 describe('mcp-server', () => {
   it.each(['github', 'issue-tracker', 'v2'])('takes the name %s', (name) => {
@@ -39,11 +47,66 @@ describe('mcp-server', () => {
     expect(mcpServerUrlSchema.safeParse(url).success).toBe(false);
   });
 
-  it('takes a token without the space around it, as one is pasted', () => {
-    expect(mcpServerTokenSchema.parse(' ghp_a1/b+c=\n')).toBe('ghp_a1/b+c=');
+  it.each(['Authorization', 'X-Api-Key', 'API_KEY', 'X-MCP-Toolsets'])('takes the header %s', (name) => {
+    expect(mcpServerHeaderNameSchema.safeParse(name).success).toBe(true);
   });
 
-  it.each(['', ' ', 'Bearer abc', 'a\r\nX-Other: b', 'tökén', 'x'.repeat(8193)])('refuses the token %j', (token) => {
-    expect(mcpServerTokenSchema.safeParse(token).success).toBe(false);
+  it.each([
+    '',
+    'X Api Key',
+    'Authorization:',
+    'a\r\nb',
+    'Host',
+    'content-LENGTH',
+    'Mcp-Session-Id',
+    'Proxy-Authorization',
+    'x'.repeat(101)
+  ])('refuses the header %j', (name) => {
+    expect(mcpServerHeaderNameSchema.safeParse(name).success).toBe(false);
+  });
+
+  it.each([
+    ['a text', { name: 'X-Team', text: ' design ', tokenId: null }, { name: 'X-Team', text: 'design', tokenId: null }],
+    ['a token', { name: 'X-Api-Key', text: '', tokenId }, { name: 'X-Api-Key', text: '', tokenId }],
+    ['both', { name: 'Authorization', text: 'Bearer', tokenId }, { name: 'Authorization', text: 'Bearer', tokenId }]
+  ])('takes a header with %s', (_what, typed, header) => {
+    expect(mcpServerHeaderSchema.parse(typed)).toEqual(header);
+  });
+
+  it.each([
+    ['nothing to say', { name: 'X-Team', text: ' ', tokenId: null }, 'text'],
+    ['a second line', { name: 'X-Team', text: 'a\r\nX-Other: b', tokenId: null }, 'text'],
+    ['a character none can have', { name: 'X-Team', text: 'tökén', tokenId: null }, 'text'],
+    ['a text that is too long', { name: 'X-Team', text: 'x'.repeat(2001), tokenId: null }, 'text'],
+    ['a token that is no id', { name: 'X-Team', text: '', tokenId: 'github' }, 'tokenId']
+  ])('refuses a header with %s, and says where', (_what, header, part) => {
+    expect(mcpServerHeaderSchema.safeParse(header).error?.issues[0]?.path).toEqual([part]);
+  });
+
+  it.each(['Authorization', 'x-api-key', 'X-Auth', 'X-Auth-Token', 'Cookie', 'Client-Secret', 'X-Password'])(
+    'takes no key as the text of %s, which needs a token',
+    (name) => {
+      expect(mcpServerHeaderSchema.safeParse({ name, text: 'a', tokenId: null }).error?.issues[0]?.path).toEqual(['tokenId']);
+      expect(mcpServerHeaderSchema.safeParse({ name, text: 'a', tokenId }).success).toBe(true);
+    }
+  );
+
+  it.each(['X-Author', 'X-Team', 'X-MCP-Toolsets'])('takes %s without a token', (name) => {
+    expect(mcpServerHeaderSchema.safeParse({ name, text: 'a', tokenId: null }).success).toBe(true);
+  });
+
+  it('refuses two headers with one name, in any case, and more than 10', () => {
+    const withHeaders = (names: readonly string[]) =>
+      newMcpServerSchema.safeParse({
+        name: 'a',
+        url: 'https://a.example.com',
+        headers: names.map((name) => ({ name, text: 'b', tokenId: null }))
+      }).success;
+    const numbered = (count: number) => Array.from({ length: count }, (_, index) => `X-${String(index)}`);
+
+    expect(withHeaders(['X-Team', 'X-Other'])).toBe(true);
+    expect(withHeaders(['X-Team', 'x-team'])).toBe(false);
+    expect(withHeaders(numbered(10))).toBe(true);
+    expect(withHeaders(numbered(11))).toBe(false);
   });
 });

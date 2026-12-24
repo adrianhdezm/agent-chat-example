@@ -18,7 +18,7 @@ export interface Config extends HarnessConfig {
   readonly databaseFile: string;
   /** The folder in which each thread works in one of its own. */
   readonly workspace: string;
-  /** The folder of what is this user's and no repository's: the key that encrypts the tokens. */
+  /** The folder of what is this user's and no repository's: the key that encrypts the access tokens. */
   readonly cortexHome: string;
 }
 

@@ -5,10 +5,14 @@ import type { McpServer } from '@cortex/protocol';
 
 import { Badge } from '~/components/ui/badge';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { describeHeaders } from '~/helpers/mcp-server.helper';
 import { pathOfMcpServer } from '~/paths';
+import { useAccessTokenList } from '~/state/access-token-list/access-token-list.context';
 
 /** An MCP server at a glance. All of it leads to the server's own page. */
 export function McpServerCard({ server }: { readonly server: McpServer }) {
+  const { tokens } = useAccessTokenList();
+  const headers = describeHeaders(server, tokens);
   return (
     <Card className="relative h-full transition-colors focus-within:ring-2 focus-within:ring-ring hover:bg-muted/50">
       <CardHeader>
@@ -19,9 +23,9 @@ export function McpServerCard({ server }: { readonly server: McpServer }) {
             {server.name}
           </Link>
         </CardTitle>
-        {server.hasToken && (
+        {headers !== null && (
           <CardAction>
-            <Badge variant="outline">Token saved</Badge>
+            <Badge variant="outline">{headers}</Badge>
           </CardAction>
         )}
       </CardHeader>

@@ -17,6 +17,9 @@ export const SKILL_PATH = '/skills/:skillId';
 export const MCP_SERVERS_PATH = '/mcp-servers';
 export const MCP_SERVER_PATH = '/mcp-servers/:serverId';
 
+/** Where the tokens are. */
+export const ACCESS_TOKENS_PATH = '/tokens';
+
 /** The thread the URL names; null when it names none, or what it names is no id of one. */
 export function readThreadId(param: string | undefined): string | null {
   return threadSchema.shape.id.safeParse(param).data ?? null;

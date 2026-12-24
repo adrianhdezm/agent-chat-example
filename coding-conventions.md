@@ -463,7 +463,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 ### The server's folders
 
 - **`src/` has a folder for each domain**, which holds all of its parts, whatever their role: `agent/` is who a thread can be with,
-  `skill/` what an agent can be taught, `mcp-server/` the servers that can give it tools, `harness/` what runs an agent, `thread/` a thread, saved and live, and its folder on disk.
+  `skill/` what an agent can be taught, `mcp-server/` the servers that can give it tools, `access-token/` the secrets their headers can
+  include, `harness/` what runs an agent, `thread/` a thread, saved and live, and its folder on disk.
   `main.ts` builds them all, with what `config.ts` read from the environment.
 - **What the domains share is in `platform/`, a folder for each thing**, and none of it knows a domain:
 
@@ -495,8 +496,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 - **A file's name says whether another domain may import it**: only a `.service.ts`, as a type, an `.interface.ts`, a `.constants.ts` or
   a `.config.ts`. Every other file is private to its domain, and there is no `index.ts`. `main.ts` may also import a controller or
-  a gateway, as it builds them. `thread/` may import `agent/`, `harness/` and `skill/`, which import no other domain, and neither does `mcp-server/` or what they share,
-  whose files anyone may import. Where one that may not know another needs something of it, `main.ts` passes it in, as `beforeDelete` to the agents. Tests
+  a gateway, as it builds them. `thread/` may import `agent/`, `harness/` and `skill/`, which import no other domain, and neither do `mcp-server/`,
+  `access-token/` and what they share, whose files anyone may import. Where one that may not know another needs something of it, `main.ts` passes it in, as `beforeDelete` to the agents. Tests
   import any file.
 - **A file is named for what it does, with a suffix for its role**: `.controller`, `.gateway`, `.service`, `.interface`, `.constants`,
   `.config`, `.actor`, `.context`, `.utils`, `.helper`, `.dao`, `.mapper`, `.schema`, `.factory`, `.guard`, `.filter`, `.health`, `.error`. The names are
@@ -535,8 +536,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   - **An outbound service** connects the server to something outside it, as `claude-harness.ts` does to Claude; the rest
     sees it through its interface, as `Harness` in `harness/harness.interface.ts`.
   - **An entity service** keeps an entity's rules and records, and is the only way to read or change it: `AgentService`,
-    `SkillService`, `McpServerService` and `ThreadService`. A method does its work and returns or throws, as a machine cannot answer. `AgentService` says
-    what changed with `onAgentsChange`, `SkillService` with `onSkillsChange` and `McpServerService` with `onMcpServersChange`; `ThreadService` tells its registry what it did, `thread_created` and the like, the registry says the list
+    `SkillService`, `McpServerService`, `AccessTokenService` and `ThreadService`. A method does its work and returns or throws, as a machine cannot answer. `AgentService` says
+    what changed with `onAgentsChange`, `SkillService` with `onSkillsChange`, and so do the two after it; `ThreadService` tells its registry what it did, `thread_created` and the like, the registry says the list
     changed, and `onThreadsChange` passes that on. The thread machine reads and writes through `ThreadService` too, and there each write gives back the
     event that says what was saved, so that the machine tells nothing that is not saved.
 - **A service imports another only as a type**: it takes it in its constructor. Services depend on
@@ -844,28 +845,38 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 ### MCP servers
 
-- **An MCP server is a name, an address and maybe a token**, a row in `mcp_servers` with the token apart in `mcp_server_tokens`. No agent
-  has one yet. The protocol's `mcp-server.ts` has the rules: the name is one both harnesses take in the name of a tool, and the
-  address is over HTTPS, or over HTTP to this computer, written one way however it was typed.
-- **A token comes in and never goes out.** `newMcpServerSchema` has it and `mcpServerSchema` does not: a client is told `hasToken`. It is
-  in no answer, event, error or log, which `e2e/tests/mcp-servers.spec.ts` holds with a token it then looks for in all the app keeps
-  and says. What an MCP server needs to log in is always a token: no field asks the user whether it is secret.
-- **A token is saved encrypted or not at all.** `McpServerService` seals it with `SecretBox`, AES-256-GCM, before anything is saved, and
-  refuses the whole change when it has no key. It is sealed for the id and the address of its server, so one that is put beside
-  another in the database does not open, and is none. So is each once the key is lost: `hasToken` says whether it opens, not whether
-  a row is there. Another address deletes the token, unless a new one comes with it, in the one transaction of `McpServerDao.update`.
+- **An MCP server is a name, an address and its headers**, a row in `mcp_servers`. No agent has one yet. The protocol's `mcp-server.ts`
+  has the rules: the name is one both harnesses take in the name of a tool, and the address is over HTTPS, or over HTTP to this
+  computer, written one way however it was typed. What belongs to a request itself, or to the protocol, is no header to set.
+- **A header says its text, then its token**, either of which it can be without. All of it is shown but the value of the token, which it
+  names by its id. `isSecretHeader` tells by a header's name that what it says is a secret: that one needs a token, so that no key is
+  saved as text.
+- **No header includes a token there is not**: `McpServerService` asks `hasToken` before it saves one, and `main.ts` has `forgetToken` take
+  the headers out before a token is deleted.
+- **A token goes to another address only when that is asked for.** A change of the `url` alone takes out the headers that include one.
+  The form sends the headers with it, and says before that which tokens go there.
+
+### Access tokens
+
+- **A token is a name and a secret value**, a row in `access_tokens`, on its own so that several headers can include it and it is
+  replaced in one place. It knows nothing of what includes it.
+- **A value comes in and never goes out.** `newAccessTokenSchema` has it and `accessTokenSchema` does not. It is in no answer, event, error
+  or log, which `e2e/tests/mcp-servers.spec.ts` holds with one it then looks for in all the app keeps and says.
+- **A value is saved encrypted or not at all.** `AccessTokenService` seals it with `SecretBox`, AES-256-GCM, before anything is saved, and
+  refuses the whole change when it has no key. It is sealed for the id of its token, so one that is put with another in the database
+  does not open. Nor does any once the key is lost: `isReadable` says so, and the client asks for it again.
 - **The key is a file of 32 bytes, `secret.key` in `CORTEX_HOME`**, `~/.cortex` unless `.env` names another: away from `data/`, so that who
   copies the one has not the other. `loadKey` makes it as the server starts, before an agent runs, for this account alone, and
   never writes over what is there. It is among the `appFiles`, which no agent may read. A server that cannot have it starts all the
   same, and says so in its log.
-- **The client keeps a token only while it is typed**: `useForm` drops it once it is saved. The field is a password with
+- **The client keeps a value only while it is typed**: its form is gone once it is saved. The field is a password with
   `autoComplete="new-password"`, as a browser fills one that says `off` with what it keeps for the page.
 
 ### Departures from the sections above
 
 - **The server runs as TypeScript, not compiled**: it ships no image, and Node can then import `packages/protocol` as it is.
   Imports end in `.ts`.
-- **`GET /api/threads`, `GET /api/agents`, `GET /api/skills`, `GET /api/skills/:id/versions` and `GET /api/mcp-servers` answer plain arrays**, without the
+- **`GET /api/threads`, `GET /api/agents`, `GET /api/skills`, `GET /api/skills/:id/versions`, `GET /api/mcp-servers` and `GET /api/access-tokens` answer plain arrays**, without the
   list params and envelope: the client shows everything, and paging waits until there are too many threads to load at once.
 - **A thread is read over the WebSocket only**: its `subscribed` has what was said, the turns and the tool calls, and what follows
   adds to it. It comes again, to everyone who follows the thread, when the thread is rewound: nothing else takes anything away. There

@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 
-import type { Agent, HarnessId, Harnesses, McpServer, Skill, Thread } from '@cortex/protocol';
+import type { AccessToken, Agent, HarnessId, Harnesses, McpServer, Skill, Thread } from '@cortex/protocol';
 
 /** A request the test answers when it wants to, so that it decides what is late. */
 export interface PendingRequest {
@@ -50,13 +50,24 @@ export function skillOf(digit: number, name: string): Skill {
   };
 }
 
-/** An MCP server without a token. */
+/** A token that can be read. */
+export function accessTokenOf(digit: number, name: string): AccessToken {
+  return {
+    id: `00000000-0000-4000-8000-0000000000d${String(digit)}`,
+    name,
+    isReadable: true,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z'
+  };
+}
+
+/** An MCP server without headers. */
 export function mcpServerOf(digit: number, name: string): McpServer {
   return {
     id: `00000000-0000-4000-8000-0000000000c${String(digit)}`,
     name,
     url: `https://${name}.example.com/mcp`,
-    hasToken: false,
+    headers: [],
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z'
   };

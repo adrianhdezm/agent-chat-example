@@ -1,35 +1,30 @@
-import type { McpServer, McpServerChanges, NewMcpServer } from '@cortex/protocol';
+import type { McpServer, McpServerChanges, McpServerHeader, NewMcpServer } from '@cortex/protocol';
 
 import type { DbClient } from '../platform/database/client.ts';
 import { ConflictError } from '../platform/errors/conflict.error.ts';
 import { NotFoundError } from '../platform/errors/not-found.error.ts';
 import { Emitter } from '../platform/lib/emitter.ts';
-import type { SecretBox } from '../platform/lib/secret-box.ts';
-import { McpServerTokenDao } from './storage/mcp-server-token.dao.ts';
 import { McpServerDao } from './storage/mcp-server.dao.ts';
 import { toMcpServer } from './storage/mcp-server.mapper.ts';
-import type { McpServerModel } from './storage/mcp-server.schema.ts';
 
-/** What the MCP servers are kept with. */
-export interface McpServerServiceOptions {
-  /** What encrypts the tokens; `null` when there is no key, and then no token is saved or read. */
-  readonly secretBox: SecretBox | null;
+/** What the server connects the MCP servers to. */
+export interface McpServerHooks {
+  /** Whether there is a token with that id: a header includes only tokens there are. */
+  readonly hasToken: (tokenId: string) => boolean;
 }
 
 /**
- * The MCP servers there are: the only way to read or change one. A token comes in and is encrypted before it is saved, for its server
- * and the address it was given for, and nothing here gives it back. It tells who shows the servers of each change.
+ * The MCP servers there are: the only way to read or change one. It tells who shows them of each change. Of the tokens it knows the
+ * ids its headers include, and asks the server whether there is one.
  */
 export class McpServerService {
   readonly #mcpServerDao: McpServerDao;
-  readonly #mcpServerTokenDao: McpServerTokenDao;
-  readonly #secretBox: SecretBox | null;
+  readonly #hasToken: McpServerHooks['hasToken'];
   readonly #changes = new Emitter();
 
-  constructor(db: DbClient, { secretBox }: McpServerServiceOptions) {
+  constructor(db: DbClient, { hasToken }: McpServerHooks) {
     this.#mcpServerDao = new McpServerDao(db);
-    this.#mcpServerTokenDao = new McpServerTokenDao(db);
-    this.#secretBox = secretBox;
+    this.#hasToken = hasToken;
   }
 
   /** Calls the listener when a server is created, changed or deleted. */
@@ -39,79 +34,65 @@ export class McpServerService {
 
   /** Every server, by name. */
   list(): McpServer[] {
-    return this.#mcpServerDao.listAll().map((server) => this.#told(server));
+    return this.#mcpServerDao.listAll().map(toMcpServer);
   }
 
-  /** Throws `ConflictError` when another server has its name, or when its token cannot be encrypted. */
-  create({ name, url, token }: NewMcpServer): McpServer {
-    this.#requireFreeName(name);
-    const id = crypto.randomUUID();
-    const sealedToken = token === null ? null : this.#seal(token, { id, url });
-    const created = this.#mcpServerDao.create({ id, name, url, sealedToken });
+  /** Throws `ConflictError` when another server has its name, or a header includes a token there is not. */
+  create(input: NewMcpServer): McpServer {
+    this.#requireFreeName(input.name);
+    this.#requireTokens(input.headers);
+    const created = this.#mcpServerDao.create(input);
     this.#changes.emit();
-    return this.#told(created);
+    return toMcpServer(created);
   }
 
   /**
-   * Changes the server. Its token is deleted when the address changes and no other comes with it. Throws `NotFoundError` when there is
-   * no such server, and `ConflictError` for a name another has or a token that cannot be encrypted.
+   * Changes the server. Another address with no headers beside it takes out those that include a token, which was not meant for there.
+   * Throws `NotFoundError` when there is no such server, and `ConflictError` for a name another has or a token there is not.
    */
-  update(id: string, { name, url, token }: McpServerChanges): McpServer {
-    const saved = this.#require(id);
-    const next = { id, name: name ?? saved.name, url: url ?? saved.url };
-    const isRenamed = next.name !== saved.name;
-    const isMoved = next.url !== saved.url;
-    if (!isRenamed && !isMoved && token === undefined) {
-      return this.#told(saved);
+  update(id: string, { name, url, headers }: McpServerChanges): McpServer {
+    const saved = this.#mcpServerDao.get({ id });
+    if (!saved) {
+      throw new NotFoundError('MCP server', id);
     }
-    // Everything that can refuse comes before anything is changed.
-    if (isRenamed) {
-      this.#requireFreeName(next.name);
+    if (name !== undefined) {
+      this.#requireFreeName(name, id);
     }
-    // A move deletes the token, as a `null` does; `undefined` leaves it as it is.
-    const given = token === undefined && isMoved ? null : token;
-    const sealedToken = typeof given === 'string' ? this.#seal(given, next) : given;
-    const changed = this.#mcpServerDao.update({ ...next, sealedToken });
+    this.#requireTokens(headers ?? []);
+    const isMoved = url !== undefined && url !== saved.url;
+    const kept = isMoved ? saved.headers.filter(({ tokenId }) => tokenId === null) : saved.headers;
+    const changed = this.#mcpServerDao.update({ id, name, url, headers: headers ?? kept });
     this.#changes.emit();
-    return this.#told(changed);
+    return toMcpServer(changed);
   }
 
-  /** Deletes the server with its token. Throws `NotFoundError` when there is no such server. */
+  /** Throws `NotFoundError` when there is no such server. */
   delete(id: string): void {
     this.#mcpServerDao.delete({ id });
     this.#changes.emit();
   }
 
-  /** The server as its clients are told of it. A token that does not open, as when the key was lost, is none. */
-  #told(server: McpServerModel): McpServer {
-    const saved = this.#mcpServerTokenDao.get({ mcpServerId: server.id });
-    const token = saved && this.#secretBox?.open(saved.sealed, this.#placeOf(server));
-    return toMcpServer(server, typeof token === 'string');
-  }
-
-  #seal(token: string, server: Pick<McpServerModel, 'id' | 'url'>): string {
-    if (!this.#secretBox) {
-      throw new ConflictError('The token cannot be encrypted, so it was not saved. The log of Cortex says what is wrong with its key');
+  /** Takes the headers that include a token from every server, as when it is deleted: without it they would say half of what they should. */
+  forgetToken(tokenId: string): void {
+    const holders = this.#mcpServerDao.listByToken({ tokenId });
+    for (const { id, headers } of holders) {
+      this.#mcpServerDao.update({ id, headers: headers.filter((header) => header.tokenId !== tokenId) });
     }
-    return this.#secretBox.seal(token, this.#placeOf(server));
-  }
-
-  /** What a token is encrypted for: one that is copied to another server, or whose server has another address, does not open. */
-  #placeOf({ id, url }: Pick<McpServerModel, 'id' | 'url'>): string {
-    return JSON.stringify(['mcp-server-token', id, url]);
-  }
-
-  #require(id: string): McpServerModel {
-    const server = this.#mcpServerDao.get({ id });
-    if (!server) {
-      throw new NotFoundError('MCP server', id);
+    if (holders.length > 0) {
+      this.#changes.emit();
     }
-    return server;
   }
 
-  #requireFreeName(name: string): void {
+  /** Throws unless there is a token for each header that includes one. */
+  #requireTokens(headers: readonly McpServerHeader[]): void {
+    if (!headers.every(({ tokenId }) => tokenId === null || this.#hasToken(tokenId))) {
+      throw new ConflictError('One of these tokens is gone. Pick among those there are.');
+    }
+  }
+
+  #requireFreeName(name: string, ownId?: string): void {
     const holder = this.#mcpServerDao.getByName({ name });
-    if (holder) {
+    if (holder && holder.id !== ownId) {
       throw new ConflictError(`There is already an MCP server named ${holder.name}`);
     }
   }

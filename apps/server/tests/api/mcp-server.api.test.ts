@@ -6,7 +6,7 @@ import { TestClient } from '../utils/test-client.ts';
 import { type TestServer, startTestServer } from '../utils/test-server.ts';
 
 const UNKNOWN_ID = '7d8f7a52-5f0e-4d5e-9a3b-0c5f2d1e8a11';
-const github = { name: 'github', url: 'https://github.example.com/mcp', token: 'a-known-token' };
+const github = { name: 'github', url: 'https://github.example.com/mcp', headers: [{ name: 'X-Team', text: 'design', tokenId: null }] };
 
 describe('mcp-server API', () => {
   let server: TestServer;
@@ -26,7 +26,7 @@ describe('mcp-server API', () => {
     return mcpServerSchema.array().parse(await response.json());
   };
 
-  it('creates, changes and deletes a server, tells every client each time, and never answers with the token', async () => {
+  it('creates, changes and deletes a server, and tells every client each time', async () => {
     // Arrange
     const client = await TestClient.connect(server.wsUrl);
     const toldTimes = (count: number) =>
@@ -37,17 +37,14 @@ describe('mcp-server API', () => {
     // Act and assert
     const created = await send('POST', '', { ...github, url: 'HTTPS://GitHub.example.com/mcp' });
     expect(created.status).toBe(201);
-    const createdText = await created.text();
-    const { id } = mcpServerSchema.parse(JSON.parse(createdText));
-    expect(await list()).toMatchObject([{ id, name: 'github', url: github.url, hasToken: true }]);
+    const { id } = mcpServerSchema.parse(await created.json());
+    expect(await list()).toMatchObject([{ id, ...github }]);
     await toldTimes(1);
 
-    const changed = await send('PATCH', `/${id}`, { name: 'code', token: 'another-token' });
+    const changed = await send('PATCH', `/${id}`, { name: 'code', headers: [] });
     expect(changed.status).toBe(200);
-    const changedText = await changed.text();
-    expect(mcpServerSchema.parse(JSON.parse(changedText))).toMatchObject({ name: 'code', hasToken: true });
+    expect(mcpServerSchema.parse(await changed.json())).toMatchObject({ name: 'code', url: github.url, headers: [] });
     await toldTimes(2);
-    expect(createdText + changedText).not.toMatch(/a-known-token|another-token/);
 
     expect((await send('DELETE', `/${id}`)).status).toBe(204);
     expect(await list()).toEqual([]);
@@ -61,6 +58,20 @@ describe('mcp-server API', () => {
     { what: 'an id that is none', method: 'DELETE', id: '1', status: 400, message: 'Invalid MCP server id' },
     { what: 'a change with an id that is none', method: 'PATCH', id: '1', body: {}, status: 400, message: 'Invalid MCP server id' },
     {
+      what: 'a key that is typed as text',
+      method: 'POST',
+      body: { ...github, name: 'other', headers: [{ name: 'X-Api-Key', text: 'known-secret', tokenId: null }] },
+      status: 400,
+      message: /^Invalid MCP server$/
+    },
+    {
+      what: 'a header with a token there is not',
+      method: 'POST',
+      body: { ...github, name: 'other', headers: [{ name: 'X-Api-Key', text: '', tokenId: UNKNOWN_ID }] },
+      status: 409,
+      message: /token/
+    },
+    {
       what: 'an address without encryption',
       method: 'POST',
       body: { ...github, name: 'other', url: 'http://github.example.com/mcp' },
@@ -68,13 +79,13 @@ describe('mcp-server API', () => {
       message: /^Invalid MCP server$/
     },
     {
-      what: 'a server that says nothing of a token',
+      what: 'a server that says nothing of its headers',
       method: 'POST',
       body: { name: 'other', url: github.url },
       status: 400,
       message: /^Invalid/
     },
-    { what: 'an unknown field', method: 'PATCH', id: UNKNOWN_ID, body: { hasToken: true }, status: 400, message: /^Invalid MCP server$/ }
+    { what: 'an unknown field', method: 'PATCH', id: UNKNOWN_ID, body: { token: 'a' }, status: 400, message: /^Invalid MCP server$/ }
   ])('refuses $what', async ({ method, id, body, status, message }) => {
     await send('POST', '', github);
     const path = id === undefined ? '' : `/${id}`;

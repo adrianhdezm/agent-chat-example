@@ -2,6 +2,8 @@ import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
+import { AccessTokenController } from '../../src/access-token/access-token.controller.ts';
+import { AccessTokenService } from '../../src/access-token/access-token.service.ts';
 import { AgentController } from '../../src/agent/agent.controller.ts';
 import { HarnessController } from '../../src/harness/harness.controller.ts';
 import { McpServerController } from '../../src/mcp-server/mcp-server.controller.ts';
@@ -45,7 +47,16 @@ export async function startTestServer(): Promise<TestServer> {
   skillService.onSkillsChange(() => {
     connections.broadcast({ type: 'skills_changed' });
   });
-  const mcpServerService = new McpServerService(daos.db, { secretBox: new SecretBox(randomBytes(32)) });
+  const accessTokenService = new AccessTokenService(daos.db, {
+    secretBox: new SecretBox(randomBytes(32)),
+    beforeDelete: (tokenId) => {
+      mcpServerService.forgetToken(tokenId);
+    }
+  });
+  const mcpServerService = new McpServerService(daos.db, { hasToken: (tokenId) => accessTokenService.find(tokenId) !== null });
+  accessTokenService.onAccessTokensChange(() => {
+    connections.broadcast({ type: 'access_tokens_changed' });
+  });
   mcpServerService.onMcpServersChange(() => {
     connections.broadcast({ type: 'mcp_servers_changed' });
   });
@@ -54,6 +65,7 @@ export async function startTestServer(): Promise<TestServer> {
       new HarnessController(harnesses),
       new AgentController(agentService),
       new SkillController(skillService),
+      new AccessTokenController(accessTokenService),
       new McpServerController(mcpServerService),
       new ThreadController(threadService)
     ],

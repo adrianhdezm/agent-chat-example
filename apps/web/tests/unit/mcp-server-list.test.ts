@@ -19,11 +19,14 @@ describe('mcp-server-list', () => {
   });
 
   it('puts a saved server in place of what it was', () => {
-    const changed = mcpServerListReducer(ready, { type: 'saved', server: { ...tracker, name: 'issues', hasToken: true } });
+    const changed = mcpServerListReducer(ready, {
+      type: 'saved',
+      server: { ...tracker, name: 'issues', url: 'https://issues.example.com/mcp' }
+    });
 
-    expect(changed.servers.map(({ name, hasToken }) => [name, hasToken])).toEqual([
-      ['github', false],
-      ['issues', true]
+    expect(changed.servers.map(({ name, url }) => [name, url])).toEqual([
+      ['github', github.url],
+      ['issues', 'https://issues.example.com/mcp']
     ]);
   });
 

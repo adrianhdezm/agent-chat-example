@@ -5,6 +5,7 @@ export * from './events.ts';
 export * from './harness.ts';
 export * from './mcp-server.ts';
 export * from './model.ts';
+export * from './access-token.ts';
 export * from './agent.ts';
 export * from './skill.ts';
 export * from './tools.ts';

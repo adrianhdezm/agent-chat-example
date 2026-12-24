@@ -1,24 +1,27 @@
 import { describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
+import type { McpServer } from '@cortex/protocol';
+
 import { failed, succeeded } from '~/lib/action-result';
 import { McpServersPage } from '~/pages/mcp-servers.page';
 
 import { PageFrame } from '../utils/page-frame';
 import { renderRoutes } from '../utils/render-routes';
-import { mcpServerOf } from '../utils/stub-api';
-import type { McpServerListStub } from '../utils/stub-contexts';
+import { accessTokenOf, mcpServerOf } from '../utils/stub-api';
+import type { AccessTokenListStub, McpServerListStub } from '../utils/stub-contexts';
 import { StubContexts } from '../utils/stub-contexts';
 
-const github = { ...mcpServerOf(1, 'github'), hasToken: true };
+const work = accessTokenOf(1, 'github-work');
+const github: McpServer = { ...mcpServerOf(1, 'github'), headers: [{ name: 'Authorization', text: 'Bearer', tokenId: work.id }] };
 const tracker = mcpServerOf(2, 'tracker');
 
-const show = (mcpServers: Partial<McpServerListStub> = {}) =>
+const show = (mcpServers: Partial<McpServerListStub> = {}, accessTokens: Partial<AccessTokenListStub> = {}) =>
   renderRoutes([
     {
       path: '*',
       element: (
-        <StubContexts mcpServers={{ servers: [github, tracker], ...mcpServers }}>
+        <StubContexts mcpServers={{ servers: [github, tracker], ...mcpServers }} accessTokens={{ tokens: [work], ...accessTokens }}>
           <PageFrame>
             <McpServersPage />
           </PageFrame>
@@ -32,10 +35,10 @@ const field = (name: string) => page.getByLabelText(name, { exact: true });
 const card = (name: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) });
 
 describe('mcp-servers-page', () => {
-  it('shows each server on a card that says whether it has a token and leads to its page', async () => {
+  it('shows each server on a card that says how many headers it has and leads to its page', async () => {
     await show();
 
-    await expect.element(card('github')).toHaveTextContent('githubToken savedhttps://github.example.com/mcp');
+    await expect.element(card('github')).toHaveTextContent('github1 headerhttps://github.example.com/mcp');
     await expect.element(card('tracker')).toHaveTextContent('trackerhttps://tracker.example.com/mcp');
     await card('github').getByText(github.url).click({ force: true });
 
@@ -62,12 +65,15 @@ describe('mcp-servers-page', () => {
     expect(page.getByText('No MCP servers yet').elements()).toHaveLength(0);
   });
 
-  it.each([
-    ['with the token that was pasted, which is not shown', ' abc ', 'abc'],
-    ['without a token', '', null]
-  ])('adds a server %s, in a dialog that closes once it is saved', async (_case, typed, token) => {
+  it('says of a server that the token it needs has to be entered again', async () => {
+    await show({}, { tokens: [{ ...work, isReadable: false }] });
+
+    await expect.element(card('github')).toMatchTextContent(/Token to enter again/);
+  });
+
+  it('adds a server without headers, in a dialog that closes once it is saved', async () => {
     // Arrange
-    const create = vi.fn(() => Promise.resolve(succeeded(github)));
+    const create = vi.fn(() => Promise.resolve(succeeded(tracker)));
     await show({ create });
 
     // Act
@@ -75,13 +81,38 @@ describe('mcp-servers-page', () => {
     await expect.element(field('Name')).toHaveFocus();
     await field('Name').fill('search');
     await field('Address').fill('https://search.example.com/mcp');
-    await expect.element(field('Token')).toHaveAttribute('type', 'password');
-    await field('Token').fill(typed);
     await button('Create').click();
 
     // Assert
     await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
-    expect(create).toHaveBeenCalledExactlyOnceWith({ name: 'search', url: 'https://search.example.com/mcp', token });
+    expect(create).toHaveBeenCalledExactlyOnceWith({ name: 'search', url: 'https://search.example.com/mcp', headers: [] });
+  });
+
+  it('makes a token for a header without leaving the server, which is saved only when that is asked for', async () => {
+    // Arrange
+    const create = vi.fn(() => Promise.resolve(succeeded(github)));
+    const createToken = vi.fn(() => Promise.resolve(succeeded(work)));
+    await show({ create }, { create: createToken });
+    await button('New MCP server').click();
+    await field('Name').fill('search');
+    await field('Address').fill('https://search.example.com/mcp');
+    await button('Add header').click();
+
+    // Act
+    await field('Token of header 1').click();
+    await page.getByRole('option', { name: 'New token' }).click();
+    const dialog = page.getByRole('dialog', { name: 'New token' });
+    await dialog.getByLabelText('Name', { exact: true }).fill('github-work');
+    await dialog.getByLabelText('Token', { exact: true }).fill('known-secret');
+    await dialog.getByRole('button', { name: 'Create' }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+
+    // Assert
+    expect(createToken).toHaveBeenCalledExactlyOnceWith({ name: 'github-work', value: 'known-secret' });
+    expect(create).not.toHaveBeenCalled();
+    await expect.element(field('Token of header 1')).toMatchTextContent(/^github-work/);
+    await button('Create').click();
+    expect(create).toHaveBeenCalledExactlyOnceWith({ name: 'search', url: 'https://search.example.com/mcp', headers: github.headers });
   });
 
   it('stays in the dialog with why when the address is not encrypted, without asking the server', async () => {

@@ -2,13 +2,20 @@ import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from 'drizzle-zod';
 import { z } from 'zod';
 
+import { type McpServerHeader, mcpServerHeaderSchema } from '@cortex/protocol';
+
 export const mcpServer = sqliteTable(
   'mcp_servers',
   {
-    id: text('id').primaryKey(),
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
     // Lowercase by its rules, so no two differ only in case.
     name: text('name').notNull(),
     url: text('url').notNull(),
+    // In their order. A token in one is there by its id. The tokens are another domain's, so nothing here holds them to those there
+    // are: `McpServerService` does.
+    headers: text('headers', { mode: 'json' }).$type<McpServerHeader[]>().notNull(),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date()),
@@ -19,21 +26,16 @@ export const mcpServer = sqliteTable(
   (table) => [uniqueIndex('mcp_servers_name_idx').on(table.name)]
 );
 
-/** The server's token, encrypted: `null` for none. */
-const sealedTokenSchema = z.string().nullable();
-
-export const selectMcpServerSchema = createSelectSchema(mcpServer);
-// Its id comes with it: the token is encrypted for that id before anything is saved.
-export const createMcpServerInputSchema = createInsertSchema(mcpServer, { id: z.uuid() })
-  .pick({ id: true, name: true, url: true })
-  .extend({ sealedToken: sealedTokenSchema })
+export const selectMcpServerSchema = createSelectSchema(mcpServer, { headers: mcpServerHeaderSchema.array() });
+export const createMcpServerInputSchema = createInsertSchema(mcpServer, { headers: mcpServerHeaderSchema.array() })
+  .pick({ name: true, url: true, headers: true })
   .strict();
-export const updateMcpServerInputSchema = createUpdateSchema(mcpServer)
-  .pick({ name: true, url: true })
-  .extend({ id: z.uuid(), sealedToken: sealedTokenSchema.optional() })
+export const updateMcpServerInputSchema = createUpdateSchema(mcpServer, { headers: mcpServerHeaderSchema.array().optional() })
+  .pick({ name: true, url: true, headers: true })
+  .extend({ id: z.uuid() })
   .strict();
 
-/** An MCP server, as it is saved. Its token has a table of its own. */
+/** An MCP server, as it is saved. */
 export type McpServerModel = z.infer<typeof selectMcpServerSchema>;
 export type CreateMcpServerInput = z.infer<typeof createMcpServerInputSchema>;
 export type UpdateMcpServerInput = z.infer<typeof updateMcpServerInputSchema>;

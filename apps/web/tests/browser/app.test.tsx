@@ -57,6 +57,7 @@ describe('app', () => {
     await answer('/api/harnesses', bothHarnesses);
     await answer('/api/skills', []);
     await answer('/api/mcp-servers', []);
+    await answer('/api/access-tokens', []);
 
     // Act and assert
     await expect.element(page.getByRole('heading', { name: title })).toBeVisible();
@@ -163,7 +164,7 @@ describe('app', () => {
     }
   });
 
-  it.each(['Agents', 'Skills', 'MCP servers'])('goes from a thread to the %s and back', async (name) => {
+  it.each(['Agents', 'Skills', 'MCP servers', 'Tokens'])('goes from a thread to the %s and back', async (name) => {
     const requests = stubApi();
     await renderRoutes(routes);
     await page.getByRole('button', { name: 'New Thread', exact: true }).click();

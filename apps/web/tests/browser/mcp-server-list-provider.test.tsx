@@ -10,7 +10,7 @@ import { mcpServerOf, stubApi } from '../utils/stub-api';
 import { OfflineConnection } from '../utils/stub-contexts';
 
 const github = mcpServerOf(1, 'github');
-const input = { name: github.name, url: github.url, token: null };
+const input = { name: github.name, url: github.url, headers: [] };
 const onDone = vi.fn();
 
 function Screen() {
@@ -19,9 +19,9 @@ function Screen() {
   return (
     <>
       <button onClick={() => void create(input).then(onDone)}>Create</button>
-      <button onClick={() => void change(github.id, { token: 'abc' }).then(onDone)}>Change</button>
+      <button onClick={() => void change(github.id, { name: 'code' }).then(onDone)}>Change</button>
       <button onClick={() => void remove(github.id).then(onDone)}>Delete</button>
-      <output>{servers.map(({ name, hasToken }) => `${name} ${hasToken ? 'with' : 'without'}`).join(', ')}</output>
+      <output>{servers.map(({ name }) => name).join(', ')}</output>
     </>
   );
 }
@@ -49,10 +49,10 @@ describe('mcp-server-list-provider', () => {
     // Act and assert
     await click('Create');
     requests[0]?.answer(github, 201);
-    await expect.poll(shown).toBe('github without');
+    await expect.poll(shown).toBe('github');
     await click('Change');
-    requests[1]?.answer({ ...github, hasToken: true });
-    await expect.poll(shown).toBe('github with');
+    requests[1]?.answer({ ...github, name: 'code' });
+    await expect.poll(shown).toBe('code');
     await click('Delete');
     requests[2]?.answer();
     await expect.poll(shown).toBe('');

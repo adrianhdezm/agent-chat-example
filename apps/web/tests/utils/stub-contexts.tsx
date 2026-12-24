@@ -2,6 +2,12 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, useInRouterContext } from 'react-router';
 
 import { failed, succeeded } from '~/lib/action-result';
+import {
+  type AccessTokenListActions,
+  AccessTokenListActionsContext,
+  AccessTokenListContext
+} from '~/state/access-token-list/access-token-list.context';
+import { type AccessTokenListState, emptyAccessTokenList } from '~/state/access-token-list/access-token-list.reducer';
 import { type AgentListActions, AgentListActionsContext, AgentListContext } from '~/state/agent-list/agent-list.context';
 import { type AgentListState, emptyAgentList } from '~/state/agent-list/agent-list.reducer';
 import {
@@ -31,6 +37,7 @@ export type ThreadListStub = ThreadListState & ThreadListActions;
 export type AgentListStub = AgentListState & AgentListActions;
 export type SkillListStub = SkillListState & SkillListActions;
 export type McpServerListStub = McpServerListState & McpServerListActions;
+export type AccessTokenListStub = AccessTokenListState & AccessTokenListActions;
 export type OpenThreadStub = OpenThreadValue & OpenThreadActions;
 
 const stubThreadList: ThreadListStub = {
@@ -70,6 +77,15 @@ const stubMcpServerList: McpServerListStub = {
   remove: () => Promise.resolve(succeeded())
 };
 
+const stubAccessTokenList: AccessTokenListStub = {
+  ...emptyAccessTokenList,
+  status: 'ready',
+  refresh: () => Promise.resolve(succeeded()),
+  create: () => Promise.resolve(failed('Could not save the token')),
+  change: () => Promise.resolve(failed('Could not save the token')),
+  remove: () => Promise.resolve(succeeded())
+};
+
 const stubOpenThread: OpenThreadStub = {
   ...noOpenThread,
   isConnected: true,
@@ -94,6 +110,7 @@ interface StubContextsProps {
   readonly agents?: Partial<AgentListStub>;
   readonly skills?: Partial<SkillListStub>;
   readonly mcpServers?: Partial<McpServerListStub>;
+  readonly accessTokens?: Partial<AccessTokenListStub>;
   readonly children: ReactNode;
 }
 
@@ -102,12 +119,13 @@ interface StubContextsProps {
  * slice's state and actions come from the one object, as a component would not know which context they are in. Also a router for their
  * links, unless the test has one.
  */
-export function StubContexts({ threads, open, agents, skills, mcpServers, children }: StubContextsProps) {
+export function StubContexts({ threads, open, agents, skills, mcpServers, accessTokens, children }: StubContextsProps) {
   const isRouted = useInRouterContext();
   const threadList: ThreadListStub = { ...stubThreadList, ...threads };
   const agentList: AgentListStub = { ...stubAgentList, ...agents };
   const skillList: SkillListStub = { ...stubSkillList, ...skills };
   const mcpServerList: McpServerListStub = { ...stubMcpServerList, ...mcpServers };
+  const accessTokenList: AccessTokenListStub = { ...stubAccessTokenList, ...accessTokens };
   const openThread: OpenThreadStub = { ...stubOpenThread, ...open };
   const screen = (
     <ThreadListContext value={threadList}>
@@ -118,11 +136,15 @@ export function StubContexts({ threads, open, agents, skills, mcpServers, childr
               <SkillListActionsContext value={skillList}>
                 <McpServerListContext value={mcpServerList}>
                   <McpServerListActionsContext value={mcpServerList}>
-                    <OpenThreadContext value={openThread}>
-                      <OpenThreadSummaryContext value={openThread}>
-                        <OpenThreadActionsContext value={openThread}>{children}</OpenThreadActionsContext>
-                      </OpenThreadSummaryContext>
-                    </OpenThreadContext>
+                    <AccessTokenListContext value={accessTokenList}>
+                      <AccessTokenListActionsContext value={accessTokenList}>
+                        <OpenThreadContext value={openThread}>
+                          <OpenThreadSummaryContext value={openThread}>
+                            <OpenThreadActionsContext value={openThread}>{children}</OpenThreadActionsContext>
+                          </OpenThreadSummaryContext>
+                        </OpenThreadContext>
+                      </AccessTokenListActionsContext>
+                    </AccessTokenListContext>
                   </McpServerListActionsContext>
                 </McpServerListContext>
               </SkillListActionsContext>

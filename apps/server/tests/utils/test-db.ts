@@ -1,5 +1,5 @@
+import { AccessTokenDao } from '../../src/access-token/storage/access-token.dao.ts';
 import { AgentDao } from '../../src/agent/storage/agent.dao.ts';
-import { McpServerTokenDao } from '../../src/mcp-server/storage/mcp-server-token.dao.ts';
 import { McpServerDao } from '../../src/mcp-server/storage/mcp-server.dao.ts';
 import { type DbClient, createDbClient } from '../../src/platform/database/client.ts';
 import { applyMigrations } from '../../src/platform/database/migrations.ts';
@@ -19,7 +19,7 @@ export interface TestDb extends ThreadDaos {
   readonly skillDao: SkillDao;
   readonly skillVersionDao: SkillVersionDao;
   readonly mcpServerDao: McpServerDao;
-  readonly mcpServerTokenDao: McpServerTokenDao;
+  readonly accessTokenDao: AccessTokenDao;
   readonly db: DbClient;
   readonly close: () => void;
 }
@@ -34,7 +34,7 @@ export function createTestDb(): TestDb {
     skillDao: new SkillDao(db),
     skillVersionDao: new SkillVersionDao(db),
     mcpServerDao: new McpServerDao(db),
-    mcpServerTokenDao: new McpServerTokenDao(db),
+    accessTokenDao: new AccessTokenDao(db),
     threadDao: new ThreadDao(db),
     threadMessageDao: new ThreadMessageDao(db),
     threadTurnDao: new ThreadTurnDao(db),

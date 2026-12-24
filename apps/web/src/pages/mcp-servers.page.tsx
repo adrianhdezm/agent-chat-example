@@ -21,7 +21,7 @@ export function McpServersPage() {
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 sm:p-6">
           <p className="text-sm text-muted-foreground">
-            Servers that give agents tools over the Model Context Protocol. Tokens are saved encrypted. Agents cannot use these servers yet.
+            Servers that give agents tools over the Model Context Protocol. Agents cannot use these servers yet.
           </p>
           {error !== null && <LoadError error={error} onRetry={refresh} />}
           {status === 'loading' && (

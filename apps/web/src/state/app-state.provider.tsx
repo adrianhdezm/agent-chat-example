@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { AccessTokenListProvider } from '~/state/access-token-list/access-token-list.provider';
 import { AgentListProvider } from '~/state/agent-list/agent-list.provider';
 import { McpServerListProvider } from '~/state/mcp-server-list/mcp-server-list.provider';
 import { OpenThreadProvider } from '~/state/open-thread/open-thread.provider';
@@ -19,7 +20,9 @@ export function AppStateProvider({ children }: { readonly children: ReactNode })
         <AgentListProvider>
           <SkillListProvider>
             <McpServerListProvider>
-              <OpenThreadProvider>{children}</OpenThreadProvider>
+              <AccessTokenListProvider>
+                <OpenThreadProvider>{children}</OpenThreadProvider>
+              </AccessTokenListProvider>
             </McpServerListProvider>
           </SkillListProvider>
         </AgentListProvider>

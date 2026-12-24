@@ -10,11 +10,15 @@ import { MCP_SERVER_PATH, pathOfMcpServer } from '~/paths';
 
 import { PageFrame } from '../utils/page-frame';
 import { renderRoutes } from '../utils/render-routes';
-import { mcpServerOf } from '../utils/stub-api';
+import { accessTokenOf, mcpServerOf } from '../utils/stub-api';
 import type { McpServerListStub } from '../utils/stub-contexts';
 import { StubContexts } from '../utils/stub-contexts';
 
-const github: McpServer = { ...mcpServerOf(1, 'github'), hasToken: true };
+const work = accessTokenOf(1, 'github-work');
+const bot = accessTokenOf(2, 'tracker-bot');
+const authorization = { name: 'Authorization', text: 'Bearer', tokenId: work.id };
+const team = { name: 'X-Team', text: 'design', tokenId: null };
+const github: McpServer = { ...mcpServerOf(1, 'github'), headers: [authorization, team] };
 const tracker = mcpServerOf(2, 'tracker');
 const saved = { name: github.name, url: github.url };
 
@@ -27,7 +31,7 @@ function Screen(stubs: Partial<McpServerListStub>) {
     tell = setServers;
   }, []);
   return (
-    <StubContexts mcpServers={{ servers, ...stubs }}>
+    <StubContexts mcpServers={{ servers, ...stubs }} accessTokens={{ tokens: [work, bot] }}>
       <PageFrame>
         <McpServerPage />
       </PageFrame>
@@ -47,58 +51,47 @@ const button = (name: string) => page.getByRole('button', { name, exact: true })
 const field = (name: string) => page.getByLabelText(name, { exact: true });
 
 describe('mcp-server-page', () => {
-  it('replaces the token, which is in the form no longer once it is saved', async () => {
+  it('shows each header whole, with its token by name, and saves one that changed with the others', async () => {
     // Arrange
     const change = vi.fn(() => Promise.resolve(succeeded(github)));
     await show(github.id, { change });
-    await expect.element(field('New token')).toHaveValue('');
-    await expect.element(field('New token')).toHaveAccessibleDescription('A token is saved. Paste another to replace it.');
+    await expect.element(field('Name of header 1')).toHaveValue('Authorization');
+    await expect.element(field('Text of header 1')).toHaveValue('Bearer');
+    await expect.element(field('Token of header 1')).toMatchTextContent(/^github-work/);
+    await expect.element(field('Token of header 2')).toMatchTextContent(/^No token/);
 
     // Act
-    await field('New token').fill('another');
+    await field('Text of header 2').fill('research');
     await button('Save').click();
 
     // Assert
     await expect.element(page.getByText('Saved', { exact: true })).toBeVisible();
-    await expect.element(field('New token')).toHaveValue('');
-    expect(change).toHaveBeenCalledExactlyOnceWith(github.id, { ...saved, token: 'another' });
+    expect(change).toHaveBeenCalledExactlyOnceWith(github.id, { ...saved, headers: [authorization, { ...team, text: 'research' }] });
   });
 
-  it('leaves the token alone when only the name changes', async () => {
+  it('adds a header that includes a token there is, and removes another', async () => {
     const change = vi.fn(() => Promise.resolve(succeeded(github)));
     await show(github.id, { change });
 
-    await field('Name').fill('code');
+    await button('Remove header 1').click();
+    await button('Add header').click();
+    await expect.element(field('Name of header 2')).toHaveValue('Authorization');
+    await field('Token of header 2').click();
+    await page.getByRole('option', { name: 'tracker-bot' }).click();
     await button('Save').click();
 
-    expect(change).toHaveBeenCalledExactlyOnceWith(github.id, { ...saved, name: 'code' });
+    expect(change).toHaveBeenCalledExactlyOnceWith(github.id, { ...saved, headers: [team, { ...authorization, tokenId: bot.id }] });
   });
 
-  it('deletes the saved token when asked to, and then takes one as for a server that never had any', async () => {
-    // Arrange
-    const change = vi.fn(() => {
-      tell([{ ...github, hasToken: false }, tracker]);
-      return Promise.resolve(succeeded(github));
-    });
-    await show(github.id, { change });
-
-    // Act
-    await page.getByRole('checkbox', { name: 'Delete the saved token' }).click();
-    await button('Save').click();
-
-    // Assert
-    await expect.element(field('Token')).toHaveAccessibleDescription(/^Only if the server asks for one/);
-    expect(page.getByRole('checkbox').elements()).toHaveLength(0);
-    expect(change).toHaveBeenCalledExactlyOnceWith(github.id, { ...saved, token: null });
-  });
-
-  it('says that the token goes with the old address, before another is saved', async () => {
+  it('says which tokens go to another address before that is saved', async () => {
     await show(github.id);
+    expect(page.getByText(/to the new address/).elements()).toHaveLength(0);
 
     await field('Address').fill('https://other.example.com/mcp');
 
-    await expect.element(field('New token')).toHaveAccessibleDescription(/^The saved token is only for the old address/);
-    expect(page.getByRole('checkbox').elements()).toHaveLength(0);
+    await expect.element(page.getByRole('alert')).toMatchTextContent(/^Saving sends github-work to the new address/);
+    await button('Remove header 1').click();
+    expect(page.getByText(/to the new address/).elements()).toHaveLength(0);
   });
 
   it('deletes the server only once that is confirmed', async () => {

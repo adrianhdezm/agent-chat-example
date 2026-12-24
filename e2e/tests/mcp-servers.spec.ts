@@ -3,37 +3,55 @@ import { randomUUID } from 'node:crypto';
 import { expect, main, test, unique } from './utils/test.ts';
 
 test.describe('mcp servers', () => {
-  test('keeps a token through a restart, and has it as it is in no file, log or answer', async ({ app, page, request }) => {
+  test('keeps a server and the token its header includes through a restart, and has the value in no file, log or answer', async ({
+    app,
+    page,
+    request
+  }) => {
     // Arrange
     const name = unique('github');
-    const token = `known-token-${randomUUID()}`;
+    const tokenName = unique('work');
+    const value = `known-token-${randomUUID()}`;
     await page.goto('/#/mcp-servers');
 
     // Act
     await page.getByRole('button', { name: 'New MCP server' }).click();
     await page.getByLabel('Name', { exact: true }).fill(name);
     await page.getByLabel('Address', { exact: true }).fill('https://github.example.com/mcp');
-    await page.getByLabel('Token', { exact: true }).fill(token);
+    await page.getByRole('button', { name: 'Add header' }).click();
+    await page.getByLabel('Token of header 1').click();
+    await page.getByRole('option', { name: 'New token' }).click();
+    const dialog = page.getByRole('dialog', { name: 'New token' });
+    await dialog.getByLabel('Name', { exact: true }).fill(tokenName);
+    await dialog.getByLabel('Token', { exact: true }).fill(value);
+    await dialog.getByRole('button', { name: 'Create' }).click();
+    await expect(dialog).toHaveCount(0);
     await page.getByRole('button', { name: 'Create' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    // Bodies the server refuses: one that is no server, and one that is no JSON, which the parser puts in the error it throws.
+    // Bodies the server refuses: one that is no token, and one that is no JSON, which the parser puts in the error it throws.
     const headers = { 'Content-Type': 'application/json' };
-    const refused = await request.post('/api/mcp-servers', { headers, data: JSON.stringify({ name: token, url: token, token }) });
-    const unread = await request.post('/api/mcp-servers', { headers, data: Buffer.from(`{ "token": "${token}", }`) });
+    const refused = await request.post('/api/access-tokens', { headers, data: JSON.stringify({ name: value, value, url: value }) });
+    const unread = await request.post('/api/access-tokens', { headers, data: Buffer.from(`{ "value": "${value}", }`) });
     await app.stop();
-    const kept = app.filesWith(token);
+    const kept = app.filesWith(value);
     await app.start();
 
     // Assert
     expect([refused.status(), unread.status()]).toEqual([400, 400]);
-    const listed = await request.get('/api/mcp-servers');
-    const answers = [await refused.text(), await unread.text(), await listed.text()].join('\n');
+    const servers = await request.get('/api/mcp-servers');
+    const tokens = await request.get('/api/access-tokens');
+    const answers = [await refused.text(), await unread.text(), await servers.text(), await tokens.text()].join('\n');
     expect(answers).toContain(name);
-    expect(answers).not.toContain(token);
+    expect(answers).toContain(tokenName);
+    expect(answers).not.toContain(value);
     expect(kept).toEqual([]);
-    expect(app.log).toContain('/api/mcp-servers');
-    expect(app.log).not.toContain(token);
+    expect(app.log).toContain('/api/access-tokens');
+    expect(app.log).not.toContain(value);
     await page.reload();
-    await expect(main(page).getByRole('listitem').filter({ hasText: name })).toContainText('Token saved');
+    await expect(main(page).getByRole('listitem').filter({ hasText: name })).toContainText('1 header');
+    await page.goto('/#/tokens');
+    const row = main(page).getByRole('listitem').filter({ hasText: tokenName });
+    await expect(row).toContainText(`Used by ${name}`);
+    await expect(row).not.toContainText('Enter it again');
   });
 });

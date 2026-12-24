@@ -16,32 +16,69 @@ export const mcpServerNameSchema = z
 const LOOPBACK_HOST = /^(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])$/;
 
 /**
- * Where an MCP server is, written one way however it was typed: over HTTPS, as a token travels with each request, or over HTTP on
+ * Where an MCP server is, written one way however it was typed: over HTTPS, as a token can travel with each request, or over HTTP on
  * this computer alone. A user name or a password in it is refused: an address is shown, and is no place for a secret.
  */
 export const mcpServerUrlSchema = z
   .union([z.url({ protocol: /^https$/, normalize: true }), z.url({ protocol: /^http$/, hostname: LOOPBACK_HOST, normalize: true })])
   .refine((url) => url.length <= 2000 && !url.includes('#') && !/^https?:\/\/[^/?]*@/.test(url));
 
-/** A token as a header can carry it: visible ASCII with no space, so without the word `Bearer` before it. */
-export const mcpServerTokenSchema = z
+/** The most headers an MCP server may have. */
+export const MAX_MCP_SERVER_HEADERS = 10;
+
+/** What belongs to a request itself, or to the protocol: whoever sends the request says these. `mcp-` starts the protocol's own. */
+const RESERVED_HEADER =
+  /^(?:accept|accept-encoding|connection|content-encoding|content-length|content-type|expect|host|keep-alive|last-event-id|te|trailer|transfer-encoding|upgrade|proxy-.*|mcp-.*)$/i;
+
+/** The name of a header, as HTTP has one. In which case it is written makes no difference. */
+export const mcpServerHeaderNameSchema = z
   .string()
   .trim()
-  .max(8192)
-  .regex(/^[\x21-\x7e]+$/);
+  .max(100)
+  .regex(/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/)
+  .refine((name) => !RESERVED_HEADER.test(name));
 
-const mcpServerFieldsSchema = z.strictObject({ name: mcpServerNameSchema, url: mcpServerUrlSchema });
+/** Whether what a header says is a secret, by its name: then it has to include a token, as its own text is shown. */
+export function isSecretHeader(name: string): boolean {
+  return /authoriz|(?:^|[-_])auth(?:$|[-_])|cookie|key|password|secret|token/i.test(name);
+}
 
-/** The body of `POST /api/mcp-servers`. The token is sent this way only: nothing the server answers has it. */
-export const newMcpServerSchema = mcpServerFieldsSchema.extend({
-  /** What the server asks for as a bearer token; `null` for one that asks for none. */
-  token: mcpServerTokenSchema.nullable()
+/**
+ * A header an MCP server is sent with each request. It says its text, then its token when it includes one, with a space between the
+ * two, as `Bearer` and the token of that id. The text is shown to whoever looks at the server; the token only by its name.
+ */
+export const mcpServerHeaderSchema = z
+  .strictObject({
+    name: mcpServerHeaderNameSchema,
+    /** Visible ASCII, on one line. */
+    text: z
+      .string()
+      .trim()
+      .max(2000)
+      .regex(/^[\x20-\x7e]*$/),
+    tokenId: z.uuid().nullable()
+  })
+  .refine(({ text, tokenId }) => text !== '' || tokenId !== null, { path: ['text'], error: 'A header says something' })
+  .refine(({ name, tokenId }) => tokenId !== null || !isSecretHeader(name), { path: ['tokenId'], error: 'This header takes a token' });
+export type McpServerHeader = z.infer<typeof mcpServerHeaderSchema>;
+
+/** The body of `POST /api/mcp-servers`. */
+export const newMcpServerSchema = z.strictObject({
+  name: mcpServerNameSchema,
+  url: mcpServerUrlSchema,
+  /** No two have the same name, in any case. */
+  headers: z
+    .array(mcpServerHeaderSchema)
+    .max(MAX_MCP_SERVER_HEADERS)
+    .refine((headers) => new Set(headers.map(({ name }) => name.toLowerCase())).size === headers.length, {
+      error: 'No two headers can have the same name'
+    })
 });
 export type NewMcpServer = z.infer<typeof newMcpServerSchema>;
 
 /**
- * The body of `PATCH /api/mcp-servers/:id`: what changes. A `token` of `null` deletes the saved one. So does another `url` with no
- * `token` beside it: a token is for the address it was given for.
+ * The body of `PATCH /api/mcp-servers/:id`: what changes. With another `url` and no `headers` beside it, the headers that include a
+ * token are taken out: a token goes to another address only when that is asked for.
  */
 export const mcpServerChangesSchema = newMcpServerSchema.partial();
 export type McpServerChanges = z.infer<typeof mcpServerChangesSchema>;
@@ -49,9 +86,7 @@ export type McpServerChanges = z.infer<typeof mcpServerChangesSchema>;
 /** A server that gives agents tools over the Model Context Protocol, by its address. */
 export const mcpServerSchema = z.object({
   id: z.uuid(),
-  ...mcpServerFieldsSchema.shape,
-  /** Whether a token is saved for it that can still be read. The token itself is never told. */
-  hasToken: z.boolean(),
+  ...newMcpServerSchema.shape,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime()
 });

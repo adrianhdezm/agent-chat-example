@@ -2,6 +2,8 @@ import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 
+import { AccessTokenController } from './access-token/access-token.controller.ts';
+import { AccessTokenService } from './access-token/access-token.service.ts';
 import { AgentController } from './agent/agent.controller.ts';
 import { AgentService } from './agent/agent.service.ts';
 import { readConfig } from './config.ts';
@@ -38,18 +40,18 @@ mkdirSync(path.dirname(databaseFile), { recursive: true });
 const { sqlite, db } = createDbClient(databaseFile);
 applyMigrations(db);
 
-// Made before any agent runs, so that none finds its place empty. Without it everything works but the tokens, which are then refused.
+// Made before any agent runs, so that none finds its place empty. Without it everything works but the access tokens, which are then refused.
 const keyFile = path.join(config.cortexHome, 'secret.key');
 let secretBox: SecretBox | null = null;
 try {
   secretBox = new SecretBox(loadKey(keyFile));
 } catch (err) {
-  logger.error({ err }, `No token can be saved or read: the key in ${keyFile} cannot be used`);
+  logger.error({ err }, `No access token can be saved or read: the key in ${keyFile} cannot be used`);
 }
 
 const harnessService = HarnessService.fromSettings({
   ...config,
-  // The keys, the threads, and the key of the tokens.
+  // The keys, the threads, and the key of the access tokens.
   appFiles: [path.join(config.root, '.env'), databaseFile, `${databaseFile}-wal`, `${databaseFile}-shm`, keyFile]
 });
 logger.info(`Harnesses: ${harnessService.list().join(', ')}; new threads run on ${harnessService.defaultHarness}`);
@@ -70,7 +72,14 @@ const agentService = new AgentService(db, {
   },
   hasSkill: (skillId) => skillService.find(skillId) !== null
 });
-const mcpServerService = new McpServerService(db, { secretBox });
+const accessTokenService = new AccessTokenService(db, {
+  secretBox,
+  // First, so that no header is left with a token that is gone.
+  beforeDelete: (tokenId) => {
+    mcpServerService.forgetToken(tokenId);
+  }
+});
+const mcpServerService = new McpServerService(db, { hasToken: (tokenId) => accessTokenService.find(tokenId) !== null });
 const threadService = new ThreadService({
   db,
   agentService,
@@ -90,6 +99,9 @@ agentService.onAgentsChange(() => {
 skillService.onSkillsChange(() => {
   connections.broadcast({ type: 'skills_changed' });
 });
+accessTokenService.onAccessTokensChange(() => {
+  connections.broadcast({ type: 'access_tokens_changed' });
+});
 mcpServerService.onMcpServersChange(() => {
   connections.broadcast({ type: 'mcp_servers_changed' });
 });
@@ -100,6 +112,7 @@ const app = createApp({
     new HarnessController(harnessService),
     new AgentController(agentService),
     new SkillController(skillService),
+    new AccessTokenController(accessTokenService),
     new McpServerController(mcpServerService),
     new ThreadController(threadService)
   ],

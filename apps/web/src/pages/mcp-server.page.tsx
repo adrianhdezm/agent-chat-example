@@ -49,12 +49,12 @@ function DeleteSection({ server }: { readonly server: McpServer }) {
         <h2 id={titleId} className="font-medium">
           Delete this MCP server
         </h2>
-        <p className="text-muted-foreground">Its token goes with it.</p>
+        <p className="text-muted-foreground">Its headers go with it. The tokens in them stay.</p>
       </div>
       <ConfirmDestructive
         trigger={<Button variant="destructive" className="self-start sm:self-auto" />}
         title={`Delete ${server.name}?`}
-        description="The server is taken out of Cortex, and its token is deleted for good."
+        description="The server and its headers are deleted for good. The tokens in them stay, for other servers."
         onConfirm={() => void remove(server.id)}
       >
         <Trash2Icon /> Delete MCP server
