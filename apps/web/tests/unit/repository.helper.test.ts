@@ -14,6 +14,11 @@ describe('repository.helper', () => {
       'a local folder, whatever was typed for GitHub',
       { from: 'folder', folder: '/code/api', githubName: 'x' },
       { from: 'folder', folder: '/code/api' }
+    ],
+    [
+      'one with a setup command',
+      { from: 'folder', folder: '/code/api', setupCommand: ' make ' },
+      { from: 'folder', folder: '/code/api', setupCommand: 'make' }
     ]
   ] as const)('asks the server for %s', (_case, fields, expected) => {
     expect(toNewRepository({ ...emptyRepositoryFields, ...fields })).toEqual(expected);

@@ -14,7 +14,16 @@ import type { ThreadService } from '../thread.service.ts';
 import type { Workspace } from '../workspace.service.ts';
 import type { WorktreeService } from '../worktree.service.ts';
 import type { ThreadContext, ThreadEvent, ThreadInput, ThreadTag } from './thread.context.ts';
-import { checkoutFailure, checkoutFor, isForgotten, missingRepositories, notifySubscribers, runsAs, snapshotOf } from './thread.utils.ts';
+import {
+  checkoutFailure,
+  checkoutFor,
+  describeCheckout,
+  isForgotten,
+  missingRepositories,
+  notifySubscribers,
+  runsAs,
+  snapshotOf
+} from './thread.utils.ts';
 
 /** What an action is given of the event it is for. */
 interface Follower {
@@ -196,8 +205,8 @@ export function createThreadMachine({ threads, harnesses, workspace, worktrees, 
 
       // While the thread gets its repositories.
       notifyCheckout: ({ context }) => {
-        const names = new Intl.ListFormat('en').format(missingRepositories(threads, worktrees, context.threadId));
-        notifySubscribers(notify, context, { type: 'agent_trouble', threadId: context.threadId, message: `Getting the latest ${names}…` });
+        const message = describeCheckout(missingRepositories(threads, worktrees, context.threadId));
+        notifySubscribers(notify, context, { type: 'agent_trouble', threadId: context.threadId, message });
       },
       /** The turn goes on: what held it up is over. */
       notifyCheckedOut: ({ context }) => {
@@ -258,7 +267,7 @@ export function createThreadMachine({ threads, harnesses, workspace, worktrees, 
         const profile = toAgentProfile(thread, {
           skills,
           mcpServers: threads.mcpServersOf(threadId),
-          repositories: worktrees.namesOf(threadId)
+          repositories: worktrees.listOf(threadId)
         });
         if (running && runsAs(context.sessionProfile, profile)) {
           return;

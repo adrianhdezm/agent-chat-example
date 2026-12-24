@@ -94,6 +94,7 @@ export function repositoryOf(digit: number, name: string, changes: Partial<Repos
     canPush: true,
     status: 'ready',
     error: null,
+    setupCommand: null,
     ...changes
   };
 }

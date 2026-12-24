@@ -152,6 +152,24 @@ describe('repositories-dialog', () => {
     ]);
   });
 
+  it('changes the setup command of one', async () => {
+    const updateRepository = vi.fn(() => Promise.resolve(succeeded()));
+    const list = await open({
+      projects: [{ ...webshop, repositories: [{ ...api, setupCommand: 'pnpm install' }, web] }],
+      updateRepository
+    });
+    await expect.element(list.getByRole('button', { name: 'Add a setup command to web' })).toBeVisible();
+
+    await list.getByRole('button', { name: 'Change the setup command of api, pnpm install' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Setup command of api' });
+    await expect.element(dialog.getByRole('textbox', { name: 'Command' })).toHaveValue('pnpm install');
+    await dialog.getByRole('textbox', { name: 'Command' }).fill('make');
+    await userEvent.keyboard('{Enter}');
+
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(updateRepository.mock.calls).toEqual([[webshop.id, api.id, { setupCommand: 'make' }]]);
+  });
+
   it('leaves the focus on the menu it was opened from', async () => {
     const dialog = await open();
 

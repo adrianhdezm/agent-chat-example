@@ -60,6 +60,7 @@ const stubProjectList: ProjectListStub = {
   rename: () => Promise.resolve(failed('Could not rename the project')),
   remove: () => Promise.resolve(failed('Could not delete the project')),
   connectRepository: () => Promise.resolve(failed('Could not connect the repository')),
+  updateRepository: () => Promise.resolve(succeeded()),
   retryRepository: () => Promise.resolve(succeeded()),
   disconnectRepository: () => Promise.resolve(succeeded()),
   fold: () => undefined

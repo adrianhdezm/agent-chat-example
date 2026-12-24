@@ -36,6 +36,7 @@ import { RepositoryController } from './project/repository.controller.ts';
 import { RepositoryService } from './project/repository.service.ts';
 import { SkillController } from './skill/skill.controller.ts';
 import { SkillService } from './skill/skill.service.ts';
+import { SetupService } from './thread/setup.service.ts';
 import { ThreadController } from './thread/thread.controller.ts';
 import { ThreadGateway } from './thread/thread.gateway.ts';
 import { ThreadService } from './thread/thread.service.ts';
@@ -141,7 +142,7 @@ const threadService = new ThreadService({
   projectService,
   harnessService,
   workspaceService,
-  worktreeService: new WorktreeService({ db, gitService, repositoryService, workspaceService }),
+  worktreeService: new WorktreeService({ db, gitService, repositoryService, workspaceService, setupService: new SetupService() }),
   notify: (connectionId, event) => {
     connections.notify(connectionId, event);
   }

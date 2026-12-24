@@ -42,6 +42,7 @@ test.describe('repositories', () => {
       await chooser.getByRole('button', { name: 'api Git' }).click();
       await expect(chooser.getByRole('status')).toHaveText(folder);
       await chooser.getByRole('button', { name: 'Choose this folder' }).click();
+      await dialog.getByRole('textbox', { name: 'Setup command' }).fill('echo "by $PWD" > setup.log');
       await dialog.getByRole('button', { name: 'Connect', exact: true }).click();
       await expect(page.getByRole('dialog', { name: `Repositories of ${project}` }).getByRole('listitem')).toContainText('main');
       await page.keyboard.press('Escape');
@@ -52,14 +53,14 @@ test.describe('repositories', () => {
       await expect(main(page)).toContainText('a fresh worktree of api');
       await page.getByRole('combobox', { name: 'Agent' }).click();
       await page.getByRole('option', { name: agent, exact: true }).click();
-      const inRepository = 'cd api && echo changed >> README.md && git log --format=%s && git status --short';
+      const inRepository = 'cd api && echo changed >> README.md && git log --format=%s && git status --short && cut -c1-4 setup.log';
       await say(
         page,
         `run: (${inRepository}; git commit -qam Mine || echo refused; cat "$GH_CONFIG_DIR/hosts.yml" || echo private) > ${file} 2>/dev/null`
       );
       await expect(main(page)).toContainText('The command is done.');
 
-      expect(app.readFromThread(file)).toBe('Begin\n M README.md\nrefused\nprivate\n');
+      expect(app.readFromThread(file)).toBe('Begin\n M README.md\n?? setup.log\nby /\nrefused\nprivate\n');
       expect(readFileSync(path.join(folder, 'README.md'), 'utf8')).toBe('An API\n');
       expect(git(folder, 'branch', '--list', 'cortex/*')).not.toBe('');
 

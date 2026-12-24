@@ -624,6 +624,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
   branch it names is written, and no submodule is fetched.
 - **A thread has begun once an agent has started in it**, `threads.has_begun`, and not once it has messages: a first message whose repositories
   could not be had reaches no agent, so the first agent is told every message so far. From then on the thread gets no more repositories.
+- **The setup command of a repository runs in `SetupService`, outside any sandbox, so only while no agent has had the worktree**: what an agent
+  wrote there would run with the user's rights. One that fails or is cut short has the worktree taken away, and is run in a new one. Files
+  that a package manager linked to its store become copies, `detach-hard-links.ts`: a sandbox lets an agent write through such a link.
 - **`gh` has the login of GitHub, and Cortex keeps none**: git asks it, with the `credential` settings `GitService` runs with. What it says
   of the login's permission is saved as a repository is connected, to be shown; what needs it asks again.
 - **A thread's worktrees are `WorktreeService`'s**, in `thread/`: `thread_worktrees` has each before git makes it, and until git has

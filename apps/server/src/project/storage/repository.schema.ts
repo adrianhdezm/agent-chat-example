@@ -22,7 +22,8 @@ export const repository = sqliteTable(
     branch: text('branch'),
     canPush: integer('can_push', { mode: 'boolean' }),
     status: text('status', { enum: ['cloning', 'ready', 'failed'] as const satisfies readonly RepositoryStatus[] }).notNull(),
-    error: text('error')
+    error: text('error'),
+    setupCommand: text('setup_command')
   },
   // Each is a folder of that name in a thread's own, and some disks take two cases of a name for one.
   (table) => [uniqueIndex('repositories_project_id_name_idx').on(table.projectId, sql`lower(${table.name})`)]
@@ -31,7 +32,7 @@ export const repository = sqliteTable(
 export const selectRepositorySchema = createSelectSchema(repository);
 export const createRepositoryInputSchema = createInsertSchema(repository).omit({ id: true }).strict();
 export const updateRepositoryInputSchema = createUpdateSchema(repository)
-  .pick({ branch: true, status: true, error: true })
+  .pick({ branch: true, status: true, error: true, setupCommand: true })
   .extend({ id: z.uuid() })
   .strict();
 

@@ -46,6 +46,9 @@ export const BRANCH_PREFIX = 'cortex/';
 export const REPOSITORIES_TEXT = `Each was at the latest of its main branch when this thread began. Before you work in one, read the AGENTS.md or CLAUDE.md at its top, if it has one.
 Your commands can read its history, as with git log, git diff and git blame. The sandbox stops them from fetching, committing and changing branches, so leave your work as changes to the files. This is a limit, not a rule: when the user asks you to try one of these, run it and show what it says.`;
 
+/** How long the command that sets a worktree up may take. */
+export const SETUP_TIMEOUT_MS = 30 * 60_000;
+
 /** What the clients are told of repositories that could not be had, when nothing said why. */
 export const CHECKOUT_FAILED_MESSAGE = 'The repositories of the project could not be had';
 

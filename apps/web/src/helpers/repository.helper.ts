@@ -9,9 +9,17 @@ export interface RepositoryFieldValues {
   readonly parentFolder: string;
   /** The folder it is in already. */
   readonly folder: string;
+  /** What sets each new worktree of it up; blank for nothing. */
+  readonly setupCommand: string;
 }
 
-export const emptyRepositoryFields: RepositoryFieldValues = { from: 'github', githubName: '', parentFolder: '', folder: '' };
+export const emptyRepositoryFields: RepositoryFieldValues = {
+  from: 'github',
+  githubName: '',
+  parentFolder: '',
+  folder: '',
+  setupCommand: ''
+};
 
 /** Whether the server can find a folder by it, from wherever it runs. */
 export function isWholePath(folder: string): boolean {
@@ -19,19 +27,22 @@ export function isWholePath(folder: string): boolean {
 }
 
 /** What the server is asked for, or what is wrong with the fields. */
-export function toNewRepository({ from, githubName, parentFolder, folder }: RepositoryFieldValues): NewRepository | string {
+export function toNewRepository({ from, githubName, parentFolder, folder, setupCommand }: RepositoryFieldValues): NewRepository | string {
   const [parent, own] = [parentFolder.trim(), folder.trim()];
+  const setup = setupCommand.trim() === '' ? {} : { setupCommand: setupCommand.trim() };
   if (from === 'folder') {
-    return isWholePath(own) ? { from, folder: own } : 'Give the whole path of the folder, such as ~/code/api';
+    return isWholePath(own) ? { from, folder: own, ...setup } : 'Give the whole path of the folder, such as ~/code/api';
   }
   const name = githubNameOf(githubName);
   if (name === null) {
     return 'Give a repository on GitHub, such as owner/name';
   }
   if (parent === '') {
-    return { from, name };
+    return { from, name, ...setup };
   }
-  return isWholePath(parent) ? { from, name, parentFolder: parent } : 'Give the whole path of the folder to clone into, such as ~/code';
+  return isWholePath(parent)
+    ? { from, name, parentFolder: parent, ...setup }
+    : 'Give the whole path of the folder to clone into, such as ~/code';
 }
 
 /** The names of the repositories in words, as "api and web". */

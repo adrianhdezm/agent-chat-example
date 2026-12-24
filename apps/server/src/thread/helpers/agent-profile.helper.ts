@@ -3,14 +3,15 @@ import { effortSchema, isModelOf } from '@cortex/protocol';
 import type { AgentMcpServer, AgentProfile } from '../../harness/harness.interface.ts';
 import { toThreadSkill } from '../storage/thread-skill.mapper.ts';
 import type { ThreadSkillModel } from '../storage/thread-skill.schema.ts';
+import type { ThreadWorktreeModel } from '../storage/thread-worktree.schema.ts';
 import type { ThreadModel } from '../storage/thread.schema.ts';
 import { AGENT_INSTRUCTIONS, NETWORK_TEXT, REPOSITORIES_TEXT } from '../thread.constants.ts';
 
-/** What a thread has besides its row that its agent is given: the skills it took, the MCP servers its agent has, and the names of the repositories in its folder. */
+/** What a thread has besides its row that its agent is given: the skills it took, the MCP servers its agent has, and the worktrees in its folder. */
 export interface ThreadEquipment {
   readonly skills: readonly ThreadSkillModel[];
   readonly mcpServers: readonly AgentMcpServer[];
-  readonly repositories: readonly string[];
+  readonly repositories: readonly Pick<ThreadWorktreeModel, 'name' | 'setupCommand'>[];
 }
 
 /**
@@ -23,7 +24,9 @@ export function toAgentProfile(
   { harness, model, effort, instructions }: ThreadModel,
   { skills, mcpServers, repositories }: ThreadEquipment
 ): AgentProfile {
-  const folders = repositories.map((name) => `- ${name}/`).join('\n');
+  const folders = repositories
+    .map(({ name, setupCommand }) => (setupCommand === null ? `- ${name}/` : `- ${name}/, set up already with: ${setupCommand}`))
+    .join('\n');
   const told = [
     instructions || AGENT_INSTRUCTIONS,
     NETWORK_TEXT,
