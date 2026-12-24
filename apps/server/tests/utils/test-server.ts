@@ -17,6 +17,7 @@ import { ProjectController } from '../../src/project/project.controller.ts';
 import { RepositoryController } from '../../src/project/repository.controller.ts';
 import { SkillController } from '../../src/skill/skill.controller.ts';
 import { GitToolsController } from '../../src/thread/git-tools.controller.ts';
+import { ThreadRepositoryController } from '../../src/thread/thread-repository.controller.ts';
 import { ThreadController } from '../../src/thread/thread.controller.ts';
 import { ThreadGateway } from '../../src/thread/thread.gateway.ts';
 import { WorkspaceService } from '../../src/thread/workspace.service.ts';
@@ -52,6 +53,8 @@ export async function startTestServer(repositories?: TestRepositories): Promise<
     mcpServerService,
     projectService,
     repositoryService,
+    pullRequestService,
+    worktreeService,
     threads: threadService,
     connections
   } = services;
@@ -98,10 +101,11 @@ export async function startTestServer(repositories?: TestRepositories): Promise<
       new ProjectController(projectService),
       new RepositoryController(repositoryService),
       new FolderController(new FolderService()),
-      new ThreadController(threadService)
+      new ThreadController(threadService),
+      new ThreadRepositoryController(threadService, pullRequestService)
     ],
     // The first is at an address of the second's.
-    rawControllers: [new GitToolsController(threadService, mcpRelayService), new McpRelayController(mcpRelayService)],
+    rawControllers: [new GitToolsController(worktreeService, pullRequestService, mcpRelayService), new McpRelayController(mcpRelayService)],
     healthIndicators: [new DatabaseHealth(daos.db)]
   });
   const server = createServer(app);

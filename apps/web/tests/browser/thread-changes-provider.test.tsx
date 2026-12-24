@@ -29,15 +29,27 @@ const turnEnded = (threadId: string): ServerEvent => ({
   seq: 1
 });
 
+const pullRequest = {
+  id: '00000000-0000-4000-8000-000000000009',
+  title: 'A title',
+  body: '',
+  githubName: 'acme/api',
+  base: 'main',
+  opened: null,
+  commit: 'a'.repeat(40),
+  unpushedCount: 1
+};
+
 function Changes() {
   const { status, diffs, isShown } = useThreadChanges();
-  const { show } = useThreadChangesActions();
+  const { show, pushPullRequest } = useThreadChangesActions();
   return (
     <>
       <p role="status">
         {status}: {diffs.map(({ name }) => name).join(', ')} {isShown ? 'shown' : 'hidden'}
       </p>
       <button onClick={show}>Show</button>
+      <button onClick={() => void pushPullRequest(pullRequest)}>Push</button>
     </>
   );
 }
@@ -127,5 +139,21 @@ describe('thread-changes-provider', () => {
     await vi.waitFor(() => {
       expect(requests).toHaveLength(3);
     });
+  });
+
+  it('pushes a pull request, and reads them again also when that is refused', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await render(<Screen threadId={one.id} />);
+    requests[0]?.answer(of('api'));
+    await page.getByRole('button', { name: 'Push' }).click();
+    requests[1]?.answer({ message: 'There are new commits by now.' }, 409);
+
+    await vi.waitFor(() => {
+      expect(requests).toHaveLength(3);
+    });
+    requests[2]?.answer(of('newest'));
+
+    await expect.element(status).toHaveTextContent('ready: newest hidden');
+    expect(asked()[1]).toBe(`POST /api/threads/${one.id}/pull-requests/${pullRequest.id}/push`);
   });
 });

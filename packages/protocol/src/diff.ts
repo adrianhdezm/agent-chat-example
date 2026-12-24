@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { pullRequestSchema } from './pull-request.ts';
+
 export const fileChangeSchema = z.enum(['added', 'modified', 'renamed', 'deleted']);
 export type FileChange = z.infer<typeof fileChangeSchema>;
 
@@ -45,6 +47,8 @@ export const repositoryDiffSchema = z.object({
   commits: commitSchema.array(),
   /** How many files have something that is in no commit yet. */
   uncommittedCount: z.int().nonnegative(),
+  /** The pull request of it, proposed or open; null for none. */
+  pullRequest: pullRequestSchema.nullable(),
   /** Why it could not be read; null when it was. */
   error: z.string().nullable()
 });

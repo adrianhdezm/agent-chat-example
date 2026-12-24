@@ -19,6 +19,15 @@ export class ThreadService {
     return this.#http.get(`/api/threads/${threadId}/diff`, repositoryDiffSchema.array());
   }
 
+  /** Pushes the commits of a pull request, up to the one that was shown, and opens it when it is not open yet. */
+  pushPullRequest(threadId: string, pullRequestId: string, commit: string): Promise<void> {
+    return this.#http.send('POST', `/api/threads/${threadId}/pull-requests/${pullRequestId}/push`, { commit });
+  }
+
+  dismissPullRequest(threadId: string, pullRequestId: string): Promise<void> {
+    return this.#http.delete(`/api/threads/${threadId}/pull-requests/${pullRequestId}`);
+  }
+
   create(input: NewThread = {}): Promise<Thread> {
     return this.#http.post('/api/threads', threadSchema, input);
   }

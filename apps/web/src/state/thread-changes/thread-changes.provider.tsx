@@ -5,6 +5,7 @@ import { ThreadService } from '~/services/thread.service';
 import { useOpenThreadSummary } from '~/state/open-thread/open-thread.context';
 import { useServerEvent } from '~/state/server-connection/server-connection.context';
 import { ThreadChangesActionsContext, ThreadChangesContext } from '~/state/thread-changes/thread-changes.context';
+import { usePullRequestActions } from '~/state/thread-changes/thread-changes.pull-requests';
 import { noThreadChanges, threadChangesReducer } from '~/state/thread-changes/thread-changes.reducer';
 import { useThreadList } from '~/state/thread-list/thread-list.context';
 
@@ -56,9 +57,11 @@ export function ThreadChangesProvider({ children }: { readonly children: ReactNo
     }
   });
 
+  const pullRequests = usePullRequestActions(threadId, refresh);
   const actions = useMemo(
     () => ({
       refresh,
+      ...pullRequests,
       show: () => {
         dispatch({ type: 'shown', isShown: true });
         void refresh();
@@ -67,7 +70,7 @@ export function ThreadChangesProvider({ children }: { readonly children: ReactNo
         dispatch({ type: 'shown', isShown: false });
       }
     }),
-    [refresh]
+    [refresh, pullRequests]
   );
 
   return (

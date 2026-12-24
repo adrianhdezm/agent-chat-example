@@ -14,6 +14,7 @@ import { GithubService } from '../../src/project/github.service.ts';
 import { ProjectService } from '../../src/project/project.service.ts';
 import { RepositoryService } from '../../src/project/repository.service.ts';
 import { SkillService } from '../../src/skill/skill.service.ts';
+import { PullRequestService } from '../../src/thread/pull-request.service.ts';
 import { SetupService } from '../../src/thread/setup.service.ts';
 import { ThreadService } from '../../src/thread/thread.service.ts';
 import type { Workspace } from '../../src/thread/workspace.service.ts';
@@ -145,7 +146,8 @@ export function startThreadServices({ db }: TestDb, { harnessService, workspaceS
   });
   const { gh, clonesFolder, agentFolders } = repositories;
   const gitService = new GitService(gh);
-  const repositoryService = new RepositoryService({ db, gitService, githubService: new GithubService(gh), clonesFolder, agentFolders });
+  const githubService = new GithubService(gh);
+  const repositoryService = new RepositoryService({ db, gitService, githubService, clonesFolder, agentFolders });
   repositoryService.start();
   const projectService = new ProjectService(db, {
     beforeDelete: (projectId) => {
@@ -154,6 +156,7 @@ export function startThreadServices({ db }: TestDb, { harnessService, workspaceS
     }
   });
   const worktreeService = new WorktreeService({ db, gitService, repositoryService, workspaceService, setupService: new SetupService() });
+  const pullRequestService = new PullRequestService({ db, gitService, githubService, worktreeService });
   const threads = new ThreadService({
     db,
     agentService,
@@ -178,6 +181,7 @@ export function startThreadServices({ db }: TestDb, { harnessService, workspaceS
     projectService,
     repositoryService,
     worktreeService,
+    pullRequestService,
     threads,
     connections,
     close: async () => {

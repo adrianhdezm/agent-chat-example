@@ -7,6 +7,14 @@ import path from 'node:path';
 const FAKE_GH = `#!/bin/sh
 here=$(dirname "$0")
 if [ -e "$here/logged-out" ]; then echo 'To get started with GitHub CLI, please run:  gh auth login' >&2; exit 4; fi
+if [ "$1" = api ]; then
+  if [ "$2" != --method ]; then cat "$here/open.json" 2>/dev/null || echo '[]'; exit 0; fi
+  cat > "$here/asked.json"; echo "$4" > "$here/asked-at"
+  if [ -e "$here/refusal.json" ]; then cat "$here/refusal.json"; echo 'gh: Validation Failed (HTTP 422)' >&2; exit 1; fi
+  echo '{"number":7,"html_url":"https://github.com/acme/api/pull/7"}' | tee "$here/one.json"
+  echo "[$(cat "$here/one.json")]" > "$here/open.json"
+  exit 0
+fi
 if [ ! -d "$here/github/$3" ]; then echo "GraphQL: Could not resolve to a Repository with the name '$3'. (repository)" >&2; exit 1; fi
 case "$1 $2" in
   'repo view') cat "$here/github/$3/view.json" ;;
@@ -61,6 +69,17 @@ export class TestRepositories {
   cloned(name: string): string {
     const folder = path.join(this.root, 'code', path.basename(name));
     git(this.root, 'clone', '--quiet', path.join(this.root, 'github', name), folder);
+    return folder;
+  }
+
+  /** The user's own clone of one as GitHub itself would be its remote, and who the user is to git. */
+  clonedFromGithub(name: string): string {
+    const folder = this.cloned(name);
+    const address = `https://github.com/${name}`;
+    git(folder, 'remote', 'set-url', 'origin', address);
+    git(folder, 'config', `url.${path.join(this.root, 'github', name)}.insteadOf`, address);
+    git(folder, 'config', 'user.name', 'Ada');
+    git(folder, 'config', 'user.email', 'ada@example.com');
     return folder;
   }
 

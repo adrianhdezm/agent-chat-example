@@ -39,7 +39,8 @@ describe('tool-call.helper', () => {
     ['webSearch', 'WebSearch'],
     ['fileChange', 'Files'],
     ['WebFetch', 'WebFetch'],
-    ['cortex_git: commit', 'Commit']
+    ['cortex_git: commit', 'Commit'],
+    ['cortex_git: propose_pull_request', 'Pull request']
   ])('calls %s %s', (toolName, label) => {
     expect(toolLabel(toolName)).toBe(label);
   });

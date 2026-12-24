@@ -152,6 +152,7 @@ export function repositoryDiffOf(name: string, files: ChangedFile[], changes: Pa
     deletions: count('deletions'),
     commits: [],
     uncommittedCount: files.length,
+    pullRequest: null,
     error: null,
     ...changes
   };

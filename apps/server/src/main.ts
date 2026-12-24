@@ -37,7 +37,9 @@ import { RepositoryService } from './project/repository.service.ts';
 import { SkillController } from './skill/skill.controller.ts';
 import { SkillService } from './skill/skill.service.ts';
 import { GitToolsController } from './thread/git-tools.controller.ts';
+import { PullRequestService } from './thread/pull-request.service.ts';
 import { SetupService } from './thread/setup.service.ts';
+import { ThreadRepositoryController } from './thread/thread-repository.controller.ts';
 import { ThreadController } from './thread/thread.controller.ts';
 import { ThreadGateway } from './thread/thread.gateway.ts';
 import { ThreadService } from './thread/thread.service.ts';
@@ -100,10 +102,11 @@ const agentService = new AgentService(db, {
   hasMcpServer: (mcpServerId) => mcpServerService.find(mcpServerId) !== null
 });
 const gitService = new GitService();
+const githubService = new GithubService();
 const repositoryService = new RepositoryService({
   db,
   gitService,
-  githubService: new GithubService(),
+  githubService,
   clonesFolder: config.clones,
   agentFolders: [config.workspace, '/tmp', tmpdir()]
 });
@@ -139,6 +142,8 @@ const projectService = new ProjectService(db, {
   }
 });
 const workspaceService = new WorkspaceService(config.workspace);
+const worktreeService = new WorktreeService({ db, gitService, repositoryService, workspaceService, setupService: new SetupService() });
+const pullRequestService = new PullRequestService({ db, gitService, githubService, worktreeService });
 const threadService = new ThreadService({
   db,
   agentService,
@@ -147,7 +152,7 @@ const threadService = new ThreadService({
   projectService,
   harnessService,
   workspaceService,
-  worktreeService: new WorktreeService({ db, gitService, repositoryService, workspaceService, setupService: new SetupService() }),
+  worktreeService,
   notify: (connectionId, event) => {
     connections.notify(connectionId, event);
   }
@@ -189,10 +194,11 @@ const app = createApp({
     new ProjectController(projectService),
     new RepositoryController(repositoryService),
     new FolderController(new FolderService()),
-    new ThreadController(threadService)
+    new ThreadController(threadService),
+    new ThreadRepositoryController(threadService, pullRequestService)
   ],
   // The first is at an address of the second's.
-  rawControllers: [new GitToolsController(threadService, mcpRelayService), new McpRelayController(mcpRelayService)],
+  rawControllers: [new GitToolsController(worktreeService, pullRequestService, mcpRelayService), new McpRelayController(mcpRelayService)],
   healthIndicators: [new DatabaseHealth(db)],
   webRoot: config.webRoot
 });

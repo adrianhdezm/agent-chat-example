@@ -23,9 +23,7 @@ describe('git-tools API', () => {
     const { services, agents, baseUrl } = server;
     const project = services.projectService.create({ name: 'Webshop' });
     repositories.onGithub('acme/api');
-    const root = repositories.cloned('acme/api');
-    git(root, 'config', 'user.name', 'Ada');
-    git(root, 'config', 'user.email', 'ada@example.com');
+    const root = repositories.clonedFromGithub('acme/api');
     await services.repositoryService.connect(project.id, { from: 'folder', folder: root, setupCommand: '' });
     const { id: threadId } = services.threads.create({ projectId: project.id });
     const client = await TestClient.connect(server.wsUrl);
@@ -71,7 +69,12 @@ describe('git-tools API', () => {
     expect(told.status).toBe(202);
     expect(await listed.json()).toMatchObject({
       id: 3,
-      result: { tools: [{ name: 'commit', inputSchema: { type: 'object', required: ['repository', 'message'] } }] }
+      result: {
+        tools: [
+          { name: 'commit', inputSchema: { type: 'object', required: ['repository', 'message'] } },
+          { name: 'propose_pull_request', inputSchema: { type: 'object', required: ['repository', 'title', 'body'] } }
+        ]
+      }
     });
   });
 
@@ -95,9 +98,9 @@ describe('git-tools API', () => {
     [
       'a repository the thread has not',
       { repository: '../api', message: 'x' },
-      'Not committed: There is no repository ../api in this thread. It has: api'
+      'Not done: There is no repository ../api in this thread. It has: api'
     ],
-    ['a repository without changes', { repository: 'api', message: 'x' }, 'Not committed: Nothing is changed in it'],
+    ['a repository without changes', { repository: 'api', message: 'x' }, 'Not done: Nothing is changed in it'],
     ['an empty message', { repository: 'api', message: ' ' }, 'message'],
     ['something it does not know', { repository: 'api', message: 'x', push: true }, 'push']
   ])('tells the agent why it does not commit %s', async (_what, args, text) => {
@@ -109,6 +112,22 @@ describe('git-tools API', () => {
     expect(answer).toMatchObject({ result: { isError: true } });
     expect(JSON.stringify(answer)).toContain(text);
     expect(git(root, 'rev-parse', branch)).toBe(before);
+  });
+
+  it('proposes a pull request, which it says is not open yet', async () => {
+    const { folder, send, commit } = await startSession();
+    writeFileSync(path.join(folder, 'README.md'), 'changed');
+    await commit({ repository: 'api', message: 'Change the readme' });
+
+    const answer = await send({
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'propose_pull_request', arguments: { repository: 'api', title: 'Change the readme', body: '' } }
+    });
+
+    const text =
+      'Proposed for main of acme/api. Nothing is pushed or opened yet: the user does that with the button that is in the thread now.';
+    expect(await answer.json()).toMatchObject({ result: { isError: false, content: [{ text }] } });
   });
 
   it('answers nobody without the pass of a session that is there', async () => {

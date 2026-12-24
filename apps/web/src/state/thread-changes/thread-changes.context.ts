@@ -1,9 +1,10 @@
 import type { ActionResult } from '~/lib/action-result';
 import { createStateContext } from '~/state/create-state-context';
+import type { PullRequestActions } from '~/state/thread-changes/thread-changes.pull-requests';
 import type { ThreadChangesState } from '~/state/thread-changes/thread-changes.reducer';
 
 /** What reads and shows them. The same functions for as long as the thread is open. */
-export interface ThreadChangesActions {
+export interface ThreadChangesActions extends PullRequestActions {
   readonly refresh: () => Promise<ActionResult>;
   /** Shows them, as they are by now. */
   readonly show: () => void;

@@ -81,7 +81,7 @@ interface GitOptions {
 type RunGit = (args: readonly string[], input?: string) => Promise<string>;
 
 /** What is in a worktree that is not in a commit. */
-export type WorktreeChanges = Omit<RepositoryDiff, 'name' | 'error'>;
+export type WorktreeChanges = Omit<RepositoryDiff, 'name' | 'pullRequest' | 'error'>;
 
 /**
  * Git on this machine, in the repositories of the user's. It never takes a repository it finds in the folder of a thread: an agent can
@@ -222,6 +222,30 @@ export class GitService {
       await rm(index, { force: true });
       throw err;
     }
+  }
+
+  /** The last commit on a branch of the repository's own. */
+  lastCommit(root: string, branch: string): Promise<string> {
+    return this.#git(root, ['rev-parse', '--verify', `refs/heads/${branch}^{commit}`]);
+  }
+
+  /** How many commits there are up to one, from another on, or from the one that is checked out when that is not known. */
+  async countCommits(root: string, from: string | null, to: string): Promise<number> {
+    const written = await this.#git(root, ['rev-list', '--count', '--first-parent', `${from ?? 'HEAD'}..${to}`]);
+    return Number(written);
+  }
+
+  /**
+   * Pushes a branch up to a commit to the remote new work starts from, and nothing else: no tag, no submodule, and never over what is there and
+   * not in it.
+   */
+  async push(root: string, { branch, commit }: Pick<NewWorktree, 'branch' | 'commit'>): Promise<void> {
+    const remote = await this.#remoteOf(root);
+    if (remote === undefined) {
+      throw new ConflictError('It has no remote');
+    }
+    const onlyThis = ['--no-follow-tags', '--recurse-submodules=no', '--no-signed', '--no-verify'];
+    await this.#git(root, ['push', ...onlyThis, remote, `${commit}:refs/heads/${branch}`]);
   }
 
   /** Copies the index of a worktree to where git itself would write the next one, so that no other git changes it meanwhile. */

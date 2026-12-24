@@ -2,8 +2,11 @@ import { type CommonToolName, type FileChangeInput, type ToolInput, commonToolNa
 
 const INPUT_LENGTH = 50;
 
-/** Cortex's own tool for the repositories of a thread, as both harnesses name it. */
-const COMMIT_TOOL = 'cortex_git: commit';
+/** Cortex's own tools for the repositories of a thread, as both harnesses name them, and what the screen calls them. */
+const GIT_TOOL_LABEL: Partial<Record<string, string>> = {
+  'cortex_git: commit': 'Commit',
+  'cortex_git: propose_pull_request': 'Pull request'
+};
 
 /** What the screen calls a tool that has a common name; any other goes by the harness's own. */
 const TOOL_LABEL: Record<CommonToolName, string> = {
@@ -30,7 +33,8 @@ const SUMMARY_FIELD: Partial<Record<string, string>> = {
   webSearch: 'query',
   WebFetch: 'url',
   Skill: 'skill',
-  [COMMIT_TOOL]: 'message'
+  'cortex_git: commit': 'message',
+  'cortex_git: propose_pull_request': 'title'
 };
 
 const CHANGE_TEXT: Record<FileChangeInput['changes'][number]['kind'], string> = {
@@ -41,11 +45,8 @@ const CHANGE_TEXT: Record<FileChangeInput['changes'][number]['kind'], string> = 
 
 /** What the screen calls the tool: `toolName` is its common name, or the harness's own when it has none. */
 export function toolLabel(toolName: string): string {
-  if (toolName === COMMIT_TOOL) {
-    return 'Commit';
-  }
   const common = commonToolNameSchema.safeParse(toolName);
-  return common.success ? TOOL_LABEL[common.data] : toolName;
+  return common.success ? TOOL_LABEL[common.data] : (GIT_TOOL_LABEL[toolName] ?? toolName);
 }
 
 /** The end of a path, which tells files apart; the agent writes absolute ones that all start the same. */
@@ -79,7 +80,7 @@ export function toolSummary(toolName: string, toolInput: ToolInput): string {
     // Claude names a skill for where it comes from too, as `cortex:release-notes`, which is the same for all of them.
     return value.replace(/^[^:]+:/, '');
   }
-  if (toolName === COMMIT_TOOL) {
+  if (field === 'message') {
     return value.split('\n', 1)[0] ?? '';
   }
   return field === 'file_path' ? shortPath(value) : value;

@@ -11,5 +11,6 @@ export * from './access-token.ts';
 export * from './agent.ts';
 export * from './skill.ts';
 export * from './project.ts';
+export * from './pull-request.ts';
 export * from './repository.ts';
 export * from './tools.ts';

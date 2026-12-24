@@ -19,7 +19,6 @@ export class ThreadController implements Controller {
 
   addRoutes(app: Express): void {
     app.get('/api/threads', this.#listThreads);
-    app.get('/api/threads/:id/diff', this.#diffThread);
     app.post('/api/threads', this.#createThread);
     app.patch('/api/threads/:id', this.#updateThread);
     app.delete('/api/threads/:id', this.#deleteThread);
@@ -27,15 +26,6 @@ export class ThreadController implements Controller {
 
   readonly #listThreads: RequestHandler = async (req, res) => {
     res.json(this.#threadService.list());
-  };
-
-  readonly #diffThread: RequestHandler = async (req, res) => {
-    const params = paramsSchema.safeParse(req.params);
-    if (!params.success) {
-      throw createError(400, 'Invalid thread id', { expose: true, cause: z.flattenError(params.error) });
-    }
-    const diffs = await this.#threadService.diff(params.data.id);
-    res.json(diffs);
   };
 
   readonly #createThread: RequestHandler = async (req, res) => {

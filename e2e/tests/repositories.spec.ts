@@ -11,7 +11,7 @@ function git(folder: string, ...args: string[]): string {
 
 test.describe('repositories', () => {
   for (const agent of AGENTS) {
-    test(`gives a thread of ${agent}'s a worktree it can change, commits when it asks and not by its commands, shows both, keeps the login of GitHub from it, and takes it away with the thread`, async ({
+    test(`gives a thread of ${agent}'s a worktree it can change, commits when it asks and not by its commands, shows both, opens a pull request once the user clicks, keeps the login of GitHub from it, and takes it away with the thread`, async ({
       page,
       app
     }, testInfo) => {
@@ -24,6 +24,21 @@ test.describe('repositories', () => {
       writeFileSync(path.join(folder, 'README.md'), 'An API\n');
       git(folder, 'add', '.');
       git(folder, 'commit', '--quiet', '-m', 'Begin');
+      // GitHub is a folder, and the GitHub CLI says so.
+      const github = testInfo.outputPath('github');
+      git(path.dirname(folder), 'init', '--quiet', '--bare', github);
+      git(folder, 'remote', 'add', 'origin', 'https://github.com/acme/api');
+      git(folder, 'config', `url.${github}.insteadOf`, 'https://github.com/acme/api');
+      git(folder, 'push', '--quiet', 'origin', 'main');
+      app.addProgram(
+        'gh',
+        `case "$*" in
+  'repo view'*) echo '{"nameWithOwner":"acme/api","viewerPermission":"WRITE"}' ;;
+  *POST*) cat > '${github}/asked.json'; echo '{"number":7,"html_url":"https://github.com/acme/api/pull/7"}' ;;
+  *) echo '[]' ;;
+esac
+`
+      );
       const project = unique('Webshop');
       const file = `${unique('seen')}.txt`;
 
@@ -83,6 +98,16 @@ test.describe('repositories', () => {
       await page.getByRole('button', { name: 'Close the changes' }).click();
       expect(git(folder, 'status', '--porcelain')).toBe('');
       expect(git(folder, 'branch', '--list', 'cortex/*')).not.toBe('');
+
+      // A pull request waits for the user.
+      await say(page, 'call: cortex_git propose_pull_request {"repository":"api","title":"Change the readme","body":"It was **wrong**."}');
+      const card = page.getByRole('region', { name: 'Pull request: Change the readme' });
+      await expect(card).toContainText('1 commit into main of acme/api');
+      expect(git(github, 'branch', '--list', '--format=%(refname:short)')).toBe('main');
+      await card.getByRole('button', { name: 'Push and open' }).click();
+      await expect(card.getByRole('link', { name: '#7 on GitHub' })).toBeVisible();
+      expect(git(github, 'rev-parse', branch)).toBe(git(folder, 'rev-parse', branch));
+      expect(JSON.parse(readFileSync(path.join(github, 'asked.json'), 'utf8'))).toMatchObject({ head: branch, base: 'main' });
 
       // Gone with the project, but for the repository.
       await page.getByRole('button', { name: project, exact: true }).hover();

@@ -381,7 +381,7 @@ describe('thread.service: the repositories of a thread', () => {
     // Arrange
     const [, web] = [await connect('acme/api'), await connect('acme/web')];
     const thread = follow();
-    expect(await services.threads.diff(thread.id)).toEqual([]);
+    expect(await services.pullRequestService.diffOf(thread.id)).toEqual([]);
     thread.live.send('Hi');
     await agentStarts();
     repositories.push('acme/api', 'new.txt', 'pushed since');
@@ -389,7 +389,7 @@ describe('thread.service: the repositories of a thread', () => {
     renameSync(web, `${web}-elsewhere`);
 
     // Act
-    const diffs = await services.threads.diff(thread.id);
+    const diffs = await services.pullRequestService.diffOf(thread.id);
 
     // Assert
     expect(diffs).toMatchObject([
