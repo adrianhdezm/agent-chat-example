@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { AccessTokenController } from './access-token/access-token.controller.ts';
@@ -25,14 +26,21 @@ import { closeSocketServer } from './platform/transport/socket/close-socket-serv
 import { Connections } from './platform/transport/socket/connections.ts';
 import { createSocketServer } from './platform/transport/socket/socket-server.factory.ts';
 import { HOST } from './platform/transport/transport.constants.ts';
+import { FolderController } from './project/folder.controller.ts';
+import { FolderService } from './project/folder.service.ts';
+import { GitService } from './project/git.service.ts';
+import { GithubService } from './project/github.service.ts';
 import { ProjectController } from './project/project.controller.ts';
 import { ProjectService } from './project/project.service.ts';
+import { RepositoryController } from './project/repository.controller.ts';
+import { RepositoryService } from './project/repository.service.ts';
 import { SkillController } from './skill/skill.controller.ts';
 import { SkillService } from './skill/skill.service.ts';
 import { ThreadController } from './thread/thread.controller.ts';
 import { ThreadGateway } from './thread/thread.gateway.ts';
 import { ThreadService } from './thread/thread.service.ts';
 import { WorkspaceService } from './thread/workspace.service.ts';
+import { WorktreeService } from './thread/worktree.service.ts';
 
 const config = readConfig();
 const { databaseFile, harnessHome } = config;
@@ -55,8 +63,15 @@ try {
 
 const harnessSettings = {
   ...config,
-  // The keys, the threads, and the folder of the key of the access tokens: a server that ends as it makes the key can leave a copy there.
-  appFiles: [path.join(config.root, '.env'), databaseFile, `${databaseFile}-wal`, `${databaseFile}-shm`, config.cortexHome]
+  // The keys, the login of GitHub, the threads, and the folder of the key of the access tokens: a server that ends as it makes the key can leave a copy there.
+  appFiles: [
+    path.join(config.root, '.env'),
+    ...config.githubLogins,
+    databaseFile,
+    `${databaseFile}-wal`,
+    `${databaseFile}-shm`,
+    config.cortexHome
+  ]
 };
 const harnessService = HarnessService.fromSettings(harnessSettings, (threadId, servers) => mcpRelayService.open(threadId, servers));
 logger.info(`Harnesses: ${harnessService.list().join(', ')}; new threads run on ${harnessService.defaultHarness}`);
@@ -78,6 +93,15 @@ const agentService = new AgentService(db, {
   hasSkill: (skillId) => skillService.find(skillId) !== null,
   hasMcpServer: (mcpServerId) => mcpServerService.find(mcpServerId) !== null
 });
+const gitService = new GitService();
+const repositoryService = new RepositoryService({
+  db,
+  gitService,
+  githubService: new GithubService(),
+  clonesFolder: config.clones,
+  agentFolders: [config.workspace, '/tmp', tmpdir()]
+});
+repositoryService.start();
 const accessTokenService = new AccessTokenService(db, {
   secretBox,
   // First, so that no header is left with a token that is gone.
@@ -105,8 +129,10 @@ const projectService = new ProjectService(db, {
   // First, so that no thread is left in a project that is gone.
   beforeDelete: (projectId) => {
     threadService.deleteOfProject(projectId);
+    repositoryService.forgetProject(projectId);
   }
 });
+const workspaceService = new WorkspaceService(config.workspace);
 const threadService = new ThreadService({
   db,
   agentService,
@@ -114,7 +140,8 @@ const threadService = new ThreadService({
   mcpServerService,
   projectService,
   harnessService,
-  workspaceService: new WorkspaceService(config.workspace),
+  workspaceService,
+  worktreeService: new WorktreeService({ db, gitService, repositoryService, workspaceService }),
   notify: (connectionId, event) => {
     connections.notify(connectionId, event);
   }
@@ -140,6 +167,10 @@ mcpServerService.onMcpServersChange(() => {
 projectService.onProjectsChange(() => {
   connections.broadcast({ type: 'projects_changed' });
 });
+// They are told with their project.
+repositoryService.onRepositoriesChange(() => {
+  connections.broadcast({ type: 'projects_changed' });
+});
 threadService.start();
 
 const app = createApp({
@@ -150,6 +181,8 @@ const app = createApp({
     new AccessTokenController(accessTokenService),
     new McpServerController(mcpServerService),
     new ProjectController(projectService),
+    new RepositoryController(repositoryService),
+    new FolderController(new FolderService()),
     new ThreadController(threadService)
   ],
   rawControllers: [new McpRelayController(mcpRelayService)],
@@ -163,9 +196,10 @@ server.listen(config.port, HOST, () => {
   logger.info(`Server running at http://localhost:${String(config.port)}`);
 });
 
-/** Closes the threads, then the servers and the database. */
+/** Closes the threads and ends the clones, then the servers and the database. */
 async function shutDown(): Promise<void> {
   await threadService.close();
+  await repositoryService.close();
   closeSocketServer(socketServer);
   await closeServer(server);
   sqlite.close();

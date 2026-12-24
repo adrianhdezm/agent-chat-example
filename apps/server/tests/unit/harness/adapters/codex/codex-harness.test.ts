@@ -183,7 +183,7 @@ describe('codex-harness', () => {
     expect(processes()[0]).not.toHaveProperty('anthropicKey');
     expect(processes()[0]).not.toHaveProperty('codexKey');
     expect(processes()[0]?.args).toContain(
-      'shell_environment_policy.exclude=["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY", "CORTEX_MCP_PASS"]'
+      'shell_environment_policy.exclude=["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY", "GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN", "CORTEX_MCP_PASS"]'
     );
   });
 

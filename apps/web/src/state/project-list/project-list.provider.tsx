@@ -9,6 +9,7 @@ import { refreshList } from '~/lib/refresh-lists';
 import { ProjectService } from '~/services/project.service';
 import { ProjectListActionsContext, ProjectListContext } from '~/state/project-list/project-list.context';
 import { emptyProjectList, projectListReducer } from '~/state/project-list/project-list.reducer';
+import { useRepositoryActions } from '~/state/project-list/project-list.repositories';
 import { useServerEvent } from '~/state/server-connection/server-connection.context';
 import { useListRefresh } from '~/state/use-list-refresh';
 
@@ -86,7 +87,8 @@ export function ProjectListProvider({ children }: { readonly children: ReactNode
     dispatch({ type: 'folded', projectId, isFolded });
   }, []);
 
-  const actions = useMemo(() => ({ refresh, create, rename, remove, fold }), [refresh, create, rename, remove, fold]);
+  const repos = useRepositoryActions(refresh);
+  const actions = useMemo(() => ({ refresh, create, rename, remove, fold, ...repos }), [refresh, create, rename, remove, fold, repos]);
 
   return (
     <ProjectListContext value={state}>

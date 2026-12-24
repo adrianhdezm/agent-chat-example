@@ -39,7 +39,7 @@ export function setUp({ start, title, isAlone = false }: { start?: Harness['star
     defaultModels: DEFAULT_MODELS
   };
   const harnesses = new HarnessService(available, noMcpAccess);
-  const services = startThreadServices(daos, harnesses, fakeWorkspace());
+  const services = startThreadServices(daos, { harnessService: harnesses, workspaceService: fakeWorkspace() });
   const liveThread = services.open(thread.id);
   const statuses: string[] = [];
   liveThread.onStatusChange(() => {

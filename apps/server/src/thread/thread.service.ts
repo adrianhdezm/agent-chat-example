@@ -21,7 +21,6 @@ import type { McpServerService } from '../mcp-server/mcp-server.service.ts';
 import type { DbClient } from '../platform/database/client.ts';
 import { ConflictError } from '../platform/errors/conflict.error.ts';
 import { NotFoundError } from '../platform/errors/not-found.error.ts';
-import { logger } from '../platform/logger.ts';
 import type { ProjectService } from '../project/project.service.ts';
 import type { SkillService } from '../skill/skill.service.ts';
 import { type ThreadRegistry, createRegistryMachine } from './actors/thread-registry.actor.ts';
@@ -29,32 +28,18 @@ import { createThreadMachine } from './actors/thread.actor.ts';
 import { type ThreadChoice, chooseFor, effortFor, modelFor, refuseOther } from './helpers/thread-choice.helper.ts';
 import { threadStatus } from './helpers/thread-status.helper.ts';
 import { titleFrom } from './helpers/thread-title.helper.ts';
-import { ThreadMessageDao } from './storage/thread-message.dao.ts';
+import { type ThreadDaos, createThreadDaos } from './storage/thread-daos.factory.ts';
 import { toThreadMessage } from './storage/thread-message.mapper.ts';
 import type { CreateThreadMessageInput, ThreadMessageModel } from './storage/thread-message.schema.ts';
-import { ThreadSessionDao } from './storage/thread-session.dao.ts';
-import { ThreadSkillDao } from './storage/thread-skill.dao.ts';
 import { toThreadSkillInput } from './storage/thread-skill.mapper.ts';
 import type { ThreadSkillModel, ThreadSkillSummary } from './storage/thread-skill.schema.ts';
-import { ThreadToolCallDao } from './storage/thread-tool-call.dao.ts';
 import { toThreadToolCall } from './storage/thread-tool-call.mapper.ts';
-import { ThreadTurnDao } from './storage/thread-turn.dao.ts';
 import { toThreadTurn } from './storage/thread-turn.mapper.ts';
-import { ThreadDao } from './storage/thread.dao.ts';
 import { toThread, toThreadAgentInput, toTurnModel } from './storage/thread.mapper.ts';
 import type { ThreadAgentInput, ThreadModel } from './storage/thread.schema.ts';
 import { DEFAULT_TITLE } from './thread.constants.ts';
 import type { Workspace } from './workspace.service.ts';
-
-/** The DAOs of what is saved of the threads. */
-export interface ThreadDaos {
-  readonly threadDao: ThreadDao;
-  readonly threadMessageDao: ThreadMessageDao;
-  readonly threadTurnDao: ThreadTurnDao;
-  readonly threadToolCallDao: ThreadToolCallDao;
-  readonly threadSessionDao: ThreadSessionDao;
-  readonly threadSkillDao: ThreadSkillDao;
-}
+import type { WorktreeService } from './worktree.service.ts';
 
 /** What the service of the threads is built with. */
 export interface ThreadServiceOptions {
@@ -65,6 +50,7 @@ export interface ThreadServiceOptions {
   readonly projectService: ProjectService;
   readonly harnessService: HarnessService;
   readonly workspaceService: Workspace;
+  readonly worktreeService: WorktreeService;
   /** Tells one client what happens in a thread it follows, by the id of its connection. How it reaches the client is not the threads' to know. */
   readonly notify: (connectionId: string, event: ServerEvent) => void;
 }
@@ -105,28 +91,28 @@ export class ThreadService {
   readonly #mcpServerService: McpServerService;
   readonly #projectService: ProjectService;
   readonly #harnessService: HarnessService;
-  readonly #workspaceService: Workspace;
+  readonly #worktreeService: WorktreeService;
   /** The live threads. */
   readonly #registry: ThreadRegistry;
 
   constructor(options: ThreadServiceOptions) {
-    const { db, agentService, skillService, mcpServerService, projectService, harnessService, workspaceService, notify } = options;
-    this.#daos = {
-      threadDao: new ThreadDao(db),
-      threadMessageDao: new ThreadMessageDao(db),
-      threadTurnDao: new ThreadTurnDao(db),
-      threadToolCallDao: new ThreadToolCallDao(db),
-      threadSessionDao: new ThreadSessionDao(db),
-      threadSkillDao: new ThreadSkillDao(db)
-    };
+    const { db, agentService, skillService, mcpServerService, projectService, harnessService, workspaceService, worktreeService, notify } =
+      options;
+    this.#daos = createThreadDaos(db);
     this.#agentService = agentService;
     this.#skillService = skillService;
     this.#mcpServerService = mcpServerService;
     this.#projectService = projectService;
     this.#harnessService = harnessService;
-    this.#workspaceService = workspaceService;
+    this.#worktreeService = worktreeService;
     // The machines save through this service, which they call only once the registry has started.
-    const threadMachine = createThreadMachine({ threads: this, harnesses: harnessService, workspace: workspaceService, notify });
+    const threadMachine = createThreadMachine({
+      threads: this,
+      harnesses: harnessService,
+      workspace: workspaceService,
+      worktrees: worktreeService,
+      notify
+    });
     this.#registry = createActor(createRegistryMachine({ threadMachine, notify }));
   }
 
@@ -134,13 +120,15 @@ export class ThreadService {
   start(): void {
     this.#registry.start();
     this.#endInterruptedTurns();
+    void this.#worktreeService.removeLeftOvers((threadId) => this.find(threadId) !== null);
   }
 
-  /** Keeps what was said and closes every live thread, and settles once the process of each agent has ended. */
+  /** Keeps what was said and closes every live thread, and settles once the process of each agent has ended, and what is being removed is gone. */
   async close(): Promise<void> {
     this.#registry.send({ type: 'close' });
     await toPromise(this.#registry);
     await this.#harnessService.settled();
+    await this.#worktreeService.close();
   }
 
   /** Calls the listener when the list of threads has changed, or the status of one in it. */
@@ -297,7 +285,7 @@ export class ThreadService {
   delete(threadId: string): void {
     this.#daos.threadDao.delete({ id: threadId });
     this.#registry.send({ type: 'thread_deleted', threadId });
-    void this.#removeFiles(threadId);
+    void this.#worktreeService.removeAll(threadId);
   }
 
   /** Deletes the threads of a project for good, as `delete` does with one. */
@@ -305,7 +293,7 @@ export class ThreadService {
     const deleted = this.#daos.threadDao.deleteByProject({ projectId });
     for (const threadId of deleted) {
       this.#registry.send({ type: 'thread_deleted', threadId });
-      void this.#removeFiles(threadId);
+      void this.#worktreeService.removeAll(threadId);
     }
   }
 
@@ -331,6 +319,19 @@ export class ThreadService {
   /** The skills the thread took of its agent, by name, each as it was then. */
   skillsOf(threadId: string): ThreadSkillModel[] {
     return this.#daos.threadSkillDao.listByThread({ threadId });
+  }
+
+  /**
+   * Marks that an agent starts in the thread, and gives what it is to be told first when it is the first: every message of the user's
+   * so far, as none had an agent, such as one whose repositories could not be had. `null` for a later one.
+   */
+  beginAgent(threadId: string): string | null {
+    if (this.find(threadId)?.hasBegun !== false) {
+      return null;
+    }
+    this.#daos.threadDao.update({ id: threadId, hasBegun: true });
+    const messages = this.#daos.threadMessageDao.listByThread({ threadId }).filter(({ role }) => role === 'user');
+    return messages.map(({ content }) => content).join('\n\n');
   }
 
   /**
@@ -553,13 +554,5 @@ export class ThreadService {
     const described = toThread(thread, { status: threadStatus(thread, isWorking), harnessModel, skills });
     const leavingAgent = isWorking ? live?.context.leavingAgent : undefined;
     return leavingAgent ? { ...described, agent: leavingAgent } : described;
-  }
-
-  async #removeFiles(threadId: string): Promise<void> {
-    try {
-      await this.#workspaceService.remove(threadId);
-    } catch (err) {
-      logger.error({ err, threadId }, 'files not removed');
-    }
   }
 }

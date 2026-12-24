@@ -6,12 +6,19 @@ import type { TokenUsage } from '@cortex/protocol';
 /** The variable a harness's process has the pass of its session in, `McpAccess`: a command line is there for every program to read. */
 export const MCP_PASS_VARIABLE = 'CORTEX_MCP_PASS';
 
-/** The variables the logins are in, the harnesses' and the one for the MCP servers. The commands an agent runs must not have them. */
+/**
+ * The variables the logins are in: the harnesses', the one for the MCP servers, and those the GitHub CLI takes. The server has them, and the commands an agent runs
+ * must not.
+ */
 export const CREDENTIAL_VARIABLES = [
   'ANTHROPIC_API_KEY',
   'ANTHROPIC_AUTH_TOKEN',
   'OPENAI_API_KEY',
   'CODEX_API_KEY',
+  'GH_TOKEN',
+  'GITHUB_TOKEN',
+  'GH_ENTERPRISE_TOKEN',
+  'GITHUB_ENTERPRISE_TOKEN',
   MCP_PASS_VARIABLE
 ] as const;
 

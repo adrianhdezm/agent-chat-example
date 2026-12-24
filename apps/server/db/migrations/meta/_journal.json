@@ -78,6 +78,13 @@
       "when": 1798137376425,
       "tag": "20261224183616_agent-mcp-servers",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1798146954348,
+      "tag": "20261224211554_repositories",
+      "breakpoints": true
     }
   ]
 }

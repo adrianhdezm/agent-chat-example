@@ -31,6 +31,8 @@ export const thread = sqliteTable('threads', {
     .$defaultFn(() => new Date()),
   lastSeenAt: integer('last_seen_at', { mode: 'timestamp_ms' }),
   lastFinishedAt: integer('last_finished_at', { mode: 'timestamp_ms' }),
+  // Once an agent has started in it. From then on it has the repositories it has, and what was said before is known to an agent, or forgotten.
+  hasBegun: integer('has_begun', { mode: 'boolean' }).notNull().default(false),
   activeTurnStartedAt: integer('active_turn_started_at', { mode: 'timestamp_ms' }),
   inputTokens: integer('input_tokens').notNull().default(0),
   cachedInputTokens: integer('cached_input_tokens').notNull().default(0),
@@ -67,6 +69,7 @@ export const updateThreadInputSchema = createUpdateSchema(thread, { title: z.str
     updatedAt: true,
     lastSeenAt: true,
     lastFinishedAt: true,
+    hasBegun: true,
     activeTurnStartedAt: true
   })
   .extend({ id: z.uuid() })

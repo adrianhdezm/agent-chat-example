@@ -6,14 +6,8 @@ import { applyMigrations } from '../../src/platform/database/migrations.ts';
 import { ProjectDao } from '../../src/project/storage/project.dao.ts';
 import { SkillVersionDao } from '../../src/skill/storage/skill-version.dao.ts';
 import { SkillDao } from '../../src/skill/storage/skill.dao.ts';
-import { ThreadMessageDao } from '../../src/thread/storage/thread-message.dao.ts';
-import { ThreadSessionDao } from '../../src/thread/storage/thread-session.dao.ts';
-import { ThreadSkillDao } from '../../src/thread/storage/thread-skill.dao.ts';
-import { ThreadToolCallDao } from '../../src/thread/storage/thread-tool-call.dao.ts';
-import { ThreadTurnDao } from '../../src/thread/storage/thread-turn.dao.ts';
-import { ThreadDao } from '../../src/thread/storage/thread.dao.ts';
+import { type ThreadDaos, createThreadDaos } from '../../src/thread/storage/thread-daos.factory.ts';
 import type { ThreadModel } from '../../src/thread/storage/thread.schema.ts';
-import type { ThreadDaos } from '../../src/thread/thread.service.ts';
 
 export interface TestDb extends ThreadDaos {
   readonly agentDao: AgentDao;
@@ -38,12 +32,7 @@ export function createTestDb(): TestDb {
     skillVersionDao: new SkillVersionDao(db),
     mcpServerDao: new McpServerDao(db),
     accessTokenDao: new AccessTokenDao(db),
-    threadDao: new ThreadDao(db),
-    threadMessageDao: new ThreadMessageDao(db),
-    threadTurnDao: new ThreadTurnDao(db),
-    threadToolCallDao: new ThreadToolCallDao(db),
-    threadSessionDao: new ThreadSessionDao(db),
-    threadSkillDao: new ThreadSkillDao(db),
+    ...createThreadDaos(db),
     close: () => {
       sqlite.close();
     }

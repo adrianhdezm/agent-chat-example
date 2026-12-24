@@ -30,7 +30,7 @@ describe('thread.service: the MCP servers of a thread', () => {
       return { pass, servers: servers.map(({ name }) => ({ name, url: `http://relay/${name}` })), close: () => closed.push(pass) };
     };
     const { agents, harnesses } = fakeHarnesses(openMcpAccess);
-    const services = startThreadServices(daos, harnesses, fakeWorkspace());
+    const services = startThreadServices(daos, { harnessService: harnesses, workspaceService: fakeWorkspace() });
     const server = services.mcpServerService.create(github);
     services.agentService.update(claude, { mcpServerIds: mcpServerIds.map(() => server.id) });
     const { id } = services.threads.create();
@@ -116,7 +116,10 @@ describe('thread.service: the MCP servers of a thread', () => {
       defaultModels: DEFAULT_MODELS
     } as const;
     const harnesses = new HarnessService(available, () => ({ pass: '', servers: [], close }));
-    const { agentService, mcpServerService, open, threads } = startThreadServices(daos, harnesses, fakeWorkspace());
+    const { agentService, mcpServerService, open, threads } = startThreadServices(daos, {
+      harnessService: harnesses,
+      workspaceService: fakeWorkspace()
+    });
     agentService.update(claude, { mcpServerIds: [mcpServerService.create(github).id] });
 
     // Act

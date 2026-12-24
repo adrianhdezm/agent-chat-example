@@ -29,10 +29,17 @@ describe('claude-options', () => {
   it('runs every command in the sandbox, without the keys', () => {
     expect(options.sandbox).toMatchObject({ enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false });
     expect(options.sandbox?.credentials?.envVars).toEqual(
-      ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_API_KEY', 'CODEX_API_KEY', 'CORTEX_MCP_PASS'].map((name) => ({
-        name,
-        mode: 'deny'
-      }))
+      [
+        'ANTHROPIC_API_KEY',
+        'ANTHROPIC_AUTH_TOKEN',
+        'OPENAI_API_KEY',
+        'CODEX_API_KEY',
+        'GH_TOKEN',
+        'GITHUB_TOKEN',
+        'GH_ENTERPRISE_TOKEN',
+        'GITHUB_ENTERPRISE_TOKEN',
+        'CORTEX_MCP_PASS'
+      ].map((name) => ({ name, mode: 'deny' }))
     );
   });
 

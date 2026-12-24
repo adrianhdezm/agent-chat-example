@@ -5,7 +5,7 @@ import { page } from 'vitest/browser';
 import { MessageList } from '~/components/message-list';
 import { type OpenThreadState, type SpokenMessage, type ToolUse, noOpenThread } from '~/state/open-thread/open-thread.reducer';
 
-import { threadOf as listedThread } from '../utils/stub-api';
+import { threadOf as listedThread, projectOf, repositoryOf } from '../utils/stub-api';
 import { type OpenThreadStub, StubContexts } from '../utils/stub-contexts';
 
 function threadOf(...contents: string[]): OpenThreadState {
@@ -33,6 +33,19 @@ describe('message-list', () => {
     );
 
     await expect.element(page.getByText('Reviewer:')).toBeInTheDocument();
+  });
+
+  it('says before the first message which repositories the thread will have', async () => {
+    const webshop = { ...projectOf(1, 'Webshop'), repositories: [repositoryOf(1, 'api'), repositoryOf(2, 'web')] };
+    const thread = { ...listedThread(1, 'Plans'), projectId: webshop.id };
+
+    await render(
+      <StubContexts threads={{ threads: [thread] }} projects={{ projects: [webshop] }} open={{ ...threadOf(), threadId: thread.id }}>
+        <MessageList />
+      </StubContexts>
+    );
+
+    await expect.element(page.getByText('It gets a fresh worktree of api and web with your first message')).toBeVisible();
   });
 
   it('scrolls to a new message', async () => {

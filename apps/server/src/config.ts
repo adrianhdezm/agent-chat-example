@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { harnessIdSchema } from '@cortex/protocol';
 
-import { modelEnv, requireEnv, setEnv } from './config.utils.ts';
+import { githubLoginFolders, modelEnv, requireEnv, setEnv } from './config.utils.ts';
 import type { HarnessConfig } from './harness/harness.config.ts';
 import { resolveFolder } from './platform/lib/folder.ts';
 
@@ -18,6 +18,10 @@ export interface Config extends HarnessConfig {
   readonly databaseFile: string;
   /** The folder in which each thread works in one of its own. */
   readonly workspace: string;
+  /** Where a repository on GitHub is cloned to when nobody says where. */
+  readonly clones: string;
+  /** Where the GitHub CLI keeps its login: a folder of its own, or on macOS the keychain. */
+  readonly githubLogins: readonly string[];
   /** The folder of what is this user's and no repository's: the key that encrypts the access tokens. */
   readonly cortexHome: string;
 }
@@ -41,6 +45,8 @@ export function readConfig(): Config {
       codex: resolveFolder(ROOT, setEnv('CODEX_HOME') ?? 'data/codex')
     },
     workspace: resolveFolder(ROOT, setEnv('WORKSPACE_DIR') ?? 'data/workspace'),
+    clones: resolveFolder(ROOT, setEnv('REPOSITORIES_DIR') ?? 'data/repositories'),
+    githubLogins: githubLoginFolders(),
     cortexHome: resolveFolder(ROOT, setEnv('CORTEX_HOME') ?? '~/.cortex'),
     claude: {
       hasCredentials: (setEnv('ANTHROPIC_API_KEY') ?? setEnv('ANTHROPIC_AUTH_TOKEN')) !== undefined,

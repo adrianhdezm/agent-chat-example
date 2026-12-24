@@ -27,11 +27,14 @@ stateDiagram-v2
   [*] --> idle
   idle --> running: send
   state running {
-    [*] --> answering
+    [*] --> starting
+    starting --> answering
+    starting --> checkingOut: the project has repositories
+    checkingOut --> answering: each has a worktree
     answering --> interrupting: stop
   }
   running --> idle: turn_ended
-  running --> idle: harness_failed
+  running --> idle: harness_failed, or no worktree
   running --> idle: no answer to a stop in 30 s
   idle --> done: no harness, no subscribers, nothing waits
   idle --> closed: thread_deleted, close
@@ -39,6 +42,10 @@ stateDiagram-v2
   done --> [*]
   closed --> [*]
 ```
+
+A thread whose agent has not begun gets a worktree of each repository of its project first, in `checkingOut`, by an actor it invokes that
+asks `ThreadService` for them. A `stop` there ends the turn, and leaving the state ends the git commands under way. The harness starts
+after it, so an agent never sees its folder half filled.
 
 In `running`, a `send` joins the queue and gets a turn of its own later. An `unqueue` takes a message out of the queue again, and a
 `send_now` puts one before the others, to go to the harness in the turn under way: while `answering`, at once when a tool call is

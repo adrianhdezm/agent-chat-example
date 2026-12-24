@@ -18,6 +18,17 @@ describe('agent-profile.helper', () => {
   ])('runs a thread on %s', (_case, model, expected) => {
     const thread = { ...seedThread(daos), model };
 
-    expect(toAgentProfile(thread, [], []).model).toBe(expected);
+    expect(toAgentProfile(thread, { skills: [], mcpServers: [], repositories: [] }).model).toBe(expected);
+  });
+
+  it('tells an agent of the repositories in its folder, when there are any', () => {
+    const thread = seedThread(daos);
+
+    const [without, instructed] = [[], ['api', 'web']].map(
+      (repositories) => toAgentProfile(thread, { skills: [], mcpServers: [], repositories }).instructions
+    );
+
+    expect(without).not.toContain('repositories');
+    expect(instructed).toContain('- api/\n- web/\n');
   });
 });

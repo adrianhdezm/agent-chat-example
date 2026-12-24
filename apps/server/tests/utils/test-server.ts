@@ -11,13 +11,17 @@ import { DatabaseHealth } from '../../src/platform/database/database.health.ts';
 import { createApp } from '../../src/platform/transport/http/app.factory.ts';
 import { closeSocketServer } from '../../src/platform/transport/socket/close-socket-server.ts';
 import { createSocketServer } from '../../src/platform/transport/socket/socket-server.factory.ts';
+import { FolderController } from '../../src/project/folder.controller.ts';
+import { FolderService } from '../../src/project/folder.service.ts';
 import { ProjectController } from '../../src/project/project.controller.ts';
+import { RepositoryController } from '../../src/project/repository.controller.ts';
 import { SkillController } from '../../src/skill/skill.controller.ts';
 import { ThreadController } from '../../src/thread/thread.controller.ts';
 import { ThreadGateway } from '../../src/thread/thread.gateway.ts';
 import { type FakeHarnessSession, fakeHarnesses } from './fake-harness.ts';
 import { fakeWorkspace } from './fake-workspace.ts';
 import { type TestDb, createTestDb } from './test-db.ts';
+import type { TestRepositories } from './test-repositories.ts';
 import { startThreadServices } from './thread-services.ts';
 
 export interface TestServer {
@@ -32,17 +36,18 @@ export interface TestServer {
 }
 
 /** The real app and WebSocket server on an ephemeral port, with a database in memory and fake agents. */
-export async function startTestServer(): Promise<TestServer> {
+export async function startTestServer(repositories?: TestRepositories): Promise<TestServer> {
   const { agents, harnesses } = fakeHarnesses((threadId, servers) => mcpRelayService.open(threadId, servers));
   const daos = createTestDb();
   const removedFolders: string[] = [];
-  const services = startThreadServices(daos, harnesses, fakeWorkspace(removedFolders));
+  const services = startThreadServices(daos, { harnessService: harnesses, workspaceService: fakeWorkspace(removedFolders), repositories });
   const {
     agentService,
     skillService,
     accessTokenService,
     mcpServerService,
     projectService,
+    repositoryService,
     threads: threadService,
     connections
   } = services;
@@ -76,6 +81,9 @@ export async function startTestServer(): Promise<TestServer> {
   projectService.onProjectsChange(() => {
     connections.broadcast({ type: 'projects_changed' });
   });
+  repositoryService.onRepositoriesChange(() => {
+    connections.broadcast({ type: 'projects_changed' });
+  });
   const app = createApp({
     controllers: [
       new HarnessController(harnesses),
@@ -84,6 +92,8 @@ export async function startTestServer(): Promise<TestServer> {
       new AccessTokenController(accessTokenService),
       new McpServerController(mcpServerService),
       new ProjectController(projectService),
+      new RepositoryController(repositoryService),
+      new FolderController(new FolderService()),
       new ThreadController(threadService)
     ],
     rawControllers: [new McpRelayController(mcpRelayService)],
@@ -103,7 +113,7 @@ export async function startTestServer(): Promise<TestServer> {
     services,
     removedFolders,
     close: async () => {
-      await threadService.close();
+      await services.close();
       closeSocketServer(wss);
       await new Promise((resolve) => server.close(resolve));
       daos.close();

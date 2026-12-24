@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 
-import type { AccessToken, Agent, HarnessId, Harnesses, McpServer, Project, Skill, Thread } from '@cortex/protocol';
+import type { AccessToken, Agent, HarnessId, Harnesses, McpServer, Project, Repository, Skill, Thread } from '@cortex/protocol';
 
 /** A request the test answers when it wants to, so that it decides what is late. */
 export interface PendingRequest {
@@ -78,8 +78,23 @@ export function projectOf(digit: number, name: string): Project {
   return {
     id: `00000000-0000-4000-8000-0000000000c${String(digit)}`,
     name,
+    repositories: [],
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z'
+  };
+}
+
+export function repositoryOf(digit: number, name: string, changes: Partial<Repository> = {}): Repository {
+  return {
+    id: `00000000-0000-4000-8000-0000000000d${String(digit)}`,
+    name,
+    folder: `/home/me/code/${name}`,
+    githubName: `acme/${name}`,
+    branch: 'main',
+    canPush: true,
+    status: 'ready',
+    error: null,
+    ...changes
   };
 }
 

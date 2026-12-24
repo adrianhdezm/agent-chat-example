@@ -1,0 +1,30 @@
+/** The variables that keep git and what it starts from asking anyone: there is nobody to answer. */
+export const UNATTENDED_VARIABLES = {
+  GIT_TERMINAL_PROMPT: '0',
+  GIT_ASKPASS: '',
+  SSH_ASKPASS_REQUIRE: 'never',
+  GH_PROMPT_DISABLED: '1',
+  // What git says is read for why it failed.
+  LC_ALL: 'C'
+};
+
+/** How long git or `gh` may take for all but a clone, which has `CLONE_TIMEOUT_MS`. */
+export const COMMAND_TIMEOUT_MS = 10 * 60_000;
+export const CLONE_TIMEOUT_MS = 3 * 60 * 60_000;
+
+/** What `gh` ends with when it has no login for what it is asked. */
+export const GH_LOGGED_OUT_EXIT_CODE = 4;
+
+/** What the clients are told when git is missing, or has not come to an end in its time. */
+export const GIT_MISSING_MESSAGE = 'Git is not installed on the computer Cortex runs on.';
+export const TOO_LONG_MESSAGE = 'It took too long';
+
+/** What the clients are told when `gh` is missing or has no login. */
+export const GH_MISSING_MESSAGE = 'GitHub CLI is not installed on the computer Cortex runs on. Install gh there, then run gh auth login.';
+export const GH_LOGGED_OUT_MESSAGE = 'GitHub CLI is not logged in. Run gh auth login on the computer Cortex runs on.';
+
+/** What is kept of a clone the server was stopped in. */
+export const CLONE_CUT_SHORT_MESSAGE = 'Cortex was stopped while it was cloning';
+
+/** The folders of the home folder that macOS asks the user about as soon as a program looks into one: only when they open it themselves. */
+export const ASKED_FOR_FOLDERS = ['Desktop', 'Documents', 'Downloads'];

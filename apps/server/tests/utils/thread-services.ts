@@ -9,11 +9,16 @@ import type { HarnessService } from '../../src/harness/harness.service.ts';
 import { McpServerService } from '../../src/mcp-server/mcp-server.service.ts';
 import { SecretBox } from '../../src/platform/lib/secret-box.ts';
 import { Connections } from '../../src/platform/transport/socket/connections.ts';
+import { GitService } from '../../src/project/git.service.ts';
+import { GithubService } from '../../src/project/github.service.ts';
 import { ProjectService } from '../../src/project/project.service.ts';
+import { RepositoryService } from '../../src/project/repository.service.ts';
 import { SkillService } from '../../src/skill/skill.service.ts';
 import { ThreadService } from '../../src/thread/thread.service.ts';
 import type { Workspace } from '../../src/thread/workspace.service.ts';
+import { WorktreeService } from '../../src/thread/worktree.service.ts';
 import type { TestDb } from './test-db.ts';
+import type { TestRepositories } from './test-repositories.ts';
 
 /** Receives every event of the thread it is subscribed to. */
 export type Subscriber = (event: ServerEvent) => void;
@@ -98,8 +103,20 @@ export class TestThread {
   }
 }
 
-/** The agents, the skills, the MCP servers with their tokens, the projects and the threads, started as `main.ts` starts them, on the harnesses and the workspace of a test. */
-export function startThreadServices({ db }: TestDb, harnessService: HarnessService, workspaceService: Workspace) {
+type RepositoryPlaces = Pick<TestRepositories, 'clonesFolder' | 'agentFolders' | 'gh'>;
+
+/** With none of its own, a test connects no repository. */
+const noRepositories: RepositoryPlaces = { clonesFolder: '/nowhere', agentFolders: ['/'], gh: '/nowhere/gh' };
+
+/** What a test starts the services on: its harnesses, its workspace and where its repositories are. */
+export interface TestSurroundings {
+  readonly harnessService: HarnessService;
+  readonly workspaceService: Workspace;
+  readonly repositories?: RepositoryPlaces | undefined;
+}
+
+/** The agents, the skills, the MCP servers with their tokens, the projects with their repositories, and the threads, started as `main.ts` starts them. */
+export function startThreadServices({ db }: TestDb, { harnessService, workspaceService, repositories = noRepositories }: TestSurroundings) {
   const connections = new Connections();
   const skillService = new SkillService(db, {
     beforeDelete: (skillId) => {
@@ -125,11 +142,17 @@ export function startThreadServices({ db }: TestDb, harnessService: HarnessServi
     },
     hasToken: (tokenId) => accessTokenService.find(tokenId) !== null
   });
+  const { gh, clonesFolder, agentFolders } = repositories;
+  const gitService = new GitService(gh);
+  const repositoryService = new RepositoryService({ db, gitService, githubService: new GithubService(gh), clonesFolder, agentFolders });
+  repositoryService.start();
   const projectService = new ProjectService(db, {
     beforeDelete: (projectId) => {
       threads.deleteOfProject(projectId);
+      repositoryService.forgetProject(projectId);
     }
   });
+  const worktreeService = new WorktreeService({ db, gitService, repositoryService, workspaceService });
   const threads = new ThreadService({
     db,
     agentService,
@@ -138,6 +161,7 @@ export function startThreadServices({ db }: TestDb, harnessService: HarnessServi
     projectService,
     harnessService,
     workspaceService,
+    worktreeService,
     notify: (connectionId, event) => {
       connections.notify(connectionId, event);
     }
@@ -151,9 +175,14 @@ export function startThreadServices({ db }: TestDb, harnessService: HarnessServi
     accessTokenService,
     mcpServerService,
     projectService,
+    repositoryService,
+    worktreeService,
     threads,
     connections,
-    close: () => threads.close(),
+    close: async () => {
+      await threads.close();
+      await repositoryService.close();
+    },
     open: (threadId: string): TestThread => {
       const front = fronts.get(threadId) ?? new TestThread(threadId, { threads, connections });
       fronts.set(threadId, front);

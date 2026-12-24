@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { repositorySchema } from './repository.ts';
+
 /** The most characters a project's name may have, once trimmed. */
 export const MAX_PROJECT_NAME_LENGTH = 50;
 
@@ -14,6 +16,8 @@ export const projectChangesSchema = newProjectSchema;
 export const projectSchema = z.object({
   id: z.uuid(),
   ...newProjectSchema.shape,
+  /** The repositories it is connected to, by name. */
+  repositories: z.array(repositorySchema),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime()
 });

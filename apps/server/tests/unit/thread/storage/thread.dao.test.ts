@@ -33,6 +33,7 @@ describe('thread.dao', () => {
       updatedAt: new Date('2026-01-01T00:00:00Z'),
       lastSeenAt: null,
       lastFinishedAt: null,
+      hasBegun: false,
       activeTurnStartedAt: null,
       inputTokens: 0,
       cachedInputTokens: 0,
