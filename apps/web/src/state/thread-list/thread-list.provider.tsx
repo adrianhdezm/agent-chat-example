@@ -35,18 +35,21 @@ export function ThreadListProvider({ children }: { readonly children: ReactNode 
     }
   });
 
-  const create = useCallback(async () => {
-    try {
-      const thread = await threadService.create();
-      markChanged();
-      dispatch({ type: 'created', thread });
-      return succeeded(thread);
-    } catch (err) {
-      console.error('Could not create a thread', err);
-      showError('Could not create a thread');
-      return failed('Could not create a thread');
-    }
-  }, [markChanged]);
+  const create = useCallback(
+    async (projectId?: string) => {
+      try {
+        const thread = await threadService.create(projectId === undefined ? {} : { projectId });
+        markChanged();
+        dispatch({ type: 'created', thread });
+        return succeeded(thread);
+      } catch (err) {
+        console.error('Could not create a thread', err);
+        showError('Could not create a thread');
+        return failed('Could not create a thread');
+      }
+    },
+    [markChanged]
+  );
 
   const rename = useCallback(
     async (threadId: string, title: string) => {

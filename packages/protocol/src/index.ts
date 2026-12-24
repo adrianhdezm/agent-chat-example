@@ -6,4 +6,5 @@ export * from './harness.ts';
 export * from './model.ts';
 export * from './agent.ts';
 export * from './skill.ts';
+export * from './project.ts';
 export * from './tools.ts';

@@ -21,10 +21,10 @@ describe('thread.service', () => {
   /** A server that starts on the database the last one left. */
   function startServer() {
     const { agents, harnesses } = fakeHarnesses();
-    const { agentService, threads, open, close } = startThreadServices(daos, harnesses, fakeWorkspace());
+    const { agentService, projectService, threads, open, close } = startThreadServices(daos, harnesses, fakeWorkspace());
     const statusOf = (id: string) => threads.get(id).status;
     const closeAll = () => void close();
-    return { agents, agentService, threads, open, closeAll, close, statusOf };
+    return { agents, agentService, projectService, threads, open, closeAll, close, statusOf };
   }
 
   /** What a client that opens the thread is told first. */
@@ -292,7 +292,7 @@ describe('thread.service', () => {
 
   it('says a thread is gone once deleted, and only once', () => {
     const { threads } = startServer();
-    const { id } = threads.create('Plans');
+    const { id } = threads.create({ title: 'Plans' });
 
     threads.delete(id);
 
@@ -300,5 +300,24 @@ describe('thread.service', () => {
       threads.delete(id);
     }).toThrow(NotFoundError);
     expect(() => threads.get(id)).toThrow(NotFoundError);
+  });
+
+  it('tells who follows a thread that it is deleted with its project, while its agent works', () => {
+    // Arrange
+    const { projectService, threads, open } = startServer();
+    const project = projectService.create({ name: 'Webshop' });
+    const { id } = threads.create({ projectId: project.id });
+    const thread = open(id);
+    const events: ServerEvent[] = [];
+    thread.subscribe((event) => events.push(event));
+    thread.send('hi');
+    expect(thread.status).toBe('working');
+
+    // Act
+    projectService.delete(project.id);
+
+    // Assert
+    expect(events.at(-1)).toEqual({ type: 'thread_deleted', threadId: id });
+    expect(threads.list()).toEqual([]);
   });
 });

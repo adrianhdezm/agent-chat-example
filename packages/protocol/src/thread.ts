@@ -25,6 +25,8 @@ export type ThreadSkill = z.infer<typeof threadSkillSchema>;
 export const threadSchema = z.object({
   id: z.uuid(),
   title: z.string(),
+  /** The project it was started in, and stays in; null for a thread outside any. */
+  projectId: z.uuid().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   /** The tokens of every turn that has ended in it. */
@@ -80,8 +82,9 @@ export type QueuedMessage = z.infer<typeof queuedMessageSchema>;
 /** A title someone gives a thread: trimmed, and not empty. */
 const givenTitleSchema = z.string().trim().min(1).max(MAX_TITLE_LENGTH);
 
-/** The body of `POST /api/threads`. */
-export const newThreadSchema = z.strictObject({ title: givenTitleSchema.optional() });
+/** The body of `POST /api/threads`. Without a `projectId`, the thread is outside any project. */
+export const newThreadSchema = z.strictObject({ title: givenTitleSchema.optional(), projectId: z.uuid().optional() });
+export type NewThread = z.infer<typeof newThreadSchema>;
 
 /** The body of `PATCH /api/threads/:id`: the title it is renamed to. */
 export const threadChangesSchema = z.strictObject({ title: givenTitleSchema });

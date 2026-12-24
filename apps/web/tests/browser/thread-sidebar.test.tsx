@@ -8,13 +8,14 @@ import { ThreadSidebar } from '~/components/thread-sidebar';
 import { SidebarProvider, SidebarTrigger } from '~/components/ui/sidebar';
 import { type ActionResult, failed, succeeded } from '~/lib/action-result';
 
+import { pickForRow } from '../utils/row-menu';
 import { claude } from '../utils/stub-api';
 import { StubContexts } from '../utils/stub-contexts';
-import { pickForThread } from '../utils/thread-menu';
 
 const thread = (id: string, title: string): Thread => ({
   id,
   title,
+  projectId: null,
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
   usage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },
@@ -176,7 +177,7 @@ describe('thread-sidebar', () => {
     );
 
     // Act
-    await pickForThread('Plans', 'Delete');
+    await pickForRow('Plans', 'Delete');
     const dialog = page.getByRole('alertdialog', { name: 'Delete this thread?' });
     await expect.element(dialog).toHaveAccessibleDescription(/Plans.*files its agent made/);
     expect(remove).not.toHaveBeenCalled();
@@ -231,7 +232,7 @@ describe('thread-sidebar', () => {
       </StubContexts>
     );
 
-    await pickForThread('Plans', 'Delete');
+    await pickForRow('Plans', 'Delete');
     await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
 
     await expect.element(page.getByRole('button', { name: 'Actions for Plans' })).toHaveFocus();
@@ -249,7 +250,7 @@ describe('thread-sidebar', () => {
     );
 
     // Act
-    await pickForThread('Plans', 'Rename');
+    await pickForRow('Plans', 'Rename');
     const field = page.getByRole('textbox', { name: 'Rename Plans' });
     await expect.element(field).toHaveFocus();
     await expect.element(field).toHaveValue('Plans');
@@ -279,7 +280,7 @@ describe('thread-sidebar', () => {
     );
 
     // Act
-    await pickForThread('Plans', 'Rename');
+    await pickForRow('Plans', 'Rename');
     const field = page.getByRole('textbox', { name: 'Rename Plans' });
     await expect.element(field).toHaveFocus();
     await userEvent.keyboard(keys);
@@ -302,7 +303,7 @@ describe('thread-sidebar', () => {
     );
 
     // Act
-    await pickForThread('Plans', 'Rename');
+    await pickForRow('Plans', 'Rename');
     const field = page.getByRole('textbox', { name: 'Rename Plans' });
     await expect.element(field).toHaveFocus();
     await userEvent.keyboard('Trips{Tab}');
@@ -326,7 +327,7 @@ describe('thread-sidebar', () => {
     );
 
     // Act
-    await pickForThread('Plans', 'Rename');
+    await pickForRow('Plans', 'Rename');
     const field = page.getByRole('textbox', { name: 'Rename Plans' });
     await expect.element(field).toHaveFocus();
     await userEvent.keyboard('Trips{Enter}{Enter}{Tab}');
@@ -347,7 +348,7 @@ describe('thread-sidebar', () => {
       </StubContexts>
     );
 
-    await pickForThread('Plans', 'Rename');
+    await pickForRow('Plans', 'Rename');
     await userEvent.keyboard('Trips{Enter}');
 
     await expect.poll(() => rename.mock.calls).toEqual([['a', 'Trips']]);
@@ -403,7 +404,7 @@ describe('thread-sidebar', () => {
       await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
 
       // Act
-      await pickForThread('Notes', 'Rename');
+      await pickForRow('Notes', 'Rename');
       await expect.element(page.getByRole('textbox', { name: 'Rename Notes' })).toHaveFocus();
       await userEvent.keyboard('Ideas{Enter}');
 

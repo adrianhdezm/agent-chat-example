@@ -7,8 +7,8 @@ import { routes } from '~/router';
 
 import { type FakeSocket, stubSocket } from '../utils/fake-socket';
 import { renderRoutes } from '../utils/render-routes';
+import { pickForRow } from '../utils/row-menu';
 import { type PendingRequest, agentOf, bothHarnesses, claude, stubApi, threadOf } from '../utils/stub-api';
-import { pickForThread } from '../utils/thread-menu';
 
 const plans = threadOf(1, 'Plans');
 const writer = agentOf(3, 'Writer');
@@ -92,7 +92,7 @@ describe('error-toast', () => {
     await start('/');
     await answerLists();
 
-    await pickForThread('Plans', 'Rename');
+    await pickForRow('Plans', 'Rename');
     await userEvent.keyboard('Trips{Enter}');
     await fail(`PATCH /api/threads/${plans.id}`);
 
@@ -105,7 +105,7 @@ describe('error-toast', () => {
     await start('/');
     await answerLists();
 
-    await pickForThread('Plans', 'Delete');
+    await pickForRow('Plans', 'Delete');
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
     await fail(`DELETE /api/threads/${plans.id}`);
 

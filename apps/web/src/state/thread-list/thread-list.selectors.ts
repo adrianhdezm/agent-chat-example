@@ -5,3 +5,8 @@ export function searchThreads(threads: readonly Thread[], query: string): readon
   const text = query.trim().toLowerCase();
   return text === '' ? threads : threads.filter(({ title }) => title.toLowerCase().includes(text));
 }
+
+/** The threads of a project; with null, those outside any. */
+export function threadsIn(threads: readonly Thread[], projectId: string | null): readonly Thread[] {
+  return threads.filter((thread) => thread.projectId === projectId);
+}

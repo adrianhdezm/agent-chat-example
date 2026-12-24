@@ -7,6 +7,7 @@ import { DatabaseHealth } from '../../src/platform/database/database.health.ts';
 import { createApp } from '../../src/platform/transport/http/app.factory.ts';
 import { closeSocketServer } from '../../src/platform/transport/socket/close-socket-server.ts';
 import { createSocketServer } from '../../src/platform/transport/socket/socket-server.factory.ts';
+import { ProjectController } from '../../src/project/project.controller.ts';
 import { SkillController } from '../../src/skill/skill.controller.ts';
 import { ThreadController } from '../../src/thread/thread.controller.ts';
 import { ThreadGateway } from '../../src/thread/thread.gateway.ts';
@@ -31,7 +32,7 @@ export async function startTestServer(): Promise<TestServer> {
   const daos = createTestDb();
   const removedFolders: string[] = [];
   const services = startThreadServices(daos, harnesses, fakeWorkspace(removedFolders));
-  const { agentService, skillService, threads: threadService, connections } = services;
+  const { agentService, skillService, projectService, threads: threadService, connections } = services;
   threadService.onThreadsChange(() => {
     connections.broadcast({ type: 'threads_changed' });
   });
@@ -41,11 +42,15 @@ export async function startTestServer(): Promise<TestServer> {
   skillService.onSkillsChange(() => {
     connections.broadcast({ type: 'skills_changed' });
   });
+  projectService.onProjectsChange(() => {
+    connections.broadcast({ type: 'projects_changed' });
+  });
   const app = createApp({
     controllers: [
       new HarnessController(harnesses),
       new AgentController(agentService),
       new SkillController(skillService),
+      new ProjectController(projectService),
       new ThreadController(threadService)
     ],
     healthIndicators: [new DatabaseHealth(daos.db)]

@@ -1,23 +1,22 @@
 import { type FocusEvent, type KeyboardEvent, type ReactNode, useCallback, useRef } from 'react';
 
-import { MAX_TITLE_LENGTH, type Thread } from '@cortex/protocol';
-
-import { useThreadListActions } from '~/state/thread-list/thread-list.context';
-
-interface ThreadTitleInputProps {
-  readonly thread: Thread;
-  /** Called once the title is saved or left as it was. */
+interface RowNameInputProps {
+  /** The name it has: a thread's title, or a project's name. */
+  readonly name: string;
+  readonly maxLength: number;
+  /** Saves the name, and settles once it is saved or could not be. */
+  readonly onRename: (name: string) => Promise<unknown>;
+  /** Called once the name is saved or left as it was. */
   readonly onClose: () => void;
-  /** What the row shows before the title. */
+  /** What the row shows before the name. */
   readonly children?: ReactNode;
 }
 
 /**
- * A thread's title, to change where its row shows it. Enter saves it, and so does leaving the field; Escape leaves it as it was.
- * When it cannot be saved, the field closes too, on the title the thread had.
+ * The name of a thread or a project, to change where its row in the sidebar shows it. Enter saves it, and so does leaving the field; Escape leaves it as it was.
+ * When it cannot be saved, the field closes too, on the name it had.
  */
-export function ThreadTitleInput({ thread, onClose, children }: ThreadTitleInputProps) {
-  const { rename } = useThreadListActions();
+export function RowNameInput({ name, maxLength, onRename, onClose, children }: RowNameInputProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const isSavingRef = useRef(false);
 
@@ -29,19 +28,19 @@ export function ThreadTitleInput({ thread, onClose, children }: ThreadTitleInput
   }, []);
 
   const save = async (): Promise<void> => {
-    // Enter and then leaving the field, or Enter twice, is one title to save.
+    // Enter and then leaving the field, or Enter twice, is one name to save.
     if (isSavingRef.current) {
       return;
     }
-    const title = inputRef.current?.value.trim() ?? '';
-    // A thread is not left without a title, and there is nothing to ask the server when it has this one.
-    if (title === '' || title === thread.title) {
+    const typed = inputRef.current?.value.trim() ?? '';
+    // Nothing is left without a name, and there is nothing to ask the server when it has this one.
+    if (typed === '' || typed === name) {
       onClose();
       return;
     }
     isSavingRef.current = true;
-    // Saved or not, the field is done: a title that could not be saved is said in a toast, and the thread keeps the one it had.
-    await rename(thread.id, title);
+    // Saved or not, the field is done: a name that could not be saved is said in a toast, and the row keeps the one it had.
+    await onRename(typed);
     onClose();
   };
 
@@ -67,11 +66,11 @@ export function ThreadTitleInput({ thread, onClose, children }: ThreadTitleInput
       <input
         ref={attach}
         type="text"
-        name="thread-title"
-        aria-label={`Rename ${thread.title}`}
+        name="row-name"
+        aria-label={`Rename ${name}`}
         autoComplete="off"
-        defaultValue={thread.title}
-        maxLength={MAX_TITLE_LENGTH}
+        defaultValue={name}
+        maxLength={maxLength}
         onKeyDown={handleKeyDown}
         onBlur={handleBlur}
         className="min-w-0 flex-1 bg-transparent text-sm outline-hidden"
