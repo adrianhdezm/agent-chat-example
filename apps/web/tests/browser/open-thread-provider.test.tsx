@@ -42,7 +42,7 @@ const waitingId = '00000000-0000-4000-8000-000000000003';
 
 function Screen() {
   const { entries, isConnected, editedMessage } = useOpenThread();
-  const { open, send, stop, rewind, chooseAgent, chooseModel, sendNow, unqueue, editQueued } = useOpenThreadActions();
+  const { open, send, stop, rewind, updateSkills, chooseAgent, chooseModel, sendNow, unqueue, editQueued } = useOpenThreadActions();
   return (
     <>
       <button
@@ -74,6 +74,7 @@ function Screen() {
       >
         Rewind
       </button>
+      <button onClick={updateSkills}>Update skills</button>
       <button
         onClick={() => {
           send('hi again', messageId);
@@ -195,15 +196,17 @@ describe('open-thread-provider', () => {
     await click('Stop');
     await click('Rewind');
     await click('Say instead');
+    await click('Update skills');
 
     expect(socket.sent).toEqual([
       { type: 'subscribe', threadId },
       { type: 'send', threadId, content: 'hi' },
       { type: 'stop', threadId },
       { type: 'rewind', threadId, messageId },
-      { type: 'send', threadId, content: 'hi again', rewindTo: messageId }
+      { type: 'send', threadId, content: 'hi again', rewindTo: messageId },
+      { type: 'update_skills', threadId }
     ]);
-    expect(new Set(socket.commands.map(({ commandId }) => commandId)).size).toBe(5);
+    expect(new Set(socket.commands.map(({ commandId }) => commandId)).size).toBe(6);
   });
 
   it('asks the server to send a message that waits now, or to take it out, and edits one only once the server says it is out', async () => {

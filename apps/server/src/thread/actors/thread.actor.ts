@@ -216,8 +216,8 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
 
       // What the thread asks of its harness, and what it keeps of it.
       /**
-       * Starts a harness for the message on its way, unless one is up on the thread's model, or says why it cannot. One that is up on
-       * another model, as a message named one since, is closed, and the new one continues its session on the thread's.
+       * Starts a harness for the message on its way, unless one is up that runs as the thread asks, or says why it cannot. One that is up
+       * on another model, as a message named one since, or with other skills, is closed, and the new one continues its session.
        */
       startPending: enqueueActions(({ context, enqueue }) => {
         const { pending, threadId, harness: running } = context;

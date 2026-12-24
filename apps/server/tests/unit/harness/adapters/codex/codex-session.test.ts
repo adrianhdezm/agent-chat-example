@@ -10,8 +10,10 @@ import type { AgentProfile, HarnessEvent, ResumeState } from '../../../../../src
 const FAKE_CODEX = fileURLToPath(import.meta.resolve('@cortex/codex-agent/fake-codex'));
 
 const profile: AgentProfile = { model: null, effort: null, instructions: 'Be brief.', skills: [] };
-const notes = [{ name: 'release-notes', description: 'Writes release notes.', invocableBy: 'anyone' as const }];
-const docs = [{ name: 'docs', description: 'Writes the docs.', invocableBy: 'anyone' as const }];
+const notes = [
+  { id: 'id-of-release-notes', version: 1, name: 'release-notes', description: 'Writes release notes.', invocableBy: 'anyone' as const }
+];
+const docs = [{ id: 'id-of-docs', version: 1, name: 'docs', description: 'Writes the docs.', invocableBy: 'anyone' as const }];
 
 interface LogEntry {
   method?: string;
@@ -76,7 +78,7 @@ describe('codex-session', () => {
   });
 
   it('leaves a skill no message can call as it was typed, and tells the thread of it all the same', async () => {
-    const style = { name: 'style', description: 'How to write.', invocableBy: 'agent' as const };
+    const style = { id: 'id-of-style', version: 1, name: 'style', description: 'How to write.', invocableBy: 'agent' as const };
 
     await turn('/style and /release-notes', [...notes, style]);
 
@@ -91,7 +93,9 @@ describe('codex-session', () => {
   });
 
   it('gives Codex a skill only the user can start when a message calls it, and does not tell the thread of it', async () => {
-    await turn('/deploy it', [{ name: 'deploy', description: 'Puts it live.', invocableBy: 'user' as const }]);
+    await turn('/deploy it', [
+      { id: 'id-of-deploy', version: 1, name: 'deploy', description: 'Puts it live.', invocableBy: 'user' as const }
+    ]);
 
     expect(requests('turn/start')[0]?.params).toMatchObject({ input: [{ type: 'text' }, { type: 'skill', name: 'deploy' }] });
     expect(requests('thread/inject_items')).toEqual([]);

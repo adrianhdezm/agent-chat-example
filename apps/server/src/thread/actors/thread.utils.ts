@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import type { ServerEvent } from '@cortex/protocol';
 
 import type { AgentProfile } from '../../harness/harness.interface.ts';
@@ -36,7 +38,7 @@ export function notifySubscribers(
   }
 }
 
-/** Whether a session started with one profile runs as another asks: on the same model, with the same effort. */
+/** Whether a session started with one profile runs as another asks: on the same model, with the same effort and the same skills. */
 export function runsAs(session: AgentProfile | undefined, profile: AgentProfile): boolean {
-  return session?.model === profile.model && session.effort === profile.effort;
+  return session?.model === profile.model && session.effort === profile.effort && isDeepStrictEqual(session.skills, profile.skills);
 }

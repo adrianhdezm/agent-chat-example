@@ -325,6 +325,33 @@ describe('socket-server', () => {
     expect(client.ofType('subscribed')).toHaveLength(1);
   });
 
+  it('has the followed thread take the skills of its agent again, and refuses while the agent works', async () => {
+    // Arrange
+    const { id: threadId } = seedThread(server.daos);
+    const client = await TestClient.connect(server.wsUrl);
+    client.send({ type: 'subscribe', threadId });
+
+    // Act: the first is done, which every client is told of with the list of threads.
+    client.send({ type: 'update_skills', threadId });
+    await vi.waitFor(() => {
+      expect(client.ofType('threads_changed')).toHaveLength(1);
+    });
+    client.send({ type: 'send', threadId, content: 'hi' });
+    const refused = client.send({ type: 'update_skills', threadId });
+
+    // Assert
+    await vi.waitFor(() => {
+      expect(client.ofType('command_rejected')).toEqual([
+        {
+          type: 'command_rejected',
+          threadId,
+          commandId: refused,
+          reason: 'The agent is working. Stop it, or wait for it, then update the skills.'
+        }
+      ]);
+    });
+  });
+
   it('refuses a command for a thread the client does not follow, and runs nothing', async () => {
     // Arrange
     const [followed, other] = [seedThread(server.daos), seedThread(server.daos)];

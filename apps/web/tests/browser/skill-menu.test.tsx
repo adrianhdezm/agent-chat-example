@@ -9,7 +9,7 @@ import { agentOf, claude, skillOf, threadOf } from '../utils/stub-api';
 import type { OpenThreadStub } from '../utils/stub-contexts';
 import { StubContexts } from '../utils/stub-contexts';
 
-const told = (name: string) => ({ name, description: `What ${name} does.`, invocableBy: 'anyone' as const });
+const told = (name: string) => ({ id: name, version: 1, name, description: `What ${name} does.`, invocableBy: 'anyone' as const });
 
 /** A thread that has begun, with two skills of its own. */
 const begun = { ...threadOf(1, 'Plans'), skills: [told('code-review'), told('release-notes')] };

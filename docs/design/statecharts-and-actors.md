@@ -97,7 +97,7 @@ it. A fact says what happened and cannot be refused.
 The commands are the clients': `ThreadGateway` takes them from the socket and calls `ThreadService`, which sends them on. A thread actor
 reaches a browser through a dependency, `notify(connectionId, event)`, with the `ServerEvent` the protocol has. What can be refused is
 refused before an event is sent, by a throw the socket server turns into `command_rejected`: a thread that is gone, one the client does
-not follow, an agent the thread cannot change to, and a rewind while the agent works or to a message the thread no longer has.
+not follow, an agent the thread cannot change to, and a rewind or an update of the skills while the agent works, or a rewind to a message the thread no longer has.
 
 ### Four rules for the machines
 

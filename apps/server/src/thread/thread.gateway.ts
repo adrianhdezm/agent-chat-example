@@ -33,6 +33,9 @@ export class ThreadGateway implements Gateway {
       case 'rewind':
         this.#rewind(command, connectionId);
         break;
+      case 'update_skills':
+        this.#updateSkills(command, connectionId);
+        break;
       case 'send_now':
         this.#sendNow(command, connectionId);
         break;
@@ -71,6 +74,11 @@ export class ThreadGateway implements Gateway {
   #rewind({ threadId, messageId }: Command<'rewind'>, connectionId: string): void {
     this.#requireFollowed(threadId, connectionId);
     this.#threadService.rewind(threadId, messageId);
+  }
+
+  #updateSkills({ threadId }: Command<'update_skills'>, connectionId: string): void {
+    this.#requireFollowed(threadId, connectionId);
+    this.#threadService.updateSkills(threadId);
   }
 
   #sendNow({ threadId, sendId }: Command<'send_now'>, connectionId: string): void {

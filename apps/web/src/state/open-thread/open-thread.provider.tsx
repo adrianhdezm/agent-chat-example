@@ -1,5 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useReducer } from 'react';
 
+import { useBetweenTurnsActions } from '~/state/open-thread/open-thread.between-turns';
 import { useThreadChoice } from '~/state/open-thread/open-thread.choice';
 import { OpenThreadActionsContext, OpenThreadContext, OpenThreadSummaryContext } from '~/state/open-thread/open-thread.context';
 import { useQueueActions } from '~/state/open-thread/open-thread.queue';
@@ -50,23 +51,28 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
     }
   }, [threadId, isConnected, sendCommand]);
 
-  // Nothing changes here until the server says what the thread holds by then: it may refuse.
-  const rewind = useCallback(
-    (messageId: string) => {
-      if (threadId !== null && isConnected) {
-        sendCommand({ type: 'rewind', commandId: crypto.randomUUID(), threadId, messageId });
-      }
-    },
-    [threadId, isConnected, sendCommand]
-  );
-
+  const { rewind, updateSkills } = useBetweenTurnsActions(threadId);
   const { sendNow, unqueue, editQueued } = useQueueActions(threadId, dispatch);
 
   const value = useMemo(() => ({ ...state, chosenAgentId, chosenModel, isConnected }), [state, chosenAgentId, chosenModel, isConnected]);
   const summary = useMemo(() => ({ threadId, isConnected }), [threadId, isConnected]);
   const actions = useMemo(
-    () => ({ chooseAgent, chooseModel, chooseEffort, undoSwitch, open, close, send, stop, rewind, sendNow, unqueue, editQueued }),
-    [chooseAgent, chooseModel, chooseEffort, undoSwitch, open, close, send, stop, rewind, sendNow, unqueue, editQueued]
+    () => ({
+      chooseAgent,
+      chooseModel,
+      chooseEffort,
+      undoSwitch,
+      open,
+      close,
+      send,
+      stop,
+      rewind,
+      updateSkills,
+      sendNow,
+      unqueue,
+      editQueued
+    }),
+    [chooseAgent, chooseModel, chooseEffort, undoSwitch, open, close, send, stop, rewind, updateSkills, sendNow, unqueue, editQueued]
   );
 
   return (

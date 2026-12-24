@@ -768,8 +768,13 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A thread takes the skills of its agent with its first message**, each as its latest version says by then, and keeps them in
   `thread_skills`: `ThreadService` copies them where it copies the agent, and again when the thread is put with the built-in agent.
   A skill that is changed, taken from the agent or deleted later changes no thread, until the thread takes them again: with a
-  message that switches it to another model, whose turn a new session runs anyway. Naming the model it is on, or another effort,
-  takes nothing.
+  message that switches it to another model, whose turn a new session runs anyway, or with an `update_skills`. Naming the model it is
+  on, or another effort, takes nothing.
+- **An `update_skills` has a thread take its agent's skills between turns**, which `ThreadService` refuses while the agent works. The
+  skills are part of what a session runs as, `runsAs`, by their ids and versions: so the next turn closes the session that has the
+  ones before, and a new one continues it, as with another model. What an earlier turn left running ends with it. A `Thread` says the
+  id and the version of each skill it took, and the client compares them with what the agent has: `components/skills-update.tsx` says
+  what differs, at the end of the thread.
 - **A thread's skills are written to disk each time a session of it starts**, by `WorkspaceService.putSkills`, in place of what was
   there: the database has them, and the files are only how an agent reads them. They are in
   `<workspace>/.skills/<thread id>/cortex/skills/<name>/`, a `SKILL.md` with the name and the description at its top and the skill's
@@ -791,7 +796,10 @@ Boundaries, enforced in the package's `eslint.config.js`:
     the developer instructions, which a thread keeps from when it starts: Codex takes no others when it resumes one. It is a
     message the session adds as it opens the thread, `developerNotes` of `@cortex/codex-agent`, the app server's
     `thread/inject_items`: to a thread that starts, and to one that is continued only when the skills are not what it was told
-    last, which is `skillsNote` in what continues the session. A thread whose agent has none any more is told `NO_SKILLS_TEXT`.
+    last, which is `skillsNote` in what continues the session. The note has each skill's version, so that a thread is told also when
+    only the instructions of one changed. A thread whose agent has none any more is told `NO_SKILLS_TEXT`.
+  - Claude's SDK tells the model by itself, of the skills that are new to the session and of those whose name or description changed. It
+    says nothing when only the instructions of one did: the model reads the new ones when it next takes the skill up.
 - **A message calls a skill of its thread with `/name`**, as a word of its own: `harness/helpers/skill-call.helper.ts` finds the
   calls, and a word with a `/` that names no skill of the agent, as a path, is what it was typed as. The message is saved and shown
   as it was typed. Each harness writes the call as its SDK takes one, in its `<harness>-prompt.ts`, as its session gives the message

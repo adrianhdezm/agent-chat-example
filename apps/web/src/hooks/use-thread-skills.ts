@@ -8,7 +8,7 @@ import { useThreadList } from '~/state/thread-list/thread-list.context';
 
 /**
  * The skills the open thread's next message can call, by name: those of the thread that say a message can. The thread has its own
- * from its first message on, and takes those of its agent again with a message that switches it to another model. So until the
+ * from its first message on, and takes those of its agent again when it is asked to, or with a message that switches it to another model. So until the
  * first message, and while another model is picked that no message has taken to the server yet, they are those of the agent, as
  * they are now: of the one that is picked at first, and of the thread's own after. None before the server said.
  */

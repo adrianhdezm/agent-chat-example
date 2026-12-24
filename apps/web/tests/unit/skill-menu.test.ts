@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { type SkillMenuState, closedSkillMenu, skillMenuReducer, skillMenuView } from '~/hooks/use-skill-menu';
 
 const skills = ['code-review', 'release-notes', 'review-notes'].map((name) => ({
+  id: name,
+  version: 1,
   name,
   description: `What ${name} does.`,
   invocableBy: 'anyone' as const

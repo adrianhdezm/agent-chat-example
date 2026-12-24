@@ -198,6 +198,54 @@ test.describe('skills', () => {
   }
 
   for (const harness of AGENTS) {
+    test(`has a thread on ${harness} take its agent's skills again when it is asked to, and go on with what was said`, async ({
+      page,
+      app
+    }) => {
+      // Arrange
+      const [first, second] = [unique('notes'), unique('docs')];
+      const agent = unique('Skilled');
+      await makeSkill(page, first, 'Group the notes by what changed.');
+      await makeSkill(page, second, 'Write the docs.');
+      await makeAgent(page, agent, harness, first);
+      await startThreadWith(page, agent);
+      await say(page, 'which skills');
+      await expect(main(page)).toContainText(`Answer 1: ${first}`);
+      const thread = page.url();
+      const update = page.getByRole('button', { name: 'Update skills' });
+      await expect(update).toHaveCount(0);
+
+      // Act: the first skill says something else, and the agent gets the second too.
+      await page.goto('/#/skills');
+      await page.getByRole('link', { name: first, exact: true }).click();
+      await page.getByRole('textbox', { name: 'Instructions' }).fill('Keep the notes short.');
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+      await page.goto('/#/agents');
+      await page.getByRole('link', { name: agent, exact: true }).click();
+      await page.getByRole('checkbox', { name: second, exact: true }).check();
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+      await page.goto(thread);
+      await expect(main(page)).toContainText(`${second} added, ${first} updated`);
+      await update.click();
+      await expect(update).toHaveCount(0);
+
+      // Assert: the model is told, and knows what was said; the files say what the skill says now, and a message calls the other.
+      // Codex is told of all of its skills again, and Claude of the new one alone, as the description of the other is the same.
+      await say(page, 'which skills now');
+      const told = harness === 'Claude' ? second : `(${first} ${second}|${second} ${first})`;
+      await expect(main(page)).toContainText(new RegExp(`Answer 2: ${told}`));
+      const copy = `${first}.txt`;
+      await say(page, `run: cat ../.skills/$(basename "$PWD")/cortex/skills/${first}/SKILL.md > ${copy}`);
+      await expect(main(page)).toContainText('The command is done.');
+      expect(app.readFromThread(copy)).toContain('Keep the notes short.');
+      await say(page, `/${second} which call`);
+      await expect(main(page)).toContainText(new RegExp(`Answer \\d: ${second}`));
+    });
+  }
+
+  for (const harness of AGENTS) {
     test(`leaves a thread on ${harness} a skill that is deleted until it is switched to another model, and a new thread has it no more`, async ({
       page
     }) => {

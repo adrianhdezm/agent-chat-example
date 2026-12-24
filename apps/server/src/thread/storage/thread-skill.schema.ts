@@ -36,6 +36,8 @@ export const createThreadSkillInputSchema = createInsertSchema(threadSkill, { fi
 
 /** A skill of a thread, as it is saved: what the skill said when the thread took it. */
 export type ThreadSkillModel = z.infer<typeof selectThreadSkillSchema>;
+/** What is told of a thread's skill, to its agent and to the clients: all but what it says. */
+export type ThreadSkillSummary = Pick<ThreadSkillModel, 'skillId' | 'version' | 'name' | 'description' | 'invocableBy'>;
 /** A skill for a thread to keep, without the thread. */
 export type CreateThreadSkillInput = z.infer<typeof createThreadSkillInputSchema>;
 

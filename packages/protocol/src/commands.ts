@@ -12,6 +12,9 @@ export const MAX_MESSAGE_LENGTH = 100_000;
  * A `rewind` takes a message of the user's and everything after it out of the thread, for the agent too: it goes on from what was
  * said before. The files it changed since stay as they are. Only between turns: while the agent works it is refused.
  *
+ * An `update_skills` has the thread take the skills of its agent again, as they are by now, for its next turn on: the list of threads
+ * says what they are. It too is refused while the agent works.
+ *
  * A `send_now` and an `unqueue` are about a message that waits for the agent's turn to end, which they name by the id of its
  * `send`. The first has it go to the agent in the turn under way: at once while the agent uses a tool, as a `message_added`, and
  * else with the next tool it uses, or as the next turn when the turn ends first; until then a `queue_changed` says it is next. The
@@ -41,6 +44,7 @@ export const clientCommandSchema = z.discriminatedUnion('type', [
     rewindTo: z.uuid().optional()
   }),
   z.strictObject({ type: z.literal('rewind'), commandId: z.uuid(), threadId: z.uuid(), messageId: z.uuid() }),
+  z.strictObject({ type: z.literal('update_skills'), commandId: z.uuid(), threadId: z.uuid() }),
   z.strictObject({ type: z.literal('send_now'), commandId: z.uuid(), threadId: z.uuid(), sendId: z.uuid() }),
   z.strictObject({ type: z.literal('unqueue'), commandId: z.uuid(), threadId: z.uuid(), sendId: z.uuid() }),
   z.strictObject({ type: z.literal('stop'), commandId: z.uuid(), threadId: z.uuid() })
