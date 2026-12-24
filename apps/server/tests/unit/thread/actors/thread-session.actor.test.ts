@@ -99,7 +99,8 @@ describe('thread.actor, its session and its agent', () => {
       model: 'claude-opus-5-6',
       effort: null,
       instructions: 'Review code.',
-      skillIds: [] as string[]
+      skillIds: [] as string[],
+      mcpServerIds: [] as string[]
     } as const;
 
     it('is taken as it is with the first message, and stays so when it is changed', () => {

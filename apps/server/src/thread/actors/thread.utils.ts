@@ -38,7 +38,15 @@ export function notifySubscribers(
   }
 }
 
-/** Whether a session started with one profile runs as another asks: on the same model, with the same effort and the same skills. */
+/**
+ * Whether a session started with one profile runs as another asks: on the same model, with the same effort, the same skills and the same
+ * MCP servers.
+ */
 export function runsAs(session: AgentProfile | undefined, profile: AgentProfile): boolean {
-  return session?.model === profile.model && session.effort === profile.effort && isDeepStrictEqual(session.skills, profile.skills);
+  return (
+    session?.model === profile.model &&
+    session.effort === profile.effort &&
+    isDeepStrictEqual(session.skills, profile.skills) &&
+    isDeepStrictEqual(session.mcpServers, profile.mcpServers)
+  );
 }

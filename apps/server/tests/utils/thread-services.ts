@@ -1,8 +1,13 @@
+import { randomBytes } from 'node:crypto';
+
 import type { Effort, ModelId, ServerEvent } from '@cortex/protocol';
 
+import { AccessTokenService } from '../../src/access-token/access-token.service.ts';
 import { BUILT_IN_AGENT_ID } from '../../src/agent/agent.constants.ts';
 import { AgentService } from '../../src/agent/agent.service.ts';
 import type { HarnessService } from '../../src/harness/harness.service.ts';
+import { McpServerService } from '../../src/mcp-server/mcp-server.service.ts';
+import { SecretBox } from '../../src/platform/lib/secret-box.ts';
 import { Connections } from '../../src/platform/transport/socket/connections.ts';
 import { ProjectService } from '../../src/project/project.service.ts';
 import { SkillService } from '../../src/skill/skill.service.ts';
@@ -93,7 +98,7 @@ export class TestThread {
   }
 }
 
-/** The agents, the skills, the projects and the threads, started as `main.ts` starts them, on the harnesses and the workspace of a test. */
+/** The agents, the skills, the MCP servers with their tokens, the projects and the threads, started as `main.ts` starts them, on the harnesses and the workspace of a test. */
 export function startThreadServices({ db }: TestDb, harnessService: HarnessService, workspaceService: Workspace) {
   const connections = new Connections();
   const skillService = new SkillService(db, {
@@ -105,7 +110,20 @@ export function startThreadServices({ db }: TestDb, harnessService: HarnessServi
     beforeDelete: (agentId) => {
       threads.moveToBuiltIn(agentId);
     },
-    hasSkill: (skillId) => skillService.find(skillId) !== null
+    hasSkill: (skillId) => skillService.find(skillId) !== null,
+    hasMcpServer: (mcpServerId) => mcpServerService.find(mcpServerId) !== null
+  });
+  const accessTokenService = new AccessTokenService(db, {
+    secretBox: new SecretBox(randomBytes(32)),
+    beforeDelete: (tokenId) => {
+      mcpServerService.forgetToken(tokenId);
+    }
+  });
+  const mcpServerService = new McpServerService(db, {
+    beforeDelete: (mcpServerId) => {
+      agentService.forgetMcpServer(mcpServerId);
+    },
+    hasToken: (tokenId) => accessTokenService.find(tokenId) !== null
   });
   const projectService = new ProjectService(db, {
     beforeDelete: (projectId) => {
@@ -116,6 +134,7 @@ export function startThreadServices({ db }: TestDb, harnessService: HarnessServi
     db,
     agentService,
     skillService,
+    mcpServerService,
     projectService,
     harnessService,
     workspaceService,
@@ -129,6 +148,8 @@ export function startThreadServices({ db }: TestDb, harnessService: HarnessServi
   return {
     agentService,
     skillService,
+    accessTokenService,
+    mcpServerService,
     projectService,
     threads,
     connections,

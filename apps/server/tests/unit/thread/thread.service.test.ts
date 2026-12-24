@@ -175,9 +175,18 @@ describe('thread.service', () => {
       model: 'claude-opus-5-6',
       effort: null,
       instructions: 'Review.',
-      skillIds: []
+      skillIds: [],
+      mcpServerIds: []
     });
-    const other = agentService.create({ name: 'Other', harness: 'claude', model: null, effort: null, instructions: '', skillIds: [] });
+    const other = agentService.create({
+      name: 'Other',
+      harness: 'claude',
+      model: null,
+      effort: null,
+      instructions: '',
+      skillIds: [],
+      mcpServerIds: []
+    });
     const begin = (agentId: string): string => {
       const { id } = threads.create();
       open(id).send('hi', { agentId: agentId });
@@ -217,7 +226,8 @@ describe('thread.service', () => {
       model: null,
       effort: null,
       instructions: 'Review.',
-      skillIds: []
+      skillIds: [],
+      mcpServerIds: []
     });
     const { id } = threads.create();
     open(id).send('hi', { agentId: reviewer.id });

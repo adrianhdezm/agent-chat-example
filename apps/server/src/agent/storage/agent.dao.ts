@@ -45,6 +45,15 @@ export class AgentDao implements Dao<AgentModel, CreateAgentInput, UpdateAgentIn
       .all();
   }
 
+  /** The agents that have the MCP server. */
+  listByMcpServer({ mcpServerId }: { readonly mcpServerId: string }): AgentModel[] {
+    return this.#db
+      .select()
+      .from(agent)
+      .where(sql`exists (select 1 from json_each(${agent.mcpServerIds}) where value = ${mcpServerId})`)
+      .all();
+  }
+
   create(input: CreateAgentInput): AgentModel {
     return this.#db.insert(agent).values(input).returning().get();
   }

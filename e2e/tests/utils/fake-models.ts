@@ -92,6 +92,29 @@ function claudeSteps({ messages }: ClaudeRequest): Step[] {
     });
 }
 
+/**
+ * The MCP servers a request offers the tools of, by name: those of the tools it defines, and what it says has come or gone since.
+ * Claude's SDK goes on defining a tool that is gone, and says that it is; Codex only says what there is, with a `-` of a name
+ * written as a `_`.
+ */
+function serversIn(defined: readonly string[], text: string): string[] {
+  const lists = text.matchAll(
+    /(no longer available|Removed deferred|became available|Added deferred|Deferred) ?.*:\n((?:(?:- |mcp__).*\n?)*)/g
+  );
+  const servers = new Set<string>();
+  for (const [, change, list = ''] of [['', '', defined.join('\n')], ...lists]) {
+    for (const [, name = ''] of list.matchAll(/^(?:- )?mcp__(.+?)(?:__\w+)?$/gm)) {
+      const server = name.replaceAll('_', '-');
+      if (change === 'no longer available' || change === 'Removed deferred') {
+        servers.delete(server);
+      } else {
+        servers.add(server);
+      }
+    }
+  }
+  return [...servers].sort();
+}
+
 async function answerClaude(request: ClaudeRequest, res: ServerResponse, send: Send): Promise<void> {
   const textOf = ({ content }: ClaudeRequest['messages'][number]): string =>
     typeof content === 'string' ? content : content.map(({ text = '' }) => text).join('\n');
@@ -101,7 +124,8 @@ async function answerClaude(request: ClaudeRequest, res: ServerResponse, send: S
   // Without its `Skill` tool, a model has no skill: what an earlier session of the thread was told is still in what was said.
   const skills = request.tools?.some(({ name }) => name === 'Skill') === true ? skillsIn(all) : [];
   const called = calledIn(sinceReply.map(textOf).join('\n'));
-  const asked = { model: request.model, effort: request.output_config?.effort, skills, called };
+  const servers = serversIn(request.tools?.map(({ name }) => name) ?? [], all);
+  const asked = { model: request.model, effort: request.output_config?.effort, skills, called, servers };
   const answer = answerToSteps(claudeSteps(request), asked);
   // The SDK takes two with the same id for parts of one message.
   const message = {
@@ -120,10 +144,13 @@ async function answerClaude(request: ClaudeRequest, res: ServerResponse, send: S
       send('content_block_delta', { index: 0, delta: { type: 'text_delta', text } });
     });
   } else {
-    const input = { command: answer.command, description: 'Run the command', run_in_background: answer.isLeftRunning };
+    const [name, input] =
+      answer.type === 'call'
+        ? [`mcp__${answer.server}__${answer.tool}`, { text: 'hello' }]
+        : ['Bash', { command: answer.command, description: 'Run the command', run_in_background: answer.isLeftRunning }];
     send('content_block_start', {
       index: 0,
-      content_block: { type: 'tool_use', id: `toolu_${randomUUID()}`, name: 'Bash', input: {} }
+      content_block: { type: 'tool_use', id: `toolu_${randomUUID()}`, name, input: {} }
     });
     send('content_block_delta', { index: 0, delta: { type: 'input_json_delta', partial_json: JSON.stringify(input) } });
   }
@@ -149,7 +176,8 @@ async function answerCodex(request: CodexRequest, res: ServerResponse, send: Sen
   // What a message called is in what came since the last reply: what earlier ones called is still above it.
   const sinceReply = request.input.slice(request.input.findLastIndex(({ role }) => role === 'assistant') + 1);
   const called = calledIn(sinceReply.map(textOf).join('\n'));
-  const asked = { model: request.model, effort: request.reasoning?.effort, skills: skillsIn(all), called };
+  const servers = serversIn([], all);
+  const asked = { model: request.model, effort: request.reasoning?.effort, skills: skillsIn(all), called, servers };
   const answer = answerToSteps(codexSteps(request), asked);
   const id = randomUUID();
   send('response.created', { response: { id: `resp_${id}` } });
@@ -162,8 +190,11 @@ async function answerCodex(request: CodexRequest, res: ServerResponse, send: Sen
     send('response.output_item.done', { item: { ...item, content: [{ type: 'output_text', text: answer.pieces.join('') }] } });
   } else {
     // Codex gives its model one tool, which runs JavaScript that calls the others. It waits for a command as long as it is told to.
-    const args = { cmd: answer.command, yield_time_ms: answer.isLeftRunning ? 250 : 30_000 };
-    const input = `text(await tools.exec_command(${JSON.stringify(args)}));\n`;
+    const call =
+      answer.type === 'call'
+        ? `mcp__${answer.server.replaceAll('-', '_')}__${answer.tool}({"text":"hello"})`
+        : `exec_command(${JSON.stringify({ cmd: answer.command, yield_time_ms: answer.isLeftRunning ? 250 : 30_000 })})`;
+    const input = `text(await tools.${call});\n`;
     send('response.output_item.done', { item: { type: 'custom_tool_call', id: `ctc_${id}`, call_id: `call_${id}`, name: 'exec', input } });
   }
   send('response.completed', { response: { id: `resp_${id}`, usage: { ...USAGE, total_tokens: 105 } } });

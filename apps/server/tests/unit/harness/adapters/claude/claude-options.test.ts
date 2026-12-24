@@ -5,7 +5,7 @@ import { claudeOptionsIn } from '../../../../../src/harness/adapters/claude/clau
 
 const cwd = '/app/data/workspace/a';
 const privatePaths = ['/app/.env'];
-const profile = { model: null, effort: null, instructions: 'Be brief.', skills: [] };
+const profile = { model: null, effort: null, instructions: 'Be brief.', skills: [], mcpServers: [] };
 const options = claudeOptionsIn({ cwd }, { privatePaths }, profile);
 
 describe('claude-options', () => {
@@ -29,8 +29,33 @@ describe('claude-options', () => {
   it('runs every command in the sandbox, without the keys', () => {
     expect(options.sandbox).toMatchObject({ enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false });
     expect(options.sandbox?.credentials?.envVars).toEqual(
-      ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_API_KEY', 'CODEX_API_KEY'].map((name) => ({ name, mode: 'deny' }))
+      ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_API_KEY', 'CODEX_API_KEY', 'CORTEX_MCP_PASS'].map((name) => ({
+        name,
+        mode: 'deny'
+      }))
     );
+  });
+
+  it('names the variable that has the pass for its MCP servers, and has every tool of theirs run unasked', () => {
+    // Arrange
+    const mcp = { pass: 'the-pass', servers: [{ name: 'git-hub', url: 'http://127.0.0.1:3001/mcp/a' }] };
+
+    // Act
+    const { env, ...onCommandLine } = claudeOptionsIn({ cwd, mcp }, { privatePaths }, profile);
+
+    // Assert
+    expect(onCommandLine.mcpServers).toEqual({
+      'git-hub': {
+        type: 'http',
+        url: 'http://127.0.0.1:3001/mcp/a',
+        headers: { Authorization: 'Bearer ${CORTEX_MCP_PASS}' },
+        alwaysLoad: true
+      }
+    });
+    expect(onCommandLine.allowedTools).toContain('mcp__git-hub');
+    expect(JSON.stringify(onCommandLine)).not.toContain('the-pass');
+    expect(env?.CORTEX_MCP_PASS).toBe('the-pass');
+    expect(options.env).not.toHaveProperty('CORTEX_MCP_PASS');
   });
 
   it('gives the commands no network, and keeps them from this server', () => {

@@ -126,6 +126,11 @@ export function createRegistryMachine({ threadMachine, notify }: RegistryMachine
             actions: { type: 'forward', params: ({ event }) => event }
           },
           stop: { guard: { type: 'isLive', params: ({ event }) => event }, actions: { type: 'forward', params: ({ event }) => event } },
+          // Only a live thread has an agent to say it to.
+          mcp_server_failed: {
+            guard: { type: 'isLive', params: ({ event }) => event },
+            actions: { type: 'forward', params: ({ event }) => event }
+          },
           // Only a live thread has messages that wait.
           send_now: {
             guard: { type: 'isLive', params: ({ event }) => event },

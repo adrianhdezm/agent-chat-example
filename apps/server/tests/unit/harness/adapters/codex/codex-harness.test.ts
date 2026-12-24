@@ -9,7 +9,7 @@ import type { CodexHarnessOptions } from '../../../../../src/harness/adapters/co
 import type { AgentProfile, HarnessEvent, HarnessSession, JsonValue } from '../../../../../src/harness/harness.interface.ts';
 import { logger } from '../../../../../src/platform/logger.ts';
 
-const profile: AgentProfile = { model: null, effort: null, instructions: 'Be brief.', skills: [] };
+const profile: AgentProfile = { model: null, effort: null, instructions: 'Be brief.', skills: [], mcpServers: [] };
 
 const FAKE_CODEX = fileURLToPath(import.meta.resolve('@cortex/codex-agent/fake-codex'));
 
@@ -183,7 +183,7 @@ describe('codex-harness', () => {
     expect(processes()[0]).not.toHaveProperty('anthropicKey');
     expect(processes()[0]).not.toHaveProperty('codexKey');
     expect(processes()[0]?.args).toContain(
-      'shell_environment_policy.exclude=["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY"]'
+      'shell_environment_policy.exclude=["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY", "CORTEX_MCP_PASS"]'
     );
   });
 
@@ -191,7 +191,7 @@ describe('codex-harness', () => {
     const harness = new CodexHarness(home, { codexPath: FAKE_CODEX });
     const session = harness.start({
       cwd: folder,
-      profile: { model: 'gpt-6.2-sol', effort: null, instructions: 'Review code.', skills: [] }
+      profile: { model: 'gpt-6.2-sol', effort: null, instructions: 'Review code.', skills: [], mcpServers: [] }
     });
     const { turnsEnded } = follow(session);
 

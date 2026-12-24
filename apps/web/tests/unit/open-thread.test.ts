@@ -365,6 +365,14 @@ describe('open-thread', () => {
     expect(state).toMatchObject({ status: 'working', error: 'Starts again' });
   });
 
+  it('says that an MCP server failed, and still what else holds the agent up', () => {
+    const working = receive({ ...open, status: 'working' }, { type: 'agent_trouble', threadId: 'a', message: 'Reconnecting' });
+
+    const state = receive(working, { type: 'mcp_server_failed', threadId: 'a', message: 'github could not be reached.' });
+
+    expect(state).toMatchObject({ status: 'working', trouble: 'Reconnecting', error: 'github could not be reached.' });
+  });
+
   it('keeps saying that the agent started again when the turn ends, until the next message', () => {
     const told = receive({ ...open, status: 'working' }, { type: 'agent_reset', threadId: 'a', message: 'Starts again' });
 

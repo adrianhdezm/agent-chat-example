@@ -9,6 +9,8 @@ import { AgentService } from './agent/agent.service.ts';
 import { readConfig } from './config.ts';
 import { HarnessController } from './harness/harness.controller.ts';
 import { HarnessService } from './harness/harness.service.ts';
+import { McpRelayController } from './mcp-server/mcp-relay.controller.ts';
+import { McpRelayService } from './mcp-server/mcp-relay.service.ts';
 import { McpServerController } from './mcp-server/mcp-server.controller.ts';
 import { McpServerService } from './mcp-server/mcp-server.service.ts';
 import { createDbClient } from './platform/database/client.ts';
@@ -51,11 +53,12 @@ try {
   logger.error({ err }, `No access token can be saved or read: the key in ${keyFile} cannot be used`);
 }
 
-const harnessService = HarnessService.fromSettings({
+const harnessSettings = {
   ...config,
   // The keys, the threads, and the folder of the key of the access tokens: a server that ends as it makes the key can leave a copy there.
   appFiles: [path.join(config.root, '.env'), databaseFile, `${databaseFile}-wal`, `${databaseFile}-shm`, config.cortexHome]
-});
+};
+const harnessService = HarnessService.fromSettings(harnessSettings, (threadId, servers) => mcpRelayService.open(threadId, servers));
 logger.info(`Harnesses: ${harnessService.list().join(', ')}; new threads run on ${harnessService.defaultHarness}`);
 logger.info(`Threads work in ${config.workspace}`);
 logger.info(`Claude keeps its files in ${harnessHome.claude}, Codex in ${harnessHome.codex}`);
@@ -72,7 +75,8 @@ const agentService = new AgentService(db, {
   beforeDelete: (agentId) => {
     threadService.moveToBuiltIn(agentId);
   },
-  hasSkill: (skillId) => skillService.find(skillId) !== null
+  hasSkill: (skillId) => skillService.find(skillId) !== null,
+  hasMcpServer: (mcpServerId) => mcpServerService.find(mcpServerId) !== null
 });
 const accessTokenService = new AccessTokenService(db, {
   secretBox,
@@ -81,7 +85,22 @@ const accessTokenService = new AccessTokenService(db, {
     mcpServerService.forgetToken(tokenId);
   }
 });
-const mcpServerService = new McpServerService(db, { hasToken: (tokenId) => accessTokenService.find(tokenId) !== null });
+const mcpServerService = new McpServerService(db, {
+  // First, so that no agent is left with a server that is gone.
+  beforeDelete: (mcpServerId) => {
+    agentService.forgetMcpServer(mcpServerId);
+  },
+  hasToken: (tokenId) => accessTokenService.find(tokenId) !== null
+});
+const mcpRelayService = new McpRelayService({
+  origin: `http://${HOST}:${String(config.port)}`,
+  mcpServerService,
+  hasServer: (threadId, mcpServerId) => threadService.hasMcpServer(threadId, mcpServerId),
+  tokenValue: (tokenId) => accessTokenService.valueOf(tokenId),
+  onFailure: (threadId, message) => {
+    threadService.tellMcpServerFailed(threadId, message);
+  }
+});
 const projectService = new ProjectService(db, {
   // First, so that no thread is left in a project that is gone.
   beforeDelete: (projectId) => {
@@ -92,6 +111,7 @@ const threadService = new ThreadService({
   db,
   agentService,
   skillService,
+  mcpServerService,
   projectService,
   harnessService,
   workspaceService: new WorkspaceService(config.workspace),
@@ -103,6 +123,8 @@ threadService.onThreadsChange(() => {
   connections.broadcast({ type: 'threads_changed' });
 });
 agentService.onAgentsChange(() => {
+  // First: an agent that lost a server loses what it was asking of it.
+  mcpRelayService.recheck();
   connections.broadcast({ type: 'agents_changed' });
 });
 skillService.onSkillsChange(() => {
@@ -112,6 +134,7 @@ accessTokenService.onAccessTokensChange(() => {
   connections.broadcast({ type: 'access_tokens_changed' });
 });
 mcpServerService.onMcpServersChange(() => {
+  mcpRelayService.recheck();
   connections.broadcast({ type: 'mcp_servers_changed' });
 });
 projectService.onProjectsChange(() => {
@@ -129,6 +152,7 @@ const app = createApp({
     new ProjectController(projectService),
     new ThreadController(threadService)
   ],
+  rawControllers: [new McpRelayController(mcpRelayService)],
   healthIndicators: [new DatabaseHealth(db)],
   webRoot: config.webRoot
 });

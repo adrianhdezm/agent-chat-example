@@ -2,6 +2,7 @@ import { useId } from 'react';
 
 import { EFFORTS, HARNESS_NAME, MODELS, harnessIdSchema } from '@cortex/protocol';
 
+import { AgentMcpServersField } from '~/components/agent-mcp-servers-field';
 import { AgentSkillsField } from '~/components/agent-skills-field';
 import { HarnessIcon } from '~/components/harness-icon';
 import { Input } from '~/components/ui/input';
@@ -163,6 +164,12 @@ export function AgentFields({ fields, onEdit }: FieldsProps) {
         skillIds={fields.skillIds}
         onEdit={(skillIds) => {
           onEdit({ skillIds });
+        }}
+      />
+      <AgentMcpServersField
+        mcpServerIds={fields.mcpServerIds}
+        onEdit={(mcpServerIds) => {
+          onEdit({ mcpServerIds });
         }}
       />
     </>

@@ -83,7 +83,7 @@ export class CodexItemReader {
       case 'mcpToolCall': {
         const toolInput =
           typeof item.arguments === 'object' && item.arguments !== null && !Array.isArray(item.arguments) ? { ...item.arguments } : {};
-        return { toolName: `${item.server}.${item.tool}`, toolInput, isError: item.status === 'failed' };
+        return { toolName: `${item.server}: ${item.tool}`, toolInput, isError: item.status === 'failed' };
       }
       default:
         return null;

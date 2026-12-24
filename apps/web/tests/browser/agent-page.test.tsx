@@ -10,12 +10,14 @@ import { AGENT_PATH, pathOfAgent } from '~/paths';
 
 import { PageFrame } from '../utils/page-frame';
 import { renderRoutes } from '../utils/render-routes';
-import { agentOf, claude, codex, skillOf } from '../utils/stub-api';
+import { agentOf, claude, codex, mcpServerOf, skillOf } from '../utils/stub-api';
 import type { AgentListStub } from '../utils/stub-contexts';
 import { StubContexts } from '../utils/stub-contexts';
 
 const review = skillOf(2, 'code-review');
 const notes = skillOf(1, 'release-notes');
+const github = mcpServerOf(1, 'github');
+const tracker = mcpServerOf(2, 'tracker');
 const writer: Agent = { ...agentOf(3, 'Writer', 'codex'), model: 'gpt-6.2-sol', instructions: 'Write.' };
 
 /** The agents, as the server tells of them. */
@@ -27,7 +29,7 @@ function Screen(stubs: Partial<AgentListStub>) {
     tell = setAgents;
   }, []);
   return (
-    <StubContexts agents={{ agents, ...stubs }} skills={{ skills: [review, notes] }}>
+    <StubContexts agents={{ agents, ...stubs }} skills={{ skills: [review, notes] }} mcpServers={{ servers: [github, tracker] }}>
       <PageFrame>
         <AgentPage />
       </PageFrame>
@@ -68,7 +70,7 @@ describe('agent-page', () => {
     await expect.element(page.getByRole('heading', { name: 'Editor' })).toBeVisible();
     await expect.element(button('Save')).toHaveAttribute('aria-disabled', 'true');
     expect(save).toHaveBeenCalledExactlyOnceWith(
-      { name: 'Editor', harness: 'codex', model: 'gpt-6.2-sol', effort: 'low', instructions: 'Write.', skillIds: [] },
+      { name: 'Editor', harness: 'codex', model: 'gpt-6.2-sol', effort: 'low', instructions: 'Write.', skillIds: [], mcpServerIds: [] },
       writer.id
     );
   });
@@ -101,7 +103,15 @@ describe('agent-page', () => {
     await button('Save').click();
 
     expect(save).toHaveBeenCalledExactlyOnceWith(
-      { name: 'Writer', harness: 'claude', model: 'claude-opus-5-6', effort: 'medium', instructions: 'Write.', skillIds: [] },
+      {
+        name: 'Writer',
+        harness: 'claude',
+        model: 'claude-opus-5-6',
+        effort: 'medium',
+        instructions: 'Write.',
+        skillIds: [],
+        mcpServerIds: []
+      },
       writer.id
     );
   });
@@ -148,7 +158,15 @@ describe('agent-page', () => {
     await button('Save').click();
 
     expect(save).toHaveBeenCalledExactlyOnceWith(
-      { name: 'Writer', harness: 'claude', model: 'claude-opus-5', effort: 'xhigh', instructions: 'Write.', skillIds: [] },
+      {
+        name: 'Writer',
+        harness: 'claude',
+        model: 'claude-opus-5',
+        effort: 'xhigh',
+        instructions: 'Write.',
+        skillIds: [],
+        mcpServerIds: []
+      },
       writer.id
     );
   });
@@ -244,7 +262,7 @@ describe('agent-page', () => {
     await button('Save').click();
 
     // Assert
-    const saved = { name: 'Writer', harness: 'codex', model: 'gpt-6.2-sol', effort: 'low', instructions: 'Write.' };
+    const saved = { name: 'Writer', harness: 'codex', model: 'gpt-6.2-sol', effort: 'low', instructions: 'Write.', mcpServerIds: [] };
     expect(save.mock.calls).toEqual([
       [{ ...saved, skillIds: [review.id, notes.id] }, writer.id],
       [{ ...saved, skillIds: [review.id] }, writer.id]
@@ -263,13 +281,38 @@ describe('agent-page', () => {
     await show(claude.id, { change });
 
     // Act and assert
-    await expect.element(page.getByText(/This agent is built in: only its skills can be changed/)).toBeVisible();
+    await expect.element(page.getByText(/This agent is built in: only its skills and its MCP servers can be changed/)).toBeVisible();
     expect(page.getByRole('textbox').elements()).toHaveLength(0);
     expect(page.getByRole('button', { name: /Delete/ }).elements()).toHaveLength(0);
     await expect.element(button('Save')).toHaveAttribute('aria-disabled', 'true');
     await skill('release-notes').click();
     await button('Save').click();
 
-    expect(change).toHaveBeenCalledExactlyOnceWith(claude.id, { skillIds: [notes.id] });
+    expect(change).toHaveBeenCalledExactlyOnceWith(claude.id, { skillIds: [notes.id], mcpServerIds: [] });
+  });
+
+  it.each([
+    ['of your own', writer],
+    ['that is built in', claude]
+  ])('gives an agent %s the MCP servers that are picked, each shown with its address', async (_case, agent) => {
+    // Arrange
+    const held = { ...agent, mcpServerIds: [tracker.id] };
+    const save = vi.fn(() => Promise.resolve(succeeded(held)));
+    const change = vi.fn(() => Promise.resolve(succeeded(held)));
+    await show(agent.id, { save, change });
+    tell([claude, codex, writer].map((other) => (other.id === agent.id ? held : other)));
+    const server = (name: string) => page.getByRole('group', { name: 'MCP servers' }).getByRole('checkbox', { name });
+    await expect.element(server('tracker')).toBeChecked();
+    await expect.element(server('github')).toHaveAccessibleDescription(github.url);
+
+    // Act
+    await server('github').click();
+    await button('Save').click();
+
+    // Assert
+    const [asked] = [...save.mock.calls, ...change.mock.calls].map((call: readonly unknown[]) =>
+      call.find((part) => typeof part === 'object')
+    );
+    expect(asked).toMatchObject({ skillIds: [], mcpServerIds: [github.id, tracker.id] });
   });
 });

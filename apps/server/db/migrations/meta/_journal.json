@@ -71,6 +71,13 @@
       "when": 1798130515313,
       "tag": "20261224164155_mcp-servers",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798137376425,
+      "tag": "20261224183616_agent-mcp-servers",
+      "breakpoints": true
     }
   ]
 }

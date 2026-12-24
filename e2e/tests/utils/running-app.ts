@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from 'node:child_process';
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -103,6 +103,28 @@ export class RunningApp {
   filesWith(text: string): string[] {
     const files = globSync(path.join(this.#folder, '**/*'), { withFileTypes: true }).filter((entry) => entry.isFile());
     return files.map(({ parentPath, name }) => path.join(parentPath, name)).filter((file) => readFileSync(file).includes(text));
+  }
+
+  /** The command line of each process the server has started, with its environment too when asked. */
+  processes({ withEnvironment = false } = {}): string[] {
+    const options = [withEnvironment ? 'axeww' : 'axww', '-o', 'pid=,ppid=,command='];
+    const listed = execFileSync('ps', options, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    const rows = listed.split('\n').flatMap((line) => {
+      const [, pid, parent, command = ''] = /^\s*(\d+)\s+(\d+)\s(.*)$/.exec(line) ?? [];
+      return pid === undefined ? [] : [{ pid, parent, command }];
+    });
+    const started = new Set([String(this.#server?.pid)]);
+    // A process can be listed before the one that started it.
+    for (const _generation of rows) {
+      const found = rows.filter(({ pid, parent = '' }) => started.has(parent) && !started.has(pid));
+      if (found.length === 0) {
+        break;
+      }
+      for (const { pid } of found) {
+        started.add(pid);
+      }
+    }
+    return rows.filter(({ pid }) => started.has(pid)).map(({ command }) => command);
   }
 
   async #isUp(): Promise<boolean> {
