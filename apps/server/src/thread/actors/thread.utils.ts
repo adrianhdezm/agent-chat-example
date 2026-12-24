@@ -8,12 +8,13 @@ import { AppError } from '../../platform/errors/app.error.ts';
 import { logger } from '../../platform/logger.ts';
 import { CHECKOUT_FAILED_MESSAGE } from '../thread.constants.ts';
 import type { ThreadService } from '../thread.service.ts';
+import type { WorktreeService } from '../worktree.service.ts';
 import type { ThreadContext } from './thread.context.ts';
 
 /** Gives a thread the repositories it is still to get. Stopping it stops that. */
-export function checkoutFor(threads: ThreadService) {
+export function checkoutFor(threads: ThreadService, worktrees: WorktreeService) {
   return fromPromise(({ input, signal }: { readonly input: Pick<ThreadContext, 'threadId'>; readonly signal: AbortSignal }) =>
-    threads.addRepositories(input.threadId, signal)
+    worktrees.addMissing(threads.requireThread(input.threadId), signal)
   );
 }
 
@@ -24,6 +25,12 @@ export function checkoutFailure(error: unknown): string {
   }
   logger.error({ err: error }, 'repositories not checked out');
   return CHECKOUT_FAILED_MESSAGE;
+}
+
+/** The names of the repositories a thread is still to get before its agent starts. */
+export function missingRepositories(threads: ThreadService, worktrees: WorktreeService, threadId: string): string[] {
+  const thread = threads.find(threadId);
+  return thread ? worktrees.missingFor(thread) : [];
 }
 
 /**
@@ -63,7 +70,15 @@ export function notifySubscribers(
   }
 }
 
-/** Whether a session started with one profile runs as another asks: on the same model, with the same effort and the same skills. */
+/**
+ * Whether a session started with one profile runs as another asks: on the same model, with the same effort, the same skills and the same
+ * MCP servers.
+ */
 export function runsAs(session: AgentProfile | undefined, profile: AgentProfile): boolean {
-  return session?.model === profile.model && session.effort === profile.effort && isDeepStrictEqual(session.skills, profile.skills);
+  return (
+    session?.model === profile.model &&
+    session.effort === profile.effort &&
+    isDeepStrictEqual(session.skills, profile.skills) &&
+    isDeepStrictEqual(session.mcpServers, profile.mcpServers)
+  );
 }

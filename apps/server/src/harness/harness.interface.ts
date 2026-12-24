@@ -67,6 +67,25 @@ export interface AgentSkill {
   readonly invocableBy: SkillInvoker;
 }
 
+/** An MCP server an agent has. A session that knew it by another name, or at another address, does not know its tools. */
+export interface AgentMcpServer {
+  readonly id: string;
+  /** What the agent's tools of it are named with. */
+  readonly name: string;
+  /** Where it is, as the library has it. A harness is not to go there: `McpAccess` says where it asks. */
+  readonly url: string;
+}
+
+/** What a session reaches the MCP servers of its agent with: addresses on this server, which has the tokens, and never the real ones. */
+export interface McpAccess {
+  /** Says which session asks. A harness keeps it off every command line, and out of the environment of the agent's commands. */
+  readonly pass: string;
+  readonly servers: readonly { readonly name: string; readonly url: string }[];
+}
+
+/** Lets a session of a thread reach MCP servers, until it closes what this gives. */
+export type OpenMcpAccess = (threadId: string, servers: readonly AgentMcpServer[]) => McpAccess & { readonly close: () => void };
+
 /** What makes one agent of a harness differ from another. */
 export interface AgentProfile {
   /** As the harness names it; null for the harness's default. */
@@ -76,6 +95,8 @@ export interface AgentProfile {
   readonly instructions: string;
   /** The skills it has, which a session reads from its `skillsFolder`. */
   readonly skills: readonly AgentSkill[];
+  /** The MCP servers it has, which a session reaches with its `McpAccess`. */
+  readonly mcpServers: readonly AgentMcpServer[];
 }
 
 /** An agent runtime, such as Claude through its Agent SDK, that runs the sessions of threads. */
@@ -88,6 +109,9 @@ export interface Harness {
    * `skillsFolder` has the skills of the profile, each in `skills/<name>/` with its `SKILL.md`, as an Agent Skill is laid out. The
    * harness has its SDK read them from there, and tells the agent of them as that SDK does. There is none for an agent without skills.
    *
+   * `mcp` has the MCP servers of the profile, whose tools run unasked, as all others do. There is none for an agent without any. One
+   * that cannot be reached, now or later, fails no turn.
+   *
    * With `rewindTo`, a state the session to continue gave at an earlier time, the new session goes on from where that one was then,
    * and knows nothing of what came after. One that cannot go back there says `session_reset`, and starts without what was said.
    */
@@ -95,6 +119,7 @@ export interface Harness {
     readonly profile: AgentProfile;
     readonly cwd: string;
     readonly skillsFolder?: string | undefined;
+    readonly mcp?: McpAccess | undefined;
     readonly resumeFrom?: ResumeState;
     readonly rewindTo?: ResumeState;
   }): HarnessSession;

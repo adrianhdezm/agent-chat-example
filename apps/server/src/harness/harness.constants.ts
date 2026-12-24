@@ -3,8 +3,11 @@ import path from 'node:path';
 
 import type { TokenUsage } from '@cortex/protocol';
 
+/** The variable a harness's process has the pass of its session in, `McpAccess`: a command line is there for every program to read. */
+export const MCP_PASS_VARIABLE = 'CORTEX_MCP_PASS';
+
 /**
- * The variables the logins are in: the harnesses', and those the GitHub CLI takes. The server has them, and the commands an agent runs
+ * The variables the logins are in: the harnesses', the one for the MCP servers, and those the GitHub CLI takes. The server has them, and the commands an agent runs
  * must not.
  */
 export const CREDENTIAL_VARIABLES = [
@@ -15,7 +18,8 @@ export const CREDENTIAL_VARIABLES = [
   'GH_TOKEN',
   'GITHUB_TOKEN',
   'GH_ENTERPRISE_TOKEN',
-  'GITHUB_ENTERPRISE_TOKEN'
+  'GITHUB_ENTERPRISE_TOKEN',
+  MCP_PASS_VARIABLE
 ] as const;
 
 /** What programs need in order to work in a sandbox: every agent's commands have these. */

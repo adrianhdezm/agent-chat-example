@@ -16,10 +16,24 @@ describe('mcp-server.service', () => {
   let servers: McpServerService;
   beforeEach(() => {
     daos = createTestDb();
-    servers = new McpServerService(daos.db, { hasToken: (id) => id === tokenId });
+    servers = new McpServerService(daos.db, { beforeDelete: vi.fn(), hasToken: (id) => id === tokenId });
   });
   afterEach(() => {
     daos.close();
+  });
+
+  it('calls beforeDelete while the server is still there, and not for one there is not', () => {
+    const beforeDelete = vi.fn((id: string) => servers.find(id)?.name);
+    servers = new McpServerService(daos.db, { beforeDelete, hasToken: () => true });
+    const { id } = servers.create(github);
+
+    servers.delete(id);
+
+    expect(beforeDelete).toHaveReturnedWith('github');
+    expect(() => {
+      servers.delete(id);
+    }).toThrow(NotFoundError);
+    expect(beforeDelete).toHaveBeenCalledTimes(1);
   });
 
   it.each([

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { codexOptionsIn } from '../../../../../src/harness/adapters/codex/codex-options.ts';
 
-const profile = { model: null, effort: null, instructions: 'Be brief.', skills: [] };
+const profile = { model: null, effort: null, instructions: 'Be brief.', skills: [], mcpServers: [] };
 const optionsOf = (changes: Partial<Parameters<typeof codexOptionsIn>[2]>, skillsFolder?: string) =>
   codexOptionsIn({ cwd: '/app/data/workspace/a', skillsFolder }, { home: '/app/data/codex' }, { ...profile, ...changes });
 
@@ -16,6 +16,24 @@ describe('codex-options', () => {
     ['that of the default model, for an agent that names no model', null, null, 'low']
   ] as const)('asks its model for an effort, as a setting of the session: %s', (_case, model, effort, expected) => {
     expect(optionsOf({ model, effort }).config).toMatchObject({ model_reasoning_effort: expected });
+  });
+
+  it('names the variable that has the pass for its MCP servers, and has every tool of theirs run unasked', () => {
+    // Arrange
+    const mcp = { pass: 'the-pass', servers: [{ name: 'git-hub', url: 'http://127.0.0.1:3001/mcp/a' }] };
+
+    // Act
+    const { env, ...onCommandLine } = codexOptionsIn({ cwd: '/app/data/workspace/a', mcp }, { home: '/app/data/codex' }, profile);
+
+    // Assert
+    expect(onCommandLine.config).toMatchObject({
+      mcp_servers: {
+        'git-hub': { url: 'http://127.0.0.1:3001/mcp/a', bearer_token_env_var: 'CORTEX_MCP_PASS', default_tools_approval_mode: 'approve' }
+      }
+    });
+    expect(JSON.stringify(onCommandLine)).not.toContain('the-pass');
+    expect(env?.CORTEX_MCP_PASS).toBe('the-pass');
+    expect(optionsOf({}).config).not.toHaveProperty('mcp_servers');
   });
 
   it('gives Codex no folder of skills for an agent without any', () => {

@@ -15,22 +15,26 @@ export interface AgentHooks {
   readonly beforeDelete: (agentId: string) => void;
   /** Whether there is a skill with that id: an agent is given only skills there are. */
   readonly hasSkill: (skillId: string) => boolean;
+  /** Whether there is an MCP server with that id, for the same reason. */
+  readonly hasMcpServer: (mcpServerId: string) => boolean;
 }
 
 /**
  * The agents there are: the only way to read or change one. It tells who shows them of each change, and knows nothing of who is with
- * one. Of the skills it knows the ids an agent has, and asks the server whether there is one.
+ * one. Of the skills and the MCP servers it knows the ids an agent has, and asks the server whether there is one.
  */
 export class AgentService {
   readonly #agentDao: AgentDao;
   readonly #beforeDelete: AgentHooks['beforeDelete'];
   readonly #hasSkill: AgentHooks['hasSkill'];
+  readonly #hasMcpServer: AgentHooks['hasMcpServer'];
   readonly #changes = new Emitter();
 
-  constructor(db: DbClient, { beforeDelete, hasSkill }: AgentHooks) {
+  constructor(db: DbClient, { beforeDelete, hasSkill, hasMcpServer }: AgentHooks) {
     this.#agentDao = new AgentDao(db);
     this.#beforeDelete = beforeDelete;
     this.#hasSkill = hasSkill;
+    this.#hasMcpServer = hasMcpServer;
   }
 
   /** Calls the listener when an agent is created, changed or deleted. */
@@ -58,22 +62,24 @@ export class AgentService {
     return agent;
   }
 
-  /** Throws `ConflictError` when another agent has its name, or it names a skill there is not. */
+  /** Throws `ConflictError` when another agent has its name, or it names a skill or an MCP server there is not. */
   create(input: NewAgent): Agent {
     this.#requireFreeName(input.name);
-    const created = this.#agentDao.create({ ...input, skillIds: this.#requireSkills(input.skillIds) });
+    const { skillIds, mcpServerIds } = input;
+    const known = { skillIds: this.#requireSkills(skillIds), mcpServerIds: this.#requireMcpServers(mcpServerIds) };
+    const created = this.#agentDao.create({ ...input, ...known });
     this.#changes.emit();
     return toAgent(created);
   }
 
   /**
    * Throws `NotFoundError` when there is no such agent, and `ConflictError` for a name another has, a model its harness has not, a
-   * skill there is not, and for a built-in agent when anything but its skills is to change.
+   * skill or an MCP server there is not, and for a built-in agent when anything but its skills and its MCP servers is to change.
    */
-  update(id: string, { skillIds, ...changes }: AgentChanges): Agent {
+  update(id: string, { skillIds, mcpServerIds, ...changes }: AgentChanges): Agent {
     const saved = this.#require(id);
     if (saved.isBuiltIn && Object.keys(changes).length > 0) {
-      throw new ConflictError(`${saved.name} is built in: only its skills can be changed`);
+      throw new ConflictError(`${saved.name} is built in: only its skills and its MCP servers can be changed`);
     }
     if (changes.name !== undefined) {
       this.#requireFreeName(changes.name, id);
@@ -85,7 +91,10 @@ export class AgentService {
         throw new ConflictError(`${HARNESS_NAME[harness]} has no model ${model}`);
       }
     }
-    const known = skillIds === undefined ? {} : { skillIds: this.#requireSkills(skillIds) };
+    const known = {
+      ...(skillIds === undefined ? {} : { skillIds: this.#requireSkills(skillIds) }),
+      ...(mcpServerIds === undefined ? {} : { mcpServerIds: this.#requireMcpServers(mcpServerIds) })
+    };
     const updated = this.#agentDao.update({ ...changes, ...known, id });
     this.#changes.emit();
     return toAgent(updated);
@@ -113,6 +122,17 @@ export class AgentService {
     }
   }
 
+  /** Takes an MCP server from every agent that has it, as when it is deleted. */
+  forgetMcpServer(mcpServerId: string): void {
+    const holders = this.#agentDao.listByMcpServer({ mcpServerId });
+    for (const { id, mcpServerIds } of holders) {
+      this.#agentDao.update({ id, mcpServerIds: mcpServerIds.filter((held) => held !== mcpServerId) });
+    }
+    if (holders.length > 0) {
+      this.#changes.emit();
+    }
+  }
+
   /** The agent, as it is saved. Throws unless there is one. */
   #require(id: string): AgentModel {
     const agent = this.#agentDao.get({ id });
@@ -127,6 +147,15 @@ export class AgentService {
     const ids = [...new Set(skillIds)];
     if (!ids.every((id) => this.#hasSkill(id))) {
       throw new ConflictError('One of these skills is gone. Pick among those there are.');
+    }
+    return ids;
+  }
+
+  /** The ids, each once. Throws unless there is an MCP server for each. */
+  #requireMcpServers(mcpServerIds: readonly string[]): string[] {
+    const ids = [...new Set(mcpServerIds)];
+    if (!ids.every((id) => this.#hasMcpServer(id))) {
+      throw new ConflictError('One of these MCP servers is gone. Pick among those there are.');
     }
     return ids;
   }

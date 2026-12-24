@@ -5,8 +5,8 @@ import path from 'node:path';
 
 import { type ModelId, effortOn } from '@cortex/protocol';
 
-import { CREDENTIAL_VARIABLES, SANDBOX_VARIABLES } from '../../harness.constants.ts';
-import type { AgentProfile } from '../../harness.interface.ts';
+import { CREDENTIAL_VARIABLES, MCP_PASS_VARIABLE, SANDBOX_VARIABLES } from '../../harness.constants.ts';
+import type { AgentProfile, McpAccess } from '../../harness.interface.ts';
 import { DEFAULT_MODEL, FREE_TOOLS, SKILL_TOOL, TOOLS } from './claude.constants.ts';
 
 export interface ClaudeHarnessOptions {
@@ -16,10 +16,11 @@ export interface ClaudeHarnessOptions {
   readonly defaultModel?: ModelId<'claude'> | undefined;
 }
 
-/** Where a session works, and where it reads the skills of its agent from, when the agent has some. */
-export interface ClaudeFolders {
+/** Where a session works, and where it finds the skills and the MCP servers of its agent, when the agent has some. */
+export interface ClaudePlaces {
   readonly cwd: string;
   readonly skillsFolder?: string | undefined;
+  readonly mcp?: McpAccess | undefined;
 }
 
 /**
@@ -28,14 +29,17 @@ export interface ClaudeFolders {
  *
  * The skills are a plugin to Claude, the folder they are in, which it names each of them for. Only those of the agent are on: the
  * SDK's own, and any other it finds, are neither listed nor taken up.
+ *
+ * The options go on Claude's command line, so its MCP servers name the variable that has the pass, and not the pass.
  */
 export function claudeOptionsIn(
-  { cwd, skillsFolder }: ClaudeFolders,
+  { cwd, skillsFolder, mcp }: ClaudePlaces,
   { privatePaths, defaultModel = DEFAULT_MODEL }: ClaudeHarnessOptions,
   { model, effort, instructions, skills }: AgentProfile
 ): Options {
   const runsOn = model ?? defaultModel;
   const plugin = skillsFolder !== undefined && skills.length > 0 ? skillsFolder : undefined;
+  const servers = mcp?.servers ?? [];
   // Said each time, so that what the thread shows is what the model is asked; left out for a model that takes none.
   const asked = effortOn(runsOn, effort);
   return {
@@ -52,7 +56,8 @@ export function claudeOptionsIn(
     // Said also when there are none: a session that continues one with skills would go on with those otherwise.
     skills: plugin === undefined ? [] : skills.map(({ name }) => `${path.basename(plugin)}:${name}`),
     // A rule for `Edit` is one for `Write` too.
-    allowedTools: [...FREE_TOOLS, `Edit(/${cwd}/**)`],
+    // One for an MCP server is for all of its tools.
+    allowedTools: [...FREE_TOOLS, `Edit(/${cwd}/**)`, ...servers.map(({ name }) => `mcp__${name}`)],
     disallowedTools: privatePaths.flatMap((path) => [`Read(/${path})`, `Read(/${path}/**)`]),
     permissionMode: 'dontAsk',
     // What Claude's commands can reach: no network. They write in the thread's folder and the temporary ones, as Codex's do. The
@@ -77,11 +82,18 @@ export function claudeOptionsIn(
         allowLocalBinding: false
       }
     },
-    env: { ...process.env, ...SANDBOX_VARIABLES },
+    env: { ...process.env, ...SANDBOX_VARIABLES, ...(mcp === undefined ? {} : { [MCP_PASS_VARIABLE]: mcp.pass }) },
     // Keeps the machine's own Claude Code settings, hooks and CLAUDE.md files out of the thread.
     settingSources: [],
     // Keeps out the connectors of the Claude account too, which the sources do not cover: tens of thousands of tokens in every
     // thread, for tools that `dontAsk` refuses.
-    strictMcpConfig: true
+    strictMcpConfig: true,
+    mcpServers: Object.fromEntries(
+      servers.map(({ name, url }) => {
+        const headers = { Authorization: `Bearer \${${MCP_PASS_VARIABLE}}` };
+        // The model has the tools from the start, as Codex's does, rather than a tool to search for them.
+        return [name, { type: 'http', url, headers, alwaysLoad: true }];
+      })
+    )
   };
 }

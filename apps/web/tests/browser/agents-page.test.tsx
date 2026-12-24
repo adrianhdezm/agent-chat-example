@@ -8,7 +8,7 @@ import { AgentsPage } from '~/pages/agents.page';
 
 import { PageFrame } from '../utils/page-frame';
 import { renderRoutes } from '../utils/render-routes';
-import { agentOf, bothHarnesses, claude, codex, skillOf } from '../utils/stub-api';
+import { agentOf, bothHarnesses, claude, codex, mcpServerOf, skillOf } from '../utils/stub-api';
 import type { AgentListStub } from '../utils/stub-contexts';
 import { StubContexts } from '../utils/stub-contexts';
 
@@ -47,15 +47,20 @@ describe('agents-page', () => {
     await expect.poll(() => window.location.hash).toBe(`#/agents/${writer.id}`);
   });
 
-  it('names the skills an agent has on its card, and says nothing of them for one that has none', async () => {
+  it('names the skills and the MCP servers an agent has on its card, and says nothing of them for one that has none', async () => {
     const [notes, review] = [skillOf(1, 'release-notes'), skillOf(2, 'code-review')];
-    const skilled = { ...writer, skillIds: [notes.id, review.id] };
+    const github = mcpServerOf(1, 'github');
+    const skilled = { ...writer, skillIds: [notes.id, review.id], mcpServerIds: [github.id] };
 
     await renderRoutes([
       {
         path: '*',
         element: (
-          <StubContexts agents={{ agents: [claude, skilled] }} skills={{ skills: [review, notes] }}>
+          <StubContexts
+            agents={{ agents: [claude, skilled] }}
+            skills={{ skills: [review, notes] }}
+            mcpServers={{ servers: [github, mcpServerOf(2, 'tracker')] }}
+          >
             <PageFrame>
               <AgentsPage />
             </PageFrame>
@@ -64,10 +69,10 @@ describe('agents-page', () => {
       }
     ]);
 
-    await expect.element(card('Writer')).toMatchTextContent(/Skills: code-review, release-notes$/);
+    await expect.element(card('Writer')).toMatchTextContent(/Skills: code-review, release-notesMCP servers: github$/);
     expect(
       card('Claude')
-        .getByText(/Skills:/)
+        .getByText(/Skills:|MCP servers:/)
         .elements()
     ).toHaveLength(0);
   });
@@ -96,7 +101,15 @@ describe('agents-page', () => {
     // Assert
     await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
     expect(save).toHaveBeenCalledExactlyOnceWith(
-      { name: 'Reviewer', harness: 'codex', model: 'gpt-6.1-sol', effort: 'low', instructions: 'Review code.', skillIds: [] },
+      {
+        name: 'Reviewer',
+        harness: 'codex',
+        model: 'gpt-6.1-sol',
+        effort: 'low',
+        instructions: 'Review code.',
+        skillIds: [],
+        mcpServerIds: []
+      },
       undefined
     );
   });

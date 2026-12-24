@@ -7,7 +7,7 @@ import type { AgentModel } from './agent.schema.ts';
  * is none there is, the model's own.
  */
 export function toAgent(agent: AgentModel): Agent {
-  const { id, name, harness, model, effort, instructions, skillIds, isBuiltIn, createdAt, updatedAt } = agent;
+  const { id, name, harness, model, effort, instructions, skillIds, mcpServerIds, isBuiltIn, createdAt, updatedAt } = agent;
   return {
     id,
     name,
@@ -16,6 +16,7 @@ export function toAgent(agent: AgentModel): Agent {
     effort: effortSchema.safeParse(effort).data ?? null,
     instructions,
     skillIds,
+    mcpServerIds,
     isBuiltIn,
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString()

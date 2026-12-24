@@ -12,8 +12,9 @@ import { toThreadAgent } from '../storage/thread.mapper.ts';
 import { INTERRUPT_TIMEOUT_MS, RESET_MESSAGE, STOP_FAILED_MESSAGE, STOP_TIMEOUT_MESSAGE } from '../thread.constants.ts';
 import type { ThreadService } from '../thread.service.ts';
 import type { Workspace } from '../workspace.service.ts';
+import type { WorktreeService } from '../worktree.service.ts';
 import type { ThreadContext, ThreadEvent, ThreadInput, ThreadTag } from './thread.context.ts';
-import { checkoutFailure, checkoutFor, isForgotten, notifySubscribers, runsAs, snapshotOf } from './thread.utils.ts';
+import { checkoutFailure, checkoutFor, isForgotten, missingRepositories, notifySubscribers, runsAs, snapshotOf } from './thread.utils.ts';
 
 /** What an action is given of the event it is for. */
 interface Follower {
@@ -39,6 +40,7 @@ export interface ThreadMachineOptions {
   readonly threads: ThreadService;
   readonly harnesses: HarnessService;
   readonly workspace: Workspace;
+  readonly worktrees: WorktreeService;
   /** Tells one client, by the id of its connection. */
   readonly notify: (connectionId: string, event: ServerEvent) => void;
 }
@@ -46,17 +48,17 @@ export interface ThreadMachineOptions {
 /**
  * One thread while the server runs it: `idle` between turns, `running` while its agent is on one, `done` once it has nothing left to
  * do, and `closed` once it is deleted or the server stops. It starts a harness with the first message and keeps it until the harness
- * stops itself, its agent is replaced or the thread closes. It reads and saves only through `ThreadService`, and tells the clients
+ * stops itself, its agent is replaced or the thread closes. It reads and saves only through `ThreadService`, has its repositories of `WorktreeService`, and tells the clients
  * that follow it each event that comes back.
  */
-export function createThreadMachine({ threads, harnesses, workspace, notify }: ThreadMachineOptions) {
+export function createThreadMachine({ threads, harnesses, workspace, worktrees, notify }: ThreadMachineOptions) {
   return setup({
     types: machineTypes<{ input: ThreadInput; context: ThreadContext; events: ThreadEvent; tags: ThreadTag }>(),
-    actors: { harness: harnesses.machine, checkout: checkoutFor(threads) },
+    actors: { harness: harnesses.machine, checkout: checkoutFor(threads, worktrees) },
     guards: {
       /** Before the agent starts, and only for a message: a turn the agent began itself has all it needs. */
       lacksRepositories: ({ context }) =>
-        context.pending !== undefined && !context.harness && threads.missingRepositories(context.threadId).length > 0,
+        context.pending !== undefined && !context.harness && missingRepositories(threads, worktrees, context.threadId).length > 0,
       hasHarness: ({ context }) => context.harness !== undefined,
       hasQueued: ({ context }) => context.queue.length > 0,
       hasNothingLeft: ({ context }) => !context.harness && context.subscribers.length === 0 && context.queue.length === 0,
@@ -194,7 +196,7 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
 
       // While the thread gets its repositories.
       notifyCheckout: ({ context }) => {
-        const names = new Intl.ListFormat('en').format(threads.missingRepositories(context.threadId));
+        const names = new Intl.ListFormat('en').format(missingRepositories(threads, worktrees, context.threadId));
         notifySubscribers(notify, context, { type: 'agent_trouble', threadId: context.threadId, message: `Getting the latest ${names}…` });
       },
       /** The turn goes on: what held it up is over. */
@@ -233,7 +235,7 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
       // What the thread asks of its harness, and what it keeps of it.
       /**
        * Starts a harness for the message on its way, unless one is up that runs as the thread asks, or says why it cannot. One that is up
-       * on another model, as a message named one since, or with other skills, is closed, and the new one continues its session.
+       * on another model, as a message named one since, or with other skills or MCP servers, is closed, and the new one continues its session.
        */
       startPending: enqueueActions(({ context, enqueue }) => {
         const { pending, threadId, harness: running } = context;
@@ -253,7 +255,11 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
           });
         }
         const skills = threads.skillsOf(threadId);
-        const profile = toAgentProfile(thread, { skills, repositories: threads.repositoriesOf(threadId) });
+        const profile = toAgentProfile(thread, {
+          skills,
+          mcpServers: threads.mcpServersOf(threadId),
+          repositories: worktrees.namesOf(threadId)
+        });
         if (running && runsAs(context.sessionProfile, profile)) {
           return;
         }
@@ -312,6 +318,9 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
       notifyReset: ({ context }) => {
         notifySubscribers(notify, context, threads.resetSession(context.threadId, RESET_MESSAGE));
       },
+      notifyMcpServerFailed: ({ context }, { message }: Said) => {
+        notifySubscribers(notify, context, { type: 'mcp_server_failed', threadId: context.threadId, message });
+      },
       // Unhandled, its error would stop the thread too.
       failHarness: raise({ type: 'harness_failed', message: AGENT_STOPPED_MESSAGE }),
 
@@ -344,6 +353,7 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
       unsubscribe: { actions: [{ type: 'removeSubscriber', params: ({ event }) => event }, 'checkIdle'] },
       session_resumable: { actions: { type: 'saveSession', params: ({ event }) => event } },
       session_reset: { actions: 'notifyReset' },
+      mcp_server_failed: { actions: { type: 'notifyMcpServerFailed', params: ({ event }) => event } },
       // It stopped itself, having sat idle.
       'xstate.done.actor.harness': { actions: ['stopHarness', 'forgetHarness'] },
       'xstate.error.actor.harness': { actions: 'failHarness' },

@@ -132,7 +132,9 @@ export class ClaudeEventReader {
       }
       if (block.type === 'tool_use') {
         const toolInput = toolInputSchema.safeParse(block.input).data ?? {};
-        const toolName = COMMON_TOOL_NAMES[block.name] ?? block.name;
+        // One of an MCP server is named for that too, as `mcp__github__search`. No name of a server has two underscores.
+        const ofServer = block.name.replace(/^mcp__(.+?)__/, '$1: ');
+        const toolName = COMMON_TOOL_NAMES[block.name] ?? ofServer;
         return [{ type: 'tool_started', toolUseId: block.id, toolName, nativeToolName: block.name, toolInput }];
       }
       return [];

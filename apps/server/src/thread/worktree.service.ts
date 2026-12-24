@@ -8,6 +8,7 @@ import type { DbClient } from '../platform/database/client.ts';
 import { AppError } from '../platform/errors/app.error.ts';
 import { ConflictError } from '../platform/errors/conflict.error.ts';
 import { KeyedQueue } from '../platform/lib/keyed-queue.ts';
+import { PendingWork } from '../platform/lib/pending-work.ts';
 import { logger } from '../platform/logger.ts';
 import type { GitService } from '../project/git.service.ts';
 import type { RepositoryService } from '../project/repository.service.ts';
@@ -27,6 +28,9 @@ export interface WorktreeServiceOptions {
 /** Where a repository is, and what its worktree is called. */
 type RepositoryPlace = Pick<Repository, 'id' | 'name' | 'folder'>;
 
+/** What of a thread says which repositories it is to have. */
+type RepositoryUser = Pick<ThreadModel, 'id' | 'projectId' | 'hasBegun'>;
+
 /**
  * The worktrees of the threads: of each repository of a thread's project one, in a folder of its name in the thread's own and on a branch
  * of the thread's. What git keeps of it is in the repository, where no agent can write.
@@ -40,6 +44,9 @@ export class WorktreeService {
   readonly #inRepository = new KeyedQueue();
   /** What is done for a thread, so that its worktrees are not taken away while they are made. */
   readonly #forThread = new KeyedQueue();
+  /** The removals under way, which nobody else waits for. */
+  readonly #removals = new PendingWork();
+  #isClosed = false;
 
   constructor({ db, gitService, repositoryService, workspaceService }: WorktreeServiceOptions) {
     this.#worktreeDao = new ThreadWorktreeDao(db);
@@ -54,8 +61,14 @@ export class WorktreeService {
     return worktrees.filter(({ isReady }) => isReady).map(({ name }) => name);
   }
 
-  /** The names of the repositories of its project that a thread has no worktree of, and of any whose worktree was not made to the end. */
-  missingFor({ id, projectId }: Pick<ThreadModel, 'id' | 'projectId'>): string[] {
+  /**
+   * The names of the repositories of its project that a thread has no worktree of, and of any whose worktree was not made to the end. None
+   * once an agent has started in it: a repository its project is connected to later is for new threads.
+   */
+  missingFor({ id, projectId, hasBegun }: RepositoryUser): string[] {
+    if (hasBegun) {
+      return [];
+    }
     const worktrees = this.#worktreeDao.listByThread({ threadId: id });
     const cutShort = worktrees.filter(({ isReady }) => !isReady).map(({ name }) => name);
     const repositories = projectId === null ? [] : this.#repositoryService.listOfProject(projectId);
@@ -68,8 +81,9 @@ export class WorktreeService {
    * at once, as each can take a while. Throws `ConflictError`, which says of which repository and why, when it cannot have them all;
    * those it has by then it keeps.
    */
-  async addMissing({ id, projectId }: Pick<ThreadModel, 'id' | 'projectId'>, signal: AbortSignal): Promise<void> {
-    const missing = this.missingFor({ id, projectId });
+  async addMissing(thread: RepositoryUser, signal: AbortSignal): Promise<void> {
+    const { id, projectId } = thread;
+    const missing = this.missingFor(thread);
     const repositories = projectId === null ? [] : this.#repositoryService.listOfProject(projectId);
     const wanted = repositories.filter(({ name }) => missing.includes(name));
     const unready = wanted.find(({ status }) => status !== 'ready');
@@ -104,8 +118,8 @@ export class WorktreeService {
    * Removes the folder of a thread, and takes its worktrees out of their repositories, with their branches. What cannot be is logged,
    * and tried again as the server next starts.
    */
-  async removeAll(threadId: string): Promise<void> {
-    await this.#forThread.run(threadId, async () => {
+  removeAll(threadId: string): Promise<void> {
+    const removal = this.#forThread.run(threadId, async () => {
       try {
         await this.#workspaceService.remove(threadId);
       } catch (err) {
@@ -117,14 +131,25 @@ export class WorktreeService {
         await this.#remove(worktree);
       }
     });
+    this.#removals.add(removal);
+    return removal;
   }
 
   /** Does so for the threads that are gone, which the server was stopped before it had. */
   async removeLeftOvers(isThere: (threadId: string) => boolean): Promise<void> {
     const gone = this.#worktreeDao.listThreadIds().filter((threadId) => !isThere(threadId));
     for (const threadId of gone) {
+      if (this.#isClosed) {
+        return;
+      }
       await this.removeAll(threadId);
     }
+  }
+
+  /** Settles once no worktree is being removed. Those still to be are, as the server next starts. */
+  async close(): Promise<void> {
+    this.#isClosed = true;
+    await this.#removals.settled();
   }
 
   async #add(

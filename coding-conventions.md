@@ -158,16 +158,17 @@ errors:  thrown, or no route took the request ─► httpExceptionFilter ─► 
 - **Every input is validated inline with `safeParse`**; a failure throws `createError(400, …, { expose: true, cause })`.
   There are no shared validation helpers, so each handler shows every error it can produce.
 - **What fails below a handler throws**: an entity service throws `NotFoundError` or `ConflictError`, and never says so in what
-  it returns. Both are an `AppError`, in `platform/errors/`: it says what kind of refusal it is, in words no transport owns, and what the
+  it returns; what has the relay below refuse throws `ForbiddenError` or `UnreachableError`. All are an `AppError`, in `platform/errors/`: it says what kind of refusal it is, in words no transport owns, and what the
   client may be told. Anything else that is thrown is a fault, and tells a client nothing.
 - **Each transport has one filter, and nothing else answers an error.** `httpExceptionFilter` answers an `AppError` with the status of
-  its kind, from `STATUS_OF_ERROR`, a 404 and a 409, and writes `{ status: 'error', message }`, the message only when the error is
+  its kind, from `STATUS_OF_ERROR`, a 404, a 409, a 403 and a 502, and writes `{ status: 'error', message }`, the message only when the error is
   exposed. `socketExceptionFilter` answers one with a `command_rejected` that says why, and anything else with a reason that says
   nothing. A filter knows `AppError` and no class of it: a new kind does not compile until `STATUS_OF_ERROR` has its status.
 - **Code that only HTTP runs throws `http-errors`**, which carry their status: a controller its 400, the guard its 403, the health probe
   its 503, and `app.factory.ts` a 404 for what no route took. The filter answers those as they are.
 - **There are no middleware files.** What Express calls a middleware is here a guard, a filter, or a line in `app.factory.ts`, which
-  mounts the request log and the body parser.
+  mounts the request log and the body parser. A controller that takes a body as it comes is one of the `rawControllers`, which are mounted
+  after the guard and before the parser.
 - **Controllers and gateways reach only the entity services**: they import no DAO and no actor, which lint holds. The health probe is no exception: `platform/transport/http/` has its controller and
   `HealthIndicator`, which says whether something the server stands on answers, and `platform/database/database.health.ts` is the one for
   the database. `createApp` always mounts the probe, with the indicators `main.ts` gives it: no app is without one.
@@ -202,7 +203,7 @@ errors:  thrown, or no route took the request ─► httpExceptionFilter ─► 
 - **The level comes from `LOG_LEVEL`**: `debug` by default, `info` in production, `silent` in tests.
 - **Errors are logged as `{ err }`** with a short message.
 - **What can hold a secret does not get to the log**: `createApp` puts an error of its own in place of the JSON parser's, which has the
-  body.
+  body, and `logger.ts` redacts what a request logs in with: `pino-http` logs all the headers of each.
 - **Pretty output is a pipe in the `dev` script only**, never an import or a transport.
 
 ## Express + Pino
@@ -322,7 +323,7 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
 
 - **`e2e/` runs everything but the models**: the built client, its server, the Claude Agent SDK and Codex are the real ones, and only
   Anthropic's and OpenAI's APIs are stood in for, by `tests/utils/fake-models.ts`. What they answer follows from the message, as
-  `model-script.ts` says.
+  `model-script.ts` says. An MCP server is stood in for too, by `fake-mcp-server.ts`, which keeps what it was asked.
 - **A test goes there only when it takes the whole app to see it**: a reply as it streams, a command that has to end, two tabs, a
   server that starts again. What the client does on its own is a component test in `apps/web`.
 - **Each worker has an app of its own**, with its port and its data in a temporary folder, and the server gets none of the
@@ -480,7 +481,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   | `database/`  | the connection, the migrations, the `Dao` contract, and whether it answers                                  | `HealthIndicator`, of `transport/` |
   | `errors/`    | what a service or a DAO throws to refuse                                                                    | nothing                            |
   | `logger.ts`  | the one logger                                                                                              | nothing                            |
-  | `lib/`       | what knows nothing of this project, as `AsyncQueue`, `Emitter`, `PendingWork` and `SecretBox`                | nothing                            |
+  | `lib/`       | what knows nothing of this project, as `AsyncQueue`, `sendRequest`, `PendingWork` and `SecretBox`            | nothing                            |
 
   `transport/` knows nothing of the database: how requests come in and how rows are kept change apart. Of each other they import
   only an `.interface.ts`, and `errors/` and the logger, which import nothing, are for everyone. Lint holds all of it.
@@ -502,7 +503,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 - **A file's name says whether another domain may import it**: only a `.service.ts`, as a type, an `.interface.ts`, a `.constants.ts` or
   a `.config.ts`. Every other file is private to its domain, and there is no `index.ts`. `main.ts` may also import a controller or
-  a gateway, as it builds them. `thread/` may import `agent/`, `harness/`, `project/` and `skill/`, which import no other domain, and neither do `mcp-server/`,
+  a gateway, as it builds them. `thread/` may import `agent/`, `harness/`, `mcp-server/`, `project/` and `skill/`, which import no other domain, and neither do
   `access-token/` and what they share, whose files anyone may import. Where one that may not know another needs something of it, `main.ts` passes it in, as `beforeDelete` to the agents. Tests
   import any file.
 - **A file is named for what it does, with a suffix for its role**: `.controller`, `.gateway`, `.service`, `.interface`, `.constants`,
@@ -688,8 +689,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
   - In a git worktree whose repository is elsewhere, on Linux: `git log`, `status`, `diff` and `blame` work, and what writes to the
     repository is refused, as `add`, `commit` and `branch`. `e2e/tests/repositories.spec.ts` holds that.
   - The server must not run `git` with the `.git` of a folder an agent can write in: its settings and hooks name programs to run.
-- **An agent is a harness with a model, instructions and skills of its own**, a row in `agents`. Each harness has a built-in one, which the
-  migration added with the ids in `BUILT_IN_AGENT_ID`, in `agent/agent.constants.ts`. Of a built-in agent only the skills can change.
+- **An agent is a harness with a model, instructions, skills and MCP servers of its own**, a row in `agents`. Each harness has a built-in one, which the
+  migration added with the ids in `BUILT_IN_AGENT_ID`, in `agent/agent.constants.ts`. Of a built-in agent only the skills and the
+  MCP servers can change.
 - **Every model is one of a closed set for its harness**, `MODELS` in the protocol's `model.ts`: the three latest versions of each family,
   or fewer when no more are offered. What a client sends, `CLAUDE_MODEL` and `CODEX_MODEL` are held to it. A new version goes in there
   and the oldest of its family out, once the installed SDK knows it: `codex debug models --bundled` lists Codex's. A saved agent or
@@ -707,7 +709,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   it: it is made when the thread's first session starts, and removed with the thread. In a project with repositories it has a worktree of each, made before that session starts. It never changes, as Claude finds what was said
   by where it worked.
 - **A thread copies its agent into its own row** with its first message, which can name one, and runs on the copy: an agent that is
-  changed changes no thread. It copies the agent's skills then too, into `thread_skills`. A harness gets the copy as an `AgentProfile`. The threads of one that is deleted go on with the
+  changed changes no thread. It copies the agent's skills then too, into `thread_skills`; its MCP servers it does not, and has as they are. A harness gets the copy as an `AgentProfile`. The threads of one that is deleted go on with the
   built-in agent of the harness they run on, in a new session: the old one would stay the agent it began with.
 - **A thread's model can change, among those of its harness, and so can the effort asked of it**, with any message: `send` names
   them, as the first names the agent, and the thread's row keeps them. A session runs on the model and with the effort it was started
@@ -773,7 +775,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `components/tool-uses.tsx`. `TOOLS` is both what the agent has and what runs without asking. `SKILL_TOOL` is beside it: only an
   agent with skills has that one. Nobody can answer a
   permission prompt, so anything else is refused (`dontAsk`).
-- **Tools go by their common name** (`CommonToolName` in the protocol) wherever one fits, and by the harness's own otherwise; each
+- **Tools go by their common name** (`CommonToolName` in the protocol) wherever one fits, those of an MCP server by `server: tool`, and by the harness's own otherwise; each
   harness's reader names both, and the client keys its summaries, icons and labels by the name it gets. A tool's input keeps its
   harness's own shape; only the shell that Codex wraps its commands in is taken off. A new common name goes in the protocol, then in each harness's reader and in the client.
 - **Requests are checked by `LocalOnlyGuard`**, in `platform/transport/guards/local-only.guard.ts`, HTTP and WebSocket alike. The agent has Bash, so a website that could
@@ -874,26 +876,54 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 ### MCP servers
 
-- **An MCP server is a name, an address and its headers**, a row in `mcp_servers`. No agent has one yet. The protocol's `mcp-server.ts`
+- **An MCP server is a name, an address and its headers**, a row in `mcp_servers`. The protocol's `mcp-server.ts`
   has the rules: the name is one both harnesses take in the name of a tool, and the address is over HTTPS, or over HTTP to this
   computer, written one way however it was typed. What belongs to a request itself, or to the protocol, is no header to set.
 - **A header says its text, then its token**, either of which it can be without. All of it is shown but the value of the token, which it
   names by its id. `isSecretHeader` tells by a header's name that what it says is a secret: that one needs a token, so that no key is
   saved as text. An address with a parameter of such a name is refused, unless a token is its value.
 - **A token can be part of an address**, by its id in braces, in its path or parameters: never before those, so that no token says which
-  computer is asked. The client shows the name in place of the id. Whoever sends the request encodes the value as a part of an
-  address, and keeps the whole out of logs and errors.
+  computer is asked. The client shows the name in place of the id. `fillRequest` encodes the value as a part of an
+  address, and the whole is in no log, error or answer.
 - **No server is sent a token there is not**: `McpServerService` asks `hasToken` for each of `tokenIdsOf`, and `main.ts` has `forgetToken` take
   the headers out before a token is deleted. It refuses that for a token in an address, which is none without it.
 - **A token goes to another address only when that is asked for.** A change of the `url` alone takes out the headers that include one.
   The form sends the headers with it, and says before that which tokens go there.
+- **An agent has its servers by their ids**, in `agents.mcp_server_ids`, as it has its skills: `main.ts` gives `AgentService` a `hasMcpServer`,
+  and `McpServerService` a `beforeDelete` that has `forgetMcpServer` take the server from every agent. **A thread has those its agent has
+  now**, and keeps none of its own: `ThreadService` reads them from the agent each time.
+- **An agent never reaches a server itself, and never has a token.** `McpRelayService` is the one way there, and the one that asks for
+  the value of a token. A session opens access as it starts, with `openMcpAccess`, and gets a pass and an address of this server for
+  each of its servers; the pass counts for its thread, until the session ends. `McpRelayController` takes what the agent's client says,
+  and the relay checks it, fills in the tokens and sends it on.
+- **What an agent may reach is asked with each request**, of the agent as it is by then, and never kept: so a server that is taken away
+  is refused at once, and a token that is replaced is used at once, in a session that goes on. `main.ts` calls `recheck` when an agent or
+  a server changes, which ends each request under way that would not be let through now, or would go elsewhere.
+- **Only a server that is added or renamed needs a new session**, as a client asks for the tools when it starts. The servers are part of what
+  a session runs as, `runsAs`, by id and name: so the next turn closes the session that has others, and a new one continues it.
+- **The relay passes on what the protocol has, and no more**: `passedOn` names the headers that go each way, so no cookie and no pass
+  gets to a server, and nothing of its login to the agent. No redirect is followed, as it would take the tokens along. An answer that
+  is no success is read whole and has the tokens taken out, as a server can say which address it was asked for. The body of one that
+  is a success goes on as it comes, for as long as it takes: only being reached has a time limit, in `sendRequest`.
+- **A server that fails is said in the thread**, with an `mcp_server_failed`, in words of `relayFailure` that name the server and say what to
+  do. It ends no turn: the agent is told too, and goes on. Only what an agent asked for is said, by a `POST`: a client also listens,
+  and says when it leaves, which a server need not take. A 400 is the protocol's own no, and is said only when it is about the login, as
+  GitHub's server answers a token it cannot read.
+- **The pass is only in the environment of the agent**, `MCP_PASS_VARIABLE`, which is one of the `CREDENTIAL_VARIABLES`, so that no command gets
+  it. Each harness is told to read it from there, as what it is configured with is on a command line or in a file:
+  - Claude takes `${CORTEX_MCP_PASS}` in a header. `allowedTools` has `mcp__<server>`, for all the tools of one, as `dontAsk` refuses the rest, and
+    `alwaysLoad` gives the model the tools from the start. A session that continues another goes on defining the tools it had: the SDK
+    tells the model which are gone, and refuses them.
+  - Codex takes `bearer_token_env_var`, and tells its model of the servers there are, and of those that came or went.
+- **`e2e/tests/mcp.spec.ts` holds all of it to both real agents**: that an old thread gets a server, that a call under way is ended, that a token
+  is in no command line, environment, file or log, and that no command has the pass.
 
 ### Access tokens
 
 - **A token is a name and a secret value**, a row in `access_tokens`, on its own so that several headers can include it and it is
   replaced in one place. It knows nothing of what includes it.
-- **A value comes in and never goes out.** `newAccessTokenSchema` has it and `accessTokenSchema` does not. It is in no answer, event, error
-  or log, which `e2e/tests/mcp-servers.spec.ts` holds with one it then looks for in all the app keeps and says.
+- **A value comes in, and goes out to the MCP server it is for alone.** `newAccessTokenSchema` has it and `accessTokenSchema` does not.
+  `valueOf` is for `McpRelayService` only. It is in no answer, event, error or log, which `e2e/tests/mcp-servers.spec.ts` holds with one it then looks for in all the app keeps and says.
 - **A value is saved encrypted or not at all.** `AccessTokenService` seals it with `SecretBox`, AES-256-GCM, before anything is saved, and
   refuses the whole change when it has no key. It is sealed for the id of its token, so one that is put with another in the database
   does not open. Nor does any once the key is lost: `isReadable` says so, and the client asks for it again.

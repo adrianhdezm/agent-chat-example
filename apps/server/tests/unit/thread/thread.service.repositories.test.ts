@@ -134,7 +134,7 @@ describe('thread.service: the repositories of a thread', () => {
     await agentStarts();
 
     // Assert
-    expect(services.threads.repositoriesOf(thread.id)).toEqual(['api']);
+    expect(services.worktreeService.namesOf(thread.id)).toEqual(['api']);
     expect(existsSync(path.join(thread.folder, 'api/README.md'))).toBe(true);
     expect(existsSync(path.join(thread.folder, 'web'))).toBe(false);
   });
@@ -155,7 +155,7 @@ describe('thread.service: the repositories of a thread', () => {
     git(web, 'remote', 'set-url', 'origin', url);
     thread.live.send('Again');
     await agentStarts();
-    expect(services.threads.repositoriesOf(thread.id)).toEqual(['api', 'web']);
+    expect(services.worktreeService.namesOf(thread.id)).toEqual(['api', 'web']);
     expect(worktreesOf(api)).toHaveLength(2);
     expect(agents[0]?.sent).toEqual(['Hi\n\nAgain']);
     expect(thread.events.map(({ type }) => type)).not.toContain('agent_reset');
@@ -211,6 +211,19 @@ describe('thread.service: the repositories of a thread', () => {
       expect(branchesOf(api)).toEqual(['main']);
     });
     expect(existsSync(thread.folder)).toBe(false);
+  });
+
+  it('are taken out before the server has closed, when it closes as they are being', async () => {
+    const api = await connect('acme/api');
+    const thread = follow();
+    thread.live.send('Hi');
+    await agentStarts();
+
+    thread.live.delete();
+    await services.close();
+
+    expect(existsSync(thread.folder)).toBe(false);
+    expect(branchesOf(api)).toEqual(['main']);
   });
 
   it('are taken out later when their repository is not there as the thread is deleted', async () => {

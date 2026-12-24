@@ -5,24 +5,28 @@ import type { HarnessId } from '@cortex/protocol';
 import type { PendingWork } from '../../platform/lib/pending-work.ts';
 import { logger } from '../../platform/logger.ts';
 import { AGENT_STOPPED_MESSAGE, START_FAILED_MESSAGE } from '../harness.constants.ts';
-import type { Harness, HarnessEvent, HarnessFailure, HarnessSession, SessionStart } from '../harness.interface.ts';
+import type { Harness, HarnessEvent, HarnessFailure, HarnessSession, OpenMcpAccess, SessionStart } from '../harness.interface.ts';
 import type { HarnessCommand } from './harness.context.ts';
 
 /**
  * Turns a session's method calls and the loop over its events into events, so that a machine can run it. Each session's close goes
- * into `closing`, for the server to wait for before it stops.
+ * into `closing`, for the server to wait for before it stops. A session whose agent has MCP servers can reach them for as long as it
+ * is there, and not a moment longer.
  */
-export function sessionFor(harnesses: ReadonlyMap<HarnessId, Harness>, closing: PendingWork) {
+export function sessionFor(harnesses: ReadonlyMap<HarnessId, Harness>, closing: PendingWork, openMcpAccess: OpenMcpAccess) {
   return fromCallback<HarnessCommand, SessionStart, HarnessEvent | HarnessFailure>(({ input, sendBack, receive }) => {
     const { threadId, harnessId, ...options } = input;
+    const { mcpServers } = options.profile;
+    const mcp = mcpServers.length === 0 ? undefined : openMcpAccess(threadId, mcpServers);
     let session: HarnessSession;
     try {
       const harness = harnesses.get(harnessId);
       if (!harness) {
         throw new Error(`No ${harnessId} harness on this server`);
       }
-      session = harness.start(options);
+      session = harness.start({ ...options, mcp: mcp && { pass: mcp.pass, servers: mcp.servers } });
     } catch (err) {
+      mcp?.close();
       logger.error({ err, threadId }, 'agent did not start');
       sendBack({ type: 'harness_failed', message: START_FAILED_MESSAGE });
       return;
@@ -68,6 +72,7 @@ export function sessionFor(harnesses: ReadonlyMap<HarnessId, Harness>, closing: 
 
     return () => {
       lifetime.isStopped = true;
+      mcp?.close();
       closing.add(
         session.close().catch((err: unknown) => {
           logger.error({ err, threadId }, 'agent did not end');

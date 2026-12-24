@@ -9,6 +9,8 @@ import { toMcpServer } from './storage/mcp-server.mapper.ts';
 
 /** What the server connects the MCP servers to. */
 export interface McpServerHooks {
+  /** Called with the server's id before it is deleted, while it is still there. If it throws, the server stays. */
+  readonly beforeDelete: (mcpServerId: string) => void;
   /** Whether there is a token with that id: a server is sent only tokens there are. */
   readonly hasToken: (tokenId: string) => boolean;
 }
@@ -19,11 +21,13 @@ export interface McpServerHooks {
  */
 export class McpServerService {
   readonly #mcpServerDao: McpServerDao;
+  readonly #beforeDelete: McpServerHooks['beforeDelete'];
   readonly #hasToken: McpServerHooks['hasToken'];
   readonly #changes = new Emitter();
 
-  constructor(db: DbClient, { hasToken }: McpServerHooks) {
+  constructor(db: DbClient, { beforeDelete, hasToken }: McpServerHooks) {
     this.#mcpServerDao = new McpServerDao(db);
+    this.#beforeDelete = beforeDelete;
     this.#hasToken = hasToken;
   }
 
@@ -35,6 +39,12 @@ export class McpServerService {
   /** Every server, by name. */
   list(): McpServer[] {
     return this.#mcpServerDao.listAll().map(toMcpServer);
+  }
+
+  /** The server with that id, or `null` when there is none. */
+  find(id: string): McpServer | null {
+    const server = this.#mcpServerDao.get({ id });
+    return server && toMcpServer(server);
   }
 
   /** Throws `ConflictError` when another server has its name, or it is sent a token there is not. */
@@ -68,6 +78,10 @@ export class McpServerService {
 
   /** Throws `NotFoundError` when there is no such server. */
   delete(id: string): void {
+    if (!this.find(id)) {
+      throw new NotFoundError('MCP server', id);
+    }
+    this.#beforeDelete(id);
     this.#mcpServerDao.delete({ id });
     this.#changes.emit();
   }

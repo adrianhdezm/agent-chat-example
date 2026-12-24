@@ -1,0 +1,1 @@
+ALTER TABLE `agents` ADD `mcp_server_ids` text DEFAULT '[]' NOT NULL;

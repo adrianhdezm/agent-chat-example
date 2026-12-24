@@ -18,8 +18,8 @@ export interface AccessTokenServiceOptions {
 }
 
 /**
- * The tokens there are: the only way to read or change one. A value comes in and is encrypted before it is saved, and nothing here
- * gives it back. It tells who shows the tokens of each change, and knows nothing of what includes one.
+ * The tokens there are: the only way to read or change one. A value comes in and is encrypted before it is saved, and goes out through
+ * `valueOf` alone. It tells who shows the tokens of each change, and knows nothing of what includes one.
  */
 export class AccessTokenService {
   readonly #accessTokenDao: AccessTokenDao;
@@ -47,6 +47,12 @@ export class AccessTokenService {
   find(id: string): AccessToken | null {
     const token = this.#accessTokenDao.get({ id });
     return token && this.#told(token);
+  }
+
+  /** The secret itself, for what is about to send it where it is for, and for nothing else; `null` for one that is gone or cannot be read. */
+  valueOf(id: string): string | null {
+    const token = this.#accessTokenDao.get({ id });
+    return token && this.#open(token);
   }
 
   /** Throws `ConflictError` when another token has its name, or when it cannot be encrypted. */
@@ -85,8 +91,11 @@ export class AccessTokenService {
 
   /** The token as its clients are told of it. */
   #told(token: AccessTokenModel): AccessToken {
-    const value = this.#secretBox?.open(token.sealedValue, this.#placeOf(token.id));
-    return toAccessToken(token, typeof value === 'string');
+    return toAccessToken(token, this.#open(token) !== null);
+  }
+
+  #open({ id, sealedValue }: AccessTokenModel): string | null {
+    return this.#secretBox?.open(sealedValue, this.#placeOf(id)) ?? null;
   }
 
   #seal(value: string, id: string): string {

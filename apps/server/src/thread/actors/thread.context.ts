@@ -65,6 +65,8 @@ export type ThreadEvent =
   | { readonly type: 'thread_deleted' }
   /** What is kept of the thread was cut back to an earlier message, and its session is to go back with it. */
   | { readonly type: 'thread_rewound' }
+  /** An MCP server of its agent could not be asked, and why. */
+  | { readonly type: 'mcp_server_failed'; readonly message: string }
   | { readonly type: 'close' }
   | { readonly type: 'harness_missing'; readonly message: string }
   /** Raised when something may have left the thread with nothing to do. */

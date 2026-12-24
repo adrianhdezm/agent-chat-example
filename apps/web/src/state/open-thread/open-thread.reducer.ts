@@ -327,14 +327,18 @@ function refuse(
   return threadId === null ? { ...next, status: 'idle', error: reason } : loseThread(next, reason);
 }
 
-/** What holds the agent up, after an event: the messages that wait say nothing of it, and anything else it would not do while it is held up. */
+/** What holds the agent up, after an event: the messages that wait and an MCP server that failed say nothing of it, and anything else it would not do while it is held up. */
 function troubleAfter(trouble: string | null, { type }: ServerEvent): string | null {
-  return type === 'message_queued' || type === 'queue_changed' ? trouble : null;
+  return type === 'message_queued' || type === 'queue_changed' || type === 'mcp_server_failed' ? trouble : null;
+}
+
+/** Whether an event is of the open thread: one of the thread that was open a moment ago can still arrive. A rejection without a thread is about this one. */
+function isOfThread(event: ServerEvent, threadId: string | null): event is Extract<ServerEvent, { threadId: string | null }> {
+  return 'threadId' in event && (event.threadId === null || event.threadId === threadId);
 }
 
 function receive(current: OpenThreadState, event: ServerEvent): OpenThreadState {
-  // An event of the thread that was open a moment ago can still arrive; a rejection without a thread is about this one.
-  if (!('threadId' in event) || (event.threadId !== null && event.threadId !== current.threadId)) {
+  if (!isOfThread(event, current.threadId)) {
     return current;
   }
   const state = { ...current, trouble: troubleAfter(current.trouble, event) };
@@ -375,6 +379,7 @@ function receive(current: OpenThreadState, event: ServerEvent): OpenThreadState 
     case 'agent_trouble':
       return { ...state, trouble: event.message };
     case 'agent_reset':
+    case 'mcp_server_failed':
       // Said, not failed: the agent goes on with the turn.
       return { ...state, error: event.message };
     default:

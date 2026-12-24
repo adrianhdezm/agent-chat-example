@@ -15,8 +15,9 @@ import {
 } from '@cortex/protocol';
 
 import type { AgentService } from '../agent/agent.service.ts';
-import type { JsonValue, ResumeState } from '../harness/harness.interface.ts';
+import type { AgentMcpServer, JsonValue, ResumeState } from '../harness/harness.interface.ts';
 import type { HarnessService } from '../harness/harness.service.ts';
+import type { McpServerService } from '../mcp-server/mcp-server.service.ts';
 import type { DbClient } from '../platform/database/client.ts';
 import { ConflictError } from '../platform/errors/conflict.error.ts';
 import { NotFoundError } from '../platform/errors/not-found.error.ts';
@@ -27,39 +28,25 @@ import { createThreadMachine } from './actors/thread.actor.ts';
 import { type ThreadChoice, chooseFor, effortFor, modelFor, refuseOther } from './helpers/thread-choice.helper.ts';
 import { threadStatus } from './helpers/thread-status.helper.ts';
 import { titleFrom } from './helpers/thread-title.helper.ts';
-import { ThreadMessageDao } from './storage/thread-message.dao.ts';
+import { type ThreadDaos, createThreadDaos } from './storage/thread-daos.factory.ts';
 import { toThreadMessage } from './storage/thread-message.mapper.ts';
 import type { CreateThreadMessageInput, ThreadMessageModel } from './storage/thread-message.schema.ts';
-import { ThreadSessionDao } from './storage/thread-session.dao.ts';
-import { ThreadSkillDao } from './storage/thread-skill.dao.ts';
 import { toThreadSkillInput } from './storage/thread-skill.mapper.ts';
 import type { ThreadSkillModel, ThreadSkillSummary } from './storage/thread-skill.schema.ts';
-import { ThreadToolCallDao } from './storage/thread-tool-call.dao.ts';
 import { toThreadToolCall } from './storage/thread-tool-call.mapper.ts';
-import { ThreadTurnDao } from './storage/thread-turn.dao.ts';
 import { toThreadTurn } from './storage/thread-turn.mapper.ts';
-import { ThreadDao } from './storage/thread.dao.ts';
 import { toThread, toThreadAgentInput, toTurnModel } from './storage/thread.mapper.ts';
 import type { ThreadAgentInput, ThreadModel } from './storage/thread.schema.ts';
 import { DEFAULT_TITLE } from './thread.constants.ts';
 import type { Workspace } from './workspace.service.ts';
 import type { WorktreeService } from './worktree.service.ts';
 
-/** The DAOs of what is saved of the threads. */
-export interface ThreadDaos {
-  readonly threadDao: ThreadDao;
-  readonly threadMessageDao: ThreadMessageDao;
-  readonly threadTurnDao: ThreadTurnDao;
-  readonly threadToolCallDao: ThreadToolCallDao;
-  readonly threadSessionDao: ThreadSessionDao;
-  readonly threadSkillDao: ThreadSkillDao;
-}
-
 /** What the service of the threads is built with. */
 export interface ThreadServiceOptions {
   readonly db: DbClient;
   readonly agentService: AgentService;
   readonly skillService: SkillService;
+  readonly mcpServerService: McpServerService;
   readonly projectService: ProjectService;
   readonly harnessService: HarnessService;
   readonly workspaceService: Workspace;
@@ -101,6 +88,7 @@ export class ThreadService {
   readonly #daos: ThreadDaos;
   readonly #agentService: AgentService;
   readonly #skillService: SkillService;
+  readonly #mcpServerService: McpServerService;
   readonly #projectService: ProjectService;
   readonly #harnessService: HarnessService;
   readonly #worktreeService: WorktreeService;
@@ -108,22 +96,23 @@ export class ThreadService {
   readonly #registry: ThreadRegistry;
 
   constructor(options: ThreadServiceOptions) {
-    const { db, agentService, skillService, projectService, harnessService, workspaceService, worktreeService, notify } = options;
-    this.#daos = {
-      threadDao: new ThreadDao(db),
-      threadMessageDao: new ThreadMessageDao(db),
-      threadTurnDao: new ThreadTurnDao(db),
-      threadToolCallDao: new ThreadToolCallDao(db),
-      threadSessionDao: new ThreadSessionDao(db),
-      threadSkillDao: new ThreadSkillDao(db)
-    };
+    const { db, agentService, skillService, mcpServerService, projectService, harnessService, workspaceService, worktreeService, notify } =
+      options;
+    this.#daos = createThreadDaos(db);
     this.#agentService = agentService;
     this.#skillService = skillService;
+    this.#mcpServerService = mcpServerService;
     this.#projectService = projectService;
     this.#harnessService = harnessService;
     this.#worktreeService = worktreeService;
     // The machines save through this service, which they call only once the registry has started.
-    const threadMachine = createThreadMachine({ threads: this, harnesses: harnessService, workspace: workspaceService, notify });
+    const threadMachine = createThreadMachine({
+      threads: this,
+      harnesses: harnessService,
+      workspace: workspaceService,
+      worktrees: worktreeService,
+      notify
+    });
     this.#registry = createActor(createRegistryMachine({ threadMachine, notify }));
   }
 
@@ -134,11 +123,12 @@ export class ThreadService {
     void this.#worktreeService.removeLeftOvers((threadId) => this.find(threadId) !== null);
   }
 
-  /** Keeps what was said and closes every live thread, and settles once the process of each agent has ended. */
+  /** Keeps what was said and closes every live thread, and settles once the process of each agent has ended, and what is being removed is gone. */
   async close(): Promise<void> {
     this.#registry.send({ type: 'close' });
     await toPromise(this.#registry);
     await this.#harnessService.settled();
+    await this.#worktreeService.close();
   }
 
   /** Calls the listener when the list of threads has changed, or the status of one in it. */
@@ -331,20 +321,6 @@ export class ThreadService {
     return this.#daos.threadSkillDao.listByThread({ threadId });
   }
 
-  /** The names of the repositories the thread has a worktree of, each the folder that is in. */
-  repositoriesOf(threadId: string): string[] {
-    return this.#worktreeService.namesOf(threadId);
-  }
-
-  /**
-   * The names of the repositories the thread is still to get before its agent starts. None once an agent has: a repository its
-   * project is connected to later is for new threads.
-   */
-  missingRepositories(threadId: string): string[] {
-    const thread = this.find(threadId);
-    return !thread || thread.hasBegun ? [] : this.#worktreeService.missingFor(thread);
-  }
-
   /**
    * Marks that an agent starts in the thread, and gives what it is to be told first when it is the first: every message of the user's
    * so far, as none had an agent, such as one whose repositories could not be had. `null` for a later one.
@@ -358,10 +334,28 @@ export class ThreadService {
     return messages.map(({ content }) => content).join('\n\n');
   }
 
-  /** Gives the thread a worktree of each of those. Throws `ConflictError`, which says why, when it cannot. */
-  async addRepositories(threadId: string, signal: AbortSignal): Promise<void> {
-    const thread = this.requireThread(threadId);
-    await this.#worktreeService.addMissing(thread, signal);
+  /**
+   * The MCP servers of the thread: those its agent has now, which are nothing of the thread's own. So a thread that has begun has one
+   * its agent was given since, from its next turn on.
+   */
+  mcpServersOf(threadId: string): AgentMcpServer[] {
+    const agentId = this.find(threadId)?.agentId;
+    const ids = (agentId === undefined ? null : this.#agentService.find(agentId))?.mcpServerIds ?? [];
+    const servers = ids.flatMap((id) => this.#mcpServerService.find(id) ?? []);
+    return servers.map(({ id, name, url }) => ({ id, name, url }));
+  }
+
+  /** Whether the thread may ask the MCP server at this moment. */
+  hasMcpServer(threadId: string, mcpServerId: string): boolean {
+    return this.mcpServersOf(threadId).some(({ id }) => id === mcpServerId);
+  }
+
+  /** Tells everyone who follows the thread why an MCP server could not be asked what its agent wanted. */
+  tellMcpServerFailed(threadId: string, message: string): void {
+    // Once the server stops, the registry is done and nobody is followed.
+    if (this.#registry.getSnapshot().status === 'active') {
+      this.#registry.send({ type: 'mcp_server_failed', threadId, message });
+    }
   }
 
   /** What is saved of the thread, as the clients get it: what was said, the turns that ended and the tool calls. */

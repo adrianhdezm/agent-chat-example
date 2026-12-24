@@ -1,8 +1,13 @@
+import { randomBytes } from 'node:crypto';
+
 import type { Effort, ModelId, ServerEvent } from '@cortex/protocol';
 
+import { AccessTokenService } from '../../src/access-token/access-token.service.ts';
 import { BUILT_IN_AGENT_ID } from '../../src/agent/agent.constants.ts';
 import { AgentService } from '../../src/agent/agent.service.ts';
 import type { HarnessService } from '../../src/harness/harness.service.ts';
+import { McpServerService } from '../../src/mcp-server/mcp-server.service.ts';
+import { SecretBox } from '../../src/platform/lib/secret-box.ts';
 import { Connections } from '../../src/platform/transport/socket/connections.ts';
 import { GitService } from '../../src/project/git.service.ts';
 import { GithubService } from '../../src/project/github.service.ts';
@@ -110,7 +115,7 @@ export interface TestSurroundings {
   readonly repositories?: RepositoryPlaces | undefined;
 }
 
-/** The agents, the skills, the projects with their repositories, and the threads, started as `main.ts` starts them. */
+/** The agents, the skills, the MCP servers with their tokens, the projects with their repositories, and the threads, started as `main.ts` starts them. */
 export function startThreadServices({ db }: TestDb, { harnessService, workspaceService, repositories = noRepositories }: TestSurroundings) {
   const connections = new Connections();
   const skillService = new SkillService(db, {
@@ -122,7 +127,20 @@ export function startThreadServices({ db }: TestDb, { harnessService, workspaceS
     beforeDelete: (agentId) => {
       threads.moveToBuiltIn(agentId);
     },
-    hasSkill: (skillId) => skillService.find(skillId) !== null
+    hasSkill: (skillId) => skillService.find(skillId) !== null,
+    hasMcpServer: (mcpServerId) => mcpServerService.find(mcpServerId) !== null
+  });
+  const accessTokenService = new AccessTokenService(db, {
+    secretBox: new SecretBox(randomBytes(32)),
+    beforeDelete: (tokenId) => {
+      mcpServerService.forgetToken(tokenId);
+    }
+  });
+  const mcpServerService = new McpServerService(db, {
+    beforeDelete: (mcpServerId) => {
+      agentService.forgetMcpServer(mcpServerId);
+    },
+    hasToken: (tokenId) => accessTokenService.find(tokenId) !== null
   });
   const { gh, clonesFolder, agentFolders } = repositories;
   const gitService = new GitService(gh);
@@ -134,14 +152,16 @@ export function startThreadServices({ db }: TestDb, { harnessService, workspaceS
       repositoryService.forgetProject(projectId);
     }
   });
+  const worktreeService = new WorktreeService({ db, gitService, repositoryService, workspaceService });
   const threads = new ThreadService({
     db,
     agentService,
     skillService,
+    mcpServerService,
     projectService,
     harnessService,
     workspaceService,
-    worktreeService: new WorktreeService({ db, gitService, repositoryService, workspaceService }),
+    worktreeService,
     notify: (connectionId, event) => {
       connections.notify(connectionId, event);
     }
@@ -152,8 +172,11 @@ export function startThreadServices({ db }: TestDb, { harnessService, workspaceS
   return {
     agentService,
     skillService,
+    accessTokenService,
+    mcpServerService,
     projectService,
     repositoryService,
+    worktreeService,
     threads,
     connections,
     close: async () => {

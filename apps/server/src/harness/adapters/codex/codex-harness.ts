@@ -24,8 +24,8 @@ export class CodexHarness implements Harness {
     this.#options = options;
   }
 
-  start({ profile, cwd, skillsFolder, ...continued }: Parameters<Harness['start']>[0]): HarnessSession {
-    const options = codexOptionsIn({ cwd, skillsFolder }, { home: this.#home, ...this.#options }, profile);
+  start({ profile, cwd, skillsFolder, mcp, ...continued }: Parameters<Harness['start']>[0]): HarnessSession {
+    const options = codexOptionsIn({ cwd, skillsFolder, mcp }, { home: this.#home, ...this.#options }, profile);
     // Only those Codex was given the folder of, and of them those a message can call: Codex has no word for a skill that is the
     // agent's alone, and reads a `/name` of one as any other text. Nor for one that is the user's alone: the note leaves it out.
     const [root] = options.skillRoots ?? [];

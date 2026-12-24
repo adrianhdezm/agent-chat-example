@@ -8,15 +8,18 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { pathOfAgent } from '~/paths';
 import { useAgentList } from '~/state/agent-list/agent-list.context';
 import { describeAgent, isAvailable } from '~/state/agent-list/agent-list.selectors';
+import { useMcpServerList } from '~/state/mcp-server-list/mcp-server-list.context';
 import { useSkillList } from '~/state/skill-list/skill-list.context';
 
 /** An agent at a glance. All of it leads to the agent's own page. */
 export function AgentCard({ agent }: { readonly agent: Agent }) {
   const { harnesses } = useAgentList();
   const { skills } = useSkillList();
+  const { servers } = useMcpServerList();
   const isSetUp = harnesses === null || isAvailable(agent, harnesses);
-  // By name, as the skills are listed; one that is not there yet, or no longer, is left out.
+  // By name, as they are listed; one that is not there yet, or no longer, is left out.
   const skillNames = skills.filter(({ id }) => agent.skillIds.includes(id)).map(({ name }) => name);
+  const serverNames = servers.filter(({ id }) => agent.mcpServerIds.includes(id)).map(({ name }) => name);
   return (
     <Card className="relative h-full transition-colors focus-within:ring-2 focus-within:ring-ring hover:bg-muted/50">
       <CardHeader>
@@ -40,6 +43,11 @@ export function AgentCard({ agent }: { readonly agent: Agent }) {
         {skillNames.length > 0 && (
           <p className="truncate text-muted-foreground">
             Skills: <span className="font-mono">{skillNames.join(', ')}</span>
+          </p>
+        )}
+        {serverNames.length > 0 && (
+          <p className="truncate text-muted-foreground">
+            MCP servers: <span className="font-mono">{serverNames.join(', ')}</span>
           </p>
         )}
       </CardContent>

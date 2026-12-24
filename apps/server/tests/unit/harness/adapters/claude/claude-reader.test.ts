@@ -45,17 +45,19 @@ describe('claude-reader', () => {
     ]);
   });
 
-  it('names a tool by its common name, and one without by Claude’s own', () => {
+  it('names a tool by its common name, one of an MCP server for that, and any other by Claude’s own', () => {
     const content = [
       { type: 'tool_use', id: 't1', name: 'Read', input: { file_path: 'a.ts' } },
-      { type: 'tool_use', id: 't2', name: 'WebFetch', input: { url: 'https://example.com' } }
+      { type: 'tool_use', id: 't2', name: 'WebFetch', input: { url: 'https://example.com' } },
+      { type: 'tool_use', id: 't3', name: 'mcp__git-hub__find__all', input: {} }
     ];
 
     const events = read({ type: 'assistant', message: { content } });
 
     expect(events).toMatchObject([
       { toolName: 'read', nativeToolName: 'Read' },
-      { toolName: 'WebFetch', nativeToolName: 'WebFetch' }
+      { toolName: 'WebFetch', nativeToolName: 'WebFetch' },
+      { toolName: 'git-hub: find__all', nativeToolName: 'mcp__git-hub__find__all' }
     ]);
   });
 

@@ -45,7 +45,7 @@ describe('message-list', () => {
       </StubContexts>
     );
 
-    await expect.element(page.getByText('It gets a fresh worktree of api and web')).toBeVisible();
+    await expect.element(page.getByText('It gets a fresh worktree of api and web with your first message')).toBeVisible();
   });
 
   it('scrolls to a new message', async () => {

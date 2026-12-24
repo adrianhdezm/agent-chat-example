@@ -14,6 +14,8 @@ import { httpExceptionFilter } from './http-exception.filter.ts';
 export interface AppOptions {
   /** They add the routes of each domain, which this file does not know. */
   readonly controllers: readonly Controller[];
+  /** Those that take the body of a request as it comes, of any size, and read it themselves or pass it on: no parser comes before them. */
+  readonly rawControllers?: readonly Controller[] | undefined;
   /** What the health probe asks: the server is up when each of them answers. */
   readonly healthIndicators: readonly HealthIndicator[];
   /** The built client to serve; in development Vite serves it instead. */
@@ -24,11 +26,14 @@ export interface AppOptions {
  * The HTTP app, and all that a request goes through in it: the log, the guard, the body parser, the routes, and the filter that answers
  * what any of them throws. It always has the health probe, whatever else it is given.
  */
-export function createApp({ controllers, healthIndicators, webRoot }: AppOptions): Express {
+export function createApp({ controllers, rawControllers = [], healthIndicators, webRoot }: AppOptions): Express {
   const app = express();
 
   app.use(pinoHttp({ logger }));
   app.use(new LocalOnlyGuard().handle);
+  for (const controller of rawControllers) {
+    controller.addRoutes(app);
+  }
   app.use(express.json({ limit: MAX_BODY_BYTES }), ((err: unknown, _req, _res, next) => {
     // The parser's own error has the body whole, and says a piece of it: that can be a secret, which no log or answer may have.
     const isUnread = createError.isHttpError(err) && err.type === 'entity.parse.failed';

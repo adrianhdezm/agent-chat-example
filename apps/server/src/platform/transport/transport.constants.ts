@@ -10,7 +10,7 @@ export const LOCAL_HOSTNAMES: ReadonlySet<string> = new Set(['localhost', '127.0
 export const CLOSE_GRACE_MS = 1000;
 
 /** The status HTTP answers each kind of refusal with. A new kind does not compile until it has one. */
-export const STATUS_OF_ERROR: Record<ErrorKind, number> = { not_found: 404, conflict: 409 };
+export const STATUS_OF_ERROR: Record<ErrorKind, number> = { not_found: 404, conflict: 409, forbidden: 403, unreachable: 502 };
 
 /** How often each client on the socket is pinged: one that has not answered by the next ping is dropped. */
 export const HEARTBEAT_MS = 30_000;

@@ -27,7 +27,14 @@ describe('thread.service: the skills of a thread', () => {
     files: [],
     invocableBy: 'anyone' as const
   };
-  const reviewer = { name: 'Reviewer', harness: 'claude', model: null, effort: null, instructions: '' } as const;
+  const reviewer = {
+    name: 'Reviewer',
+    harness: 'claude',
+    model: null,
+    effort: null,
+    instructions: '',
+    mcpServerIds: [] as string[]
+  } as const;
 
   it('are those of its agent as they are with its first message, which its agent reads from a folder of the thread’s', () => {
     // Arrange

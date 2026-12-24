@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "65e9b39a-3035-4b69-9207-05b99456bb6d",
-  "prevId": "aad9a18b-ba3f-4cac-83ca-e3a6d4f9a60a",
+  "id": "6a93ea20-32aa-40b7-a408-bf2dd7a71b2e",
+  "prevId": "028c4b1d-6ac7-4497-aa47-a5804ee8e13f",
   "tables": {
     "access_tokens": {
       "name": "access_tokens",
@@ -104,6 +104,14 @@
         },
         "skill_ids": {
           "name": "skill_ids",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'[]'"
+        },
+        "mcp_server_ids": {
+          "name": "mcp_server_ids",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
