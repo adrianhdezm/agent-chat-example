@@ -57,6 +57,20 @@ describe('repository API', () => {
     });
   });
 
+  it('changes the command that sets worktrees up, and takes a blank one for none', async () => {
+    repositories.onGithub('acme/api');
+    const body = { from: 'folder', folder: repositories.cloned('acme/api'), setupCommand: ' pnpm install ' };
+    const { id, setupCommand } = repositorySchema.parse(await (await send('POST', route, body)).json());
+    expect(setupCommand).toBe('pnpm install');
+
+    const response = await send('PATCH', `${route}/${id}`, { setupCommand: ' ' });
+
+    expect(response.status).toBe(200);
+    expect(repositorySchema.parse(await response.json()).setupCommand).toBeNull();
+    expect((await send('PATCH', `${route}/${id}`, { folder: '/' })).status).toBe(400);
+    expect((await send('PATCH', `${route}/${UNKNOWN_ID}`, { setupCommand: '' })).status).toBe(404);
+  });
+
   it('says why a folder cannot be connected', async () => {
     const response = await send('POST', route, { from: 'folder', folder: '/nowhere/api' });
 

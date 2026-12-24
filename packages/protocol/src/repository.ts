@@ -15,15 +15,27 @@ export function githubNameOf(text: string): string | null {
   return GITHUB_NAME.test(name) ? name : null;
 }
 
+/** What sets a new worktree of a repository up, as a line for a shell: `pnpm install`. Blank for nothing. */
+const setupCommandSchema = z.string().trim().max(1000);
+
 /**
  * The body of `POST /api/projects/:id/repositories`: a repository that is in a folder already, or one on GitHub that is cloned into a
  * folder of its own in `parentFolder`, or in the server's own folder for them when that is left out.
  */
 export const newRepositorySchema = z.discriminatedUnion('from', [
-  z.strictObject({ from: z.literal('folder'), folder: folderSchema }),
-  z.strictObject({ from: z.literal('github'), name: z.string().regex(GITHUB_NAME), parentFolder: folderSchema.optional() })
+  z.strictObject({ from: z.literal('folder'), folder: folderSchema, setupCommand: setupCommandSchema.optional() }),
+  z.strictObject({
+    from: z.literal('github'),
+    name: z.string().regex(GITHUB_NAME),
+    parentFolder: folderSchema.optional(),
+    setupCommand: setupCommandSchema.optional()
+  })
 ]);
 export type NewRepository = z.infer<typeof newRepositorySchema>;
+
+/** The body of `PATCH /api/projects/:id/repositories/:repositoryId`. */
+export const repositoryChangesSchema = z.strictObject({ setupCommand: setupCommandSchema });
+export type RepositoryChanges = z.infer<typeof repositoryChangesSchema>;
 
 export const repositoryStatusSchema = z.enum(['cloning', 'ready', 'failed']);
 export type RepositoryStatus = z.infer<typeof repositoryStatusSchema>;
@@ -42,6 +54,8 @@ export const repositorySchema = z.object({
   canPush: z.boolean().nullable(),
   status: repositoryStatusSchema,
   /** Why it could not be cloned, when the status is `failed`. */
-  error: z.string().nullable()
+  error: z.string().nullable(),
+  /** What sets each new worktree of it up before an agent has that; null for nothing. */
+  setupCommand: z.string().nullable()
 });
 export type Repository = z.infer<typeof repositorySchema>;

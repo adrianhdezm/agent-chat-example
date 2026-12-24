@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import type { NewRepository } from '@cortex/protocol';
+import type { NewRepository, RepositoryChanges } from '@cortex/protocol';
 
 import { type ActionResult, failed, succeeded } from '~/lib/action-result';
 import { showError } from '~/lib/error-toast';
@@ -13,6 +13,8 @@ const repositoryService = new RepositoryService();
 export interface RepositoryActions {
   /** Its form says why it failed. */
   readonly connectRepository: (projectId: string, input: NewRepository) => Promise<ActionResult>;
+  /** Its form says why it failed. */
+  readonly updateRepository: (projectId: string, repositoryId: string, changes: RepositoryChanges) => Promise<ActionResult>;
   /** Clones one again that could not be. */
   readonly retryRepository: (projectId: string, repositoryId: string) => Promise<ActionResult>;
   /** Lets go of one. Its folder stays. */
@@ -42,6 +44,8 @@ export function useRepositoryActions(refresh: () => Promise<ActionResult>): Repo
     return {
       connectRepository: (projectId, input) =>
         change(() => repositoryService.connect(projectId, input), 'Could not connect the repository'),
+      updateRepository: (projectId, repositoryId, changes) =>
+        change(() => repositoryService.update(projectId, repositoryId, changes), 'Could not change the setup command'),
       retryRepository: (projectId, repositoryId) =>
         changeOrShow(() => repositoryService.retry(projectId, repositoryId), 'Could not clone the repository again'),
       disconnectRepository: (projectId, repositoryId) =>

@@ -22,6 +22,11 @@ const TEXTS = {
     placeholder: '~/code',
     hint: 'It gets a folder of its own in there. Leave this empty for Cortex’s own data folder.'
   },
+  setupCommand: {
+    label: 'Setup command',
+    placeholder: 'pnpm install',
+    hint: 'Optional. Runs in each new worktree before the agent starts, as in your terminal: with your network and your files.'
+  },
   folder: { label: 'Folder', placeholder: '~/code/api', hint: 'Its files, its branches and what you have not committed stay as they are.' }
 } as const;
 
@@ -45,7 +50,7 @@ function TextField({ field, fields, onEdit }: RepositoryFieldsProps & { readonly
             onEdit({ [field]: event.target.value });
           }}
         />
-        {field !== 'githubName' && (
+        {(field === 'folder' || field === 'parentFolder') && (
           <FolderDialog
             label={label}
             start={isWholePath(fields[field].trim()) ? fields[field].trim() : '~'}
@@ -93,6 +98,7 @@ export function RepositoryFields({ fields, onEdit }: RepositoryFieldsProps) {
       ) : (
         <TextField field="folder" fields={fields} onEdit={onEdit} />
       )}
+      <TextField field="setupCommand" fields={fields} onEdit={onEdit} />
     </>
   );
 }

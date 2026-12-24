@@ -14,6 +14,7 @@ import { GithubService } from '../../src/project/github.service.ts';
 import { ProjectService } from '../../src/project/project.service.ts';
 import { RepositoryService } from '../../src/project/repository.service.ts';
 import { SkillService } from '../../src/skill/skill.service.ts';
+import { SetupService } from '../../src/thread/setup.service.ts';
 import { ThreadService } from '../../src/thread/thread.service.ts';
 import type { Workspace } from '../../src/thread/workspace.service.ts';
 import { WorktreeService } from '../../src/thread/worktree.service.ts';
@@ -152,7 +153,7 @@ export function startThreadServices({ db }: TestDb, { harnessService, workspaceS
       repositoryService.forgetProject(projectId);
     }
   });
-  const worktreeService = new WorktreeService({ db, gitService, repositoryService, workspaceService });
+  const worktreeService = new WorktreeService({ db, gitService, repositoryService, workspaceService, setupService: new SetupService() });
   const threads = new ThreadService({
     db,
     agentService,

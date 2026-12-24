@@ -1,4 +1,4 @@
-import { type NewRepository, type Repository, repositorySchema } from '@cortex/protocol';
+import { type NewRepository, type Repository, type RepositoryChanges, repositorySchema } from '@cortex/protocol';
 
 import { type HttpClient, httpClient } from '~/lib/http-client';
 
@@ -13,6 +13,10 @@ export class RepositoryService {
   /** One from GitHub is given back while it is cloned. */
   connect(projectId: string, input: NewRepository): Promise<Repository> {
     return this.#http.post(`/api/projects/${projectId}/repositories`, repositorySchema, input);
+  }
+
+  update(projectId: string, repositoryId: string, changes: RepositoryChanges): Promise<Repository> {
+    return this.#http.patch(`/api/projects/${projectId}/repositories/${repositoryId}`, repositorySchema, changes);
   }
 
   /** Clones one again that could not be. */

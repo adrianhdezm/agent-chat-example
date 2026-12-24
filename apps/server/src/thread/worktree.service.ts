@@ -12,6 +12,7 @@ import { PendingWork } from '../platform/lib/pending-work.ts';
 import { logger } from '../platform/logger.ts';
 import type { GitService } from '../project/git.service.ts';
 import type { RepositoryService } from '../project/repository.service.ts';
+import type { SetupService } from './setup.service.ts';
 import { ThreadWorktreeDao } from './storage/thread-worktree.dao.ts';
 import type { ThreadWorktreeModel } from './storage/thread-worktree.schema.ts';
 import type { ThreadModel } from './storage/thread.schema.ts';
@@ -23,10 +24,14 @@ export interface WorktreeServiceOptions {
   readonly gitService: GitService;
   readonly repositoryService: RepositoryService;
   readonly workspaceService: Workspace;
+  readonly setupService: SetupService;
 }
 
-/** Where a repository is, and what its worktree is called. */
-type RepositoryPlace = Pick<Repository, 'id' | 'name' | 'folder'>;
+/** Where a repository is, what its worktree is called and what sets that up. */
+type RepositoryPlace = Pick<Repository, 'id' | 'name' | 'folder' | 'setupCommand'>;
+
+/** A repository a thread is still to get, and what its worktree is set up with. */
+export type MissingRepository = Pick<Repository, 'name' | 'setupCommand'>;
 
 /** What of a thread says which repositories it is to have. */
 type RepositoryUser = Pick<ThreadModel, 'id' | 'projectId' | 'hasBegun'>;
@@ -40,40 +45,44 @@ export class WorktreeService {
   readonly #gitService: GitService;
   readonly #repositoryService: RepositoryService;
   readonly #workspaceService: Workspace;
+  readonly #setupService: SetupService;
   /** What is done in a repository, one after the other: two fetches of a branch at once refuse each other. */
   readonly #inRepository = new KeyedQueue();
   /** What is done for a thread, so that its worktrees are not taken away while they are made. */
   readonly #forThread = new KeyedQueue();
-  /** The removals under way, which nobody else waits for. */
-  readonly #removals = new PendingWork();
+  /** What is made and removed, which the server waits for as it closes. */
+  readonly #pending = new PendingWork();
   #isClosed = false;
 
-  constructor({ db, gitService, repositoryService, workspaceService }: WorktreeServiceOptions) {
+  constructor({ db, gitService, repositoryService, workspaceService, setupService }: WorktreeServiceOptions) {
     this.#worktreeDao = new ThreadWorktreeDao(db);
     this.#gitService = gitService;
     this.#repositoryService = repositoryService;
     this.#workspaceService = workspaceService;
+    this.#setupService = setupService;
   }
 
-  /** The names of those a thread has, which are the folders they are in. */
-  namesOf(threadId: string): string[] {
-    const worktrees = this.#worktreeDao.listByThread({ threadId });
-    return worktrees.filter(({ isReady }) => isReady).map(({ name }) => name);
+  /** Those a thread has. Each is in a folder of its name. */
+  listOf(threadId: string): ThreadWorktreeModel[] {
+    return this.#worktreeDao.listByThread({ threadId }).filter(({ isReady }) => isReady);
   }
 
   /**
-   * The names of the repositories of its project that a thread has no worktree of, and of any whose worktree was not made to the end. None
-   * once an agent has started in it: a repository its project is connected to later is for new threads.
+   * The repositories of its project that a thread has no worktree of, and any whose worktree was not made to the end. None once an agent
+   * has started in it: a repository its project is connected to later is for new threads.
    */
-  missingFor({ id, projectId, hasBegun }: RepositoryUser): string[] {
+  missingFor({ id, projectId, hasBegun }: RepositoryUser): MissingRepository[] {
     if (hasBegun) {
       return [];
     }
     const worktrees = this.#worktreeDao.listByThread({ threadId: id });
-    const cutShort = worktrees.filter(({ isReady }) => !isReady).map(({ name }) => name);
     const repositories = projectId === null ? [] : this.#repositoryService.listOfProject(projectId);
-    const lacking = repositories.map(({ name }) => name).filter((name) => worktrees.every((worktree) => worktree.name !== name));
-    return [...cutShort, ...lacking].toSorted();
+    const lacking = repositories.filter(({ name }) => worktrees.every((worktree) => worktree.name !== name || !worktree.isReady));
+    // Of one the project was let go of since there is only something to take away.
+    const cutShort = worktrees.filter(({ name, isReady }) => !isReady && lacking.every((repository) => repository.name !== name));
+    return [...lacking, ...cutShort.map(({ name }) => ({ name, setupCommand: null }))].toSorted((one, other) =>
+      one.name.localeCompare(other.name)
+    );
   }
 
   /**
@@ -83,7 +92,7 @@ export class WorktreeService {
    */
   async addMissing(thread: RepositoryUser, signal: AbortSignal): Promise<void> {
     const { id, projectId } = thread;
-    const missing = this.missingFor(thread);
+    const missing = this.missingFor(thread).map(({ name }) => name);
     const repositories = projectId === null ? [] : this.#repositoryService.listOfProject(projectId);
     const wanted = repositories.filter(({ name }) => missing.includes(name));
     const unready = wanted.find(({ status }) => status !== 'ready');
@@ -96,7 +105,7 @@ export class WorktreeService {
     }
     // As git writes it down, which follows links.
     const realFolder = realpathSync(this.#workspaceService.open(id));
-    await this.#forThread.run(id, async () => {
+    const adding = this.#forThread.run(id, async () => {
       // Also of a repository the project was let go of since: the agent is not to find half of one.
       const cutShort = this.#worktreeDao.listByThread({ threadId: id }).filter(({ isReady }) => !isReady);
       for (const worktree of cutShort) {
@@ -112,6 +121,9 @@ export class WorktreeService {
         }
       }
     });
+    // Whoever asked for it hears how it ends.
+    this.#pending.add(Promise.allSettled([adding]));
+    await adding;
   }
 
   /**
@@ -131,7 +143,7 @@ export class WorktreeService {
         await this.#remove(worktree);
       }
     });
-    this.#removals.add(removal);
+    this.#pending.add(removal);
     return removal;
   }
 
@@ -146,17 +158,17 @@ export class WorktreeService {
     }
   }
 
-  /** Settles once no worktree is being removed. Those still to be are, as the server next starts. */
+  /** Settles once no worktree is being made or removed. Those still to be are, as the server next starts. */
   async close(): Promise<void> {
     this.#isClosed = true;
-    await this.#removals.settled();
+    await this.#pending.settled();
   }
 
   async #add(
-    { id: repositoryId, name, folder: repositoryFolder }: RepositoryPlace,
+    { id: repositoryId, name, folder: repositoryFolder, setupCommand }: RepositoryPlace,
     { threadId, threadFolder, signal }: { readonly threadId: string; readonly threadFolder: string; readonly signal: AbortSignal }
   ): Promise<void> {
-    await this.#inRepository.run(repositoryFolder, async () => {
+    const worktree = await this.#inRepository.run(repositoryFolder, async () => {
       signal.throwIfAborted();
       const folder = path.join(threadFolder, name);
       if (existsSync(folder)) {
@@ -167,18 +179,32 @@ export class WorktreeService {
         this.#repositoryService.updateBranch(repositoryId, startingBranch);
         const branch = `${BRANCH_PREFIX}${threadId.slice(0, 8)}`;
         // Saved first, so that whatever happens it is known what to take away.
-        const worktree = this.#worktreeDao.create({ threadId, name, repositoryFolder, folder, branch });
+        const created = this.#worktreeDao.create({ threadId, name, repositoryFolder, folder, branch, setupCommand });
         try {
           await this.#gitService.addWorktree(repositoryFolder, { folder, branch, commit }, signal);
-          this.#worktreeDao.markReady(worktree);
         } catch (err) {
-          await this.#undo(worktree);
+          await this.#undo(created);
           throw err;
         }
+        return created;
       } catch (err) {
         throw err instanceof AppError ? new ConflictError(`Could not get the latest of ${name}: ${err.clientMessage}`) : err;
       }
     });
+    if (setupCommand !== null) {
+      await this.#setUp(worktree, setupCommand, signal);
+    }
+    this.#worktreeDao.markReady(worktree);
+  }
+
+  /** Sets a worktree up, which others of the repository do not wait for. One that cannot be is taken away: the next try begins with a new one. */
+  async #setUp(worktree: ThreadWorktreeModel, command: string, signal: AbortSignal): Promise<void> {
+    try {
+      await this.#setupService.run(worktree.folder, command, signal);
+    } catch (err) {
+      await this.#inRepository.run(worktree.repositoryFolder, () => this.#undo(worktree));
+      throw err instanceof AppError ? new ConflictError(`Could not set up ${worktree.name} with "${command}": ${err.clientMessage}`) : err;
+    }
   }
 
   /** Takes away what there is of one that was not made to the end. What fails of that is tried again with the next message. */

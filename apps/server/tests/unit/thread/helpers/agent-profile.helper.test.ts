@@ -24,11 +24,15 @@ describe('agent-profile.helper', () => {
   it('tells an agent of the repositories in its folder, when there are any', () => {
     const thread = seedThread(daos);
 
-    const [without, instructed] = [[], ['api', 'web']].map(
-      (repositories) => toAgentProfile(thread, { skills: [], mcpServers: [], repositories }).instructions
-    );
+    const [without, instructed] = [
+      [],
+      [
+        { name: 'api', setupCommand: null },
+        { name: 'web', setupCommand: 'pnpm install' }
+      ]
+    ].map((repositories) => toAgentProfile(thread, { skills: [], mcpServers: [], repositories }).instructions);
 
     expect(without).not.toContain('repositories');
-    expect(instructed).toContain('- api/\n- web/\n');
+    expect(instructed).toContain('- api/\n- web/, set up already with: pnpm install\n');
   });
 });

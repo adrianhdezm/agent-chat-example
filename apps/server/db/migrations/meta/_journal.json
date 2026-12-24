@@ -85,6 +85,13 @@
       "when": 1798146954348,
       "tag": "20261224211554_repositories",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798149506153,
+      "tag": "20261224215826_repository-setup",
+      "breakpoints": true
     }
   ]
 }

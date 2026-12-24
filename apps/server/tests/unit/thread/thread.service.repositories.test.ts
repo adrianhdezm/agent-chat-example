@@ -35,10 +35,10 @@ describe('thread.service: the repositories of a thread', () => {
   });
 
   /** A repository of the project, by the folder it is in. */
-  const connect = async (name: string): Promise<string> => {
+  const connect = async (name: string, setupCommand = ''): Promise<string> => {
     repositories.onGithub(name);
     const folder = repositories.cloned(name);
-    await services.repositoryService.connect(project.id, { from: 'folder', folder });
+    await services.repositoryService.connect(project.id, { from: 'folder', folder, setupCommand });
     return folder;
   };
   /** A new thread of the project, with what a client that follows it is told. */
@@ -134,7 +134,7 @@ describe('thread.service: the repositories of a thread', () => {
     await agentStarts();
 
     // Assert
-    expect(services.worktreeService.namesOf(thread.id)).toEqual(['api']);
+    expect(services.worktreeService.listOf(thread.id).map(({ name }) => name)).toEqual(['api']);
     expect(existsSync(path.join(thread.folder, 'api/README.md'))).toBe(true);
     expect(existsSync(path.join(thread.folder, 'web'))).toBe(false);
   });
@@ -155,7 +155,7 @@ describe('thread.service: the repositories of a thread', () => {
     git(web, 'remote', 'set-url', 'origin', url);
     thread.live.send('Again');
     await agentStarts();
-    expect(services.worktreeService.namesOf(thread.id)).toEqual(['api', 'web']);
+    expect(services.worktreeService.listOf(thread.id).map(({ name }) => name)).toEqual(['api', 'web']);
     expect(worktreesOf(api)).toHaveLength(2);
     expect(agents[0]?.sent).toEqual(['Hi\n\nAgain']);
     expect(thread.events.map(({ type }) => type)).not.toContain('agent_reset');
@@ -188,6 +188,69 @@ describe('thread.service: the repositories of a thread', () => {
       expect(existsSync(thread.folder)).toBe(false);
       expect(worktreesOf(api)).toHaveLength(1);
       expect(branchesOf(api)).toEqual(['main']);
+    });
+    expect(agents).toEqual([]);
+  });
+
+  it('are each set up with its command before the agent starts, which is told so', async () => {
+    // Arrange: a file as a package manager links it to its store.
+    const store = path.join(repositories.root, 'store.js');
+    writeFileSync(store, 'shared');
+    await connect('acme/api', `pwd > where.txt && ln ${store} linked.js`);
+    await connect('acme/web');
+    const thread = follow();
+
+    // Act
+    thread.live.send('Hi');
+    await agentStarts();
+
+    // Assert
+    const folder = path.join(thread.folder, 'api');
+    expect(readFileSync(path.join(folder, 'where.txt'), 'utf8')).toBe(`${folder}\n`);
+    writeFileSync(path.join(folder, 'linked.js'), 'changed by the agent');
+    expect(readFileSync(store, 'utf8')).toBe('shared');
+    expect(existsSync(path.join(thread.folder, 'web/where.txt'))).toBe(false);
+    expect(agents[0]?.profile.instructions).toContain(`- api/, set up already with: pwd > where.txt`);
+    await thread.isTold({
+      type: 'agent_trouble',
+      message: expect.stringMatching(/^Getting the latest api and web, then running "pwd/) as string
+    });
+  });
+
+  it('hold the agent back when one cannot be set up, and are made anew once its command is another', async () => {
+    const api = await connect('acme/api', 'touch half; echo working; echo "no such package" >&2; exit 7');
+    const [connected] = services.projectService.find(project.id)?.repositories ?? [];
+    const thread = follow();
+
+    thread.live.send('Hi');
+    await thread.isTold({
+      type: 'agent_failed',
+      message: expect.stringMatching(/^Could not set up api with .*working\nno such package$/s) as string
+    });
+    expect(agents).toEqual([]);
+    expect(worktreesOf(api)).toHaveLength(1);
+
+    services.repositoryService.update(project.id, connected?.id ?? '', { setupCommand: 'touch whole' });
+    thread.live.send('Again');
+    await agentStarts();
+    expect(existsSync(path.join(thread.folder, 'api/whole'))).toBe(true);
+    expect(existsSync(path.join(thread.folder, 'api/half'))).toBe(false);
+  });
+
+  it.each(['stopped', 'closed'] as const)('are no longer set up once the thread is %s, and leave nothing', async (how) => {
+    const mark = path.join(repositories.root, 'started');
+    const api = await connect('acme/api', `touch ${mark}; sleep 60; touch ${mark}-ended`);
+    const thread = follow();
+    thread.live.send('Hi');
+    await vi.waitFor(() => {
+      expect(existsSync(mark)).toBe(true);
+    });
+
+    await (how === 'stopped' ? thread.live.stop() : services.close());
+
+    await vi.waitFor(() => {
+      expect(worktreesOf(api)).toHaveLength(1);
+      expect(existsSync(path.join(thread.folder, 'api'))).toBe(false);
     });
     expect(agents).toEqual([]);
   });

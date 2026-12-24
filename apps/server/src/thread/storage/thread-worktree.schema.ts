@@ -15,6 +15,8 @@ export const threadWorktree = sqliteTable(
     repositoryFolder: text('repository_folder').notNull(),
     folder: text('folder').notNull(),
     branch: text('branch').notNull(),
+    // What it was set up with, which the repository can have another of since.
+    setupCommand: text('setup_command'),
     // Not while it is being made: one that is found so later was cut short.
     isReady: integer('is_ready', { mode: 'boolean' }).notNull().default(false)
   },

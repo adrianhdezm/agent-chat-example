@@ -2,6 +2,7 @@ import { CircleAlertIcon, FolderGit2Icon, LoaderCircleIcon, XIcon } from 'lucide
 
 import type { Repository } from '@cortex/protocol';
 
+import { SetupCommandDialog } from '~/components/setup-command-dialog';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { useProjectListActions } from '~/state/project-list/project-list.context';
@@ -26,6 +27,7 @@ export function RepositoryItem({ projectId, repository }: RepositoryItemProps) {
           {canPush === false && <Badge variant="secondary">Read only</Badge>}
         </p>
         <p className="text-xs wrap-anywhere text-muted-foreground">{folder}</p>
+        <SetupCommandDialog projectId={projectId} repository={repository} />
         {status === 'cloning' && (
           <p role="status" className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
             <LoaderCircleIcon aria-hidden="true" className="size-3 animate-spin" />

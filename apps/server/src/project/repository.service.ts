@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-import { type NewRepository, type Repository, githubNameOf } from '@cortex/protocol';
+import { type NewRepository, type Repository, type RepositoryChanges, githubNameOf } from '@cortex/protocol';
 
 import type { DbClient } from '../platform/database/client.ts';
 import { AppError } from '../platform/errors/app.error.ts';
@@ -85,10 +85,11 @@ export class RepositoryService {
    */
   async connect(projectId: string, wanted: NewRepository): Promise<Repository> {
     this.#requireProject(projectId);
+    const setupCommand = wanted.setupCommand === undefined || wanted.setupCommand === '' ? null : wanted.setupCommand;
     if (wanted.from === 'folder') {
       const input = await this.#readFolder(wanted.folder);
       await this.#requireOther(projectId, input.folder);
-      return this.#save(projectId, { ...input, status: 'ready' });
+      return this.#save(projectId, { ...input, setupCommand, status: 'ready' });
     }
     const { name: githubName, canPush } = await this.#options.githubService.find(wanted.name);
     const name = path.basename(githubName);
@@ -97,9 +98,17 @@ export class RepositoryService {
         ? path.join(this.#options.clonesFolder, githubName)
         : path.join(resolveFolder('/', wanted.parentFolder), name);
     this.#requireOwnFolder(folder);
-    const connected = this.#save(projectId, { name, folder, githubName, canPush, branch: null, status: 'cloning' });
+    const connected = this.#save(projectId, { name, folder, githubName, canPush, setupCommand, branch: null, status: 'cloning' });
     this.#startClone(connected.id);
     return connected;
+  }
+
+  /** Changes what sets the worktrees of new threads up. Throws `NotFoundError` when there is no such one. */
+  update(projectId: string, id: string, { setupCommand }: RepositoryChanges): Repository {
+    this.#require(projectId, id);
+    const updated = this.#repositoryDao.update({ id, setupCommand: setupCommand === '' ? null : setupCommand });
+    this.#changes.emit();
+    return toRepository(updated);
   }
 
   /** Clones a repository again that could not be cloned. Throws `NotFoundError` when there is no such one, `ConflictError` for another. */
@@ -143,7 +152,7 @@ export class RepositoryService {
   }
 
   /** What there is to know of a repository in a folder that is there. */
-  async #readFolder(wanted: string): Promise<Omit<CreateRepositoryInput, 'projectId' | 'status'>> {
+  async #readFolder(wanted: string): Promise<Omit<CreateRepositoryInput, 'projectId' | 'status' | 'setupCommand'>> {
     const { gitService, githubService } = this.#options;
     const given = resolveFolder('/', wanted);
     if (!existsSync(given) || !statSync(given).isDirectory()) {
