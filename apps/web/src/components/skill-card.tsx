@@ -21,9 +21,9 @@ export function SkillCard({ skill }: { readonly skill: Skill }) {
           </Link>
         </CardTitle>
         <CardDescription>{describeSkill(skill)}</CardDescription>
-        {!skill.isUserInvocable && (
+        {skill.invocableBy !== 'anyone' && (
           <CardAction>
-            <Badge variant="outline">Agent only</Badge>
+            <Badge variant="outline">{skill.invocableBy === 'agent' ? 'Agent only' : 'User only'}</Badge>
           </CardAction>
         )}
       </CardHeader>

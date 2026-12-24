@@ -7,7 +7,6 @@ import {
   type ServerEvent,
   type Thread,
   type ThreadMessage,
-  type ThreadSkill,
   type Turn,
   effortOn,
   effortSchema,
@@ -33,7 +32,7 @@ import type { CreateThreadMessageInput, ThreadMessageModel } from './storage/thr
 import { ThreadSessionDao } from './storage/thread-session.dao.ts';
 import { ThreadSkillDao } from './storage/thread-skill.dao.ts';
 import { toThreadSkillInput } from './storage/thread-skill.mapper.ts';
-import type { ThreadSkillModel } from './storage/thread-skill.schema.ts';
+import type { ThreadSkillModel, ThreadSkillSummary } from './storage/thread-skill.schema.ts';
 import { ThreadToolCallDao } from './storage/thread-tool-call.dao.ts';
 import { toThreadToolCall } from './storage/thread-tool-call.mapper.ts';
 import { ThreadTurnDao } from './storage/thread-turn.dao.ts';
@@ -190,6 +189,23 @@ export class ThreadService {
   }
 
   /**
+   * Has the thread take the skills of its agent again, as they are by now: its next turn runs in a session that reads those, and
+   * knows what was said. Throws `ConflictError`, which says why, while the agent works, as it goes on with those it has, and before
+   * the first message, which has the thread take them anyway.
+   */
+  updateSkills(threadId: string): void {
+    const { agentId } = this.requireThread(threadId);
+    if (this.#isWorking(threadId)) {
+      throw new ConflictError('The agent is working. Stop it, or wait for it, then update the skills.');
+    }
+    if (!this.hasMessages(threadId)) {
+      throw new ConflictError('This thread has no messages yet. It takes the skills of its agent with the first one.');
+    }
+    this.#takeSkills(threadId, agentId);
+    this.#registry.send({ type: 'thread_updated', threadId });
+  }
+
+  /**
    * Has a message that waits for the agent's turn to end, named by the id of its `send`, go to the agent in the turn under way:
    * as soon as the agent uses a tool, and as the next turn when that one ends first. One that waits no longer is left as it is.
    */
@@ -221,8 +237,8 @@ export class ThreadService {
 
   /** Every thread, the most recently active first. */
   list(): Thread[] {
-    const names = this.#daos.threadSkillDao.listNames();
-    const skillsOf = Map.groupBy(names, ({ threadId }) => threadId);
+    const skills = this.#daos.threadSkillDao.listSummaries();
+    const skillsOf = Map.groupBy(skills, ({ threadId }) => threadId);
     return this.#daos.threadDao.listAll().map((thread) => this.#describe(thread, skillsOf.get(thread.id) ?? []));
   }
 
@@ -429,7 +445,7 @@ export class ThreadService {
   /** The message of the user's the thread can be rewound to, or throws `ConflictError`: the agent works, or the message is gone. */
   #rewindTarget(thread: ThreadModel, messageId: string): RewindTarget {
     // A turn under way would go on writing to what is taken out.
-    if (this.#live(thread.id)?.hasTag('working') === true) {
+    if (this.#isWorking(thread.id)) {
       throw new ConflictError('The agent is working. Stop it, or wait for it, then rewind.');
     }
     const messages = this.#daos.threadMessageDao.listByThread({ threadId: thread.id });
@@ -450,6 +466,10 @@ export class ThreadService {
       this.#daos.threadDao.update({ id: thread.id, title: DEFAULT_TITLE, hasOwnTitle: false });
     }
     this.#registry.send({ type: 'thread_rewound', threadId: thread.id });
+  }
+
+  #isWorking(threadId: string): boolean {
+    return this.#live(threadId)?.hasTag('working') ?? false;
   }
 
   /** The thread as it runs, while it is live: only the registry knows it. */
@@ -473,7 +493,7 @@ export class ThreadService {
    * A thread as the clients see it, with its status and its skills, and with the agent that is on a turn when that is another by now.
    * The skills are read unless they are given, as for a list, which reads those of every thread at once.
    */
-  #describe(thread: ThreadModel, skills: readonly ThreadSkill[] = this.skillsOf(thread.id)): Thread {
+  #describe(thread: ThreadModel, skills: readonly ThreadSkillSummary[] = this.skillsOf(thread.id)): Thread {
     // Only a live thread can be on a turn.
     const live = this.#live(thread.id);
     const isWorking = live?.hasTag('working') ?? false;

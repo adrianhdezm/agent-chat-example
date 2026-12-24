@@ -1,4 +1,4 @@
-import type { Effort, HarnessId, ModelId, ToolInput, Turn } from '@cortex/protocol';
+import type { Effort, HarnessId, ModelId, SkillInvoker, ToolInput, Turn } from '@cortex/protocol';
 
 /** A value that comes back the same from JSON. */
 export type JsonValue = string | number | boolean | null | readonly JsonValue[] | { readonly [key: string]: JsonValue };
@@ -58,11 +58,13 @@ export interface HarnessSession {
   close(): Promise<void>;
 }
 
-/** A skill an agent has: what it is called, what tells the agent when to use it, and whether a message can call it, with `/name`. */
+/** A skill an agent has: which one, at which version, what it is called, what tells the agent when to use it, and who can start it. */
 export interface AgentSkill {
+  readonly id: string;
+  readonly version: number;
   readonly name: string;
   readonly description: string;
-  readonly isUserInvocable: boolean;
+  readonly invocableBy: SkillInvoker;
 }
 
 /** What makes one agent of a harness differ from another. */

@@ -24,7 +24,9 @@ describe('codex-options', () => {
   });
 
   it('gives Codex the folder of the skills, and leaves the agent’s instructions as they are: its thread is told of the skills apart', () => {
-    const skills = [{ name: 'release-notes', description: 'Writes release notes.', isUserInvocable: true }];
+    const skills = [
+      { id: 'id-of-release-notes', version: 1, name: 'release-notes', description: 'Writes release notes.', invocableBy: 'anyone' as const }
+    ];
 
     const { skillRoots, developerInstructions } = optionsOf({ skills }, '/app/skills/a/cortex');
 
@@ -37,7 +39,9 @@ describe('codex-options', () => {
     const folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'codex-options-test-')));
     mkdirSync(path.join(folder, 'real', 'skills'), { recursive: true });
     symlinkSync(path.join(folder, 'real'), path.join(folder, 'link'));
-    const skills = [{ name: 'release-notes', description: 'Writes release notes.', isUserInvocable: true }];
+    const skills = [
+      { id: 'id-of-release-notes', version: 1, name: 'release-notes', description: 'Writes release notes.', invocableBy: 'anyone' as const }
+    ];
 
     // Act
     const { skillRoots } = optionsOf({ skills }, path.join(folder, 'link'));
@@ -48,7 +52,9 @@ describe('codex-options', () => {
   });
 
   it('leaves Codex’s own list of skills off, with or without skills, so that the machine’s are not told of', () => {
-    const skills = [{ name: 'release-notes', description: 'Writes release notes.', isUserInvocable: true }];
+    const skills = [
+      { id: 'id-of-release-notes', version: 1, name: 'release-notes', description: 'Writes release notes.', invocableBy: 'anyone' as const }
+    ];
 
     expect(optionsOf({}).config).toMatchObject({ skills: { include_instructions: false } });
     expect(optionsOf({ skills }, '/app/skills/a/cortex').config).toMatchObject({ skills: { include_instructions: false } });

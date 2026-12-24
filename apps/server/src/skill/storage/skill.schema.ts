@@ -2,6 +2,8 @@ import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from 'drizzle-zod';
 import { z } from 'zod';
 
+import type { SkillInvoker } from '@cortex/protocol';
+
 import type { CreateSkillVersionInput } from './skill-version.schema.ts';
 
 export const skill = sqliteTable(
@@ -14,8 +16,10 @@ export const skill = sqliteTable(
     name: text('name').notNull(),
     // The number of its latest version, which the next one is counted from.
     version: integer('version').notNull(),
-    // Whether a message can call it. As its name, it is the skill's and no version's.
-    isUserInvocable: integer('is_user_invocable', { mode: 'boolean' }).notNull().default(true),
+    // Who can start it. As its name, it is the skill's and no version's.
+    invocableBy: text('invocable_by', { enum: ['anyone', 'user', 'agent'] as const satisfies readonly SkillInvoker[] })
+      .notNull()
+      .default('anyone'),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date()),
@@ -27,11 +31,8 @@ export const skill = sqliteTable(
 );
 
 export const selectSkillSchema = createSelectSchema(skill);
-export const createSkillInputSchema = createInsertSchema(skill).pick({ name: true, isUserInvocable: true }).strict();
-export const updateSkillInputSchema = createUpdateSchema(skill)
-  .pick({ name: true, isUserInvocable: true })
-  .extend({ id: z.uuid() })
-  .strict();
+export const createSkillInputSchema = createInsertSchema(skill).pick({ name: true, invocableBy: true }).strict();
+export const updateSkillInputSchema = createUpdateSchema(skill).pick({ name: true, invocableBy: true }).extend({ id: z.uuid() }).strict();
 
 /** A skill, as it is saved: what it says is in its versions. */
 export type SkillModel = z.infer<typeof selectSkillSchema>;

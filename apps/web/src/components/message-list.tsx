@@ -4,6 +4,7 @@ import { useReducer } from 'react';
 import { MessageText } from '~/components/message-text';
 import { ModelSwitch } from '~/components/model-switch';
 import { QueuedMessages } from '~/components/queued-messages';
+import { SkillsUpdate } from '~/components/skills-update';
 import { ToolUses } from '~/components/tool-uses';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '~/components/ui/empty';
 import {
@@ -149,8 +150,13 @@ function Row({ block, agentName, isLast, isLastWorking, pending, isTurnOver, tur
       {isLastWorking && (!showsWork || trouble !== null) && <Thinking />}
       {/* Not a row of its own either: it comes and goes with the pick. */}
       {pending !== null && <ModelSwitch change={pending} onUndo={undoSwitch} className="mt-6" />}
-      {/* Nor are the messages that wait: one leaves as its turn starts, or as it is taken out. */}
-      {isLast && <QueuedMessages className="mt-6 flex flex-col gap-3" />}
+      {/* Nor are these: the word that the skills changed goes once the thread takes them, and a message that waits as its turn starts. */}
+      {isLast && (
+        <>
+          <SkillsUpdate />
+          <QueuedMessages className="mt-6 flex flex-col gap-3" />
+        </>
+      )}
     </>
   );
 }

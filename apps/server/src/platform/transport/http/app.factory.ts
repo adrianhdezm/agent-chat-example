@@ -4,6 +4,7 @@ import { pinoHttp } from 'pino-http';
 
 import { logger } from '../../logger.ts';
 import { LocalOnlyGuard } from '../guards/local-only.guard.ts';
+import { MAX_BODY_BYTES } from '../transport.constants.ts';
 import type { Controller } from './controller.interface.ts';
 import { HealthController } from './health.controller.ts';
 import type { HealthIndicator } from './health.interface.ts';
@@ -28,7 +29,7 @@ export function createApp({ controllers, healthIndicators, webRoot }: AppOptions
 
   app.use(pinoHttp({ logger }));
   app.use(new LocalOnlyGuard().handle);
-  app.use(express.json());
+  app.use(express.json({ limit: MAX_BODY_BYTES }));
 
   for (const controller of [new HealthController(healthIndicators), ...controllers]) {
     controller.addRoutes(app);

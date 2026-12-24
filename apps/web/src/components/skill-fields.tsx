@@ -1,5 +1,7 @@
 import { useId } from 'react';
 
+import type { SkillInvoker } from '@cortex/protocol';
+
 import { SkillFilesField } from '~/components/skill-files-field';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
@@ -11,30 +13,47 @@ interface SkillFieldsProps {
   readonly onEdit: (changes: Partial<SkillFieldValues>) => void;
 }
 
-/** Whether a message can call the skill, with `/name`: one that cannot is the agent's alone to take up. */
-function CallableField({ isUserInvocable, onEdit }: Pick<SkillFieldValues, 'isUserInvocable'> & Pick<SkillFieldsProps, 'onEdit'>) {
+const INVOKERS = [
+  { value: 'anyone', name: 'You or the agent', hint: 'With / in a message, or by the agent when a task fits the description.' },
+  {
+    value: 'user',
+    name: 'Only you',
+    hint: 'With / in a message. The agent is not told of it until then: for what it should not do unasked.'
+  },
+  { value: 'agent', name: 'Only the agent', hint: 'When a task fits the description. The / menu leaves it out.' }
+] as const satisfies readonly { readonly value: SkillInvoker; readonly name: string; readonly hint: string }[];
+
+/** Who can start the skill: one of three, each with what it means. */
+function InvokerField({ invocableBy, onEdit }: Pick<SkillFieldValues, 'invocableBy'> & Pick<SkillFieldsProps, 'onEdit'>) {
   const id = useId();
   return (
-    // Named by its first line alone, with the second as its description.
-    <label className="grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] gap-x-3">
-      <input
-        type="checkbox"
-        name="isUserInvocable"
-        checked={isUserInvocable}
-        onChange={(event) => {
-          onEdit({ isUserInvocable: event.target.checked });
-        }}
-        aria-labelledby={`${id}-name`}
-        aria-describedby={`${id}-hint`}
-        className="row-span-2 mt-1 size-4 accent-primary"
-      />
-      <span id={`${id}-name`} className="text-sm font-medium">
-        Can be called with /
-      </span>
-      <span id={`${id}-hint`} className="text-sm text-muted-foreground">
-        In a message, by its name. Without this, only the agent takes it up, when a task fits its description.
-      </span>
-    </label>
+    <fieldset className="flex min-w-0 flex-col gap-2">
+      <legend className="mb-2 text-sm font-medium">Who can start it</legend>
+      {INVOKERS.map(({ value, name, hint }) => (
+        // Named by its first line alone, with the second as its description.
+        <label key={value} className="grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] gap-x-3">
+          <input
+            type="radio"
+            // Its own in each form: a page can have two.
+            name={`${id}-invocableBy`}
+            value={value}
+            checked={invocableBy === value}
+            onChange={() => {
+              onEdit({ invocableBy: value });
+            }}
+            aria-labelledby={`${id}-${value}-name`}
+            aria-describedby={`${id}-${value}-hint`}
+            className="row-span-2 mt-1 size-4 accent-primary"
+          />
+          <span id={`${id}-${value}-name`} className="text-sm">
+            {name}
+          </span>
+          <span id={`${id}-${value}-hint`} className="text-sm text-muted-foreground">
+            {hint}
+          </span>
+        </label>
+      ))}
+    </fieldset>
   );
 }
 
@@ -63,7 +82,7 @@ export function SkillFields({ fields, onEdit }: SkillFieldsProps) {
           Lowercase letters, digits and hyphens.
         </p>
       </div>
-      <CallableField isUserInvocable={fields.isUserInvocable} onEdit={onEdit} />
+      <InvokerField invocableBy={fields.invocableBy} onEdit={onEdit} />
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={`${id}-description`}>Description</Label>
         <Textarea

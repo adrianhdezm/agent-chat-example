@@ -1,6 +1,7 @@
 import { effortSchema, isModelOf } from '@cortex/protocol';
 
 import type { AgentProfile } from '../../harness/harness.interface.ts';
+import { toThreadSkill } from '../storage/thread-skill.mapper.ts';
 import type { ThreadSkillModel } from '../storage/thread-skill.schema.ts';
 import type { ThreadModel } from '../storage/thread.schema.ts';
 import { AGENT_INSTRUCTIONS, NETWORK_TEXT } from '../thread.constants.ts';
@@ -15,6 +16,6 @@ export function toAgentProfile({ harness, model, effort, instructions }: ThreadM
     model: model !== null && isModelOf(harness, model) ? model : null,
     effort: effortSchema.safeParse(effort).data ?? null,
     instructions: `${instructions || AGENT_INSTRUCTIONS}\n\n${NETWORK_TEXT}`,
-    skills: skills.map(({ name, description, isUserInvocable }) => ({ name, description, isUserInvocable }))
+    skills: skills.map(toThreadSkill)
   };
 }

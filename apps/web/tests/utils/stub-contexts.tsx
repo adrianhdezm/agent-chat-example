@@ -62,6 +62,7 @@ const stubOpenThread: OpenThreadStub = {
   send: () => undefined,
   stop: () => undefined,
   rewind: () => undefined,
+  updateSkills: () => undefined,
   sendNow: () => undefined,
   unqueue: () => undefined,
   editQueued: () => undefined,

@@ -15,8 +15,11 @@ export const MAX_TITLE_LENGTH = 200;
 export const threadStatusSchema = z.enum(['working', 'finished', 'waiting']);
 export type ThreadStatus = z.infer<typeof threadStatusSchema>;
 
-/** A skill a thread has, by what a message calls it, what it does and whether a message can call it: the rest of it stays on the server. */
-export const threadSkillSchema = skillSchema.pick({ name: true, description: true, isUserInvocable: true });
+/**
+ * A skill a thread has, as it was when the thread took it: which one, at which version, what a message calls it, what it does and who
+ * can start it. The rest of it stays on the server.
+ */
+export const threadSkillSchema = skillSchema.pick({ id: true, version: true, name: true, description: true, invocableBy: true });
 export type ThreadSkill = z.infer<typeof threadSkillSchema>;
 
 export const threadSchema = z.object({
@@ -33,8 +36,9 @@ export const threadSchema = z.object({
   /** The effort asked of that model, its agent's until a message names another; null for the model's own. `effortOn` says which it works with. */
   effort: effortSchema.nullable(),
   /**
-   * The skills it took of its agent with its first message, by name, which a message can call with `/name` unless they say not. None until
-   * then: what the agent that is picked has by then is what the thread will take.
+   * The skills it took of its agent, by name: with its first message, and again with one that switched it to another model or when it
+   * was asked to with an `update_skills`. A message can call each with `/name`, unless it is the agent's alone. None until the first
+   * message: what the agent that is picked has by then is what the thread will take.
    */
   skills: z.array(threadSkillSchema),
   status: threadStatusSchema

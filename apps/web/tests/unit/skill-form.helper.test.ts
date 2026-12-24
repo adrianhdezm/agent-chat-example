@@ -11,23 +11,23 @@ const fields = {
   description: 'Writes release notes.',
   instructions: 'Group them.',
   files: [],
-  isUserInvocable: true
+  invocableBy: 'anyone' as const
 };
 const file = (path: string, content = '') => ({ path, content });
 
 describe('skill-form.helper', () => {
   it('starts from the skill, or from nothing for a new one', () => {
-    const skill = { ...skillOf(1, 'release-notes'), files: [file('notes.md', 'Short.')], isUserInvocable: false };
+    const skill = { ...skillOf(1, 'release-notes'), files: [file('notes.md', 'Short.')], invocableBy: 'agent' as const };
 
     expect(fieldsOf(skill)).toEqual({
       name: 'release-notes',
       description: skill.description,
       instructions: skill.instructions,
       files: skill.files,
-      isUserInvocable: false
+      invocableBy: 'agent'
     });
     // A new one can be called, as most are.
-    expect(fieldsOf(undefined)).toEqual({ name: '', description: '', instructions: '', files: [], isUserInvocable: true });
+    expect(fieldsOf(undefined)).toEqual({ name: '', description: '', instructions: '', files: [], invocableBy: 'anyone' });
   });
 
   it('puts what a version said in the form, and leaves what is the skill’s own as it is: its name, and whether it can be called', () => {

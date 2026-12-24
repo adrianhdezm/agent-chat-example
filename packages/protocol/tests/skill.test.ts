@@ -7,7 +7,7 @@ const notes = {
   description: 'Writes release notes.',
   instructions: 'Group them.',
   files: [],
-  isUserInvocable: true
+  invocableBy: 'anyone'
 };
 const file = (path: string, content = '') => ({ path, content });
 

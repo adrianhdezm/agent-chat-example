@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { skillSchema, skillVersionSchema } from '@cortex/protocol';
+import { MAX_SKILL_LENGTH, skillSchema, skillVersionSchema } from '@cortex/protocol';
 
 import { TestClient } from '../utils/test-client.ts';
 import { type TestServer, startTestServer } from '../utils/test-server.ts';
@@ -12,7 +12,7 @@ const notes = {
   description: 'Writes release notes. Use it when a release is cut.',
   instructions: 'Group the notes by what changed for the reader.',
   files: [{ path: 'references/style.md', content: 'Short sentences.' }],
-  isUserInvocable: true
+  invocableBy: 'anyone' as const
 };
 
 describe('skill API', () => {
@@ -35,6 +35,18 @@ describe('skill API', () => {
       .parse(await response.json())
       .map(({ name }) => name);
   };
+
+  it.each([
+    ['in a writing system that takes three bytes a character', '日'],
+    ['of characters JSON escapes', '\u0001']
+  ])('takes a skill as long as one may be, %s', async (_what, character) => {
+    const content = character.repeat(MAX_SKILL_LENGTH - notes.instructions.length);
+
+    const created = await send('POST', '', { ...notes, files: [{ path: 'references/long.md', content }] });
+
+    expect(created.status).toBe(201);
+    expect(skillSchema.parse(await created.json()).files).toEqual([{ path: 'references/long.md', content }]);
+  });
 
   it('creates, changes and deletes a skill, and tells every client each time', async () => {
     // Arrange
@@ -63,13 +75,13 @@ describe('skill API', () => {
   });
 
   it('keeps whether a message can call a skill, which can change without a new version', async () => {
-    const created = await send('POST', '', { ...notes, isUserInvocable: false });
+    const created = await send('POST', '', { ...notes, invocableBy: 'agent' });
     const skill = skillSchema.parse(await created.json());
 
-    const changed = await send('PATCH', `/${skill.id}`, { isUserInvocable: true });
+    const changed = await send('PATCH', `/${skill.id}`, { invocableBy: 'anyone' });
 
-    expect(skill.isUserInvocable).toBe(false);
-    expect(skillSchema.parse(await changed.json())).toMatchObject({ isUserInvocable: true, version: 1 });
+    expect(skill.invocableBy).toBe('agent');
+    expect(skillSchema.parse(await changed.json())).toMatchObject({ invocableBy: 'anyone', version: 1 });
   });
 
   it('lists the versions of a skill, the latest first, each with what the skill said then', async () => {

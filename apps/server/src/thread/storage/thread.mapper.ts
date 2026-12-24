@@ -1,14 +1,7 @@
-import {
-  type Agent,
-  type ModelId,
-  type Thread,
-  type ThreadAgent,
-  type ThreadSkill,
-  type ThreadStatus,
-  effortSchema,
-  isModelOf
-} from '@cortex/protocol';
+import { type Agent, type ModelId, type Thread, type ThreadAgent, type ThreadStatus, effortSchema, isModelOf } from '@cortex/protocol';
 
+import { toThreadSkill } from './thread-skill.mapper.ts';
+import type { ThreadSkillSummary } from './thread-skill.schema.ts';
 import type { ThreadAgentInput, ThreadModel } from './thread.schema.ts';
 
 /** What a thread keeps of the agent it is with, from when it begins. */
@@ -34,7 +27,7 @@ export interface ThreadDetails {
   readonly status: ThreadStatus;
   /** See `toTurnModel`. */
   readonly harnessModel: ModelId;
-  readonly skills: readonly ThreadSkill[];
+  readonly skills: readonly ThreadSkillSummary[];
 }
 
 /** A thread as the clients get it, with the model of its next turn: see `toTurnModel`. */
@@ -49,7 +42,7 @@ export function toThread(thread: ThreadModel, { status, harnessModel, skills }: 
     agent: toThreadAgent(thread),
     model: toTurnModel(thread, harnessModel),
     effort: effortSchema.safeParse(thread.effort).data ?? null,
-    skills: skills.map(({ name, description, isUserInvocable }) => ({ name, description, isUserInvocable })),
+    skills: skills.map(toThreadSkill),
     status
   };
 }

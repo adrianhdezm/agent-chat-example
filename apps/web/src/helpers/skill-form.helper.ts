@@ -6,6 +6,7 @@ import {
   type NewSkill,
   type Skill,
   type SkillFile,
+  type SkillInvoker,
   type SkillVersion,
   newSkillSchema
 } from '@cortex/protocol';
@@ -16,20 +17,19 @@ export interface SkillFieldValues {
   readonly description: string;
   readonly instructions: string;
   readonly files: readonly SkillFile[];
-  /** Whether a message can call it, with `/name`. */
-  readonly isUserInvocable: boolean;
+  readonly invocableBy: SkillInvoker;
 }
 
-/** A new skill can be called, as most are. */
-const emptyFields: SkillFieldValues = { name: '', description: '', instructions: '', files: [], isUserInvocable: true };
+/** Anyone can start a new skill, as most. */
+const emptyFields: SkillFieldValues = { name: '', description: '', instructions: '', files: [], invocableBy: 'anyone' };
 
 /** What the form starts from: a skill, or an empty one. */
 export function fieldsOf(skill: Skill | undefined): SkillFieldValues {
   if (!skill) {
     return emptyFields;
   }
-  const { name, description, instructions, files, isUserInvocable } = skill;
-  return { name, description, instructions, files, isUserInvocable };
+  const { name, description, instructions, files, invocableBy } = skill;
+  return { name, description, instructions, files, invocableBy };
 }
 
 /** What a version said, as the changes that put it in the form again: what is the skill's own, and no version's, stays as it is. */
@@ -60,7 +60,7 @@ const FIELD_ERROR: Record<keyof NewSkill, Readonly<Record<string, string>> & { r
     too_big: `A skill can have up to ${String(MAX_SKILL_FILES)} files.`,
     other: `The instructions and the files are too long together. The limit is ${LIMIT} characters.`
   },
-  isUserInvocable: { other: 'Say whether a message can call the skill.' }
+  invocableBy: { other: 'Say who can start the skill.' }
 };
 
 const FILE_PATH_ERROR = 'is not a path in the skill: use letters, digits, ".", "_" and "-", with "/" after a folder, as scripts/check.sh.';

@@ -64,6 +64,10 @@ export class TestThread {
     this.#threads.rewind(this.#threadId, messageId);
   }
 
+  updateSkills(): void {
+    this.#threads.updateSkills(this.#threadId);
+  }
+
   /** `sendId` is the `commandId` of the `send` whose message waits. */
   sendNow(sendId: string): void {
     this.#threads.sendNow(this.#threadId, sendId);

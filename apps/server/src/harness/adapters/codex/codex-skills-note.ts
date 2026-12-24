@@ -5,12 +5,19 @@ import { SKILLS_TEXT } from './codex.constants.ts';
 
 /**
  * What a Codex thread is told of the skills of its agent, in the folder Codex was given: what a skill is, then the name of each, the
- * description that says when to use it, and its file. Nothing for an agent without skills.
+ * description that says when to use it, its version and its file. With the version, a skill whose instructions alone have changed
+ * makes another note, which the thread is told. Each is on one line, whatever its description has in it, so that none reads as
+ * two. It leaves out those that are the user's alone: a message that calls one brings what it says. Nothing for an agent without
+ * any other.
  */
 export function codexSkillsNoteOf(skills: readonly AgentSkill[], skillsRoot: string | undefined): string {
-  if (skillsRoot === undefined || skills.length === 0) {
+  const told = skills.filter(({ invocableBy }) => invocableBy !== 'user');
+  if (skillsRoot === undefined || told.length === 0) {
     return '';
   }
-  const listed = skills.map(({ name, description }) => `- ${name}: ${description} (file: ${path.join(skillsRoot, name, 'SKILL.md')})`);
+  const listed = told.map(
+    ({ name, description, version }) =>
+      `- ${name}: ${description.replaceAll(/\s+/g, ' ')} (version ${String(version)}, file: ${path.join(skillsRoot, name, 'SKILL.md')})`
+  );
   return `${SKILLS_TEXT}\n\n${listed.join('\n')}`;
 }

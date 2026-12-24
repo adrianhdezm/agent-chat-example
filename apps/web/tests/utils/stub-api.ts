@@ -43,7 +43,7 @@ export function skillOf(digit: number, name: string): Skill {
     description: `What ${name} does.`,
     instructions: `How to do ${name}.`,
     files: [],
-    isUserInvocable: true,
+    invocableBy: 'anyone' as const,
     version: 1,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z'

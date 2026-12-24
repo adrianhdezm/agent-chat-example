@@ -1,7 +1,7 @@
 import { asc, eq } from 'drizzle-orm';
 
 import type { DbClient } from '../../platform/database/client.ts';
-import { type ReplaceThreadSkillsInput, type ThreadSkillModel, threadSkill } from './thread-skill.schema.ts';
+import { type ReplaceThreadSkillsInput, type ThreadSkillModel, type ThreadSkillSummary, threadSkill } from './thread-skill.schema.ts';
 
 export class ThreadSkillDao {
   readonly #db: DbClient;
@@ -15,10 +15,10 @@ export class ThreadSkillDao {
     return this.#db.select().from(threadSkill).where(eq(threadSkill.threadId, threadId)).orderBy(asc(threadSkill.name)).all();
   }
 
-  /** What every thread's skills are called, what they do and whether a message can call them, by name, without what they say: for the list of threads. */
-  listNames(): Pick<ThreadSkillModel, 'threadId' | 'name' | 'description' | 'isUserInvocable'>[] {
-    const { threadId, name, description, isUserInvocable } = threadSkill;
-    return this.#db.select({ threadId, name, description, isUserInvocable }).from(threadSkill).orderBy(asc(name)).all();
+  /** What is told of every thread's skills, by name, without what they say: for the list of threads. */
+  listSummaries(): (ThreadSkillSummary & Pick<ThreadSkillModel, 'threadId'>)[] {
+    const { threadId, skillId, version, name, description, invocableBy } = threadSkill;
+    return this.#db.select({ threadId, skillId, version, name, description, invocableBy }).from(threadSkill).orderBy(asc(name)).all();
   }
 
   /** Gives the thread these skills in place of those it had, all or none. */

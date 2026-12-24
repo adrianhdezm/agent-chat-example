@@ -171,7 +171,7 @@ describe('agent API', () => {
 
   describe('the skills of an agent', () => {
     const createSkill = async (name: string): Promise<string> => {
-      const body = { name, description: 'Writes release notes.', instructions: 'Group them.', files: [], isUserInvocable: true };
+      const body = { name, description: 'Writes release notes.', instructions: 'Group them.', files: [], invocableBy: 'anyone' };
       const response = await fetch(`${server.baseUrl}/api/skills`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

@@ -17,7 +17,7 @@ export function AgentSkillsField({ skillIds, onEdit }: AgentSkillsFieldProps) {
       <legend className="text-sm font-medium">Skills</legend>
       <p className="text-sm text-muted-foreground">
         What the agent takes up when a task calls for it. A thread has them as they are when it begins, and takes them again when it is
-        switched to another model.
+        asked to with Update skills, or switched to another model.
       </p>
       {status === 'loading' && <p className="text-sm text-muted-foreground">Loading the skills…</p>}
       {status === 'failed' && <p className="text-sm text-muted-foreground">The skills could not be loaded.</p>}
