@@ -11,7 +11,7 @@ function git(folder: string, ...args: string[]): string {
 
 test.describe('repositories', () => {
   for (const agent of AGENTS) {
-    test(`gives a thread of ${agent}'s a worktree it can change and not commit in, shows what it changed, keeps the login of GitHub from it, and takes it away with the thread`, async ({
+    test(`gives a thread of ${agent}'s a worktree it can change, commits when it asks and not by its commands, shows both, keeps the login of GitHub from it, and takes it away with the thread`, async ({
       page,
       app
     }, testInfo) => {
@@ -19,6 +19,8 @@ test.describe('repositories', () => {
       const folder = testInfo.outputPath('api');
       mkdirSync(folder, { recursive: true });
       git(folder, 'init', '--quiet');
+      git(folder, 'config', 'user.name', 'Ada');
+      git(folder, 'config', 'user.email', 'ada@example.com');
       writeFileSync(path.join(folder, 'README.md'), 'An API\n');
       git(folder, 'add', '.');
       git(folder, 'commit', '--quiet', '-m', 'Begin');
@@ -63,9 +65,19 @@ test.describe('repositories', () => {
       expect(app.readFromThread(file)).toBe('Begin\n M README.md\n?? setup.log\nby /\nrefused\nprivate\n');
       expect(readFileSync(path.join(folder, 'README.md'), 'utf8')).toBe('An API\n');
 
+      // Cortex commits for it, as the user, on the branch of the thread.
+      await say(page, 'call: cortex_git commit {"repository":"api","message":"Change the readme","files":["README.md"]}');
+      await expect(main(page).getByText('The command is done.')).toHaveCount(2);
+      const [branch = ''] = git(folder, 'branch', '--list', '--format=%(refname:short)', 'cortex/*').split('\n');
+      expect(git(folder, 'log', '--format=%an: %s', branch)).toBe('Ada: Change the readme\nTest: Begin');
+      expect(git(folder, 'show', '--format=', '--name-only', branch)).toBe('README.md');
+      expect(git(folder, 'log', '--format=%s', 'main')).toBe('Begin');
+
       // What it changed is beside the thread.
       await page.getByRole('button', { name: '2 files' }).click();
       const changes = page.getByRole('complementary', { name: 'Changes' }).getByRole('region', { name: 'api' });
+      await expect(changes.getByRole('list', { name: 'Commits' })).toContainText('Change the readme');
+      await expect(changes).toContainText('1 file not committed yet');
       await expect(changes.getByRole('listitem').filter({ hasText: 'README.md' })).toContainText('changed');
       await expect(changes.getByRole('button', { name: 'setup.log New' })).toBeVisible();
       await page.getByRole('button', { name: 'Close the changes' }).click();

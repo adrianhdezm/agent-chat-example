@@ -10,7 +10,7 @@ import { ConflictError } from '../platform/errors/conflict.error.ts';
 import { KeyedQueue } from '../platform/lib/keyed-queue.ts';
 import { PendingWork } from '../platform/lib/pending-work.ts';
 import { logger } from '../platform/logger.ts';
-import type { GitService } from '../project/git.service.ts';
+import type { GitService, MadeCommit } from '../project/git.service.ts';
 import type { RepositoryService } from '../project/repository.service.ts';
 import type { SetupService } from './setup.service.ts';
 import { ThreadWorktreeDao } from './storage/thread-worktree.dao.ts';
@@ -32,6 +32,13 @@ type RepositoryPlace = Pick<Repository, 'id' | 'name' | 'folder' | 'setupCommand
 
 /** A repository a thread is still to get, and what its worktree is set up with. */
 export type MissingRepository = Pick<Repository, 'name' | 'setupCommand'>;
+
+/** What an agent asks to have committed: the message, and the files or folders, by where they are in the repository, when it is not all. */
+export interface CommitRequest {
+  readonly repository: string;
+  readonly message: string;
+  readonly files?: readonly string[] | undefined;
+}
 
 /** What of a thread says which repositories it is to have. */
 type RepositoryUser = Pick<ThreadModel, 'id' | 'projectId' | 'hasBegun'>;
@@ -79,10 +86,30 @@ export class WorktreeService {
             throw err;
           }
           logger.warn({ err, folder }, 'changes not read');
-          return { name, files: [], fileCount: 0, additions: 0, deletions: 0, error: err.clientMessage };
+          return { name, files: [], fileCount: 0, additions: 0, deletions: 0, commits: [], uncommittedCount: 0, error: err.clientMessage };
         }
       })
     );
+  }
+
+  /**
+   * Commits what a thread changed in one of its repositories, on the branch of the thread, as the user. Throws `ConflictError`, which says
+   * why, when it cannot.
+   */
+  commit(threadId: string, { repository, message, files }: CommitRequest): Promise<MadeCommit> {
+    const committing = this.#forThread.run(threadId, async () => {
+      const worktrees = this.listOf(threadId);
+      const worktree = worktrees.find(({ name }) => name === repository);
+      if (!worktree) {
+        const names = worktrees.map(({ name }) => name).join(', ');
+        throw new ConflictError(`There is no repository ${repository} in this thread. It has: ${names || 'none'}`);
+      }
+      const { repositoryFolder, folder, branch } = worktree;
+      return this.#gitService.commit(repositoryFolder, { folder, branch, message, files });
+    });
+    // Whoever asked for it hears how it ends.
+    this.#pending.add(Promise.allSettled([committing]));
+    return committing;
   }
 
   /**

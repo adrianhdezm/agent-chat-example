@@ -12,7 +12,9 @@ export function ChangesButton() {
   const { show, hide } = useThreadChangesActions();
   const { fileCount, ...lines } = totalOf(diffs);
   const isUnread = status === 'failed' || diffs.some(({ error }) => error !== null);
-  if (fileCount === 0 && !isUnread && !isShown) {
+  // Commits can undo each other, which leaves no file changed.
+  const hasCommits = diffs.some(({ commits }) => commits.length > 0);
+  if (fileCount === 0 && !hasCommits && !isUnread && !isShown) {
     return null;
   }
   return (

@@ -16,8 +16,10 @@ import { FolderService } from '../../src/project/folder.service.ts';
 import { ProjectController } from '../../src/project/project.controller.ts';
 import { RepositoryController } from '../../src/project/repository.controller.ts';
 import { SkillController } from '../../src/skill/skill.controller.ts';
+import { GitToolsController } from '../../src/thread/git-tools.controller.ts';
 import { ThreadController } from '../../src/thread/thread.controller.ts';
 import { ThreadGateway } from '../../src/thread/thread.gateway.ts';
+import { WorkspaceService } from '../../src/thread/workspace.service.ts';
 import { type FakeHarnessSession, fakeHarnesses } from './fake-harness.ts';
 import { fakeWorkspace } from './fake-workspace.ts';
 import { type TestDb, createTestDb } from './test-db.ts';
@@ -30,7 +32,7 @@ export interface TestServer {
   readonly daos: TestDb;
   readonly agents: FakeHarnessSession[];
   readonly services: Omit<ReturnType<typeof startThreadServices>, 'close'>;
-  /** The folders of threads that were removed. */
+  /** The folders of threads that were removed, when there are no repositories. */
   readonly removedFolders: string[];
   readonly close: () => Promise<void>;
 }
@@ -40,7 +42,9 @@ export async function startTestServer(repositories?: TestRepositories): Promise<
   const daos = createTestDb();
   const { agents, harnesses } = fakeHarnesses(daos.db, (threadId, servers) => mcpRelayService.open(threadId, servers));
   const removedFolders: string[] = [];
-  const services = startThreadServices(daos, { harnessService: harnesses, workspaceService: fakeWorkspace(removedFolders), repositories });
+  // Worktrees need real folders.
+  const workspaceService = repositories ? new WorkspaceService(repositories.agentFolders[0] ?? '') : fakeWorkspace(removedFolders);
+  const services = startThreadServices(daos, { harnessService: harnesses, workspaceService, repositories });
   const {
     agentService,
     skillService,
@@ -100,7 +104,8 @@ export async function startTestServer(repositories?: TestRepositories): Promise<
       new FolderController(new FolderService()),
       new ThreadController(threadService)
     ],
-    rawControllers: [new McpRelayController(mcpRelayService)],
+    // The first is at an address of the second's.
+    rawControllers: [new GitToolsController(threadService, mcpRelayService), new McpRelayController(mcpRelayService)],
     healthIndicators: [new DatabaseHealth(daos.db)]
   });
   const server = createServer(app);

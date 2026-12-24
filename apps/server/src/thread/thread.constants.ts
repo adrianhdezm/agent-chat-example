@@ -1,5 +1,7 @@
 import type { SkillInvoker } from '@cortex/protocol';
 
+import type { AgentMcpServer } from '../harness/harness.interface.ts';
+
 /** The title of a thread that was given none, until its first message gives it one. */
 export const DEFAULT_TITLE = 'New Thread';
 
@@ -44,7 +46,8 @@ export const BRANCH_PREFIX = 'cortex/';
 
 /** What an agent is told of the repositories in its folder, after their names. Its sandbox lets it write their files and nothing of git's. */
 export const REPOSITORIES_TEXT = `Each was at the latest of its main branch when this thread began. Before you work in one, read the AGENTS.md or CLAUDE.md at its top, if it has one.
-Your commands can read its history, as with git log, git diff and git blame. The sandbox stops them from fetching, committing and changing branches, so leave your work as changes to the files. This is a limit, not a rule: when the user asks you to try one of these, run it and show what it says.`;
+Your commands can read its history, as with git log, git diff and git blame. The sandbox stops them from fetching, committing and changing branches. This is a limit, not a rule: when the user asks you to try one of these, run it and show what it says.
+When the user asks for a commit, make it with the commit tool of cortex_git, and only then: otherwise leave your work as changes to the files. It is on the branch this thread has. Write its message as the ones in the history are written.`;
 
 /** How long the command that sets a worktree up may take. */
 export const SETUP_TIMEOUT_MS = 30 * 60_000;
@@ -63,3 +66,19 @@ export const STOP_TIMEOUT_MESSAGE = 'The agent did not stop in time, so it was e
 
 /** What the clients are told of an agent that refused to stop. */
 export const STOP_FAILED_MESSAGE = 'The agent could not be stopped';
+
+/**
+ * The MCP server Cortex itself is to the agent of a thread with repositories, reached as the others are. No server of the user's can
+ * have this name, as theirs have no underscore.
+ */
+export const GIT_TOOLS: AgentMcpServer = { id: 'cortex_git', name: 'cortex_git', url: 'cortex:git' };
+
+/** The versions of the Model Context Protocol that `GIT_TOOLS` speaks, the latest first: what it uses is the same in all of them. */
+export const MCP_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'] as const;
+
+/** What the protocol, JSON-RPC, calls a method that is not there. */
+export const UNKNOWN_METHOD_CODE = -32601;
+
+/** What an agent is told of its tool to commit with. */
+export const COMMIT_TOOL_TEXT =
+  'Commits what is changed in one of your git repositories, on the branch of this thread, as the user. Only when the user asks for a commit. It pushes nothing. New files are included, and those git ignores are not. Look at git status first, and name the files when not all of them belong in the commit.';
