@@ -2,7 +2,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { Repository } from '@cortex/protocol';
+import type { Repository, RepositoryDiff } from '@cortex/protocol';
 
 import type { DbClient } from '../platform/database/client.ts';
 import { AppError } from '../platform/errors/app.error.ts';
@@ -65,6 +65,24 @@ export class WorktreeService {
   /** Those a thread has. Each is in a folder of its name. */
   listOf(threadId: string): ThreadWorktreeModel[] {
     return this.#worktreeDao.listByThread({ threadId }).filter(({ isReady }) => isReady);
+  }
+
+  /** What a thread changed in each of its worktrees since it got them. One that cannot be read says why, and the others are there still. */
+  diffOf(threadId: string): Promise<RepositoryDiff[]> {
+    return Promise.all(
+      this.listOf(threadId).map(async ({ name, folder, repositoryFolder, startCommit }) => {
+        try {
+          const changes = await this.#gitService.changesIn(repositoryFolder, { folder, commit: startCommit });
+          return { name, ...changes, error: null };
+        } catch (err) {
+          if (!(err instanceof AppError)) {
+            throw err;
+          }
+          logger.warn({ err, folder }, 'changes not read');
+          return { name, files: [], fileCount: 0, additions: 0, deletions: 0, error: err.clientMessage };
+        }
+      })
+    );
   }
 
   /**
@@ -179,7 +197,7 @@ export class WorktreeService {
         this.#repositoryService.updateBranch(repositoryId, startingBranch);
         const branch = `${BRANCH_PREFIX}${threadId.slice(0, 8)}`;
         // Saved first, so that whatever happens it is known what to take away.
-        const created = this.#worktreeDao.create({ threadId, name, repositoryFolder, folder, branch, setupCommand });
+        const created = this.#worktreeDao.create({ threadId, name, repositoryFolder, folder, branch, startCommit: commit, setupCommand });
         try {
           await this.#gitService.addWorktree(repositoryFolder, { folder, branch, commit }, signal);
         } catch (err) {

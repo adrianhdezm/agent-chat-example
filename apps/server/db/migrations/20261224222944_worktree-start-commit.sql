@@ -1,0 +1,1 @@
+ALTER TABLE `thread_worktrees` ADD `start_commit` text;

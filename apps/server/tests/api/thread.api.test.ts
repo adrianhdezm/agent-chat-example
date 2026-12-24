@@ -46,6 +46,17 @@ describe('thread API', () => {
   });
 
   it.each([
+    ['nothing for a thread without repositories', () => seedThread(server.daos).id, 200, []],
+    ['404 for a thread that is not there', () => UNKNOWN_ID, 404, { status: 'error', message: 'Thread not found' }],
+    ['400 for an id that is none', () => '1', 400, { status: 'error', message: 'Invalid thread id' }]
+  ])('answers what a thread changed with %s', async (_case, id, status, body) => {
+    const response = await fetch(`${server.baseUrl}/api/threads/${id()}/diff`);
+
+    expect(response.status).toBe(status);
+    expect(await response.json()).toEqual(body);
+  });
+
+  it.each([
     ['a thread that is not there', UNKNOWN_ID, 404, 'Thread not found'],
     ['an id that is none', '1', 400, 'Invalid thread id']
   ])('answers renaming %s in the standard error body', async (_case, id, status, message) => {

@@ -376,4 +376,25 @@ describe('thread.service: the repositories of a thread', () => {
 
     await thread.isTold({ type: 'agent_failed', message: 'api is still being cloned. Send your message again once it is there.' });
   });
+
+  it('are compared with where they began, each by itself, also once its repository is gone', async () => {
+    // Arrange
+    const [, web] = [await connect('acme/api'), await connect('acme/web')];
+    const thread = follow();
+    expect(await services.threads.diff(thread.id)).toEqual([]);
+    thread.live.send('Hi');
+    await agentStarts();
+    repositories.push('acme/api', 'new.txt', 'pushed since');
+    writeFileSync(path.join(thread.folder, 'api/README.md'), 'changed\n');
+    renameSync(web, `${web}-elsewhere`);
+
+    // Act
+    const diffs = await services.threads.diff(thread.id);
+
+    // Assert
+    expect(diffs).toMatchObject([
+      { name: 'api', fileCount: 1, additions: 1, deletions: 1, files: [{ path: 'README.md', change: 'modified' }], error: null },
+      { name: 'web', fileCount: 0, files: [], error: expect.any(String) as string }
+    ]);
+  });
 });

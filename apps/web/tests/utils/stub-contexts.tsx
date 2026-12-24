@@ -29,6 +29,12 @@ import { type ProjectListState, emptyProjectList } from '~/state/project-list/pr
 import { type ServerConnection, ServerConnectionContext } from '~/state/server-connection/server-connection.context';
 import { type SkillListActions, SkillListActionsContext, SkillListContext } from '~/state/skill-list/skill-list.context';
 import { type SkillListState, emptySkillList } from '~/state/skill-list/skill-list.reducer';
+import {
+  type ThreadChangesActions,
+  ThreadChangesActionsContext,
+  ThreadChangesContext
+} from '~/state/thread-changes/thread-changes.context';
+import { type ThreadChangesState, noThreadChanges } from '~/state/thread-changes/thread-changes.reducer';
 import { type ThreadListActions, ThreadListActionsContext, ThreadListContext } from '~/state/thread-list/thread-list.context';
 import { type ThreadListState, emptyThreadList } from '~/state/thread-list/thread-list.reducer';
 
@@ -41,6 +47,7 @@ export type AgentListStub = AgentListState & AgentListActions;
 export type SkillListStub = SkillListState & SkillListActions;
 export type McpServerListStub = McpServerListState & McpServerListActions;
 export type AccessTokenListStub = AccessTokenListState & AccessTokenListActions;
+export type ThreadChangesStub = ThreadChangesState & ThreadChangesActions;
 export type OpenThreadStub = OpenThreadValue & OpenThreadActions;
 
 const stubThreadList: ThreadListStub = {
@@ -121,7 +128,15 @@ const stubOpenThread: OpenThreadStub = {
   undoSwitch: () => undefined
 };
 
+const stubThreadChanges: ThreadChangesStub = {
+  ...noThreadChanges,
+  refresh: () => Promise.resolve(succeeded()),
+  show: () => undefined,
+  hide: () => undefined
+};
+
 interface StubContextsProps {
+  readonly changes?: Partial<ThreadChangesStub>;
   readonly threads?: Partial<ThreadListStub>;
   readonly projects?: Partial<ProjectListStub>;
   readonly open?: Partial<OpenThreadStub>;
@@ -137,7 +152,7 @@ interface StubContextsProps {
  * slice's state and actions come from the one object, as a component would not know which context they are in. Also a router for their
  * links, unless the test has one.
  */
-export function StubContexts({ threads, projects, open, agents, skills, mcpServers, accessTokens, children }: StubContextsProps) {
+export function StubContexts({ changes, threads, projects, open, agents, skills, mcpServers, accessTokens, children }: StubContextsProps) {
   const isRouted = useInRouterContext();
   const threadList: ThreadListStub = { ...stubThreadList, ...threads };
   const projectList: ProjectListStub = { ...stubProjectList, ...projects };
@@ -146,6 +161,7 @@ export function StubContexts({ threads, projects, open, agents, skills, mcpServe
   const mcpServerList: McpServerListStub = { ...stubMcpServerList, ...mcpServers };
   const accessTokenList: AccessTokenListStub = { ...stubAccessTokenList, ...accessTokens };
   const openThread: OpenThreadStub = { ...stubOpenThread, ...open };
+  const threadChanges: ThreadChangesStub = { ...stubThreadChanges, ...changes };
   const screen = (
     <ProjectListContext value={projectList}>
       <ProjectListActionsContext value={projectList}>
@@ -161,7 +177,11 @@ export function StubContexts({ threads, projects, open, agents, skills, mcpServe
                           <AccessTokenListActionsContext value={accessTokenList}>
                             <OpenThreadContext value={openThread}>
                               <OpenThreadSummaryContext value={openThread}>
-                                <OpenThreadActionsContext value={openThread}>{children}</OpenThreadActionsContext>
+                                <OpenThreadActionsContext value={openThread}>
+                                  <ThreadChangesContext value={threadChanges}>
+                                    <ThreadChangesActionsContext value={threadChanges}>{children}</ThreadChangesActionsContext>
+                                  </ThreadChangesContext>
+                                </OpenThreadActionsContext>
                               </OpenThreadSummaryContext>
                             </OpenThreadContext>
                           </AccessTokenListActionsContext>

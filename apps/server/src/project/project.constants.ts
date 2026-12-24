@@ -28,3 +28,34 @@ export const CLONE_CUT_SHORT_MESSAGE = 'Cortex was stopped while it was cloning'
 
 /** The folders of the home folder that macOS asks the user about as soon as a program looks into one: only when they open it themselves. */
 export const ASKED_FOR_FOLDERS = ['Desktop', 'Documents', 'Downloads'];
+
+/** What git is run with to compare the files of a worktree: names and lines are written as they are, and nothing of the user's watches the files. */
+export const COMPARING_SETTINGS = [
+  'core.quotePath=false',
+  'core.fsmonitor=false',
+  'core.splitIndex=false',
+  'diff.suppressBlankEmpty=false',
+  // From so many bytes on it takes a file for one without lines, and does not read it into memory.
+  'core.bigFileThreshold=512k'
+].flatMap((setting) => ['-c', setting]);
+
+/** How a worktree is compared: nothing of the user's settings runs a program, changes how it is written, or has another repository looked into. */
+export const DIFF_COMMAND = [
+  'diff',
+  '--no-ext-diff',
+  '--no-textconv',
+  '--no-color',
+  '--no-relative',
+  '--ignore-submodules=all',
+  '--find-renames',
+  '--unified=3',
+  '--inter-hunk-context=0',
+  '--src-prefix=a/',
+  '--dst-prefix=b/'
+];
+
+/** How much of what a thread changed in a repository is sent: files at all, lines of all of them, and lines and characters of one. */
+export const FILES_SENT = 300;
+export const LINES_SENT = 10_000;
+export const FILE_LINES_SENT = 3000;
+export const FILE_CHARACTERS_SENT = 300_000;

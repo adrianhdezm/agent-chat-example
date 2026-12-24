@@ -31,8 +31,9 @@
     "vitest-browser-react": "^2.3.0"
   },
   "dependencies": {
-    "@cortex/protocol": "workspace:*",
     "@base-ui/react": "^1.9.0",
+    "@cortex/protocol": "workspace:*",
+    "@pierre/diffs": "1.7.3",
     "@shadcn/react": "^0.3.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",

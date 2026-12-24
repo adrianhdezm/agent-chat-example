@@ -15,6 +15,8 @@ export const threadWorktree = sqliteTable(
     repositoryFolder: text('repository_folder').notNull(),
     folder: text('folder').notNull(),
     branch: text('branch').notNull(),
+    // The commit it began at, which what the thread changed is compared with; null for one made before this was kept.
+    startCommit: text('start_commit'),
     // What it was set up with, which the repository can have another of since.
     setupCommand: text('setup_command'),
     // Not while it is being made: one that is found so later was cut short.
