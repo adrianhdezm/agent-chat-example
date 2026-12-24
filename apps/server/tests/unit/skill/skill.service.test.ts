@@ -77,10 +77,10 @@ describe('skill.service', () => {
     const onChange = vi.fn();
     skills.onSkillsChange(onChange);
 
-    const agentOnly = skills.update(id, { invocableBy: 'agent' as const });
-    skills.update(id, { invocableBy: 'agent' as const });
+    const agentOnly = skills.update(id, { invocableBy: 'agent' });
+    skills.update(id, { invocableBy: 'agent' });
 
-    expect(agentOnly).toMatchObject({ invocableBy: 'agent' as const, version: 1 });
+    expect(agentOnly).toMatchObject({ invocableBy: 'agent', version: 1 });
     expect(skills.find(id)?.invocableBy).toBe('agent');
     expect(onChange).toHaveBeenCalledTimes(1);
   });

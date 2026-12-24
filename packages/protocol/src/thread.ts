@@ -36,8 +36,9 @@ export const threadSchema = z.object({
   /** The effort asked of that model, its agent's until a message names another; null for the model's own. `effortOn` says which it works with. */
   effort: effortSchema.nullable(),
   /**
-   * The skills it took of its agent, with its first message or when it was last asked to since, by name, which a message can call with `/name` unless they are the agent's alone. None until
-   * then: what the agent that is picked has by then is what the thread will take.
+   * The skills it took of its agent, by name: with its first message, and again with one that switched it to another model or when it
+   * was asked to with an `update_skills`. A message can call each with `/name`, unless it is the agent's alone. None until the first
+   * message: what the agent that is picked has by then is what the thread will take.
    */
   skills: z.array(threadSkillSchema),
   status: threadStatusSchema

@@ -35,6 +35,19 @@ describe('thread-skill.dao', () => {
     ]);
   });
 
+  it('lists what is told of the skills of every thread, by name, without what they say', () => {
+    const [one, other] = [seedThread(daos).id, seedThread(daos).id];
+    daos.threadSkillDao.replace({ threadId: one, skills: [skillNamed('release-notes', 2), skillNamed('code-review')] });
+    daos.threadSkillDao.replace({ threadId: other, skills: [skillNamed('docs')] });
+
+    const told = { skillId: '11111111-1111-4111-8111-111111111111', invocableBy: 'anyone' };
+    expect(daos.threadSkillDao.listSummaries()).toEqual([
+      { ...told, threadId: one, version: 1, name: 'code-review', description: 'What code-review does.' },
+      { ...told, threadId: other, version: 1, name: 'docs', description: 'What docs does.' },
+      { ...told, threadId: one, version: 2, name: 'release-notes', description: 'What release-notes does.' }
+    ]);
+  });
+
   it('leaves a thread with none, and the skills of another as they are', () => {
     const [one, other] = [seedThread(daos).id, seedThread(daos).id];
     daos.threadSkillDao.replace({ threadId: one, skills: [skillNamed('release-notes')] });

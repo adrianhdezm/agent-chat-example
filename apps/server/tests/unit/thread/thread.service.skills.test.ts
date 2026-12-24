@@ -80,13 +80,13 @@ describe('thread.service: the skills of a thread', () => {
   it('say whether a message can call them, as the skill said when the thread took it, to the agent and to the clients', () => {
     // Arrange
     const { agents, agentService, skillService, threads, open } = startServer();
-    const skill = skillService.create({ ...notes, invocableBy: 'agent' as const });
+    const skill = skillService.create({ ...notes, invocableBy: 'agent' });
     const { id: agentId } = agentService.create({ ...reviewer, skillIds: [skill.id] });
     const { id } = threads.create();
 
     // Act
     open(id).send('hi', { agentId });
-    skillService.update(skill.id, { invocableBy: 'anyone' as const });
+    skillService.update(skill.id, { invocableBy: 'anyone' });
 
     // Assert
     expect(agents[0]?.profile.skills).toEqual([
@@ -223,6 +223,18 @@ describe('thread.service: the skills of a thread', () => {
       open(id).updateSkills();
     }).toThrow('The agent is working. Stop it, or wait for it, then update the skills.');
     expect(threads.skillsOf(id)).toMatchObject([{ version: 1 }]);
+  });
+
+  it('are none before the first message, also when the thread is asked to take them, which is refused', () => {
+    const { agentService, skillService, threads, open } = startServer();
+    const skill = skillService.create(notes);
+    agentService.update(BUILT_IN_AGENT_ID.claude, { skillIds: [skill.id] });
+    const { id } = threads.create();
+
+    expect(() => {
+      open(id).updateSkills();
+    }).toThrow('This thread has no messages yet. It takes the skills of its agent with the first one.');
+    expect(threads.skillsOf(id)).toEqual([]);
   });
 
   it('leave the agents with a deleted skill, and a thread that starts later has it no more', () => {

@@ -10,7 +10,10 @@ function isSameSkill(one: ThreadSkill, other: ThreadSkill): boolean {
   );
 }
 
-/** How the skills an agent has by now differ from those a thread took of it, as `docs added, release-notes updated`. None when they do not. */
+/**
+ * How the skills an agent has by now differ from those a thread took of it, as `docs added, release-notes updated`. None when they
+ * do not.
+ */
 export function describeSkillChanges(taken: readonly ThreadSkill[], current: readonly ThreadSkill[]): string | null {
   const added = current.filter(({ id }) => !taken.some((skill) => skill.id === id));
   const removed = taken.filter(({ id }) => !current.some((skill) => skill.id === id));

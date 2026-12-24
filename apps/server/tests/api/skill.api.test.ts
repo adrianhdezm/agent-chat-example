@@ -75,13 +75,13 @@ describe('skill API', () => {
   });
 
   it('keeps whether a message can call a skill, which can change without a new version', async () => {
-    const created = await send('POST', '', { ...notes, invocableBy: 'agent' as const });
+    const created = await send('POST', '', { ...notes, invocableBy: 'agent' });
     const skill = skillSchema.parse(await created.json());
 
-    const changed = await send('PATCH', `/${skill.id}`, { invocableBy: 'anyone' as const });
+    const changed = await send('PATCH', `/${skill.id}`, { invocableBy: 'anyone' });
 
     expect(skill.invocableBy).toBe('agent');
-    expect(skillSchema.parse(await changed.json())).toMatchObject({ invocableBy: 'anyone' as const, version: 1 });
+    expect(skillSchema.parse(await changed.json())).toMatchObject({ invocableBy: 'anyone', version: 1 });
   });
 
   it('lists the versions of a skill, the latest first, each with what the skill said then', async () => {

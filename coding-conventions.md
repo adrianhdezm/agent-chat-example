@@ -584,7 +584,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   and none takes an Express `Request`.
 - **The server's tests are in three folders**: `tests/unit/` for one file of `src/` at a time, in the same folders as there, as
   `tests/unit/thread/actors/`; `tests/api/` for the routes and the socket of the whole server; and `tests/utils/` for what they share.
-  A unit test may still use the real database in memory, or a real SDK.
+  A unit test may still use the real database in memory, or a real SDK. One concern of a service whose tests outgrow a file has a
+  file of its own beside it, with both in its name and in its top-level `describe`, as `thread.service.skills.test.ts`.
 - **`app.factory.ts` builds the HTTP side and `socket-server.factory.ts` the WebSocket side, alike**; `main.ts` starts both,
   gives them what they need of the domains, and closes them with `closeServer` and `closeSocketServer`. A controller adds its routes to
   the app; `socket-server.factory.ts` parses each command, hands it to `ThreadGateway` with the id of the client's connection, and has
@@ -770,11 +771,12 @@ Boundaries, enforced in the package's `eslint.config.js`:
   A skill that is changed, taken from the agent or deleted later changes no thread, until the thread takes them again: with a
   message that switches it to another model, whose turn a new session runs anyway, or with an `update_skills`. Naming the model it is
   on, or another effort, takes nothing.
-- **An `update_skills` has a thread take its agent's skills between turns**, which `ThreadService` refuses while the agent works. The
-  skills are part of what a session runs as, `runsAs`, by their ids and versions: so the next turn closes the session that has the
-  ones before, and a new one continues it, as with another model. What an earlier turn left running ends with it. A `Thread` says the
-  id and the version of each skill it took, and the client compares them with what the agent has: `components/skills-update.tsx` says
-  what differs, at the end of the thread.
+- **An `update_skills` has a thread take its agent's skills between turns**, which `ThreadService` refuses while the agent works,
+  and before the first message, which takes them anyway. The skills are part of what a session runs as, `runsAs`, by all that is
+  told of each, so also by a name or an `invocableBy`, which add no version: so the next turn closes the session that has the ones
+  before, and a new one continues it, as with another model. What an earlier turn left running ends with it. A `Thread` says the
+  id and the version of each skill it took, and the client compares them with what the agent has: `components/skills-update.tsx`
+  says what differs, at the end of the thread.
 - **A thread's skills are written to disk each time a session of it starts**, by `WorkspaceService.putSkills`, in place of what was
   there: the database has them, and the files are only how an agent reads them. They are in
   `<workspace>/.skills/<thread id>/cortex/skills/<name>/`, a `SKILL.md` with the name and the description at its top and the skill's
@@ -792,7 +794,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   - Codex is told of the folder with `skillRoots` of `@cortex/codex-agent`, the app server's `skills/extraRoots/set`. Its own list
     of skills for the model stays off, `skills.include_instructions`: it would have the machine's from `~/.agents/skills` and its
     bundled ones with the agent's, and it names no description. The session tells its thread of the agent's skills instead, as
-    its developer: `codex-skills-note.ts` writes a name, the description and the file of each after `SKILLS_TEXT`. That is not in
+    its developer: `codex-skills-note.ts` writes a name, the description and the file of each after `SKILLS_TEXT`, each skill on
+    one line: the line breaks of a description would have it read as more than one. That is not in
     the developer instructions, which a thread keeps from when it starts: Codex takes no others when it resumes one. It is a
     message the session adds as it opens the thread, `developerNotes` of `@cortex/codex-agent`, the app server's
     `thread/inject_items`: to a thread that starts, and to one that is continued only when the skills are not what it was told

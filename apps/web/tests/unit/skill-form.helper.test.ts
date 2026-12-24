@@ -27,7 +27,7 @@ describe('skill-form.helper', () => {
       invocableBy: 'agent'
     });
     // A new one can be called, as most are.
-    expect(fieldsOf(undefined)).toEqual({ name: '', description: '', instructions: '', files: [], invocableBy: 'anyone' as const });
+    expect(fieldsOf(undefined)).toEqual({ name: '', description: '', instructions: '', files: [], invocableBy: 'anyone' });
   });
 
   it('puts what a version said in the form, and leaves what is the skill’s own as it is: its name, and whether it can be called', () => {

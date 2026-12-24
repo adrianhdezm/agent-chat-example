@@ -1,4 +1,4 @@
-import { type Thread, effortOn } from '@cortex/protocol';
+import { type ModelId, type Thread, effortOn } from '@cortex/protocol';
 
 import { type Run, type RunChange, runChange } from '~/helpers/run.helper';
 import type { OpenThreadState, ThreadEntry, ToolUse } from '~/state/open-thread/open-thread.reducer';
@@ -6,6 +6,14 @@ import type { OpenThreadState, ThreadEntry, ToolUse } from '~/state/open-thread/
 /** Whether anything has been said in the thread, which fixes its agent. */
 export function hasMessages({ entries }: Pick<OpenThreadState, 'entries'>): boolean {
   return entries.some(({ role }) => role === 'user' || role === 'assistant');
+}
+
+/** Whether a model is picked that the thread is not on: the next message then has it take the skills of its agent again. */
+export function isSwitchingModel(
+  { chosenModel }: { readonly chosenModel: ModelId | null },
+  thread: Pick<Thread, 'model'> | undefined
+): boolean {
+  return chosenModel !== null && chosenModel !== thread?.model;
 }
 
 /** What the thread runs with, as its messages say: the model and effort of the last one of the user's whose turn started. None while none says. */

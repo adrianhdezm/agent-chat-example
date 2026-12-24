@@ -13,7 +13,8 @@ export const MAX_MESSAGE_LENGTH = 100_000;
  * said before. The files it changed since stay as they are. Only between turns: while the agent works it is refused.
  *
  * An `update_skills` has the thread take the skills of its agent again, as they are by now, for its next turn on: the list of threads
- * says what they are. It too is refused while the agent works.
+ * says what they are. It too is refused while the agent works, and before the first message, which has the thread take them
+ * anyway.
  *
  * A `send_now` and an `unqueue` are about a message that waits for the agent's turn to end, which they name by the id of its
  * `send`. The first has it go to the agent in the turn under way: at once while the agent uses a tool, as a `message_added`, and

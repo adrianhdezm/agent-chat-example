@@ -104,7 +104,7 @@ describe('skill-page', () => {
     await expect.element(choice('You or the agent')).not.toBeChecked();
     await button('Save').click();
 
-    expect(save).toHaveBeenCalledExactlyOnceWith({ ...saved, invocableBy: 'user' as const }, notes.id);
+    expect(save).toHaveBeenCalledExactlyOnceWith({ ...saved, invocableBy: 'user' }, notes.id);
   });
 
   it('adds a file and takes one out', async () => {

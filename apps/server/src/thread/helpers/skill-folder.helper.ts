@@ -1,13 +1,7 @@
-import type { SkillFile, SkillInvoker } from '@cortex/protocol';
+import type { SkillFile } from '@cortex/protocol';
 
 import type { ThreadSkillModel } from '../storage/thread-skill.schema.ts';
-
-/** What a `SKILL.md` says of who can start the skill, as Claude reads it: fields the specification has not. */
-const INVOKER_FIELDS: Record<SkillInvoker, readonly string[]> = {
-  anyone: [],
-  user: ['disable-model-invocation: true'],
-  agent: ['user-invocable: false']
-};
+import { INVOKER_FIELDS } from '../thread.constants.ts';
 
 /**
  * A skill's `SKILL.md`, as the Agent Skills specification has it: its name and description in YAML at the top, then the

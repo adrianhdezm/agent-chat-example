@@ -1,3 +1,5 @@
+import type { SkillInvoker } from '@cortex/protocol';
+
 /** The title of a thread that was given none, until its first message gives it one. */
 export const DEFAULT_TITLE = 'New Thread';
 
@@ -15,6 +17,13 @@ export const SKILLS_ROOT = '.skills';
  * `cortex:release-notes`, so the name is said in every thread.
  */
 export const SKILLS_FOLDER = 'cortex';
+
+/** What a `SKILL.md` says of who can start the skill, as Claude reads it: fields the specification has not. */
+export const INVOKER_FIELDS: Record<SkillInvoker, readonly string[]> = {
+  anyone: [],
+  user: ['disable-model-invocation: true'],
+  agent: ['user-invocable: false']
+};
 
 /** What an agent without instructions of its own is told about its work, whichever harness runs it. */
 export const AGENT_INSTRUCTIONS = `You are a helpful AI assistant. You can help users with a wide variety of tasks including:

@@ -2,7 +2,7 @@ import { once } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 
-import { threadSchema } from '@cortex/protocol';
+import { skillSchema, threadSchema } from '@cortex/protocol';
 
 import { BUILT_IN_AGENT_ID } from '../../src/agent/agent.constants.ts';
 import { turnEnded } from '../utils/fake-harness.ts';
@@ -325,29 +325,61 @@ describe('socket-server', () => {
     expect(client.ofType('subscribed')).toHaveLength(1);
   });
 
-  it('has the followed thread take the skills of its agent again, and refuses while the agent works', async () => {
+  it('has the followed thread take the skills of its agent again, and tells every client that the list changed', async () => {
+    // Arrange: the skill is the agent's only once the first turn is over.
+    const { id: threadId } = seedThread(server.daos);
+    const [client, other] = await Promise.all([TestClient.connect(server.wsUrl), TestClient.connect(server.wsUrl)]);
+    client.send({ type: 'subscribe', threadId });
+    client.send({ type: 'send', threadId, content: 'hi' });
+    await vi.waitFor(() => {
+      expect(server.agents[0]?.sent).toEqual(['hi']);
+    });
+    server.agents[0]?.emit(turnEnded());
+    await vi.waitFor(() => {
+      expect(client.ofType('turn_ended')).toHaveLength(1);
+    });
+    const request = async (method: string, path: string, body?: object) => {
+      const headers = { 'Content-Type': 'application/json' };
+      const response = await fetch(`${server.baseUrl}/api${path}`, { method, headers, ...(body && { body: JSON.stringify(body) }) });
+      return response.json();
+    };
+    const said = { description: 'Writes release notes.', instructions: 'Group them.', files: [], invocableBy: 'anyone' };
+    const skill = skillSchema.parse(await request('POST', '/skills', { name: 'release-notes', ...said }));
+    const threadNow = async () =>
+      threadSchema
+        .array()
+        .parse(await request('GET', '/threads'))
+        .find(({ id }) => id === threadId);
+    await request('PATCH', `/agents/${BUILT_IN_AGENT_ID.claude}`, { skillIds: [skill.id] });
+    expect((await threadNow())?.skills).toEqual([]);
+    const changes = other.ofType('threads_changed').length;
+
+    // Act
+    client.send({ type: 'update_skills', threadId });
+
+    // Assert
+    await vi.waitFor(() => {
+      expect(other.ofType('threads_changed').length).toBeGreaterThan(changes);
+    });
+    expect((await threadNow())?.skills).toMatchObject([{ id: skill.id, version: 1, name: 'release-notes' }]);
+  });
+
+  it('refuses to update the skills of a thread before its first message, and while its agent works', async () => {
     // Arrange
     const { id: threadId } = seedThread(server.daos);
     const client = await TestClient.connect(server.wsUrl);
     client.send({ type: 'subscribe', threadId });
 
-    // Act: the first is done, which every client is told of with the list of threads.
-    client.send({ type: 'update_skills', threadId });
-    await vi.waitFor(() => {
-      expect(client.ofType('threads_changed')).toHaveLength(1);
-    });
+    // Act
+    const early = client.send({ type: 'update_skills', threadId });
     client.send({ type: 'send', threadId, content: 'hi' });
-    const refused = client.send({ type: 'update_skills', threadId });
+    const working = client.send({ type: 'update_skills', threadId });
 
     // Assert
     await vi.waitFor(() => {
-      expect(client.ofType('command_rejected')).toEqual([
-        {
-          type: 'command_rejected',
-          threadId,
-          commandId: refused,
-          reason: 'The agent is working. Stop it, or wait for it, then update the skills.'
-        }
+      expect(client.ofType('command_rejected').map(({ commandId, reason }) => [commandId, reason])).toEqual([
+        [early, 'This thread has no messages yet. It takes the skills of its agent with the first one.'],
+        [working, 'The agent is working. Stop it, or wait for it, then update the skills.']
       ]);
     });
   });

@@ -26,8 +26,8 @@ export const CONFIG: CodexConfigObject = {
 
 /**
  * What a thread is told before the list of the skills its agent has, after what Codex tells its own model of skills. Each line of the
- * list then has a name, the description that says when to use the skill, its version and its file. A thread can be told more than once, as its
- * skills can change, so it says which list counts.
+ * list then has a name, the description that says when to use the skill, its version and its file. A thread can be told more than
+ * once, as its skills can change, so it says which list counts.
  */
 export const SKILLS_TEXT = `## Skills
 A skill is a set of instructions for a kind of task, stored in a \`SKILL.md\` file. Below are the skills you have now: this list takes the place of any list of skills before it. When a task matches the description of one, read its file first, and follow it. Read it again when its version is not the one you read. The files it names are in the same folder.`;

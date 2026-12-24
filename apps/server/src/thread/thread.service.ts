@@ -190,12 +190,16 @@ export class ThreadService {
 
   /**
    * Has the thread take the skills of its agent again, as they are by now: its next turn runs in a session that reads those, and
-   * knows what was said. Throws `ConflictError`, which says why, while the agent works: it goes on with those it has.
+   * knows what was said. Throws `ConflictError`, which says why, while the agent works, as it goes on with those it has, and before
+   * the first message, which has the thread take them anyway.
    */
   updateSkills(threadId: string): void {
     const { agentId } = this.requireThread(threadId);
     if (this.#isWorking(threadId)) {
       throw new ConflictError('The agent is working. Stop it, or wait for it, then update the skills.');
+    }
+    if (!this.hasMessages(threadId)) {
+      throw new ConflictError('This thread has no messages yet. It takes the skills of its agent with the first one.');
     }
     this.#takeSkills(threadId, agentId);
     this.#registry.send({ type: 'thread_updated', threadId });
