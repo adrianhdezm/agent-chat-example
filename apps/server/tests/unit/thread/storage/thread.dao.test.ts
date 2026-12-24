@@ -21,6 +21,7 @@ describe('thread.dao', () => {
     expect(daos.threadDao.get(thread)).toEqual({
       id: thread.id,
       title: 'Plans',
+      projectId: null,
       hasOwnTitle: true,
       agentId: BUILT_IN_AGENT_ID.claude,
       agentName: 'Claude',

@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 
-import type { Agent, HarnessId, Harnesses, Skill, Thread } from '@cortex/protocol';
+import type { Agent, HarnessId, Harnesses, Project, Skill, Thread } from '@cortex/protocol';
 
 /** A request the test answers when it wants to, so that it decides what is late. */
 export interface PendingRequest {
@@ -50,11 +50,21 @@ export function skillOf(digit: number, name: string): Skill {
   };
 }
 
+export function projectOf(digit: number, name: string): Project {
+  return {
+    id: `00000000-0000-4000-8000-0000000000c${String(digit)}`,
+    name,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z'
+  };
+}
+
 export function threadOf(digit: number, title: string): Thread {
   const id = `00000000-0000-4000-8000-00000000000${String(digit)}`;
   return {
     id,
     title,
+    projectId: null,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
     usage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },

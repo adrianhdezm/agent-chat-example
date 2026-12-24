@@ -126,6 +126,12 @@ export class ThreadDao implements Dao<ThreadModel, CreateThreadInput, UpdateThre
     });
   }
 
+  /** Deletes the threads of a project with all that is kept of them. Says which threads they were. */
+  deleteByProject({ projectId }: { readonly projectId: string }): string[] {
+    const deleted = this.#db.delete(thread).where(eq(thread.projectId, projectId)).returning({ id: thread.id }).all();
+    return deleted.map(({ id }) => id);
+  }
+
   /** Deletes the thread with its messages and turns. */
   delete({ id }: IdInput): void {
     const { changes } = this.#db.delete(thread).where(eq(thread.id, id)).run();

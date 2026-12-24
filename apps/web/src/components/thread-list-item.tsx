@@ -1,11 +1,12 @@
-import { useCallback, useReducer, useRef } from 'react';
+import { useRef } from 'react';
 
-import type { Thread, ThreadStatus } from '@cortex/protocol';
+import { MAX_TITLE_LENGTH, type Thread, type ThreadStatus } from '@cortex/protocol';
 
-import { ThreadMenu } from '~/components/thread-menu';
+import { RowMenu } from '~/components/row-menu';
+import { RowNameInput } from '~/components/row-name-input';
 import { ThreadStatusDot } from '~/components/thread-status-dot';
-import { ThreadTitleInput } from '~/components/thread-title-input';
 import { SidebarMenuButton, SidebarMenuItem, useSidebar } from '~/components/ui/sidebar';
+import { useRowRename } from '~/hooks/use-row-rename';
 import { cn } from '~/lib/utils';
 import { useOpenThreadActions, useOpenThreadSummary } from '~/state/open-thread/open-thread.context';
 import { useThreadListActions } from '~/state/thread-list/thread-list.context';
@@ -16,40 +17,23 @@ const STATUS_TEXT: Record<ThreadStatus, string> = {
   waiting: 'Waiting for you'
 };
 
-function isRenamingReducer(_isRenaming: boolean, next: boolean): boolean {
-  return next;
-}
-
 /** A thread in the sidebar: the row that opens it, and a menu, shown while the pointer or the focus is on it, to rename or delete it. */
 export function ThreadListItem({ thread }: { readonly thread: Thread }) {
-  const { remove } = useThreadListActions();
+  const { rename, remove } = useThreadListActions();
   // Not the whole open thread, which changes with every piece of a reply: the sidebar is in the layout, and would be drawn again for each.
   const { threadId, isConnected } = useOpenThreadSummary();
   const { open, close } = useOpenThreadActions();
   const { setOpenMobile } = useSidebar();
-  const [isRenaming, setRenaming] = useReducer(isRenamingReducer, false);
   const isOpen = thread.id === threadId;
   const isUnseen = isConnected && thread.status === 'finished';
   const itemRef = useRef<HTMLLIElement>(null);
-  const isRowToFocusRef = useRef(false);
-
-  // The row is there again once the title's field is gone.
-  const attachRow = useCallback((row: HTMLButtonElement | null) => {
-    if (row && isRowToFocusRef.current) {
-      isRowToFocusRef.current = false;
-      row.focus();
-    }
-  }, []);
-
-  const endRename = (): void => {
-    // The focus would go with the field, and leave who uses the keyboard at the top of the page. One who left the field has it elsewhere.
-    isRowToFocusRef.current = itemRef.current?.querySelector('input') === document.activeElement;
-    setRenaming(false);
-  };
+  const { isRenaming, startRename, endRename, attachRow } = useRowRename(itemRef);
 
   const handleDelete = async (): Promise<void> => {
     // Found while the row is still there.
-    const neighbour = itemRef.current?.nextElementSibling ?? itemRef.current?.previousElementSibling;
+    const item = itemRef.current;
+    // With no other thread beside it, the row of the project it is in.
+    const neighbour = item?.nextElementSibling ?? item?.previousElementSibling ?? item?.parentElement?.closest('li');
     const result = await remove(thread.id);
     if (result.ok) {
       // The focus would go with the row, and leave who uses the keyboard at the top of the page.
@@ -63,9 +47,9 @@ export function ThreadListItem({ thread }: { readonly thread: Thread }) {
   return (
     <SidebarMenuItem ref={itemRef}>
       {isRenaming ? (
-        <ThreadTitleInput thread={thread} onClose={endRename}>
+        <RowNameInput name={thread.title} maxLength={MAX_TITLE_LENGTH} onRename={(title) => rename(thread.id, title)} onClose={endRename}>
           {dot}
-        </ThreadTitleInput>
+        </RowNameInput>
       ) : (
         <SidebarMenuButton
           ref={attachRow}
@@ -83,12 +67,12 @@ export function ThreadListItem({ thread }: { readonly thread: Thread }) {
           <span className={cn(isUnseen && 'font-semibold')}>{thread.title}</span>
         </SidebarMenuButton>
       )}
-      <ThreadMenu
-        thread={thread}
+      <RowMenu
+        name={thread.title}
+        question="Delete this thread?"
+        loss={`“${thread.title}”, all that was said in it and the files its agent made will be gone for good.`}
         isHidden={isRenaming}
-        onRename={() => {
-          setRenaming(true);
-        }}
+        onRename={startRename}
         onDelete={() => void handleDelete()}
       />
     </SidebarMenuItem>

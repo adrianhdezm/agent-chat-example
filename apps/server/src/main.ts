@@ -17,6 +17,8 @@ import { closeSocketServer } from './platform/transport/socket/close-socket-serv
 import { Connections } from './platform/transport/socket/connections.ts';
 import { createSocketServer } from './platform/transport/socket/socket-server.factory.ts';
 import { HOST } from './platform/transport/transport.constants.ts';
+import { ProjectController } from './project/project.controller.ts';
+import { ProjectService } from './project/project.service.ts';
 import { SkillController } from './skill/skill.controller.ts';
 import { SkillService } from './skill/skill.service.ts';
 import { ThreadController } from './thread/thread.controller.ts';
@@ -57,10 +59,17 @@ const agentService = new AgentService(db, {
   },
   hasSkill: (skillId) => skillService.find(skillId) !== null
 });
+const projectService = new ProjectService(db, {
+  // First, so that no thread is left in a project that is gone.
+  beforeDelete: (projectId) => {
+    threadService.deleteOfProject(projectId);
+  }
+});
 const threadService = new ThreadService({
   db,
   agentService,
   skillService,
+  projectService,
   harnessService,
   workspaceService: new WorkspaceService(config.workspace),
   notify: (connectionId, event) => {
@@ -76,6 +85,9 @@ agentService.onAgentsChange(() => {
 skillService.onSkillsChange(() => {
   connections.broadcast({ type: 'skills_changed' });
 });
+projectService.onProjectsChange(() => {
+  connections.broadcast({ type: 'projects_changed' });
+});
 threadService.start();
 
 const app = createApp({
@@ -83,6 +95,7 @@ const app = createApp({
     new HarnessController(harnessService),
     new AgentController(agentService),
     new SkillController(skillService),
+    new ProjectController(projectService),
     new ThreadController(threadService)
   ],
   healthIndicators: [new DatabaseHealth(db)],

@@ -56,6 +56,12 @@ A new thread is with Claude or Codex, whichever `DEFAULT_HARNESS` names, or else
 
 Under each message of yours, while the pointer is on it, is when you sent it and three buttons. **Rewind to here** takes that message and everything after it out of the thread, once you confirm it: the agent goes on from what was said before, as if the rest never was. **Edit** opens the message in a box; saving sends it as your latest message, in place of the one it was and of what followed. **Copy** copies its text. Rewinding and editing wait until the agent has ended its turn. Neither puts back the files the agent changed since.
 
+### Projects
+
+A project groups threads that belong together. **Projects** in the sidebar shows them all, each with its threads under it, and the plus beside it makes a new one, with a name no other project has. The plus on a project's row starts a thread in it; **New** at the top starts one outside any, listed under **Threads**. A thread stays where it was started. A click on a project folds its threads away or shows them again, and the search looks in every project, also in a folded one.
+
+**Deleting a project deletes its threads and their files**, once you confirm it: the question says how many there are.
+
 ### Agents
 
 An agent is Claude or Codex with a name, a model, an effort, instructions and skills of its own. **Agents** in the sidebar shows them all and makes new ones; each has a page of its own, where it is changed and deleted. They are kept in the database. Claude and Codex as they are come built in: they cannot be deleted, and only their skills can be changed. The model is one of a fixed list for each, in [model.ts](packages/protocol/src/model.ts): the three latest versions of each family, or fewer when there are no more. A new agent starts on the model its harness runs with, the one `CLAUDE_MODEL` or `CODEX_MODEL` names, and keeps it when that changes; the built-in agents follow it. Every agent is shown with the name of its model. The effort is one of `low`, `medium`, `high`, `xhigh` and `max`, in [model.ts](packages/protocol/src/model.ts) too, with the one each model works with unless asked for another; `claude-haiku-4-5` takes none. A thread keeps its agent as it was at the first message: changing the agent later is for new threads only. When an agent is deleted, its threads go on with plain Claude or Codex, which does not remember what was said in them before.
@@ -99,8 +105,12 @@ The instructions every agent has are in [thread.constants.ts](apps/server/src/th
 | `PATCH /api/skills/:id`        | change some of these; a change to what the skill says adds a version                             |
 | `DELETE /api/skills/:id`       | delete a skill, with every version of it; the agents that have it lose it                        |
 | `GET /api/skills/:id/versions` | list what a skill said at each version, the latest first                                         |
+| `GET /api/projects`            | list the projects, by name                                                                       |
+| `POST /api/projects`           | create a project, with a `name`                                                                  |
+| `PATCH /api/projects/:id`      | rename a project                                                                                 |
+| `DELETE /api/projects/:id`     | delete a project, with its threads                                                               |
 | `GET /api/threads`             | list threads, the most recently active first, with the status of each                            |
-| `POST /api/threads`            | create a thread, with an optional `title`                                                        |
+| `POST /api/threads`            | create a thread, with an optional `title`, in a project when `projectId` names one               |
 | `DELETE /api/threads/:id`      | delete a thread and stop its agent                                                               |
 | `GET /health`                  | check the server and its database are up                                                         |
 
@@ -126,6 +136,7 @@ The instructions every agent has are in [thread.constants.ts](apps/server/src/th
 | server: `threads_changed`  | to every client: a thread was created or deleted, or its status changed                                                                                                                                                                                                              |
 | server: `agents_changed`   | to every client: an agent was created, changed or deleted                                                                                                                                                                                                                            |
 | server: `skills_changed`   | to every client: a skill was created, changed or deleted                                                                                                                                                                                                                             |
+| server: `projects_changed` | to every client: a project was created, renamed or deleted                                                                                                                                                                                                                           |
 | server: `thread_deleted`   | the thread was deleted, here or elsewhere                                                                                                                                                                                                                                            |
 | server: `command_rejected` | a command could not be read, its thread was not found, it named another agent than the thread's, or it would rewind a thread or update its skills while its agent works                                                                                                              |
 | server: `agent_trouble`    | something holds the agent up, as a connection it has lost; it goes on once it can                                                                                                                                                                                                    |
