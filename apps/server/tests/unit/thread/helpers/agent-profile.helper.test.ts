@@ -18,6 +18,6 @@ describe('agent-profile.helper', () => {
   ])('runs a thread on %s', (_case, model, expected) => {
     const thread = { ...seedThread(daos), model };
 
-    expect(toAgentProfile(thread, []).model).toBe(expected);
+    expect(toAgentProfile(thread, [], []).model).toBe(expected);
   });
 });

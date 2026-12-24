@@ -16,7 +16,8 @@ const writer = {
   model: 'gpt-6.2-sol',
   effort: null,
   instructions: 'Write release notes.',
-  skillIds: [] as string[]
+  skillIds: [] as string[],
+  mcpServerIds: [] as string[]
 } as const;
 
 describe('agent API', () => {
@@ -204,6 +205,7 @@ describe('agent API', () => {
 
     it.each([
       { what: 'a skill there is not', body: { skillIds: [UNKNOWN_ID] }, status: 409, message: /skills is gone/ },
+      { what: 'an MCP server there is not', body: { mcpServerIds: [UNKNOWN_ID] }, status: 409, message: /MCP servers is gone/ },
       { what: 'a skill whose id is none', body: { skillIds: ['notes'] }, status: 400, message: 'Invalid agent' }
     ])('refuses $what', async ({ body, status, message }) => {
       const response = await send('PATCH', `/${BUILT_IN_AGENT_ID.codex}`, body);

@@ -85,6 +85,7 @@ it. A fact says what happened and cannot be refused.
 | `ThreadService` | registry  | `send`                               | command | `threadId`, `content`, `commandId`        |
 | `ThreadService` | registry  | `stop`                               | command | `threadId`                                |
 | `ThreadService` | registry  | `send_now`, `unqueue`                | command | `threadId`, `sendId` of a message waiting |
+| `ThreadService` | registry  | `mcp_server_failed`                  | fact    | `threadId`, `message`                     |
 | `ThreadService` | registry  | `close`                              | command | nothing                                   |
 | registry        | thread    | each but the first two, forwarded    |         | as it came, without its `threadId`        |
 | thread          | registry  | `status_changed`                     | fact    | `threadId`                                |

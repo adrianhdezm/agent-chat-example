@@ -12,6 +12,8 @@ export function forThread(event: ForThread): ThreadEvent {
     case 'send_now':
     case 'unqueue':
       return { type: event.type, sendId: event.sendId };
+    case 'mcp_server_failed':
+      return { type: event.type, message: event.message };
     case 'stop':
     case 'thread_deleted':
     case 'thread_rewound':

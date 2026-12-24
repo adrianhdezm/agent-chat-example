@@ -1,6 +1,14 @@
 import type { HarnessId, TurnOutcome } from '@cortex/protocol';
 
-import type { AgentProfile, Harness, HarnessEvent, HarnessSession, ResumeState } from '../../src/harness/harness.interface.ts';
+import type {
+  AgentProfile,
+  Harness,
+  HarnessEvent,
+  HarnessSession,
+  McpAccess,
+  OpenMcpAccess,
+  ResumeState
+} from '../../src/harness/harness.interface.ts';
 import { HarnessService } from '../../src/harness/harness.service.ts';
 import { AsyncQueue } from '../../src/platform/lib/async-queue.ts';
 
@@ -13,6 +21,8 @@ export class FakeHarnessSession implements HarnessSession {
   readonly profile: AgentProfile;
   readonly cwd: string;
   readonly skillsFolder: string | undefined;
+  /** What it reaches the MCP servers of its agent with. */
+  readonly mcp: McpAccess | undefined;
   readonly resumedFrom: ResumeState | undefined;
   readonly rewoundTo: ResumeState | undefined;
   readonly sent: string[] = [];
@@ -24,11 +34,12 @@ export class FakeHarnessSession implements HarnessSession {
     return this.#events;
   }
 
-  constructor(harness: HarnessId, { profile, cwd, skillsFolder, resumeFrom, rewindTo }: Parameters<Harness['start']>[0]) {
+  constructor(harness: HarnessId, { profile, cwd, skillsFolder, mcp, resumeFrom, rewindTo }: Parameters<Harness['start']>[0]) {
     this.harness = harness;
     this.profile = profile;
     this.cwd = cwd;
     this.skillsFolder = skillsFolder;
+    this.mcp = mcp;
     this.resumedFrom = resumeFrom;
     this.rewoundTo = rewindTo;
   }
@@ -77,20 +88,30 @@ export function fakeHarness(
   };
 }
 
+/** For a test whose sessions ask nothing of an MCP server. */
+export const noMcpAccess: OpenMcpAccess = (_threadId, servers) => ({
+  pass: 'a-pass',
+  servers: servers.map(({ id, name }) => ({ name, url: `http://127.0.0.1/mcp/${id}` })),
+  close: () => undefined
+});
+
 /** Claude and Codex without their runtimes, Claude for new threads, and the sessions either started, in order. */
-export function fakeHarnesses(): { agents: FakeHarnessSession[]; harnesses: HarnessService } {
+export function fakeHarnesses(openMcpAccess: OpenMcpAccess = noMcpAccess): { agents: FakeHarnessSession[]; harnesses: HarnessService } {
   const { agents, harness: claude } = fakeHarness('claude');
   const { harness: codex } = fakeHarness('codex', agents);
   return {
     agents,
-    harnesses: new HarnessService({
-      harnesses: new Map([
-        ['claude', claude],
-        ['codex', codex]
-      ]),
-      defaultHarness: 'claude',
-      defaultModels: DEFAULT_MODELS
-    })
+    harnesses: new HarnessService(
+      {
+        harnesses: new Map([
+          ['claude', claude],
+          ['codex', codex]
+        ]),
+        defaultHarness: 'claude',
+        defaultModels: DEFAULT_MODELS
+      },
+      openMcpAccess
+    )
   };
 }
 

@@ -1,15 +1,13 @@
-import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { AccessTokenController } from '../../src/access-token/access-token.controller.ts';
-import { AccessTokenService } from '../../src/access-token/access-token.service.ts';
 import { AgentController } from '../../src/agent/agent.controller.ts';
 import { HarnessController } from '../../src/harness/harness.controller.ts';
+import { McpRelayController } from '../../src/mcp-server/mcp-relay.controller.ts';
+import { McpRelayService } from '../../src/mcp-server/mcp-relay.service.ts';
 import { McpServerController } from '../../src/mcp-server/mcp-server.controller.ts';
-import { McpServerService } from '../../src/mcp-server/mcp-server.service.ts';
 import { DatabaseHealth } from '../../src/platform/database/database.health.ts';
-import { SecretBox } from '../../src/platform/lib/secret-box.ts';
 import { createApp } from '../../src/platform/transport/http/app.factory.ts';
 import { closeSocketServer } from '../../src/platform/transport/socket/close-socket-server.ts';
 import { createSocketServer } from '../../src/platform/transport/socket/socket-server.factory.ts';
@@ -27,6 +25,7 @@ export interface TestServer {
   readonly wsUrl: string;
   readonly daos: TestDb;
   readonly agents: FakeHarnessSession[];
+  readonly services: Omit<ReturnType<typeof startThreadServices>, 'close'>;
   /** The folders of threads that were removed. */
   readonly removedFolders: string[];
   readonly close: () => Promise<void>;
@@ -34,31 +33,44 @@ export interface TestServer {
 
 /** The real app and WebSocket server on an ephemeral port, with a database in memory and fake agents. */
 export async function startTestServer(): Promise<TestServer> {
-  const { agents, harnesses } = fakeHarnesses();
+  const { agents, harnesses } = fakeHarnesses((threadId, servers) => mcpRelayService.open(threadId, servers));
   const daos = createTestDb();
   const removedFolders: string[] = [];
   const services = startThreadServices(daos, harnesses, fakeWorkspace(removedFolders));
-  const { agentService, skillService, projectService, threads: threadService, connections } = services;
+  const {
+    agentService,
+    skillService,
+    accessTokenService,
+    mcpServerService,
+    projectService,
+    threads: threadService,
+    connections
+  } = services;
+  const mcpRelayService = new McpRelayService({
+    // The sessions are fakes: a test asks where it knows the server to be.
+    origin: '',
+    mcpServerService,
+    hasServer: (threadId, mcpServerId) => threadService.hasMcpServer(threadId, mcpServerId),
+    tokenValue: (tokenId) => accessTokenService.valueOf(tokenId),
+    onFailure: (threadId, message) => {
+      threadService.tellMcpServerFailed(threadId, message);
+    }
+  });
   threadService.onThreadsChange(() => {
     connections.broadcast({ type: 'threads_changed' });
   });
   agentService.onAgentsChange(() => {
+    mcpRelayService.recheck();
     connections.broadcast({ type: 'agents_changed' });
   });
   skillService.onSkillsChange(() => {
     connections.broadcast({ type: 'skills_changed' });
   });
-  const accessTokenService = new AccessTokenService(daos.db, {
-    secretBox: new SecretBox(randomBytes(32)),
-    beforeDelete: (tokenId) => {
-      mcpServerService.forgetToken(tokenId);
-    }
-  });
-  const mcpServerService = new McpServerService(daos.db, { hasToken: (tokenId) => accessTokenService.find(tokenId) !== null });
   accessTokenService.onAccessTokensChange(() => {
     connections.broadcast({ type: 'access_tokens_changed' });
   });
   mcpServerService.onMcpServersChange(() => {
+    mcpRelayService.recheck();
     connections.broadcast({ type: 'mcp_servers_changed' });
   });
   projectService.onProjectsChange(() => {
@@ -74,6 +86,7 @@ export async function startTestServer(): Promise<TestServer> {
       new ProjectController(projectService),
       new ThreadController(threadService)
     ],
+    rawControllers: [new McpRelayController(mcpRelayService)],
     healthIndicators: [new DatabaseHealth(daos.db)]
   });
   const server = createServer(app);
@@ -87,6 +100,7 @@ export async function startTestServer(): Promise<TestServer> {
     wsUrl: `ws://${host}/ws`,
     daos,
     agents,
+    services,
     removedFolders,
     close: async () => {
       await threadService.close();

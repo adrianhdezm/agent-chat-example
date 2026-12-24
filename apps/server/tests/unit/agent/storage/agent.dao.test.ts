@@ -6,7 +6,7 @@ import { NotFoundError } from '../../../../src/platform/errors/not-found.error.t
 import { type TestDb, createTestDb } from '../../../utils/test-db.ts';
 
 function agentNamed(name: string): CreateAgentInput {
-  return { name, harness: 'claude', model: null, effort: null, instructions: 'Be brief.', skillIds: [] };
+  return { name, harness: 'claude', model: null, effort: null, instructions: 'Be brief.', skillIds: [], mcpServerIds: [] };
 }
 
 describe('agent.dao', () => {

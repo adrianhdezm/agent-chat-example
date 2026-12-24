@@ -1,5 +1,5 @@
 /** What went wrong, in words no transport owns. Each transport's filter says how it answers one. */
-export type ErrorKind = 'not_found' | 'conflict';
+export type ErrorKind = 'not_found' | 'conflict' | 'forbidden' | 'unreachable';
 
 /**
  * What a service or a DAO throws to refuse. It says what kind of refusal it is and what the client that caused it may be told, so

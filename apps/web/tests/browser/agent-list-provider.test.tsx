@@ -10,7 +10,15 @@ import { agentOf, bothHarnesses, claude, stubApi } from '../utils/stub-api';
 import { OfflineConnection } from '../utils/stub-contexts';
 
 const writer = agentOf(3, 'Writer');
-const input = { name: 'Writer', harness: 'claude', model: null, effort: null, instructions: '', skillIds: [] as string[] } as const;
+const input = {
+  name: 'Writer',
+  harness: 'claude',
+  model: null,
+  effort: null,
+  instructions: '',
+  skillIds: [] as string[],
+  mcpServerIds: [] as string[]
+} as const;
 const onSaved = vi.fn();
 
 function Screen() {
@@ -20,7 +28,7 @@ function Screen() {
     <>
       <button onClick={() => void refresh()}>Refresh</button>
       <button onClick={() => void save(input).then(onSaved)}>Save</button>
-      <button onClick={() => void change(writer.id, { skillIds: [] }).then(onSaved)}>Change</button>
+      <button onClick={() => void change(writer.id, { skillIds: [], mcpServerIds: [] }).then(onSaved)}>Change</button>
       <output>{agents.map(({ name }) => name).join(', ')}</output>
     </>
   );

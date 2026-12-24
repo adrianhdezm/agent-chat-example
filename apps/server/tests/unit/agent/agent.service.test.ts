@@ -5,7 +5,15 @@ import { type AgentHooks, AgentService } from '../../../src/agent/agent.service.
 import { ConflictError } from '../../../src/platform/errors/conflict.error.ts';
 import { type TestDb, createTestDb } from '../../utils/test-db.ts';
 
-const writer = { name: 'Writer', harness: 'claude', model: null, effort: null, instructions: '', skillIds: [] as string[] } as const;
+const writer = {
+  name: 'Writer',
+  harness: 'claude',
+  model: null,
+  effort: null,
+  instructions: '',
+  skillIds: [] as string[],
+  mcpServerIds: [] as string[]
+} as const;
 
 const [notes, review, gone] = [
   '11111111-1111-4111-8111-111111111111',
@@ -22,9 +30,14 @@ describe('agent.service', () => {
     daos.close();
   });
 
-  /** The agents, with every skill there but `gone`. */
+  /** The agents, with every skill and MCP server there but `gone`. */
   const agentsWith = (hooks: Partial<AgentHooks> = {}): AgentService =>
-    new AgentService(daos.db, { beforeDelete: () => undefined, hasSkill: (skillId) => skillId !== gone, ...hooks });
+    new AgentService(daos.db, {
+      beforeDelete: () => undefined,
+      hasSkill: (id) => id !== gone,
+      hasMcpServer: (id) => id !== gone,
+      ...hooks
+    });
 
   it('calls beforeDelete while the agent is still there, then deletes it', () => {
     const found: (string | undefined)[] = [];
@@ -93,7 +106,7 @@ describe('agent.service', () => {
 
     expect(changed).toMatchObject({ name: 'Codex', isBuiltIn: true, skillIds: [review] });
     expect(() => agents.update(BUILT_IN_AGENT_ID.codex, { skillIds: [], instructions: 'Be brief.' })).toThrow(
-      /only its skills can be changed/
+      /only its skills and its MCP servers can be changed/
     );
     expect(agents.find(BUILT_IN_AGENT_ID.codex)).toMatchObject({ instructions: '', skillIds: [review] });
   });
@@ -113,6 +126,34 @@ describe('agent.service', () => {
     // Assert
     expect(agents.find(id)?.skillIds).toEqual([notes]);
     expect(agents.find(BUILT_IN_AGENT_ID.claude)?.skillIds).toEqual([]);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('has the MCP servers it is given, each once, refuses one there is not, and lets those of a built-in agent change', () => {
+    const agents = agentsWith();
+
+    const { id, mcpServerIds } = agents.create({ ...writer, mcpServerIds: [notes, review, notes] });
+    const builtIn = agents.update(BUILT_IN_AGENT_ID.codex, { mcpServerIds: [review] });
+
+    expect(mcpServerIds).toEqual([notes, review]);
+    expect(builtIn).toMatchObject({ isBuiltIn: true, skillIds: [], mcpServerIds: [review] });
+    expect(() => agents.update(id, { mcpServerIds: [gone] })).toThrow(/MCP servers is gone/);
+    expect(agents.find(id)?.mcpServerIds).toEqual([notes, review]);
+  });
+
+  it('takes an MCP server from every agent that has it, and says the agents changed only when one had it', () => {
+    // Arrange
+    const agents = agentsWith();
+    const { id } = agents.create({ ...writer, skillIds: [review], mcpServerIds: [notes, review] });
+    const onChange = vi.fn();
+    agents.onAgentsChange(onChange);
+
+    // Act
+    agents.forgetMcpServer(review);
+    agents.forgetMcpServer(gone);
+
+    // Assert
+    expect(agents.find(id)).toMatchObject({ skillIds: [review], mcpServerIds: [notes] });
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 });

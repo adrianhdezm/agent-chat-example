@@ -7,6 +7,8 @@ import { effortSchema, isModelOf, modelIdSchema } from './model.ts';
 export const MAX_INSTRUCTIONS_LENGTH = 20_000;
 /** The most skills an agent may have. */
 export const MAX_AGENT_SKILLS = 30;
+/** The most MCP servers an agent may have. */
+export const MAX_AGENT_MCP_SERVERS = 20;
 
 const agentFieldsSchema = z.strictObject({
   name: z.string().trim().min(1).max(50),
@@ -18,7 +20,9 @@ const agentFieldsSchema = z.strictObject({
   /** What it is told about its work; empty for what every agent is told. */
   instructions: z.string().trim().max(MAX_INSTRUCTIONS_LENGTH),
   /** The skills it has, by id. A thread takes what each of them says by then, with its first message. */
-  skillIds: z.array(z.uuid()).max(MAX_AGENT_SKILLS)
+  skillIds: z.array(z.uuid()).max(MAX_AGENT_SKILLS),
+  /** The MCP servers it has, by id. Its threads have those it has now, also the ones that have begun. */
+  mcpServerIds: z.array(z.uuid()).max(MAX_AGENT_MCP_SERVERS)
 });
 
 /** The body of `POST /api/agents`. */
@@ -36,7 +40,7 @@ export type AgentChanges = z.infer<typeof agentChangesSchema>;
 export const agentSchema = z.object({
   id: z.uuid(),
   ...agentFieldsSchema.shape,
-  /** Each harness as it is, which is always there. Only its skills can be changed. */
+  /** Each harness as it is, which is always there. Only its skills and its MCP servers can be changed. */
   isBuiltIn: z.boolean(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime()

@@ -15,9 +15,11 @@ import { Button, buttonVariants } from '~/components/ui/button';
 import { Skeleton } from '~/components/ui/skeleton';
 import { UnsavedChangesGuard } from '~/components/unsaved-changes-guard';
 import { withTokenNames } from '~/helpers/access-token.helper';
+import { describeHolders } from '~/helpers/mcp-server.helper';
 import { useMcpServerForm } from '~/hooks/use-mcp-server-form';
 import { MCP_SERVERS_PATH } from '~/paths';
 import { useAccessTokenList } from '~/state/access-token-list/access-token-list.context';
+import { useAgentList } from '~/state/agent-list/agent-list.context';
 import { useMcpServerList, useMcpServerListActions } from '~/state/mcp-server-list/mcp-server-list.context';
 
 /** The form that changes the server. */
@@ -41,6 +43,7 @@ function EditMcpServer({ server }: { readonly server: McpServer }) {
 /** Apart from the rest, at the end: what it does cannot be undone. */
 function DeleteSection({ server }: { readonly server: McpServer }) {
   const { remove } = useMcpServerListActions();
+  const { agents } = useAgentList();
   const titleId = useId();
   return (
     <section
@@ -51,12 +54,12 @@ function DeleteSection({ server }: { readonly server: McpServer }) {
         <h2 id={titleId} className="font-medium">
           Delete this MCP server
         </h2>
-        <p className="text-muted-foreground">Its headers go with it. The tokens in them stay.</p>
+        <p className="text-muted-foreground">{describeHolders(server.id, agents)} The tokens in its headers stay.</p>
       </div>
       <ConfirmDestructive
         trigger={<Button variant="destructive" className="self-start sm:self-auto" />}
         title={`Delete ${server.name}?`}
-        description="The server and its headers are deleted for good. The tokens in them stay, for other servers."
+        description={`The server and its headers are deleted for good. ${describeHolders(server.id, agents)}`}
         onConfirm={() => void remove(server.id)}
       >
         <Trash2Icon /> Delete MCP server

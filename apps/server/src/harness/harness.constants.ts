@@ -3,8 +3,17 @@ import path from 'node:path';
 
 import type { TokenUsage } from '@cortex/protocol';
 
-/** The variables the harnesses' logins are in. The server has them, and the commands an agent runs must not. */
-export const CREDENTIAL_VARIABLES = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_API_KEY', 'CODEX_API_KEY'] as const;
+/** The variable a harness's process has the pass of its session in, `McpAccess`: a command line is there for every program to read. */
+export const MCP_PASS_VARIABLE = 'CORTEX_MCP_PASS';
+
+/** The variables the logins are in, the harnesses' and the one for the MCP servers. The commands an agent runs must not have them. */
+export const CREDENTIAL_VARIABLES = [
+  'ANTHROPIC_API_KEY',
+  'ANTHROPIC_AUTH_TOKEN',
+  'OPENAI_API_KEY',
+  'CODEX_API_KEY',
+  MCP_PASS_VARIABLE
+] as const;
 
 /** What programs need in order to work in a sandbox: every agent's commands have these. */
 export const SANDBOX_VARIABLES = {

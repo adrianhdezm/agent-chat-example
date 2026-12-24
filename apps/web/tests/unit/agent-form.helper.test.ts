@@ -8,7 +8,8 @@ const fields = {
   model: 'gpt-6.1-sol',
   effort: 'low',
   instructions: 'Write.',
-  skillIds: [] as string[]
+  skillIds: [] as string[],
+  mcpServerIds: [] as string[]
 } as const;
 const agent = {
   ...fields,

@@ -83,6 +83,8 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('agent_failed'), threadId: z.uuid(), message: z.string() }),
   z.object({ type: z.literal('agent_trouble'), threadId: z.uuid(), message: z.string() }),
   /** The agent could not pick up the thread where it left off, and goes on without what was said before. */
-  z.object({ type: z.literal('agent_reset'), threadId: z.uuid(), message: z.string() })
+  z.object({ type: z.literal('agent_reset'), threadId: z.uuid(), message: z.string() }),
+  /** An MCP server of the agent could not be asked, and why. The agent goes on without what it wanted of it. */
+  z.object({ type: z.literal('mcp_server_failed'), threadId: z.uuid(), message: z.string() })
 ]);
 export type ServerEvent = z.infer<typeof serverEventSchema>;

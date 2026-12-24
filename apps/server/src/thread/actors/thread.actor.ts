@@ -217,7 +217,7 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
       // What the thread asks of its harness, and what it keeps of it.
       /**
        * Starts a harness for the message on its way, unless one is up that runs as the thread asks, or says why it cannot. One that is up
-       * on another model, as a message named one since, or with other skills, is closed, and the new one continues its session.
+       * on another model, as a message named one since, or with other skills or MCP servers, is closed, and the new one continues its session.
        */
       startPending: enqueueActions(({ context, enqueue }) => {
         const { pending, threadId, harness: running } = context;
@@ -237,7 +237,7 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
           });
         }
         const skills = threads.skillsOf(threadId);
-        const profile = toAgentProfile(thread, skills);
+        const profile = toAgentProfile(thread, skills, threads.mcpServersOf(threadId));
         if (running && runsAs(context.sessionProfile, profile)) {
           return;
         }
@@ -295,6 +295,9 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
       notifyReset: ({ context }) => {
         notifySubscribers(notify, context, threads.resetSession(context.threadId, RESET_MESSAGE));
       },
+      notifyMcpServerFailed: ({ context }, { message }: Said) => {
+        notifySubscribers(notify, context, { type: 'mcp_server_failed', threadId: context.threadId, message });
+      },
       // Unhandled, its error would stop the thread too.
       failHarness: raise({ type: 'harness_failed', message: AGENT_STOPPED_MESSAGE }),
 
@@ -327,6 +330,7 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
       unsubscribe: { actions: [{ type: 'removeSubscriber', params: ({ event }) => event }, 'checkIdle'] },
       session_resumable: { actions: { type: 'saveSession', params: ({ event }) => event } },
       session_reset: { actions: 'notifyReset' },
+      mcp_server_failed: { actions: { type: 'notifyMcpServerFailed', params: ({ event }) => event } },
       // It stopped itself, having sat idle.
       'xstate.done.actor.harness': { actions: ['stopHarness', 'forgetHarness'] },
       'xstate.error.actor.harness': { actions: 'failHarness' },

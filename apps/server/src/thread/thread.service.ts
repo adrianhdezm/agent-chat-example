@@ -15,8 +15,9 @@ import {
 } from '@cortex/protocol';
 
 import type { AgentService } from '../agent/agent.service.ts';
-import type { JsonValue, ResumeState } from '../harness/harness.interface.ts';
+import type { AgentMcpServer, JsonValue, ResumeState } from '../harness/harness.interface.ts';
 import type { HarnessService } from '../harness/harness.service.ts';
+import type { McpServerService } from '../mcp-server/mcp-server.service.ts';
 import type { DbClient } from '../platform/database/client.ts';
 import { ConflictError } from '../platform/errors/conflict.error.ts';
 import { NotFoundError } from '../platform/errors/not-found.error.ts';
@@ -60,6 +61,7 @@ export interface ThreadServiceOptions {
   readonly db: DbClient;
   readonly agentService: AgentService;
   readonly skillService: SkillService;
+  readonly mcpServerService: McpServerService;
   readonly projectService: ProjectService;
   readonly harnessService: HarnessService;
   readonly workspaceService: Workspace;
@@ -100,13 +102,15 @@ export class ThreadService {
   readonly #daos: ThreadDaos;
   readonly #agentService: AgentService;
   readonly #skillService: SkillService;
+  readonly #mcpServerService: McpServerService;
   readonly #projectService: ProjectService;
   readonly #harnessService: HarnessService;
   readonly #workspaceService: Workspace;
   /** The live threads. */
   readonly #registry: ThreadRegistry;
 
-  constructor({ db, agentService, skillService, projectService, harnessService, workspaceService, notify }: ThreadServiceOptions) {
+  constructor(options: ThreadServiceOptions) {
+    const { db, agentService, skillService, mcpServerService, projectService, harnessService, workspaceService, notify } = options;
     this.#daos = {
       threadDao: new ThreadDao(db),
       threadMessageDao: new ThreadMessageDao(db),
@@ -117,6 +121,7 @@ export class ThreadService {
     };
     this.#agentService = agentService;
     this.#skillService = skillService;
+    this.#mcpServerService = mcpServerService;
     this.#projectService = projectService;
     this.#harnessService = harnessService;
     this.#workspaceService = workspaceService;
@@ -326,6 +331,30 @@ export class ThreadService {
   /** The skills the thread took of its agent, by name, each as it was then. */
   skillsOf(threadId: string): ThreadSkillModel[] {
     return this.#daos.threadSkillDao.listByThread({ threadId });
+  }
+
+  /**
+   * The MCP servers of the thread: those its agent has now, which are nothing of the thread's own. So a thread that has begun has one
+   * its agent was given since, from its next turn on.
+   */
+  mcpServersOf(threadId: string): AgentMcpServer[] {
+    const agentId = this.find(threadId)?.agentId;
+    const ids = (agentId === undefined ? null : this.#agentService.find(agentId))?.mcpServerIds ?? [];
+    const servers = ids.flatMap((id) => this.#mcpServerService.find(id) ?? []);
+    return servers.map(({ id, name, url }) => ({ id, name, url }));
+  }
+
+  /** Whether the thread may ask the MCP server at this moment. */
+  hasMcpServer(threadId: string, mcpServerId: string): boolean {
+    return this.mcpServersOf(threadId).some(({ id }) => id === mcpServerId);
+  }
+
+  /** Tells everyone who follows the thread why an MCP server could not be asked what its agent wanted. */
+  tellMcpServerFailed(threadId: string, message: string): void {
+    // Once the server stops, the registry is done and nobody is followed.
+    if (this.#registry.getSnapshot().status === 'active') {
+      this.#registry.send({ type: 'mcp_server_failed', threadId, message });
+    }
   }
 
   /** What is saved of the thread, as the clients get it: what was said, the turns that ended and the tool calls. */

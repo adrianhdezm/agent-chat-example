@@ -254,7 +254,7 @@ describe('codex-reader', () => {
   it('gives an MCP tool by its server and name, with what it was given', () => {
     const item = { id: 't1', type: 'mcpToolCall', server: 'docs', tool: 'search', arguments: { q: 'x' }, status: 'inProgress' };
 
-    expect(read(undefined, itemStarted(item))).toMatchObject([{ type: 'tool_started', toolName: 'docs.search', toolInput: { q: 'x' } }]);
+    expect(read(undefined, itemStarted(item))).toMatchObject([{ type: 'tool_started', toolName: 'docs: search', toolInput: { q: 'x' } }]);
   });
 
   it('gives a command without the shell Codex runs it in', () => {

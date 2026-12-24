@@ -5,6 +5,7 @@ import { Link, Navigate, useParams } from 'react-router';
 import type { Agent } from '@cortex/protocol';
 
 import { AgentFields } from '~/components/agent-fields';
+import { AgentMcpServersField } from '~/components/agent-mcp-servers-field';
 import { AgentSkillsField } from '~/components/agent-skills-field';
 import { ConfirmDestructive } from '~/components/confirm-destructive';
 import { FormActions } from '~/components/form-actions';
@@ -17,7 +18,7 @@ import { Button, buttonVariants } from '~/components/ui/button';
 import { Skeleton } from '~/components/ui/skeleton';
 import { UnsavedChangesGuard } from '~/components/unsaved-changes-guard';
 import { useAgentForm } from '~/hooks/use-agent-form';
-import { useAgentSkillsForm } from '~/hooks/use-agent-skills-form';
+import { useAgentToolsForm } from '~/hooks/use-agent-tools-form';
 import { AGENTS_PATH } from '~/paths';
 import { useAgentList, useAgentListActions } from '~/state/agent-list/agent-list.context';
 import { describeAgent } from '~/state/agent-list/agent-list.selectors';
@@ -34,7 +35,7 @@ function EditAgentForm({ agent }: { readonly agent: Agent }) {
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <AgentFields fields={fields} onEdit={edit} />
       <p className="text-sm text-muted-foreground">
-        Changes apply to new threads. Threads already using this agent stay as they are, but for its skills.
+        Changes apply to new threads. Threads already using this agent stay as they are, but for its skills and its MCP servers.
       </p>
       <FormActions status={status} error={error} isChanged={isChanged} discard={discard} />
       <UnsavedChangesGuard isChanged={isChanged} what="agent" />
@@ -42,9 +43,9 @@ function EditAgentForm({ agent }: { readonly agent: Agent }) {
   );
 }
 
-/** All there is to change of a built-in agent: the skills it has. */
+/** All there is to change of a built-in agent: the skills and the MCP servers it has. */
 function BuiltInAgentForm({ agent }: { readonly agent: Agent }) {
-  const { fields, isChanged, status, error, edit, discard, submit } = useAgentSkillsForm(agent);
+  const { fields, isChanged, status, error, edit, discard, submit } = useAgentToolsForm(agent);
 
   const handleSubmit = (event: SubmitEvent): void => {
     event.preventDefault();
@@ -59,9 +60,12 @@ function BuiltInAgentForm({ agent }: { readonly agent: Agent }) {
           edit({ skillIds });
         }}
       />
-      <p className="text-sm text-muted-foreground">
-        Changes apply to new threads, and to a thread already using this agent once it is switched to another model.
-      </p>
+      <AgentMcpServersField
+        mcpServerIds={fields.mcpServerIds}
+        onEdit={(mcpServerIds) => {
+          edit({ mcpServerIds });
+        }}
+      />
       <FormActions status={status} error={error} isChanged={isChanged} discard={discard} />
       <UnsavedChangesGuard isChanged={isChanged} what="agent" />
     </form>
@@ -109,8 +113,8 @@ function AgentDetails({ agent }: { readonly agent: Agent }) {
       {agent.isBuiltIn ? (
         <>
           <p className="text-sm text-muted-foreground">
-            This agent is built in: only its skills can be changed, and it cannot be deleted. For other instructions or another model, make
-            an agent of your own.
+            This agent is built in: only its skills and its MCP servers can be changed, and it cannot be deleted. For other instructions or
+            another model, make an agent of your own.
           </p>
           <BuiltInAgentForm agent={agent} />
         </>
