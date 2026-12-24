@@ -888,7 +888,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   is a success goes on as it comes, for as long as it takes: only being reached has a time limit, in `sendRequest`.
 - **A server that fails is said in the thread**, with an `mcp_server_failed`, in words of `relayFailure` that name the server and say what to
   do. It ends no turn: the agent is told too, and goes on. Only what an agent asked for is said, by a `POST`: a client also listens,
-  and says when it leaves, which a server need not take.
+  and says when it leaves, which a server need not take. A 400 is the protocol's own no, and is said only when it is about the login, as
+  GitHub's server answers a token it cannot read.
 - **The pass is only in the environment of the agent**, `MCP_PASS_VARIABLE`, which is one of the `CREDENTIAL_VARIABLES`, so that no command gets
   it. Each harness is told to read it from there, as what it is configured with is on a command line or in a file:
   - Claude takes `${CORTEX_MCP_PASS}` in a header. `allowedTools` has `mcp__<server>`, for all the tools of one, as `dontAsk` refuses the rest, and

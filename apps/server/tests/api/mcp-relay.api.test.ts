@@ -226,6 +226,11 @@ describe('mcp-relay API', () => {
     it.each<[string, RequestListener, RegExp]>([
       ['redirects', (_req, res) => res.writeHead(307, { location: '/elsewhere' }).end(), /^github has moved to another address/],
       ['refuses the login', answering(401, { 'www-authenticate': 'Bearer' }, VALUE), /^github refused the request \(401\)/],
+      [
+        'cannot read the login',
+        answering(400, { 'content-type': 'text/plain' }, 'bad request: Authorization header is badly formatted'),
+        /^github refused the request \(400\)/
+      ],
       ['fails', answering(500, {}, VALUE), /^github failed \(500\)/],
       ['is no MCP server', answering(200, { 'content-type': 'text/html' }, VALUE), /^github did not answer as an MCP server does \(200\)/],
       ['is not at that address', answering(404, {}, VALUE), /^github did not answer as an MCP server does \(404\)/],
@@ -260,12 +265,12 @@ describe('mcp-relay API', () => {
 
     it('tells the agent what it says no with, without the tokens in it, and the thread nothing', async () => {
       const { ask, told } = await startSession();
-      answer = answering(400, json, `{"jsonrpc":"2.0","at":"/${encodeURIComponent(VALUE)}/mcp","key":"${VALUE}"}`);
+      answer = answering(400, json, `{"jsonrpc":"2.0","at":"/${encodeURIComponent(VALUE)}/mcp","api_key":"${VALUE}"}`);
 
       const response = await ask();
 
       expect(response.status).toBe(400);
-      expect(await response.text()).toBe('{"jsonrpc":"2.0","at":"/[token]/mcp","key":"[token]"}');
+      expect(await response.text()).toBe('{"jsonrpc":"2.0","at":"/[token]/mcp","api_key":"[token]"}');
       expect(told()).toEqual([]);
     });
 
