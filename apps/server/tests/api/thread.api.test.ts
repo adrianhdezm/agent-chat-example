@@ -107,11 +107,11 @@ describe('thread API', () => {
     });
   });
 
-  it('answers 413 to a body over 100 kB', async () => {
+  it('answers 413 to a body over 400 kB', async () => {
     const response = await fetch(`${server.baseUrl}/api/threads`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'x'.repeat(100 * 1024) })
+      body: JSON.stringify({ title: 'x'.repeat(400 * 1024) })
     });
 
     expect(response.status).toBe(413);

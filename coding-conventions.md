@@ -181,7 +181,7 @@ errors:  thrown, or no route took the request ─► httpExceptionFilter ─► 
   server.
 - **API tests serve the real app on an ephemeral port**, on the real DAO and a real database, and drive it over
   `fetch`: every route's happy path, the errors only the real stack produces, and what `app.factory.ts` adds
-  (malformed JSON → 400, over 100 kB → 413, an unmatched path → 404 in the standard shape).
+  (malformed JSON → 400, over 400 kB → 413, an unmatched path → 404 in the standard shape).
 
 ## Tailwind
 
@@ -752,7 +752,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A skill is an [Agent Skill](https://agentskills.io/specification), kept in the database instead of a folder**: a name by the
   specification's rules, and what it says, which is a description, the instructions, the body of its `SKILL.md`, and the text files
   beside it, each by its path in the skill's folder. The protocol's `skill.ts` has the rules and the limits. A skill's
-  instructions and files may have `MAX_SKILL_LENGTH` characters together, so that one fits in a request, which may have 100 kB.
+  instructions and files may have `MAX_SKILL_LENGTH` characters together, and one that has fits in a request in any language:
+  `MAX_BODY_BYTES` has room for six bytes a character. A longer limit for a text raises that one too.
 - **What a skill says is in its versions, and a version never changes.** `skills` has the name and the number of the latest
   version, `skill_versions` what the skill said at each. A change to what it says adds a version, which `SkillVersionDao.create`
   numbers in its transaction with `SkillDao.takeVersion`, as a thread's `seq`. One that says the same as the latest adds none, and

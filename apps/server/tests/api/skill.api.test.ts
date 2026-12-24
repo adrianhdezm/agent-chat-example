@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { skillSchema, skillVersionSchema } from '@cortex/protocol';
+import { MAX_SKILL_LENGTH, skillSchema, skillVersionSchema } from '@cortex/protocol';
 
 import { TestClient } from '../utils/test-client.ts';
 import { type TestServer, startTestServer } from '../utils/test-server.ts';
@@ -35,6 +35,18 @@ describe('skill API', () => {
       .parse(await response.json())
       .map(({ name }) => name);
   };
+
+  it.each([
+    ['in a writing system that takes three bytes a character', '日'],
+    ['of characters JSON escapes', '\u0001']
+  ])('takes a skill as long as one may be, %s', async (_what, character) => {
+    const content = character.repeat(MAX_SKILL_LENGTH - notes.instructions.length);
+
+    const created = await send('POST', '', { ...notes, files: [{ path: 'references/long.md', content }] });
+
+    expect(created.status).toBe(201);
+    expect(skillSchema.parse(await created.json()).files).toEqual([{ path: 'references/long.md', content }]);
+  });
 
   it('creates, changes and deletes a skill, and tells every client each time', async () => {
     // Arrange
