@@ -804,12 +804,16 @@ Boundaries, enforced in the package's `eslint.config.js`:
     and not before a colon, which is how it tells a plugin from its skill: so nothing is written into the text for it to read.
   - A mark that ends a clause right after the name, as in `/release-notes: for v2`, is no part of the call: `skillCalls` says
     where what follows begins. Claude reads a name up to the next space, so its call is written without the mark.
-- **A skill says whether a message can call it**, `isUserInvocable`, which is the skill's own as its name is: changing it adds no
-  version, and a thread takes it with the skill. One that cannot be called is the agent's alone to take up, when a task fits its
-  description. It is left out of the menu, `skillCalls` is given the names of the others only, and its `SKILL.md` says
-  `user-invocable: false`, which is Claude's field and no part of the specification, so it is written for such a skill alone.
-  Claude then tells its model of the skill and refuses a `/cortex:name` for it; Codex has no word for it, and reads the name as
-  any other text.
+- **A skill says who can start it**, `invocableBy`: `anyone`, the `user` alone or the `agent` alone. That is the skill's own as its name
+  is: changing it adds no version, and a thread takes it with the skill. Claude reads the last two as fields of the `SKILL.md`, which
+  are no part of the specification, so each is written for such a skill alone. Codex has no word for either.
+  - One that is the agent's alone it takes up when a task fits its description. It is left out of the menu, and `skillCalls` is given
+    the names of the others only. Its `SKILL.md` says `user-invocable: false`: Claude then tells its model of the skill and refuses a
+    `/cortex:name` for it. Codex reads the name as any other text.
+  - One that is the user's alone the agent is not told of, until a message calls it. Its `SKILL.md` says
+    `disable-model-invocation: true`: Claude then leaves it out of what it tells its model, and takes a `/cortex:name` for it.
+    `codex-skills-note.ts` leaves it out of the note, and Codex gives its model what the skill says when a message calls it. Its file
+    is still one the agent could read: this keeps a skill from being started unasked, and hides nothing.
 - **A message that starts with a `/` and calls no skill is given to Claude as it is written**, with `client_composed`, in
   `claude-prompt.ts`. The SDK has commands of its own and would run one for it, as tried on the real one: `/clear` and `/compact`
   it answers itself, with no word to the model, `/model` changes what the session runs on, the bare name of a skill no message

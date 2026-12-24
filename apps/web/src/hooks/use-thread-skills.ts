@@ -29,5 +29,5 @@ export function useThreadSkills(): readonly ThreadSkill[] {
   const ownStay = hasBegun && (!isSwitching || !agent);
   const skillIds = agent?.skillIds ?? [];
   const held: readonly ThreadSkill[] = ownStay ? thread.skills : skills.filter(({ id }) => skillIds.includes(id));
-  return held.filter(({ isUserInvocable }) => isUserInvocable);
+  return held.filter(({ invocableBy }) => invocableBy !== 'agent');
 }

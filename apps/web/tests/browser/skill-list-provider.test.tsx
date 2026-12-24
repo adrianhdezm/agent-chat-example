@@ -10,7 +10,13 @@ import { skillOf, stubApi } from '../utils/stub-api';
 import { OfflineConnection } from '../utils/stub-contexts';
 
 const notes = skillOf(1, 'release-notes');
-const input = { name: notes.name, description: notes.description, instructions: notes.instructions, files: [], isUserInvocable: true };
+const input = {
+  name: notes.name,
+  description: notes.description,
+  instructions: notes.instructions,
+  files: [],
+  invocableBy: 'anyone' as const
+};
 const onSaved = vi.fn();
 
 function Screen() {

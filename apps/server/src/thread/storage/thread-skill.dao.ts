@@ -15,10 +15,10 @@ export class ThreadSkillDao {
     return this.#db.select().from(threadSkill).where(eq(threadSkill.threadId, threadId)).orderBy(asc(threadSkill.name)).all();
   }
 
-  /** What every thread's skills are called, what they do and whether a message can call them, by name, without what they say: for the list of threads. */
-  listNames(): Pick<ThreadSkillModel, 'threadId' | 'name' | 'description' | 'isUserInvocable'>[] {
-    const { threadId, name, description, isUserInvocable } = threadSkill;
-    return this.#db.select({ threadId, name, description, isUserInvocable }).from(threadSkill).orderBy(asc(name)).all();
+  /** What every thread's skills are called, what they do and who can start them, by name, without what they say: for the list of threads. */
+  listNames(): Pick<ThreadSkillModel, 'threadId' | 'name' | 'description' | 'invocableBy'>[] {
+    const { threadId, name, description, invocableBy } = threadSkill;
+    return this.#db.select({ threadId, name, description, invocableBy }).from(threadSkill).orderBy(asc(name)).all();
   }
 
   /** Gives the thread these skills in place of those it had, all or none. */

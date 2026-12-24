@@ -21,7 +21,7 @@ const saved = {
   description: notes.description,
   instructions: notes.instructions,
   files: notes.files,
-  isUserInvocable: true
+  invocableBy: 'anyone' as const
 };
 
 const first: SkillVersion = {
@@ -93,17 +93,18 @@ describe('skill-page', () => {
     expect(save).toHaveBeenCalledExactlyOnceWith({ ...saved, description: 'Writes a changelog.' }, notes.id);
   });
 
-  it('says whether a message can call the skill, which can be turned off and saved', async () => {
+  it('says who can start the skill, which can be changed and saved', async () => {
     const save = vi.fn(() => Promise.resolve(succeeded(notes)));
     await show(notes.id, { save });
-    const callable = page.getByRole('checkbox', { name: 'Can be called with /' });
+    const choice = (name: string) => page.getByRole('group', { name: 'Who can start it' }).getByRole('radio', { name, exact: true });
 
-    await expect.element(callable).toBeChecked();
-    await expect.element(callable).toHaveAccessibleDescription(/only the agent takes it up/);
-    await callable.click();
+    await expect.element(choice('You or the agent')).toBeChecked();
+    await expect.element(choice('Only you')).toHaveAccessibleDescription(/The agent is not told of it/);
+    await choice('Only you').click();
+    await expect.element(choice('You or the agent')).not.toBeChecked();
     await button('Save').click();
 
-    expect(save).toHaveBeenCalledExactlyOnceWith({ ...saved, isUserInvocable: false }, notes.id);
+    expect(save).toHaveBeenCalledExactlyOnceWith({ ...saved, invocableBy: 'user' as const }, notes.id);
   });
 
   it('adds a file and takes one out', async () => {

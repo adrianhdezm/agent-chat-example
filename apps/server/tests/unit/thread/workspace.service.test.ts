@@ -50,7 +50,7 @@ describe('workspace.service', () => {
       skillId: 'skill-1',
       version: 1,
       name: 'release-notes',
-      isUserInvocable: true,
+      invocableBy: 'anyone' as const,
       description: 'Writes release notes.',
       instructions: 'Group them.',
       files: [

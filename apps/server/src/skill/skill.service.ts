@@ -70,18 +70,18 @@ export class SkillService {
   }
 
   /**
-   * Changes the skill's name and whether a message can call it, and adds a version when what it says changes: one that says the same
+   * Changes the skill's name and who can start it, and adds a version when what it says changes: one that says the same
    * as the latest adds none. Throws `NotFoundError` when there is no such skill, and `ConflictError` for a name another has or for
    * more text than a skill may have.
    */
-  update(id: string, { name, isUserInvocable, ...said }: SkillChanges): Skill {
+  update(id: string, { name, invocableBy, ...said }: SkillChanges): Skill {
     const { skill, latest } = this.#require(id);
     const next = {
       description: said.description ?? latest.description,
       instructions: said.instructions ?? latest.instructions,
       files: said.files ?? latest.files
     };
-    const own = this.#ownChanges(skill, { name, isUserInvocable });
+    const own = this.#ownChanges(skill, { name, invocableBy });
     const saysOther =
       next.description !== latest.description ||
       next.instructions !== latest.instructions ||
@@ -115,11 +115,11 @@ export class SkillService {
     this.#changes.emit();
   }
 
-  /** What changes of the skill's own, which is no version's: its name and whether a message can call it, where they are others than it has. */
-  #ownChanges(skill: SkillModel, { name, isUserInvocable }: Pick<SkillChanges, 'name' | 'isUserInvocable'>) {
+  /** What changes of the skill's own, which is no version's: its name and who can start it, where they are others than it has. */
+  #ownChanges(skill: SkillModel, { name, invocableBy }: Pick<SkillChanges, 'name' | 'invocableBy'>) {
     return {
       ...(name === undefined || name === skill.name ? {} : { name }),
-      ...(isUserInvocable === undefined || isUserInvocable === skill.isUserInvocable ? {} : { isUserInvocable })
+      ...(invocableBy === undefined || invocableBy === skill.invocableBy ? {} : { invocableBy })
     };
   }
 

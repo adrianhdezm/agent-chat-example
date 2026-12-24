@@ -5,7 +5,7 @@ import { type SkillMenuState, closedSkillMenu, skillMenuReducer, skillMenuView }
 const skills = ['code-review', 'release-notes', 'review-notes'].map((name) => ({
   name,
   description: `What ${name} does.`,
-  isUserInvocable: true
+  invocableBy: 'anyone' as const
 }));
 
 /** The menu once the text was typed, with the caret at its end. */

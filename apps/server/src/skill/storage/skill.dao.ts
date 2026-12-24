@@ -48,9 +48,9 @@ export class SkillDao implements Dao<SkillModel, CreateSkillInput, UpdateSkillIn
   }
 
   /** Adds a skill with its first version, both or neither. */
-  create({ name, isUserInvocable, ...said }: CreateSkillInput): SkillModel {
+  create({ name, invocableBy, ...said }: CreateSkillInput): SkillModel {
     return this.#db.transaction((tx) => {
-      const created = tx.insert(skill).values({ name, isUserInvocable, version: 1 }).returning().get();
+      const created = tx.insert(skill).values({ name, invocableBy, version: 1 }).returning().get();
       tx.insert(skillVersion)
         .values({ ...said, skillId: created.id, version: created.version })
         .run();

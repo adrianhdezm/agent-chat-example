@@ -5,13 +5,13 @@ type Page = Parameters<typeof main>[0];
 /** A model of each harness that its agents do not start on. */
 const OTHER_MODEL = { Claude: 'claude-fable-5-2', Codex: 'gpt-6.2-sol' } as const;
 
-/** Makes a skill on the Skills page: one a message can call, unless it is the agent's alone. */
-async function makeSkill(page: Page, name: string, instructions: string, isAgentOnly = false): Promise<void> {
+/** Makes a skill on the Skills page, which anyone can start unless it says who. */
+async function makeSkill(page: Page, name: string, instructions: string, startedBy?: 'Only you' | 'Only the agent'): Promise<void> {
   await page.goto('/#/skills');
   await page.getByRole('button', { name: 'New skill' }).click();
   await page.getByRole('textbox', { name: 'Name' }).fill(name);
-  if (isAgentOnly) {
-    await page.getByRole('checkbox', { name: 'Can be called with /' }).uncheck();
+  if (startedBy !== undefined) {
+    await page.getByRole('radio', { name: startedBy }).check();
   }
   await page.getByRole('textbox', { name: 'Description' }).fill('Writes release notes. Use it when a release is cut.');
   await page.getByRole('textbox', { name: 'Instructions' }).fill(instructions);
@@ -102,7 +102,7 @@ test.describe('skills', () => {
       const [callable, agentOnly] = [unique('notes'), unique('style')];
       const agent = unique('Skilled');
       await makeSkill(page, callable, 'Group the notes by what changed.');
-      await makeSkill(page, agentOnly, 'Write short sentences.', true);
+      await makeSkill(page, agentOnly, 'Write short sentences.', 'Only the agent');
       await makeAgent(page, agent, harness, callable);
       await page.goto('/#/agents');
       await page.getByRole('link', { name: agent, exact: true }).click();
@@ -122,6 +122,25 @@ test.describe('skills', () => {
       await expect(main(page)).toContainText('Answer 1: none');
       await say(page, 'which skills');
       await expect(main(page)).toContainText(new RegExp(`Answer 2: (${callable} ${agentOnly}|${agentOnly} ${callable})`));
+    });
+
+    test(`keeps a skill only the user can start from an agent on ${harness}, until a message calls it`, async ({ page }) => {
+      const skill = unique('deploy');
+      const agent = unique('Skilled');
+      await makeSkill(page, skill, 'Put it live.', 'Only you');
+      await makeAgent(page, agent, harness, skill);
+      await startThreadWith(page, agent);
+      const box = page.getByRole('textbox', { name: 'Message' });
+
+      await say(page, 'which skills');
+      await expect(main(page)).toContainText('Answer 1: none');
+
+      // The box offers it, and a message that calls it has the model given what it says.
+      await box.pressSequentially('/');
+      await expect(page.getByRole('listbox', { name: 'Skills' }).getByRole('option')).toHaveText([new RegExp(`^/${skill}`)]);
+      await box.fill('');
+      await say(page, `/${skill} which call`);
+      await expect(main(page)).toContainText(new RegExp(`Answer [23]: ${skill}`));
     });
 
     test(`tells an agent on ${harness} of no skill when it has none`, async ({ page }) => {

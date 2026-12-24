@@ -15,6 +15,6 @@ export function toAgentProfile({ harness, model, effort, instructions }: ThreadM
     model: model !== null && isModelOf(harness, model) ? model : null,
     effort: effortSchema.safeParse(effort).data ?? null,
     instructions: `${instructions || AGENT_INSTRUCTIONS}\n\n${NETWORK_TEXT}`,
-    skills: skills.map(({ name, description, isUserInvocable }) => ({ name, description, isUserInvocable }))
+    skills: skills.map(({ name, description, invocableBy }) => ({ name, description, invocableBy }))
   };
 }

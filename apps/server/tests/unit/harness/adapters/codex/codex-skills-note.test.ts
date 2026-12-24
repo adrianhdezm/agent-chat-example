@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { codexSkillsNoteOf } from '../../../../../src/harness/adapters/codex/codex-skills-note.ts';
 
 const skills = [
-  { name: 'release-notes', description: 'Writes release notes.', isUserInvocable: true },
-  { name: 'code-review', description: 'Reviews a diff.', isUserInvocable: true }
-];
+  { name: 'release-notes', description: 'Writes release notes.', invocableBy: 'anyone' as const },
+  { name: 'code-review', description: 'Reviews a diff.', invocableBy: 'anyone' as const }
+] as const;
 
 describe('codex-skills-note', () => {
   it('says what a skill is, then lists each: its name, when to use it, and its file in the folder Codex was given', () => {
@@ -19,7 +19,18 @@ describe('codex-skills-note', () => {
     ]);
   });
 
+  it('leaves out a skill only the user can start', () => {
+    const deploy = { name: 'deploy', description: 'Puts it live.', invocableBy: 'user' as const } as const;
+
+    expect(codexSkillsNoteOf([...skills, deploy], '/app/skills')).toBe(codexSkillsNoteOf(skills, '/app/skills'));
+  });
+
   it.each([
+    [
+      'an agent whose skills only the user can start',
+      [{ name: 'deploy', description: 'Puts it live.', invocableBy: 'user' }] as const,
+      '/app/skills'
+    ],
     ['an agent without skills', [], '/app/skills/a/cortex/skills'],
     ['skills Codex was given no folder of', skills, undefined]
   ])('says nothing for %s', (_case, has, root) => {

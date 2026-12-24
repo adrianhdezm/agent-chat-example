@@ -11,7 +11,7 @@ const notes = {
   description: 'Writes release notes.',
   instructions: 'Group them by what changed.',
   files: [],
-  isUserInvocable: true
+  invocableBy: 'anyone' as const
 };
 
 describe('skill.service', () => {
@@ -77,11 +77,11 @@ describe('skill.service', () => {
     const onChange = vi.fn();
     skills.onSkillsChange(onChange);
 
-    const agentOnly = skills.update(id, { isUserInvocable: false });
-    skills.update(id, { isUserInvocable: false });
+    const agentOnly = skills.update(id, { invocableBy: 'agent' as const });
+    skills.update(id, { invocableBy: 'agent' as const });
 
-    expect(agentOnly).toMatchObject({ isUserInvocable: false, version: 1 });
-    expect(skills.find(id)?.isUserInvocable).toBe(false);
+    expect(agentOnly).toMatchObject({ invocableBy: 'agent' as const, version: 1 });
+    expect(skills.find(id)?.invocableBy).toBe('agent');
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 });

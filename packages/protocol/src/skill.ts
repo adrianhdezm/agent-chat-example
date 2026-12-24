@@ -52,6 +52,14 @@ const skillFilesSchema = z
     { error: 'No two files can share a path, and none can be the folder of another' }
   );
 
+/**
+ * Who can start a skill: the agent, when a task fits its description, and the user, with `/name` in a message, are `anyone`. One that
+ * is the `agent`'s alone no message can call, and one that is the `user`'s alone the agent is not told of until a message calls it,
+ * as for what is only to be done when it is asked for.
+ */
+export const skillInvokerSchema = z.enum(['anyone', 'user', 'agent']);
+export type SkillInvoker = z.infer<typeof skillInvokerSchema>;
+
 const skillFieldsSchema = z.strictObject({
   name: skillNameSchema,
   /** What the skill does and when to use it: an agent reads this of every skill it has, and the rest once it uses one. */
@@ -59,11 +67,7 @@ const skillFieldsSchema = z.strictObject({
   /** What an agent that uses the skill is told, in markdown: the body of its `SKILL.md`. */
   instructions: z.string().trim().min(1).max(MAX_SKILL_LENGTH),
   files: skillFilesSchema,
-  /**
-   * Whether a message can call it, with `/name`. One that cannot is the agent's alone to take up, when a task fits its description,
-   * as a skill whose `SKILL.md` says `user-invocable: false` is to Claude.
-   */
-  isUserInvocable: z.boolean()
+  invocableBy: skillInvokerSchema
 });
 
 /** The body of `POST /api/skills`. */

@@ -8,7 +8,7 @@ const skill = {
   skillId: 'skill-1',
   version: 2,
   name: 'release-notes',
-  isUserInvocable: true,
+  invocableBy: 'anyone' as const,
   description: 'Writes release notes.',
   instructions: '# Release notes\n\nGroup them.',
   files: [{ path: 'scripts/list.sh', content: 'git log' }]
@@ -21,13 +21,15 @@ describe('skill-folder.helper', () => {
     );
   });
 
-  it('says that no message can call a skill as Claude reads it, and nothing of it for one that can be called', () => {
+  it.each([
+    ['agent', 'user-invocable: false'],
+    ['user', 'disable-model-invocation: true']
+  ] as const)('says that only the %s can start a skill as Claude reads it', (invocableBy, field) => {
     expect(
-      toSkillMarkdown({ ...skill, isUserInvocable: false })
+      toSkillMarkdown({ ...skill, invocableBy })
         .split('\n')
         .slice(0, 5)
-    ).toEqual(['---', 'name: release-notes', 'description: "Writes release notes."', 'user-invocable: false', '---']);
-    expect(toSkillMarkdown(skill)).not.toContain('user-invocable');
+    ).toEqual(['---', 'name: release-notes', 'description: "Writes release notes."', field, '---']);
   });
 
   it('keeps a description on its one line, whatever is in it', () => {

@@ -12,7 +12,7 @@ const notes = {
   description: 'Writes release notes. Use it when a release is cut.',
   instructions: 'Group the notes by what changed for the reader.',
   files: [{ path: 'references/style.md', content: 'Short sentences.' }],
-  isUserInvocable: true
+  invocableBy: 'anyone' as const
 };
 
 describe('skill API', () => {
@@ -75,13 +75,13 @@ describe('skill API', () => {
   });
 
   it('keeps whether a message can call a skill, which can change without a new version', async () => {
-    const created = await send('POST', '', { ...notes, isUserInvocable: false });
+    const created = await send('POST', '', { ...notes, invocableBy: 'agent' as const });
     const skill = skillSchema.parse(await created.json());
 
-    const changed = await send('PATCH', `/${skill.id}`, { isUserInvocable: true });
+    const changed = await send('PATCH', `/${skill.id}`, { invocableBy: 'anyone' as const });
 
-    expect(skill.isUserInvocable).toBe(false);
-    expect(skillSchema.parse(await changed.json())).toMatchObject({ isUserInvocable: true, version: 1 });
+    expect(skill.invocableBy).toBe('agent');
+    expect(skillSchema.parse(await changed.json())).toMatchObject({ invocableBy: 'anyone' as const, version: 1 });
   });
 
   it('lists the versions of a skill, the latest first, each with what the skill said then', async () => {

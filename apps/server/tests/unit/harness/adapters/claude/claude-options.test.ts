@@ -60,8 +60,8 @@ describe('claude-options', () => {
 
   it('reads the skills of its agent from their folder, and takes up only those, by the name of the folder', () => {
     const skills = [
-      { name: 'release-notes', description: 'Writes release notes.', isUserInvocable: true },
-      { name: 'code-review', description: 'Reviews a diff.', isUserInvocable: true }
+      { name: 'release-notes', description: 'Writes release notes.', invocableBy: 'anyone' as const },
+      { name: 'code-review', description: 'Reviews a diff.', invocableBy: 'anyone' as const }
     ];
 
     const withSkills = claudeOptionsIn({ cwd, skillsFolder: '/app/skills/a/cortex' }, { privatePaths }, { ...profile, skills });

@@ -2,7 +2,7 @@ import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core
 import { createInsertSchema, createSelectSchema } from 'drizzle-zod';
 import type { z } from 'zod';
 
-import { type SkillFile, skillFileSchema } from '@cortex/protocol';
+import { type SkillFile, type SkillInvoker, skillFileSchema } from '@cortex/protocol';
 
 import { thread } from './thread.schema.ts';
 
@@ -19,7 +19,9 @@ export const threadSkill = sqliteTable(
     skillId: text('skill_id').notNull(),
     version: integer('version').notNull(),
     name: text('name').notNull(),
-    isUserInvocable: integer('is_user_invocable', { mode: 'boolean' }).notNull().default(true),
+    invocableBy: text('invocable_by', { enum: ['anyone', 'user', 'agent'] as const satisfies readonly SkillInvoker[] })
+      .notNull()
+      .default('anyone'),
     description: text('description').notNull(),
     instructions: text('instructions').notNull(),
     files: text('files', { mode: 'json' }).$type<SkillFile[]>().notNull()
@@ -29,7 +31,7 @@ export const threadSkill = sqliteTable(
 
 export const selectThreadSkillSchema = createSelectSchema(threadSkill, { files: skillFileSchema.array() });
 export const createThreadSkillInputSchema = createInsertSchema(threadSkill, { files: skillFileSchema.array() })
-  .pick({ skillId: true, version: true, name: true, isUserInvocable: true, description: true, instructions: true, files: true })
+  .pick({ skillId: true, version: true, name: true, invocableBy: true, description: true, instructions: true, files: true })
   .strict();
 
 /** A skill of a thread, as it is saved: what the skill said when the thread took it. */

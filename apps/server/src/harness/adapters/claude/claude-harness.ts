@@ -21,7 +21,7 @@ export class ClaudeHarness implements Harness {
 
   start({ profile, cwd, skillsFolder, ...continued }: Parameters<Harness['start']>[0]): HarnessSession {
     // Those a message can call, as `claudeOptionsIn` has Claude read them: a plugin named for its folder.
-    const names = profile.skills.filter(({ isUserInvocable }) => isUserInvocable).map(({ name }) => name);
+    const names = profile.skills.filter(({ invocableBy }) => invocableBy !== 'agent').map(({ name }) => name);
     const skills = skillsFolder === undefined || profile.skills.length === 0 ? undefined : { plugin: path.basename(skillsFolder), names };
     return new ClaudeSession(claudeOptionsIn({ cwd, skillsFolder }, this.#options, profile), { ...continued, skills });
   }
