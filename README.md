@@ -30,7 +30,7 @@ The server runs each agent it has credentials for, and needs at least one. Set t
 | Codex, through a gateway that speaks the Responses API  | `CODEX_BASE_URL`, its address, `OPENAI_API_KEY` or `CODEX_API_KEY` for it, and optionally `CODEX_GATEWAY_NAME`, what Codex calls it (`OpenAI-compatible gateway` by default) |
 | Codex, on a ChatGPT plan                                | nothing: log in once for this app, as below                                                                                                                                  |
 
-With both a key and a token set for Claude, the token is used. An agent that names no model runs on the one `CLAUDE_MODEL` or `CODEX_MODEL` names in `.env`, which has to be one of those in [model.ts](packages/protocol/src/model.ts), or else on the one in [claude.constants.ts](apps/server/src/harness/adapters/claude/claude.constants.ts) or [codex.constants.ts](apps/server/src/harness/adapters/codex/codex.constants.ts). A gateway has to offer that model.
+With both a key and a token set for Claude, the token is used. An agent that names no model runs on the one picked in the [settings](#settings), or else the one `CLAUDE_MODEL` or `CODEX_MODEL` names in `.env`, which has to be one of those in [model.ts](packages/protocol/src/model.ts), or else on the one in [claude.constants.ts](apps/server/src/harness/adapters/claude/claude.constants.ts) or [codex.constants.ts](apps/server/src/harness/adapters/codex/codex.constants.ts). A gateway has to offer that model.
 
 With `CODEX_BASE_URL` set and no key, the server leaves Codex out, and says so in its log: the login of a ChatGPT plan is never sent to a gateway.
 
@@ -52,7 +52,7 @@ Each thread works in a folder of its own, `data/workspace/<thread id>/`, so that
 
 **Deleting a thread deletes its files.** To keep one, copy it out of the thread's folder; the agent can say where that is.
 
-A new thread is with Claude or Codex, whichever `DEFAULT_HARNESS` names, or else the first of them with credentials. Until its first message, the picker beside the message box can put it with another agent. The model beside it can be changed at any time, to another of the same harness, and so can the effort that model works with: the next message runs with them, and the agent still knows what was said. The thread says where it was switched, and a switch can be taken back until that message is sent. Under each reply, beside what its turn took, is the model that wrote it and the effort it worked with.
+A new thread is with Claude or Codex, whichever is picked in the [settings](#settings), or else `DEFAULT_HARNESS` names, or else the first of them with credentials. Until its first message, the picker beside the message box can put it with another agent. The model beside it can be changed at any time, to another of the same harness, and so can the effort that model works with: the next message runs with them, and the agent still knows what was said. The thread says where it was switched, and a switch can be taken back until that message is sent. Under each reply, beside what its turn took, is the model that wrote it and the effort it worked with.
 
 Under each message of yours, while the pointer is on it, is when you sent it and three buttons. **Rewind to here** takes that message and everything after it out of the thread, once you confirm it: the agent goes on from what was said before, as if the rest never was. **Edit** opens the message in a box; saving sends it as your latest message, in place of the one it was and of what followed. **Copy** copies its text. Rewinding and editing wait until the agent has ended its turn. Neither puts back the files the agent changed since.
 
@@ -79,7 +79,7 @@ A thread keeps the repositories it began with, whatever its project is connected
 
 ### Agents
 
-An agent is Claude or Codex with a name, a model, an effort, instructions, skills and [MCP servers](#mcp-servers) of its own. **Agents** in the sidebar shows them all and makes new ones; each has a page of its own, where it is changed and deleted. They are kept in the database. Claude and Codex as they are come built in: they cannot be deleted, and only their skills and MCP servers can be changed. The model is one of a fixed list for each, in [model.ts](packages/protocol/src/model.ts): the three latest versions of each family, or fewer when there are no more. A new agent starts on the model its harness runs with, the one `CLAUDE_MODEL` or `CODEX_MODEL` names, and keeps it when that changes; the built-in agents follow it. Every agent is shown with the name of its model. The effort is one of `low`, `medium`, `high`, `xhigh` and `max`, in [model.ts](packages/protocol/src/model.ts) too, with the one each model works with unless asked for another; `claude-haiku-4-5` takes none. A thread keeps its agent as it was at the first message: changing the agent later is for new threads only, but for its MCP servers, which every thread of the agent has as they are now. When an agent is deleted, its threads go on with plain Claude or Codex, which does not remember what was said in them before.
+An agent is Claude or Codex with a name, a model, an effort, instructions, skills and [MCP servers](#mcp-servers) of its own. **Agents** in the sidebar shows them all and makes new ones; each has a page of its own, where it is changed and deleted. They are kept in the database. Claude and Codex as they are come built in: they cannot be deleted, and only their skills and MCP servers can be changed. The model is one of a fixed list for each, in [model.ts](packages/protocol/src/model.ts): the three latest versions of each family, or fewer when there are no more. A new agent starts on the model its harness runs with, the one picked in the [settings](#settings) or named in `.env`, and keeps it when that changes; the built-in agents follow it. Every agent is shown with the name of its model. The effort is one of `low`, `medium`, `high`, `xhigh` and `max`, in [model.ts](packages/protocol/src/model.ts) too, with the one each model works with unless asked for another; `claude-haiku-4-5` takes none. A thread keeps its agent as it was at the first message: changing the agent later is for new threads only, but for its MCP servers, which every thread of the agent has as they are now. When an agent is deleted, its threads go on with plain Claude or Codex, which does not remember what was said in them before.
 
 ### Skills
 
@@ -111,9 +111,18 @@ Agents never have the tokens. Claude and Codex reach each server through this on
 
 ### Tokens
 
-A token is a key or a token of yours under a name, for headers and addresses to include. **Tokens** in the sidebar shows them all, with the servers that use each; a new one can also be made from a header. Several servers can use the same one, and a token that is replaced is replaced for all of them. Deleting a token deletes the headers that include it; one that is in an address has to be taken out of there first.
+A token is a key or a token of yours under a name, for headers and addresses to include. **Tokens**, in the [settings](#settings), shows them all, with the servers that use each; a new one can also be made from a header. Several servers can use the same one, and a token that is replaced is replaced for all of them. Deleting a token deletes the headers that include it; one that is in an address has to be taken out of there first.
 
 A token is saved encrypted, with AES-256-GCM, and is never shown again. The key is in `~/.cortex/secret.key`, made the first time Cortex starts and readable by your account alone, away from the database, so a copy of the database has no token anyone can read. `CORTEX_HOME` in `.env` names another folder, which should have nothing else in it: agents are kept from reading it. Without it the saved tokens cannot be read, and Cortex says which to enter again. None of this keeps a token from other programs you run under your account, which can read both, or have Cortex send it elsewhere by changing the address of a server.
+
+### Settings
+
+**Settings**, at the bottom of the sidebar, says beside it whether the server is reachable, and has two parts: **General**, and [**Tokens**](#tokens). General has what threads run on unless you pick something else, each saved as you pick it:
+
+- **Agent for new threads**: Claude or Codex, in place of `DEFAULT_HARNESS`.
+- **Default Claude model** and **Default Codex model**, in place of `CLAUDE_MODEL` and `CODEX_MODEL`: for the built-in agents and any other without a model of its own. A thread that was not switched to a model goes on with the new one from its next message.
+
+What is picked there goes before what `.env` says, which holds until then, and again when the agent or the model is no longer there. Credentials and folders are set in `.env` alone.
 
 ## Layout
 
@@ -135,6 +144,7 @@ The instructions every agent has are in [thread.constants.ts](apps/server/src/th
 | REST                                                      |                                                                                                                                                                    |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `GET /api/harnesses`                                      | the harnesses an agent can run on, which this server can run, the model of each, and the default                                                                   |
+| `PATCH /api/harnesses/:id`                                | pick its `defaultModel`, or with `isDefault` that new threads are with it; answered with all of them                                                               |
 | `GET /api/agents`                                         | list the agents a thread can be with, the built-in ones first                                                                                                      |
 | `POST /api/agents`                                        | create an agent, with a `name`, `harness`, `model`, `effort`, `instructions`, `skillIds` and `mcpServerIds`                                                        |
 | `PATCH /api/agents/:id`                                   | change some of these, for new threads, and `mcpServerIds` for all; of a built-in agent, only the last two                                                          |

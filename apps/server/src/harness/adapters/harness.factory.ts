@@ -19,6 +19,7 @@ export interface HarnessSettings extends HarnessConfig {
 /** The harnesses this server can run, as it has their credentials, and the one whose built-in agent a new thread is with. */
 export interface AvailableHarnesses {
   readonly harnesses: ReadonlyMap<HarnessId, Harness>;
+  /** Unless another is picked, as is each of the models. */
   readonly defaultHarness: HarnessId;
   /** The model of an agent that names none, for every harness: one without credentials has agents to show too. */
   readonly defaultModels: Readonly<Record<HarnessId, ModelId>>;
@@ -46,11 +47,10 @@ export function harnessesFrom(settings: HarnessSettings): AvailableHarnesses {
     codex: () => CodexHarness.hasCredentials(harnessHome.codex, { apiKey: codex.apiKey, gateway: codex.gateway })
   };
   const start: Record<HarnessId, () => Harness> = {
-    claude: () => new ClaudeHarness(harnessHome.claude, { privatePaths: kept.claude, defaultModel: defaultModels.claude }),
+    claude: () => new ClaudeHarness(harnessHome.claude, { privatePaths: kept.claude }),
     codex: () =>
       new CodexHarness(harnessHome.codex, {
         privatePaths: kept.codex,
-        defaultModel: defaultModels.codex,
         apiKey: codex.apiKey,
         gateway: codex.gateway
       })

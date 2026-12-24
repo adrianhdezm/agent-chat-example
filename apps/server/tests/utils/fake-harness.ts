@@ -10,6 +10,7 @@ import type {
   ResumeState
 } from '../../src/harness/harness.interface.ts';
 import { HarnessService } from '../../src/harness/harness.service.ts';
+import type { DbClient } from '../../src/platform/database/client.ts';
 import { AsyncQueue } from '../../src/platform/lib/async-queue.ts';
 
 /** The model of an agent that names none, on each harness of the tests. */
@@ -96,12 +97,16 @@ export const noMcpAccess: OpenMcpAccess = (_threadId, servers) => ({
 });
 
 /** Claude and Codex without their runtimes, Claude for new threads, and the sessions either started, in order. */
-export function fakeHarnesses(openMcpAccess: OpenMcpAccess = noMcpAccess): { agents: FakeHarnessSession[]; harnesses: HarnessService } {
+export function fakeHarnesses(
+  db: DbClient,
+  openMcpAccess: OpenMcpAccess = noMcpAccess
+): { agents: FakeHarnessSession[]; harnesses: HarnessService } {
   const { agents, harness: claude } = fakeHarness('claude');
   const { harness: codex } = fakeHarness('codex', agents);
   return {
     agents,
     harnesses: new HarnessService(
+      db,
       {
         harnesses: new Map([
           ['claude', claude],

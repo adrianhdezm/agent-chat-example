@@ -30,7 +30,7 @@ describe('changes-panel', () => {
   it('is opened with a button that is there once something changed', async () => {
     const show = vi.fn();
     const screen = await render(<Screen show={show} />);
-    await expect.element(page.getByRole('status')).toBeVisible();
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect.element(page.getByRole('button', { name: 'Changes' })).not.toBeInTheDocument();
 
     await screen.rerender(<Screen diffs={diffs} show={show} />);

@@ -37,8 +37,8 @@ export interface TestServer {
 
 /** The real app and WebSocket server on an ephemeral port, with a database in memory and fake agents. */
 export async function startTestServer(repositories?: TestRepositories): Promise<TestServer> {
-  const { agents, harnesses } = fakeHarnesses((threadId, servers) => mcpRelayService.open(threadId, servers));
   const daos = createTestDb();
+  const { agents, harnesses } = fakeHarnesses(daos.db, (threadId, servers) => mcpRelayService.open(threadId, servers));
   const removedFolders: string[] = [];
   const services = startThreadServices(daos, { harnessService: harnesses, workspaceService: fakeWorkspace(removedFolders), repositories });
   const {
@@ -67,6 +67,10 @@ export async function startTestServer(repositories?: TestRepositories): Promise<
   agentService.onAgentsChange(() => {
     mcpRelayService.recheck();
     connections.broadcast({ type: 'agents_changed' });
+  });
+  harnesses.onHarnessesChange(() => {
+    connections.broadcast({ type: 'agents_changed' });
+    connections.broadcast({ type: 'threads_changed' });
   });
   skillService.onSkillsChange(() => {
     connections.broadcast({ type: 'skills_changed' });

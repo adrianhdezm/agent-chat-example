@@ -88,8 +88,8 @@ export type OpenMcpAccess = (threadId: string, servers: readonly AgentMcpServer[
 
 /** What makes one agent of a harness differ from another. */
 export interface AgentProfile {
-  /** As the harness names it; null for the harness's default. */
-  readonly model: ModelId | null;
+  /** By name, also for an agent that names none: which one that is can change, and the harness is not to know. */
+  readonly model: ModelId;
   /** The effort asked of the model; null for the model's own. A harness gives its SDK what `effortOn` says for the model it runs. */
   readonly effort: Effort | null;
   readonly instructions: string;

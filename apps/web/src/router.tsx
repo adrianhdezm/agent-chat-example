@@ -1,10 +1,12 @@
 import type { RouteObject } from 'react-router';
 
 import { MainLayout } from '~/layouts/main.layout';
+import { SettingsLayout } from '~/layouts/settings.layout';
 import { AccessTokensPage } from '~/pages/access-tokens.page';
 import { AgentPage } from '~/pages/agent.page';
 import { AgentsPage } from '~/pages/agents.page';
 import { ErrorPage } from '~/pages/error.page';
+import { GeneralSettingsPage } from '~/pages/general-settings.page';
 import { McpServerPage } from '~/pages/mcp-server.page';
 import { McpServersPage } from '~/pages/mcp-servers.page';
 import { NotFoundPage } from '~/pages/not-found.page';
@@ -17,6 +19,7 @@ import {
   AGENT_PATH,
   MCP_SERVERS_PATH,
   MCP_SERVER_PATH,
+  SETTINGS_PATH,
   SKILLS_PATH,
   SKILL_PATH,
   THREAD_PATH
@@ -25,7 +28,7 @@ import {
 /**
  * The app's pages, each in the main layout. The layout is a route without a path, the parent of the pages, so it is mounted once and
  * draws each page in its `Outlet`. Its `element` is made here, once: React Router hands the same one back on every navigation, so the
- * layout is not even drawn again; only the `Outlet` is.
+ * layout is not even drawn again; only the `Outlet` is. The settings have a layout of their own within it, in the same way.
  */
 export const routes: RouteObject[] = [
   {
@@ -45,7 +48,13 @@ export const routes: RouteObject[] = [
           { path: SKILL_PATH, element: <SkillPage /> },
           { path: MCP_SERVERS_PATH, element: <McpServersPage /> },
           { path: MCP_SERVER_PATH, element: <McpServerPage /> },
-          { path: ACCESS_TOKENS_PATH, element: <AccessTokensPage /> },
+          {
+            element: <SettingsLayout />,
+            children: [
+              { path: SETTINGS_PATH, element: <GeneralSettingsPage /> },
+              { path: ACCESS_TOKENS_PATH, element: <AccessTokensPage /> }
+            ]
+          },
           { path: '*', element: <NotFoundPage /> }
         ]
       }

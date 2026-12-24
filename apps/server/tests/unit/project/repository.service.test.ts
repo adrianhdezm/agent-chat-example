@@ -16,7 +16,7 @@ describe('repository.service', () => {
   let services: ReturnType<typeof startThreadServices>;
   let project: Project;
   const start = () =>
-    startThreadServices(daos, { harnessService: fakeHarnesses().harnesses, workspaceService: fakeWorkspace(), repositories });
+    startThreadServices(daos, { harnessService: fakeHarnesses(daos.db).harnesses, workspaceService: fakeWorkspace(), repositories });
   beforeEach(() => {
     daos = createTestDb();
     repositories = new TestRepositories();

@@ -22,7 +22,7 @@ export function AccessTokenRow({ token }: { readonly token: AccessToken }) {
       <KeyRoundIcon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <h2 className="truncate font-mono text-sm font-medium">{token.name}</h2>
+          <h3 className="truncate font-mono text-sm font-medium">{token.name}</h3>
           {!token.isReadable && <Badge variant="destructive">Enter it again</Badge>}
         </div>
         <p className="text-sm wrap-anywhere text-muted-foreground">{describeUse(users)}</p>

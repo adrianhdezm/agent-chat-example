@@ -3,17 +3,15 @@ import { realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { type ModelId, effortOn } from '@cortex/protocol';
+import { effortOn } from '@cortex/protocol';
 
 import { CREDENTIAL_VARIABLES, MCP_PASS_VARIABLE, SANDBOX_VARIABLES } from '../../harness.constants.ts';
 import type { AgentProfile, McpAccess } from '../../harness.interface.ts';
-import { DEFAULT_MODEL, FREE_TOOLS, SKILL_TOOL, TOOLS } from './claude.constants.ts';
+import { FREE_TOOLS, SKILL_TOOL, TOOLS } from './claude.constants.ts';
 
 export interface ClaudeHarnessOptions {
   /** What agents cannot read. */
   readonly privatePaths: readonly string[];
-  /** The model of an agent that names none. */
-  readonly defaultModel?: ModelId<'claude'> | undefined;
 }
 
 /** Where a session works, and where it finds the skills and the MCP servers of its agent, when the agent has some. */
@@ -34,17 +32,16 @@ export interface ClaudePlaces {
  */
 export function claudeOptionsIn(
   { cwd, skillsFolder, mcp }: ClaudePlaces,
-  { privatePaths, defaultModel = DEFAULT_MODEL }: ClaudeHarnessOptions,
+  { privatePaths }: ClaudeHarnessOptions,
   { model, effort, instructions, skills }: AgentProfile
 ): Options {
-  const runsOn = model ?? defaultModel;
   const plugin = skillsFolder !== undefined && skills.length > 0 ? skillsFolder : undefined;
   const servers = mcp?.servers ?? [];
   // Said each time, so that what the thread shows is what the model is asked; left out for a model that takes none.
-  const asked = effortOn(runsOn, effort);
+  const asked = effortOn(model, effort);
   return {
     cwd,
-    model: runsOn,
+    model,
     ...(asked === null ? {} : { effort: asked }),
     maxTurns: 100,
     // Replies are shown as they are written.

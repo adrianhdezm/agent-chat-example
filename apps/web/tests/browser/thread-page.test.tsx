@@ -247,7 +247,7 @@ describe('thread-page', () => {
 
     // Act
     await screen.rerender(<Screen send={send} isConnected={false} />);
-    await expect.element(page.getByRole('status')).toHaveTextContent('Disconnected');
+    await expect.element(input).toHaveAttribute('placeholder', 'Connecting...');
     await userEvent.keyboard(' two{Enter}');
 
     // Assert
