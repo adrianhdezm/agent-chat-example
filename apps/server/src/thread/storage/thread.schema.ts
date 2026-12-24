@@ -12,6 +12,8 @@ export const thread = sqliteTable('threads', {
     .$defaultFn(() => crypto.randomUUID()),
   title: text('title').notNull(),
   hasOwnTitle: integer('has_own_title', { mode: 'boolean' }).notNull(),
+  // The project it is in; null for none. That is another domain's, so nothing here holds it to the projects there are: `ThreadService` does.
+  projectId: text('project_id'),
   // Its agent, copied as the thread begins: the agent can change, and the thread goes on with this one.
   agentId: text('agent_id').notNull().default(BUILT_IN_AGENT_ID.claude),
   agentName: text('agent_name').notNull().default('Claude'),
@@ -43,6 +45,7 @@ export const createThreadInputSchema = createInsertSchema(thread, { title: z.str
   .pick({
     title: true,
     hasOwnTitle: true,
+    projectId: true,
     agentId: true,
     agentName: true,
     harness: true,

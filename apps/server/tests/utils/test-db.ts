@@ -3,6 +3,7 @@ import { AgentDao } from '../../src/agent/storage/agent.dao.ts';
 import { McpServerDao } from '../../src/mcp-server/storage/mcp-server.dao.ts';
 import { type DbClient, createDbClient } from '../../src/platform/database/client.ts';
 import { applyMigrations } from '../../src/platform/database/migrations.ts';
+import { ProjectDao } from '../../src/project/storage/project.dao.ts';
 import { SkillVersionDao } from '../../src/skill/storage/skill-version.dao.ts';
 import { SkillDao } from '../../src/skill/storage/skill.dao.ts';
 import { ThreadMessageDao } from '../../src/thread/storage/thread-message.dao.ts';
@@ -16,6 +17,7 @@ import type { ThreadDaos } from '../../src/thread/thread.service.ts';
 
 export interface TestDb extends ThreadDaos {
   readonly agentDao: AgentDao;
+  readonly projectDao: ProjectDao;
   readonly skillDao: SkillDao;
   readonly skillVersionDao: SkillVersionDao;
   readonly mcpServerDao: McpServerDao;
@@ -31,6 +33,7 @@ export function createTestDb(): TestDb {
   return {
     db,
     agentDao: new AgentDao(db),
+    projectDao: new ProjectDao(db),
     skillDao: new SkillDao(db),
     skillVersionDao: new SkillVersionDao(db),
     mcpServerDao: new McpServerDao(db),

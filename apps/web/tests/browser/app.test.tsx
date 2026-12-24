@@ -7,8 +7,8 @@ import { routes } from '~/router';
 
 import { stubSocket } from '../utils/fake-socket';
 import { renderRoutes } from '../utils/render-routes';
+import { pickForRow } from '../utils/row-menu';
 import { type PendingRequest, bothHarnesses, claude, stubApi, threadOf } from '../utils/stub-api';
-import { pickForThread } from '../utils/thread-menu';
 
 /** Answers the request that deletes a thread, once it is made. */
 const answerDelete = async (requests: readonly PendingRequest[]): Promise<void> => {
@@ -131,7 +131,7 @@ describe('app', () => {
     await heading('Notes');
     window.history.forward();
     await heading('Ideas');
-    await pickForThread('Ideas', 'Delete');
+    await pickForRow('Ideas', 'Delete');
     await confirmDelete();
     await answerDelete(requests);
     await heading('Welcome to Cortex');
@@ -206,7 +206,7 @@ describe('app', () => {
     }
 
     // Act
-    await pickForThread('Notes', 'Delete');
+    await pickForRow('Notes', 'Delete');
     await confirmDelete();
     await page.getByRole('button', { name: 'Plans', exact: true }).click();
     await answerDelete(requests);

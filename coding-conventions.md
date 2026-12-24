@@ -408,11 +408,16 @@ Boundaries, enforced in the package's `eslint.config.js`:
   its id. Rewinding and editing are offered between turns only, and say why when they are not, as the server refuses both while the
   agent works. An edit is sent as a `send` that names the message it takes the place of, so the server rewinds and sends in one
   step, or does neither; nothing changes on the screen until the server says what the thread holds by then.
-- **What can be done with a thread is behind the three dots at the end of its row**, in `components/thread-menu.tsx`: rename it, or
-  delete it. They show while the pointer or the focus is on the row, and always on a narrow screen. A thread is renamed in its row,
-  in `components/thread-title-input.tsx`, with no button: Enter saves, and so does leaving the field, while Escape leaves the title as it was.
+- **What can be done with a thread or a project is behind the three dots at the end of its row**, in `components/row-menu.tsx`: rename it, or
+  delete it; and for a project, start a thread in it, which a button beside the dots does too. They show while the pointer or the focus is on the row, and always on a narrow screen. Each is renamed in its row,
+  in `components/row-name-input.tsx`, with no button: Enter saves, and so does leaving the field, while Escape leaves the name as it was.
   What an item of a menu opens is not in the menu, which is gone by then: it takes the focus as it appears, and says where the
   focus goes after it, as `ConfirmDestructive` does when it has no button of its own.
+- **The sidebar has the projects, each with its threads under it, then the threads outside any**: `components/project-list.tsx` and
+  `components/thread-list.tsx`. A thread whose project the client does not have yet, or no longer, is shown in neither: the lists are read apart,
+  and it would jump from one place to the other. Only when the projects could not be loaded are all threads under Threads. Which
+  projects are folded is in the `project-list` slice, as a phone unmounts the sidebar each time it closes, and is forgotten with the
+  page. A search shows what it found in a folded project too, and leaves it folded.
 - **The messages that wait are at the end of the thread**, in `components/queued-messages.tsx`: each in a bubble like the one it will
   be said in, with a dashed border, and under it whether it only waits or goes next and what can be done with it. Send now, Edit and
   Remove each ask the server, and nothing changes on the screen until it says what waits by then, with a `queue_changed` or the
@@ -463,8 +468,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 ### The server's folders
 
 - **`src/` has a folder for each domain**, which holds all of its parts, whatever their role: `agent/` is who a thread can be with,
-  `skill/` what an agent can be taught, `mcp-server/` the servers that can give it tools, `access-token/` the secrets their headers can
-  include, `harness/` what runs an agent, `thread/` a thread, saved and live, and its folder on disk.
+  `skill/` what an agent can be taught, `project/` a group of threads, `mcp-server/` the servers that can give it tools,
+  `access-token/` the secrets their headers can include, `harness/` what runs an agent, `thread/` a thread, saved and live, and its folder on disk.
   `main.ts` builds them all, with what `config.ts` read from the environment.
 - **What the domains share is in `platform/`, a folder for each thing**, and none of it knows a domain:
 
@@ -496,7 +501,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 - **A file's name says whether another domain may import it**: only a `.service.ts`, as a type, an `.interface.ts`, a `.constants.ts` or
   a `.config.ts`. Every other file is private to its domain, and there is no `index.ts`. `main.ts` may also import a controller or
-  a gateway, as it builds them. `thread/` may import `agent/`, `harness/` and `skill/`, which import no other domain, and neither do `mcp-server/`,
+  a gateway, as it builds them. `thread/` may import `agent/`, `harness/`, `project/` and `skill/`, which import no other domain, and neither do `mcp-server/`,
   `access-token/` and what they share, whose files anyone may import. Where one that may not know another needs something of it, `main.ts` passes it in, as `beforeDelete` to the agents. Tests
   import any file.
 - **A file is named for what it does, with a suffix for its role**: `.controller`, `.gateway`, `.service`, `.interface`, `.constants`,
@@ -536,13 +541,13 @@ Boundaries, enforced in the package's `eslint.config.js`:
   - **An outbound service** connects the server to something outside it, as `claude-harness.ts` does to Claude; the rest
     sees it through its interface, as `Harness` in `harness/harness.interface.ts`.
   - **An entity service** keeps an entity's rules and records, and is the only way to read or change it: `AgentService`,
-    `SkillService`, `McpServerService`, `AccessTokenService` and `ThreadService`. A method does its work and returns or throws, as a machine cannot answer. `AgentService` says
-    what changed with `onAgentsChange`, `SkillService` with `onSkillsChange`, and so do the two after it; `ThreadService` tells its registry what it did, `thread_created` and the like, the registry says the list
+    `ProjectService`, `SkillService`, `McpServerService`, `AccessTokenService` and `ThreadService`. A method does its work and returns or throws, as a machine cannot answer. `AgentService` says
+    what changed with `onAgentsChange`, and `ProjectService`, `SkillService`, `McpServerService` and `AccessTokenService` each with one of its own; `ThreadService` tells its registry what it did, `thread_created` and the like, the registry says the list
     changed, and `onThreadsChange` passes that on. The thread machine reads and writes through `ThreadService` too, and there each write gives back the
     event that says what was saved, so that the machine tells nothing that is not saved.
 - **A service imports another only as a type**: it takes it in its constructor. Services depend on
   each other one way: `ThreadService` on `AgentService`, which knows nothing of threads: `main.ts` gives it a `beforeDelete` that
-  moves the threads of an agent to the built-in one.
+  moves the threads of an agent to the built-in one. `ProjectService` is given one the same way, which deletes the threads of a project.
 - **A service builds what is its own**, its DAOs, machines and registry, from the database and the other services it is given. `ThreadService`
   gives itself to its machines, which call it only once `start` has started the registry.
 - **What announces a change does it one way**: a service with an `Emitter` behind an `on<Thing>(listener)` method, a machine with
@@ -601,6 +606,10 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Create, rename and delete a thread through `ThreadService`**, never through its DAO alone: the other clients would not hear of it,
   and the agent of a deleted one would go on running.
 - **Create, change and delete a skill through `SkillService`**, which also says when a change is a new version, below.
+- **Create, rename and delete a project through `ProjectService`**. No two share a name.
+- **A thread is in the project it was started in, or in none, for good**: `threads.project_id`, which `POST /api/threads` can name and
+  nothing changes later. `thread/` keeps it, and `project/` knows nothing of threads. Deleting a project deletes its threads as deleting
+  each would, with their files and their agents stopped, which the client says, with how many they are, before it asks for it.
 
 ### The database
 
@@ -876,7 +885,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 - **The server runs as TypeScript, not compiled**: it ships no image, and Node can then import `packages/protocol` as it is.
   Imports end in `.ts`.
-- **`GET /api/threads`, `GET /api/agents`, `GET /api/skills`, `GET /api/skills/:id/versions`, `GET /api/mcp-servers` and `GET /api/access-tokens` answer plain arrays**, without the
+- **`GET /api/threads`, `GET /api/agents`, `GET /api/projects`, `GET /api/skills`, `GET /api/skills/:id/versions`, `GET /api/mcp-servers` and `GET /api/access-tokens` answer plain arrays**, without the
   list params and envelope: the client shows everything, and paging waits until there are too many threads to load at once.
 - **A thread is read over the WebSocket only**: its `subscribed` has what was said, the turns and the tool calls, and what follows
   adds to it. It comes again, to everyone who follows the thread, when the thread is rewound: nothing else takes anything away. There

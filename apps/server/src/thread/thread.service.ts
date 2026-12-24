@@ -3,6 +3,7 @@ import { createActor, toPromise } from 'xstate';
 import {
   type HarnessId,
   type ModelId,
+  type NewThread,
   type SentMessage,
   type ServerEvent,
   type Thread,
@@ -20,6 +21,7 @@ import type { DbClient } from '../platform/database/client.ts';
 import { ConflictError } from '../platform/errors/conflict.error.ts';
 import { NotFoundError } from '../platform/errors/not-found.error.ts';
 import { logger } from '../platform/logger.ts';
+import type { ProjectService } from '../project/project.service.ts';
 import type { SkillService } from '../skill/skill.service.ts';
 import { type ThreadRegistry, createRegistryMachine } from './actors/thread-registry.actor.ts';
 import { createThreadMachine } from './actors/thread.actor.ts';
@@ -58,6 +60,7 @@ export interface ThreadServiceOptions {
   readonly db: DbClient;
   readonly agentService: AgentService;
   readonly skillService: SkillService;
+  readonly projectService: ProjectService;
   readonly harnessService: HarnessService;
   readonly workspaceService: Workspace;
   /** Tells one client what happens in a thread it follows, by the id of its connection. How it reaches the client is not the threads' to know. */
@@ -97,12 +100,13 @@ export class ThreadService {
   readonly #daos: ThreadDaos;
   readonly #agentService: AgentService;
   readonly #skillService: SkillService;
+  readonly #projectService: ProjectService;
   readonly #harnessService: HarnessService;
   readonly #workspaceService: Workspace;
   /** The live threads. */
   readonly #registry: ThreadRegistry;
 
-  constructor({ db, agentService, skillService, harnessService, workspaceService, notify }: ThreadServiceOptions) {
+  constructor({ db, agentService, skillService, projectService, harnessService, workspaceService, notify }: ThreadServiceOptions) {
     this.#daos = {
       threadDao: new ThreadDao(db),
       threadMessageDao: new ThreadMessageDao(db),
@@ -113,6 +117,7 @@ export class ThreadService {
     };
     this.#agentService = agentService;
     this.#skillService = skillService;
+    this.#projectService = projectService;
     this.#harnessService = harnessService;
     this.#workspaceService = workspaceService;
     // The machines save through this service, which they call only once the registry has started.
@@ -256,9 +261,18 @@ export class ThreadService {
     return this.#daos.threadDao.get({ id: threadId });
   }
 
-  create(title?: string): Thread {
+  /** Starts a thread, in a project when one is named. Throws `ConflictError` when that project is gone. */
+  create({ title, projectId }: NewThread = {}): Thread {
+    if (projectId !== undefined && !this.#projectService.find(projectId)) {
+      throw new ConflictError('This project is gone. Start the thread in another one, or outside any.');
+    }
     const agent = this.#agentService.builtIn(this.#harnessService.defaultHarness);
-    const input = { title: title ?? DEFAULT_TITLE, hasOwnTitle: title !== undefined, ...toThreadAgentInput(agent) };
+    const input = {
+      title: title ?? DEFAULT_TITLE,
+      hasOwnTitle: title !== undefined,
+      projectId: projectId ?? null,
+      ...toThreadAgentInput(agent)
+    };
     const thread = this.#describe(this.#daos.threadDao.create(input));
     this.#registry.send({ type: 'thread_created', threadId: thread.id });
     return thread;
@@ -279,6 +293,15 @@ export class ThreadService {
     this.#daos.threadDao.delete({ id: threadId });
     this.#registry.send({ type: 'thread_deleted', threadId });
     void this.#removeFiles(threadId);
+  }
+
+  /** Deletes the threads of a project for good, as `delete` does with one. */
+  deleteOfProject(projectId: string): void {
+    const deleted = this.#daos.threadDao.deleteByProject({ projectId });
+    for (const threadId of deleted) {
+      this.#registry.send({ type: 'thread_deleted', threadId });
+      void this.#removeFiles(threadId);
+    }
   }
 
   /**

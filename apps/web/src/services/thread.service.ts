@@ -1,4 +1,4 @@
-import { type Thread, threadSchema } from '@cortex/protocol';
+import { type NewThread, type Thread, threadSchema } from '@cortex/protocol';
 
 import { type HttpClient, httpClient } from '~/lib/http-client';
 
@@ -14,8 +14,8 @@ export class ThreadService {
     return this.#http.get('/api/threads', threadSchema.array());
   }
 
-  create(): Promise<Thread> {
-    return this.#http.post('/api/threads', threadSchema);
+  create(input: NewThread = {}): Promise<Thread> {
+    return this.#http.post('/api/threads', threadSchema, input);
   }
 
   rename(threadId: string, title: string): Promise<Thread> {

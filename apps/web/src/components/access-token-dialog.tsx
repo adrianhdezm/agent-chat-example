@@ -98,7 +98,7 @@ export function AccessTokenDialog({ token, onSaved, isOpen, onOpenChange }: Acce
         <DialogHeader>
           <DialogTitle>{token ? `Change ${token.name}` : 'New token'}</DialogTitle>
           <DialogDescription>
-            {token ? 'Every header that includes it goes on with the new one.' : 'What lets Cortex in somewhere, for headers to include.'}
+            {token ? 'Every header that includes it goes on with the new one.' : 'A key or token for headers to include.'}
           </DialogDescription>
         </DialogHeader>
         <AccessTokenForm

@@ -8,6 +8,7 @@ import { searchThreads } from '~/state/thread-list/thread-list.selectors';
 const thread = (id: string): Thread => ({
   id,
   title: id,
+  projectId: null,
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
   usage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },

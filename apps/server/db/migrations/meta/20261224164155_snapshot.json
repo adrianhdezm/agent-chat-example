@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "6292d6c8-181c-44ae-9945-00287188465e",
-  "prevId": "251a752f-5426-4d77-b92b-94dc03c77926",
+  "id": "aad9a18b-ba3f-4cac-83ca-e3a6d4f9a60a",
+  "prevId": "3ac2f309-779b-4332-9455-3d1b7099d5ee",
   "tables": {
     "access_tokens": {
       "name": "access_tokens",
@@ -198,6 +198,52 @@
           "name": "mcp_servers_name_idx",
           "columns": [
             "name"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "projects": {
+      "name": "projects",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "projects_name_idx": {
+          "name": "projects_name_idx",
+          "columns": [
+            "lower(\"name\")"
           ],
           "isUnique": true
         }
@@ -826,6 +872,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "project_id": {
+          "name": "project_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "agent_id": {
           "name": "agent_id",
           "type": "text",
@@ -957,6 +1010,13 @@
   "internal": {
     "indexes": {
       "agents_name_idx": {
+        "columns": {
+          "lower(\"name\")": {
+            "isExpression": true
+          }
+        }
+      },
+      "projects_name_idx": {
         "columns": {
           "lower(\"name\")": {
             "isExpression": true

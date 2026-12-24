@@ -4,6 +4,7 @@ import { AccessTokenListProvider } from '~/state/access-token-list/access-token-
 import { AgentListProvider } from '~/state/agent-list/agent-list.provider';
 import { McpServerListProvider } from '~/state/mcp-server-list/mcp-server-list.provider';
 import { OpenThreadProvider } from '~/state/open-thread/open-thread.provider';
+import { ProjectListProvider } from '~/state/project-list/project-list.provider';
 import { ServerConnectionProvider } from '~/state/server-connection/server-connection.provider';
 import { SkillListProvider } from '~/state/skill-list/skill-list.provider';
 import { ThreadListProvider } from '~/state/thread-list/thread-list.provider';
@@ -16,17 +17,19 @@ import { ThreadListProvider } from '~/state/thread-list/thread-list.provider';
 export function AppStateProvider({ children }: { readonly children: ReactNode }) {
   return (
     <ServerConnectionProvider>
-      <ThreadListProvider>
-        <AgentListProvider>
-          <SkillListProvider>
-            <McpServerListProvider>
-              <AccessTokenListProvider>
-                <OpenThreadProvider>{children}</OpenThreadProvider>
-              </AccessTokenListProvider>
-            </McpServerListProvider>
-          </SkillListProvider>
-        </AgentListProvider>
-      </ThreadListProvider>
+      <ProjectListProvider>
+        <ThreadListProvider>
+          <AgentListProvider>
+            <SkillListProvider>
+              <McpServerListProvider>
+                <AccessTokenListProvider>
+                  <OpenThreadProvider>{children}</OpenThreadProvider>
+                </AccessTokenListProvider>
+              </McpServerListProvider>
+            </SkillListProvider>
+          </AgentListProvider>
+        </ThreadListProvider>
+      </ProjectListProvider>
     </ServerConnectionProvider>
   );
 }

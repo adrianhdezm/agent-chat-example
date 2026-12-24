@@ -1,7 +1,5 @@
 import { EllipsisIcon, PencilIcon, Trash2Icon } from 'lucide-react';
-import { useReducer, useRef } from 'react';
-
-import type { Thread } from '@cortex/protocol';
+import { type ReactNode, useReducer, useRef } from 'react';
 
 import { ConfirmDestructive } from '~/components/confirm-destructive';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '~/components/ui/dropdown-menu';
@@ -12,20 +10,27 @@ function isDeleteAskedReducer(_isAsked: boolean, next: boolean): boolean {
   return next;
 }
 
-interface ThreadMenuProps {
-  readonly thread: Thread;
-  /** While something else has the whole row, as the field its title is changed in. */
+interface RowMenuProps {
+  /** What the row is of: a thread's title, or a project's name. */
+  readonly name: string;
+  /** What the dialog asks before it is deleted. */
+  readonly question: string;
+  /** What is lost with it. */
+  readonly loss: string;
+  /** While something else has the whole row, as the field its name is changed in. */
   readonly isHidden: boolean;
   readonly onRename: () => void;
   /** Called once deleting it is confirmed. */
   readonly onDelete: () => void;
+  /** The items before those two. */
+  readonly children?: ReactNode;
 }
 
 /**
- * What can be done with a thread, behind three dots at the end of its row: rename it, which the row does, or delete it, once that is
+ * What can be done with a thread or a project, behind three dots at the end of its row: rename it, which the row does, or delete it, once that is
  * confirmed. The dots show while the pointer or the focus is on the row, and always on a narrow screen.
  */
-export function ThreadMenu({ thread, isHidden, onRename, onDelete }: ThreadMenuProps) {
+export function RowMenu({ name, question, loss, isHidden, onRename, onDelete, children }: RowMenuProps) {
   const [isDeleteAsked, askDelete] = useReducer(isDeleteAskedReducer, false);
   const dotsRef = useRef<HTMLButtonElement>(null);
 
@@ -38,7 +43,7 @@ export function ThreadMenu({ thread, isHidden, onRename, onDelete }: ThreadMenuP
               ref={dotsRef}
               type="button"
               showOnHover
-              aria-label={`Actions for ${thread.title}`}
+              aria-label={`Actions for ${name}`}
               className={cn(isHidden && 'hidden')}
             />
           }
@@ -46,6 +51,7 @@ export function ThreadMenu({ thread, isHidden, onRename, onDelete }: ThreadMenuP
           <EllipsisIcon />
         </DropdownMenuTrigger>
         <DropdownMenuContent className="w-auto">
+          {children}
           <DropdownMenuItem onClick={onRename}>
             <PencilIcon />
             Rename
@@ -67,8 +73,8 @@ export function ThreadMenu({ thread, isHidden, onRename, onDelete }: ThreadMenuP
           askDelete(false);
         }}
         focusAfter={dotsRef}
-        title="Delete this thread?"
-        description={`“${thread.title}”, all that was said in it and the files its agent made will be gone for good.`}
+        title={question}
+        description={loss}
         onConfirm={onDelete}
       />
     </>

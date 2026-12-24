@@ -24,6 +24,8 @@ import {
   type OpenThreadValue
 } from '~/state/open-thread/open-thread.context';
 import { noOpenThread } from '~/state/open-thread/open-thread.reducer';
+import { type ProjectListActions, ProjectListActionsContext, ProjectListContext } from '~/state/project-list/project-list.context';
+import { type ProjectListState, emptyProjectList } from '~/state/project-list/project-list.reducer';
 import { type ServerConnection, ServerConnectionContext } from '~/state/server-connection/server-connection.context';
 import { type SkillListActions, SkillListActionsContext, SkillListContext } from '~/state/skill-list/skill-list.context';
 import { type SkillListState, emptySkillList } from '~/state/skill-list/skill-list.reducer';
@@ -34,6 +36,7 @@ import { bothHarnesses, claude, codex } from './stub-api';
 
 /** A slice as a test stubs it: what it holds and what changes it, in one. */
 export type ThreadListStub = ThreadListState & ThreadListActions;
+export type ProjectListStub = ProjectListState & ProjectListActions;
 export type AgentListStub = AgentListState & AgentListActions;
 export type SkillListStub = SkillListState & SkillListActions;
 export type McpServerListStub = McpServerListState & McpServerListActions;
@@ -47,6 +50,16 @@ const stubThreadList: ThreadListStub = {
   create: () => Promise.resolve(failed('Could not create a thread')),
   rename: () => Promise.resolve(failed('Could not rename the thread')),
   remove: () => Promise.resolve(failed('Could not delete the thread'))
+};
+
+const stubProjectList: ProjectListStub = {
+  ...emptyProjectList,
+  status: 'ready',
+  refresh: () => Promise.resolve(succeeded()),
+  create: () => Promise.resolve(failed('Could not create the project')),
+  rename: () => Promise.resolve(failed('Could not rename the project')),
+  remove: () => Promise.resolve(failed('Could not delete the project')),
+  fold: () => undefined
 };
 
 const stubAgentList: AgentListStub = {
@@ -106,6 +119,7 @@ const stubOpenThread: OpenThreadStub = {
 
 interface StubContextsProps {
   readonly threads?: Partial<ThreadListStub>;
+  readonly projects?: Partial<ProjectListStub>;
   readonly open?: Partial<OpenThreadStub>;
   readonly agents?: Partial<AgentListStub>;
   readonly skills?: Partial<SkillListStub>;
@@ -119,40 +133,45 @@ interface StubContextsProps {
  * slice's state and actions come from the one object, as a component would not know which context they are in. Also a router for their
  * links, unless the test has one.
  */
-export function StubContexts({ threads, open, agents, skills, mcpServers, accessTokens, children }: StubContextsProps) {
+export function StubContexts({ threads, projects, open, agents, skills, mcpServers, accessTokens, children }: StubContextsProps) {
   const isRouted = useInRouterContext();
   const threadList: ThreadListStub = { ...stubThreadList, ...threads };
+  const projectList: ProjectListStub = { ...stubProjectList, ...projects };
   const agentList: AgentListStub = { ...stubAgentList, ...agents };
   const skillList: SkillListStub = { ...stubSkillList, ...skills };
   const mcpServerList: McpServerListStub = { ...stubMcpServerList, ...mcpServers };
   const accessTokenList: AccessTokenListStub = { ...stubAccessTokenList, ...accessTokens };
   const openThread: OpenThreadStub = { ...stubOpenThread, ...open };
   const screen = (
-    <ThreadListContext value={threadList}>
-      <ThreadListActionsContext value={threadList}>
-        <AgentListContext value={agentList}>
-          <AgentListActionsContext value={agentList}>
-            <SkillListContext value={skillList}>
-              <SkillListActionsContext value={skillList}>
-                <McpServerListContext value={mcpServerList}>
-                  <McpServerListActionsContext value={mcpServerList}>
-                    <AccessTokenListContext value={accessTokenList}>
-                      <AccessTokenListActionsContext value={accessTokenList}>
-                        <OpenThreadContext value={openThread}>
-                          <OpenThreadSummaryContext value={openThread}>
-                            <OpenThreadActionsContext value={openThread}>{children}</OpenThreadActionsContext>
-                          </OpenThreadSummaryContext>
-                        </OpenThreadContext>
-                      </AccessTokenListActionsContext>
-                    </AccessTokenListContext>
-                  </McpServerListActionsContext>
-                </McpServerListContext>
-              </SkillListActionsContext>
-            </SkillListContext>
-          </AgentListActionsContext>
-        </AgentListContext>
-      </ThreadListActionsContext>
-    </ThreadListContext>
+    <ProjectListContext value={projectList}>
+      <ProjectListActionsContext value={projectList}>
+        <ThreadListContext value={threadList}>
+          <ThreadListActionsContext value={threadList}>
+            <AgentListContext value={agentList}>
+              <AgentListActionsContext value={agentList}>
+                <SkillListContext value={skillList}>
+                  <SkillListActionsContext value={skillList}>
+                    <McpServerListContext value={mcpServerList}>
+                      <McpServerListActionsContext value={mcpServerList}>
+                        <AccessTokenListContext value={accessTokenList}>
+                          <AccessTokenListActionsContext value={accessTokenList}>
+                            <OpenThreadContext value={openThread}>
+                              <OpenThreadSummaryContext value={openThread}>
+                                <OpenThreadActionsContext value={openThread}>{children}</OpenThreadActionsContext>
+                              </OpenThreadSummaryContext>
+                            </OpenThreadContext>
+                          </AccessTokenListActionsContext>
+                        </AccessTokenListContext>
+                      </McpServerListActionsContext>
+                    </McpServerListContext>
+                  </SkillListActionsContext>
+                </SkillListContext>
+              </AgentListActionsContext>
+            </AgentListContext>
+          </ThreadListActionsContext>
+        </ThreadListContext>
+      </ProjectListActionsContext>
+    </ProjectListContext>
   );
   return isRouted ? screen : <MemoryRouter>{screen}</MemoryRouter>;
 }

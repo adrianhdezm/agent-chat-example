@@ -34,7 +34,7 @@ export class ThreadController implements Controller {
     if (!body.success) {
       throw createError(400, 'Invalid thread', { expose: true, cause: z.flattenError(body.error) });
     }
-    res.status(201).json(this.#threadService.create(body.data.title));
+    res.status(201).json(this.#threadService.create(body.data));
   };
 
   readonly #updateThread: RequestHandler = async (req, res) => {
