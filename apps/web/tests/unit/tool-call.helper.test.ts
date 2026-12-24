@@ -23,6 +23,7 @@ describe('tool-call.helper', () => {
       },
       'edited …/src/a.ts, added b.ts'
     ],
+    ['a commit by the first line of its message', 'cortex_git: commit', { repository: 'api', message: 'Fix it\n\nAt last' }, 'Fix it'],
     ['an unknown tool by its input', 'Other', { a: 1 }, '{"a":1}'],
     ['a known tool without its input', 'bash', {}, '{}']
   ])('sums up %s', (_case, toolName, toolInput, summary) => {
@@ -37,7 +38,8 @@ describe('tool-call.helper', () => {
     ['bash', 'Bash'],
     ['webSearch', 'WebSearch'],
     ['fileChange', 'Files'],
-    ['WebFetch', 'WebFetch']
+    ['WebFetch', 'WebFetch'],
+    ['cortex_git: commit', 'Commit']
   ])('calls %s %s', (toolName, label) => {
     expect(toolLabel(toolName)).toBe(label);
   });

@@ -22,6 +22,7 @@ import type { McpServerService } from '../mcp-server/mcp-server.service.ts';
 import type { DbClient } from '../platform/database/client.ts';
 import { ConflictError } from '../platform/errors/conflict.error.ts';
 import { NotFoundError } from '../platform/errors/not-found.error.ts';
+import type { MadeCommit } from '../project/git.service.ts';
 import type { ProjectService } from '../project/project.service.ts';
 import type { SkillService } from '../skill/skill.service.ts';
 import { type ThreadRegistry, createRegistryMachine } from './actors/thread-registry.actor.ts';
@@ -38,9 +39,9 @@ import { toThreadToolCall } from './storage/thread-tool-call.mapper.ts';
 import { toThreadTurn } from './storage/thread-turn.mapper.ts';
 import { toThread, toThreadAgentInput, toTurnModel } from './storage/thread.mapper.ts';
 import type { ThreadAgentInput, ThreadModel } from './storage/thread.schema.ts';
-import { DEFAULT_TITLE } from './thread.constants.ts';
+import { DEFAULT_TITLE, GIT_TOOLS } from './thread.constants.ts';
 import type { Workspace } from './workspace.service.ts';
-import type { WorktreeService } from './worktree.service.ts';
+import type { CommitRequest, WorktreeService } from './worktree.service.ts';
 
 /** What the service of the threads is built with. */
 export interface ThreadServiceOptions {
@@ -258,6 +259,11 @@ export class ThreadService {
     return this.#worktreeService.diffOf(threadId);
   }
 
+  /** Commits what the thread changed in a repository of it, as its agent asks. Throws `ConflictError`, which says why, when it cannot. */
+  commit(threadId: string, request: CommitRequest): Promise<MadeCommit> {
+    return this.#worktreeService.commit(threadId, request);
+  }
+
   /** The thread as it is saved, with its agent's columns, or `null` when there is no such thread. */
   find(threadId: string): ThreadModel | null {
     return this.#daos.threadDao.get({ id: threadId });
@@ -345,13 +351,14 @@ export class ThreadService {
 
   /**
    * The MCP servers of the thread: those its agent has now, which are nothing of the thread's own. So a thread that has begun has one
-   * its agent was given since, from its next turn on.
+   * its agent was given since, from its next turn on. One with repositories also has Cortex's own, `GIT_TOOLS`.
    */
   mcpServersOf(threadId: string): AgentMcpServer[] {
     const agentId = this.find(threadId)?.agentId;
     const ids = (agentId === undefined ? null : this.#agentService.find(agentId))?.mcpServerIds ?? [];
     const servers = ids.flatMap((id) => this.#mcpServerService.find(id) ?? []);
-    return servers.map(({ id, name, url }) => ({ id, name, url }));
+    const own = this.#worktreeService.listOf(threadId).length === 0 ? [] : [GIT_TOOLS];
+    return [...servers.map(({ id, name, url }) => ({ id, name, url })), ...own];
   }
 
   /** Whether the thread may ask the MCP server at this moment. */

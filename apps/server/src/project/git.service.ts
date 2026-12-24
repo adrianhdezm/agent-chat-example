@@ -1,11 +1,21 @@
-import { copyFile, lstat, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { constants, existsSync } from 'node:fs';
+import { copyFile, lstat, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { RepositoryDiff } from '@cortex/protocol';
 
 import { ConflictError } from '../platform/errors/conflict.error.ts';
 import { runCommand } from '../platform/lib/run-command.ts';
-import { filesToRead, pathsOf, readHunks, readListedFiles, readSizes } from './helpers/git-diff.helper.ts';
+import {
+  filesToCommit,
+  filesToRead,
+  pathsOf,
+  readCommits,
+  readHunks,
+  readListedFiles,
+  readNewFiles,
+  readSizes
+} from './helpers/git-diff.helper.ts';
 import { failureOf } from './helpers/git-failure.helper.ts';
 import {
   COMMAND_TIMEOUT_MS,
@@ -13,8 +23,11 @@ import {
   DIFF_COMMAND,
   FILES_SENT,
   GIT_MISSING_MESSAGE,
+  LOG_COMMAND,
+  NEW_FILES_COMMAND,
   TOO_LONG_MESSAGE,
-  UNATTENDED_VARIABLES
+  UNATTENDED_VARIABLES,
+  UNFINISHED_WORK
 } from './project.constants.ts';
 
 /** Where a repository is on this machine: the top of its files, and the folder git keeps it in, which a worktree of it shares. */
@@ -42,14 +55,30 @@ export interface ComparedWorktree {
   readonly commit: string | null;
 }
 
+/** What to commit in a worktree: on which branch it has to be, the message, and the files or folders, when it is not all that is changed. */
+export interface NewCommit {
+  readonly folder: string;
+  readonly branch: string;
+  readonly message: string;
+  readonly files?: readonly string[] | undefined;
+}
+
+/** A commit that was made, and how many files it changed. */
+export interface MadeCommit {
+  readonly id: string;
+  readonly fileCount: number;
+}
+
 interface GitOptions {
   readonly signal?: AbortSignal | undefined;
   /** The file that has what git knows of the files, when it is not to be the repository's own. */
   readonly index?: string;
+  /** What git reads. */
+  readonly input?: string | undefined;
 }
 
-/** Runs git with what it is told, and gives what it wrote. */
-type RunGit = (args: readonly string[]) => Promise<string>;
+/** Runs git with what it is told, and what it is to read, and gives what it wrote. */
+type RunGit = (args: readonly string[], input?: string) => Promise<string>;
 
 /** What is in a worktree that is not in a commit. */
 export type WorktreeChanges = Omit<RepositoryDiff, 'name' | 'error'>;
@@ -149,24 +178,20 @@ export class GitService {
    * within the folder is not looked into.
    */
   async changesIn(root: string, { folder, commit }: ComparedWorktree): Promise<WorktreeChanges> {
-    // One that is a link by now would lead git to other files.
-    const isThere = await lstat(folder).then(
-      (stats) => stats.isDirectory(),
-      () => false
-    );
-    if (!isThere) {
-      throw new ConflictError('Its folder is gone');
-    }
     const known = await this.#knownWorktree(root, folder);
     // An index of its own, as the files git does not know yet are put in it.
     const index = path.join(known, `cortex-${crypto.randomUUID()}`);
     const newFiles = `${index}-new`;
-    const place = ['--literal-pathspecs', `--git-dir=${known}`, `--work-tree=${folder}`];
-    const git: RunGit = (args) => this.#run(folder, [...place, ...COMPARING_SETTINGS, ...args], { index });
+    const git = this.#gitIn(known, folder, index);
     try {
       await copyFile(path.join(known, 'index'), index);
       await this.#addNewFiles(git, newFiles);
-      return await this.#compare(folder, commit ?? 'HEAD', git);
+      const compared = await this.#compare(folder, commit ?? 'HEAD', git);
+      const log = commit === null ? '' : await git([...LOG_COMMAND, `${commit}..HEAD`]);
+      const commits = readCommits(log);
+      const uncommitted = commits.length === 0 ? null : await git([...DIFF_COMMAND, '--name-only', '-z', 'HEAD']);
+      const uncommittedCount = uncommitted === null ? compared.fileCount : uncommitted.split('\0').filter((file) => file !== '').length;
+      return { ...compared, commits, uncommittedCount };
     } finally {
       await rm(index, { force: true });
       await rm(newFiles, { force: true });
@@ -174,13 +199,87 @@ export class GitService {
   }
 
   /**
+   * Commits what is changed in a worktree, as the user: git takes the name from their settings. As `changesIn` does, it goes by what the
+   * repository of the user's knows of the worktree, and looks into no repository within the folder. Nothing asks for a signature,
+   * as nobody is there to unlock a key. Throws `ConflictError`, which says why, when it cannot; then nothing is changed.
+   */
+  async commit(root: string, { folder, branch, message, files }: NewCommit): Promise<MadeCommit> {
+    const known = await this.#knownWorktree(root, folder);
+    if (UNFINISHED_WORK.some((name) => existsSync(path.join(known, name)))) {
+      throw new ConflictError('A merge or a rebase is not finished in it');
+    }
+    const index = await this.#lockIndex(known);
+    try {
+      const git = this.#gitIn(known, folder, index);
+      const head = await git(['rev-parse', '--symbolic-full-name', 'HEAD']);
+      if (head.trimEnd() !== `refs/heads/${branch}`) {
+        throw new ConflictError(`It is no longer on its branch, ${branch}`);
+      }
+      const made = await this.#commitWith(git, message, files);
+      await rename(index, path.join(known, 'index'));
+      return made;
+    } catch (err) {
+      await rm(index, { force: true });
+      throw err;
+    }
+  }
+
+  /** Copies the index of a worktree to where git itself would write the next one, so that no other git changes it meanwhile. */
+  async #lockIndex(known: string): Promise<string> {
+    const index = path.join(known, 'index.lock');
+    try {
+      await copyFile(path.join(known, 'index'), index, constants.COPYFILE_EXCL);
+      return index;
+    } catch (err) {
+      if (err instanceof Error && 'code' in err && err.code === 'EEXIST') {
+        throw new ConflictError(`Another git is at work in it. If there is none, delete ${index}`);
+      }
+      throw err;
+    }
+  }
+
+  /** Commits onto the branch the worktree is on, and leaves the index as the new commit is. */
+  async #commitWith(git: RunGit, message: string, files?: readonly string[]): Promise<MadeCommit> {
+    const last = await git(['rev-parse', '--verify', 'HEAD^{commit}']);
+    const parent = last.trimEnd();
+    // What someone staged is staged no longer, and still in the files.
+    await git(['read-tree', '--reset', parent]);
+    const fileCount = await this.#stage(git, files);
+    const tree = await git(['write-tree']);
+    const written = await git(['-c', 'i18n.commitEncoding=UTF-8', 'commit-tree', tree.trimEnd(), '-p', parent, '-F', '-'], `${message}\n`);
+    const id = written.trimEnd();
+    // Only from where it was: a commit someone made meanwhile is not lost.
+    await git(['update-ref', '-m', 'commit: by Cortex', 'HEAD', id, parent]);
+    return { id, fileCount };
+  }
+
+  /** Has an index that is as the last commit take what is changed, all of it or the files and folders that are named, and says how many files. */
+  async #stage(git: RunGit, named?: readonly string[]): Promise<number> {
+    const comparison = await git(['diff', '--name-status', '--no-renames', '--ignore-submodules=all', '-z']);
+    const untracked = await git(NEW_FILES_COMMAND);
+    const { gone, there } = filesToCommit({ comparison, untracked, named });
+    if (gone.length + there.length === 0) {
+      throw new ConflictError('Nothing is changed in it');
+    }
+    // First, as a folder can have come in place of a file. Neither is `git add`, which would look into what is a repository by now.
+    await git(['update-index', '--force-remove', '-z', '--stdin'], gone.join('\0'));
+    await git(['update-index', '--add', '--remove', '--replace', '-z', '--stdin'], there.join('\0'));
+    return gone.length + there.length;
+  }
+
+  /** Git in a worktree: with what its repository knows of it, never with the `.git` in the folder, and with an index of its own. */
+  #gitIn(known: string, folder: string, index: string): RunGit {
+    const place = ['--literal-pathspecs', `--git-dir=${known}`, `--work-tree=${folder}`];
+    return (args, input) => this.#run(folder, [...place, ...COMPARING_SETTINGS, ...args], { index, input });
+  }
+
+  /**
    * Has the index know the files that are new, by a list of them in the file `list`. `git add .` would read the settings of a repository
    * within the folder, and add nothing when it cannot.
    */
   async #addNewFiles(git: RunGit, list: string, triesLeft = 3): Promise<void> {
-    const written = await git(['ls-files', '--others', '--exclude-standard', '-z']);
-    // One that ends in a slash is a repository.
-    const files = written.split('\0').filter((file) => file !== '' && !file.endsWith('/'));
+    const written = await git(NEW_FILES_COMMAND);
+    const files = readNewFiles(written);
     if (files.length === 0) {
       return;
     }
@@ -197,7 +296,7 @@ export class GitService {
   }
 
   /** Compares a folder with a commit, with the git it is given, whose index becomes one that has every file. */
-  async #compare(folder: string, commit: string, git: RunGit): Promise<WorktreeChanges> {
+  async #compare(folder: string, commit: string, git: RunGit): Promise<Omit<WorktreeChanges, 'commits' | 'uncommittedCount'>> {
     const listing = await git([...DIFF_COMMAND, '--raw', '--numstat', '-z', commit]);
     const listed = readListedFiles(listing);
     const files = listed.slice(0, FILES_SENT);
@@ -228,6 +327,14 @@ export class GitService {
 
   /** Where a repository keeps what it knows of a worktree: in a folder of the repository's, which has the worktree's place in a file. */
   async #knownWorktree(root: string, folder: string): Promise<string> {
+    // One that is a link by now would lead git to other files.
+    const isThere = await lstat(folder).then(
+      (stats) => stats.isDirectory(),
+      () => false
+    );
+    if (!isThere) {
+      throw new ConflictError('Its folder is gone');
+    }
     const { gitFolder } = await this.foldersOf(root);
     const all = path.join(gitFolder, 'worktrees');
     const names = await readdir(all).catch(() => []);
@@ -269,11 +376,12 @@ export class GitService {
     return written.trimEnd();
   }
 
-  async #run(folder: string, args: readonly string[], { signal, index }: GitOptions = {}): Promise<string> {
+  async #run(folder: string, args: readonly string[], { signal, index, input }: GitOptions = {}): Promise<string> {
     const timeout = AbortSignal.timeout(COMMAND_TIMEOUT_MS);
     try {
       const { exitCode, stdout, stderr } = await runCommand('git', [...this.#settings, '-C', folder, ...args], {
         env: { ...process.env, ...UNATTENDED_VARIABLES, ...(index === undefined ? {} : { GIT_INDEX_FILE: index }) },
+        input,
         signal: signal ? AbortSignal.any([signal, timeout]) : timeout
       });
       if (exitCode !== 0) {

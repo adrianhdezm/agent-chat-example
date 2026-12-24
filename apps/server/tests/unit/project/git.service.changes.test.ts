@@ -41,7 +41,7 @@ describe('git.service: what is changed in a worktree', () => {
   it('is nothing in a new one', async () => {
     const changes = await service.changesIn(root, { folder, commit });
 
-    expect(changes).toEqual({ files: [], fileCount: 0, additions: 0, deletions: 0 });
+    expect(changes).toEqual({ files: [], fileCount: 0, additions: 0, deletions: 0, commits: [], uncommittedCount: 0 });
   });
 
   it('is each file that was changed, added, renamed or deleted, by path, and none that git ignores', async () => {
@@ -92,7 +92,7 @@ describe('git.service: what is changed in a worktree', () => {
         hunks: '@@ -0,0 +1,2 @@\n+diff --git a/x b/x\n+ \n'
       }
     ]);
-    expect(counts).toEqual({ fileCount: 7, additions: 4, deletions: 3 });
+    expect(counts).toEqual({ fileCount: 7, additions: 4, deletions: 3, commits: [], uncommittedCount: 7 });
     // The repository is as it was.
     expect(readFileSync(path.join(known(), 'index'))).toEqual(before);
     expect(readdirSync(known()).filter((name) => name.startsWith('cortex-'))).toEqual([]);

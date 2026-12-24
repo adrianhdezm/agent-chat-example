@@ -2,7 +2,7 @@
 export type Answer =
   | { readonly type: 'text'; readonly pieces: readonly string[]; readonly pauseMs: number }
   | { readonly type: 'command'; readonly command: string; readonly isLeftRunning: boolean }
-  | { readonly type: 'call'; readonly server: string; readonly tool: string };
+  | { readonly type: 'call'; readonly server: string; readonly tool: string; readonly input: string };
 
 /** The reply to a message with `slowly`, long enough to do something else meanwhile. */
 export const SLOW_WORDS = Array.from({ length: 40 }, (_, index) => `word${String(index + 1)}`);
@@ -20,7 +20,7 @@ export interface Asked {
 }
 
 const COMMAND = /^(run|leave running): (.+)$/;
-const CALL = /^call: (\S+) (\S+)$/;
+const CALL = /^call: (\S+) (\S+)(?: (\{.+\}))?$/;
 
 /** What a message that says one of these words is answered with. */
 const FACTS: Readonly<Record<string, (asked: Asked) => string>> = {
@@ -37,14 +37,14 @@ function toolFor(last: string): Answer | undefined {
   if (command !== undefined) {
     return { type: 'command', command, isLeftRunning: how === 'leave running' };
   }
-  const [, server, tool] = CALL.exec(last) ?? [];
-  return server === undefined || tool === undefined ? undefined : { type: 'call', server, tool };
+  const [, server, tool, input = '{"text":"hello"}'] = CALL.exec(last) ?? [];
+  return server === undefined || tool === undefined ? undefined : { type: 'call', server, tool, input };
 }
 
 /**
  * The answer to the last of the messages the model is given. `run: <command>` has the agent run it and wait for it, and
  * `leave running: <command>` go on while it runs; one that also says `slowly` has it write slowly after. `call: <server> <tool>`
- * has it use a tool of an MCP server. Any other is said back with its number, which tells whether the agent still knows the ones
+ * has it use a tool of an MCP server, with the input that may follow as JSON. Any other is said back with its number, which tells whether the agent still knows the ones
  * before; one that says `which model` is answered with the name of the model that was asked, one that says `which effort` with
  * the effort it was asked for, or `none`, one that says `which skills` with the names of the skills it was told of, or `none`, one
  * that says `which call` with the names of the skills it was given to follow, and one that says `which servers` with those of the
