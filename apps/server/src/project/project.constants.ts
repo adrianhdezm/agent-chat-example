@@ -15,6 +15,10 @@ export const CLONE_TIMEOUT_MS = 3 * 60 * 60_000;
 /** What `gh` ends with when it has no login for what it is asked. */
 export const GH_LOGGED_OUT_EXIT_CODE = 4;
 
+/** What the clients are told when git is missing, or has not come to an end in its time. */
+export const GIT_MISSING_MESSAGE = 'Git is not installed on the computer Cortex runs on.';
+export const TOO_LONG_MESSAGE = 'It took too long';
+
 /** What the clients are told when `gh` is missing or has no login. */
 export const GH_MISSING_MESSAGE = 'GitHub CLI is not installed on the computer Cortex runs on. Install gh there, then run gh auth login.';
 export const GH_LOGGED_OUT_MESSAGE = 'GitHub CLI is not logged in. Run gh auth login on the computer Cortex runs on.';

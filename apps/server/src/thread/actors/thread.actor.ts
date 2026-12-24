@@ -277,7 +277,8 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
       // Through the reference, never by id: sending to an id with no child would stop this actor.
       sendPrompt: enqueueActions(({ context, enqueue }) => {
         if (context.pending && context.harness) {
-          enqueue.sendTo(context.harness, { type: 'prompt', content: context.pending.content });
+          const opening = threads.beginAgent(context.threadId);
+          enqueue.sendTo(context.harness, { type: 'prompt', content: opening ?? context.pending.content });
         }
         enqueue.assign({ pending: undefined });
       }),

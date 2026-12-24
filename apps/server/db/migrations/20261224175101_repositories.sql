@@ -22,4 +22,6 @@ CREATE TABLE `thread_worktrees` (
 	`is_ready` integer DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX `thread_worktrees_thread_id_name_idx` ON `thread_worktrees` (`thread_id`,`name`);
+CREATE UNIQUE INDEX `thread_worktrees_thread_id_name_idx` ON `thread_worktrees` (`thread_id`,`name`);--> statement-breakpoint
+ALTER TABLE `threads` ADD `has_begun` integer DEFAULT false NOT NULL;--> statement-breakpoint
+UPDATE `threads` SET `has_begun` = true WHERE `id` IN (SELECT `thread_id` FROM `thread_messages`);

@@ -11,6 +11,15 @@ describe('run-command', () => {
     expect(result).toEqual({ exitCode: 3, stdout: 'out\n', stderr: 'err\n' });
   });
 
+  it('does not wait for what a program leaves running, though that keeps its output open', async () => {
+    const startedAt = Date.now();
+
+    const result = await runCommand('sh', ['-c', 'echo done; setsid sleep 20 &'], { env: process.env, signal });
+
+    expect(result).toMatchObject({ exitCode: 0, stdout: 'done\n' });
+    expect(Date.now() - startedAt).toBeLessThan(10_000);
+  });
+
   it('fails when there is no such program', async () => {
     await expect(runCommand('/nowhere/program', [], { env: {}, signal })).rejects.toMatchObject({ code: 'ENOENT' });
   });

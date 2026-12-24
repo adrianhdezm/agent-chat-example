@@ -1,3 +1,6 @@
+import { homedir } from 'node:os';
+import path from 'node:path';
+
 import { type HarnessId, MODELS, type ModelId, isModelOf } from '@cortex/protocol';
 
 /** A setting from `.env`; an empty value, as `.env.example` leaves the keys, is none. */
@@ -22,4 +25,11 @@ export function modelEnv<Harness extends HarnessId>(name: string, harness: Harne
     throw new Error(`${name} is ${model}, which is not one of ${MODELS[harness].join(', ')}`);
   }
   return model;
+}
+
+/** Where the GitHub CLI can have its login: its own folder, where it looks for that itself, and on macOS the keychains. */
+export function githubLoginFolders(): string[] {
+  const settings = setEnv('XDG_CONFIG_HOME') ?? path.join(homedir(), '.config');
+  const own = setEnv('GH_CONFIG_DIR') ?? path.join(settings, 'gh');
+  return process.platform === 'darwin' ? [own, path.join(homedir(), 'Library/Keychains')] : [own];
 }

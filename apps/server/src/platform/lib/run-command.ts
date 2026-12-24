@@ -1,5 +1,8 @@
 import { spawn } from 'node:child_process';
 
+/** How long what a program wrote is waited for once it has ended, and how long it has to end once it is asked to. */
+const GRACE_MS = 1000;
+
 /** How a command ended and what it wrote. `exitCode` is null when a signal ended it. */
 export interface CommandResult {
   readonly exitCode: number | null;
@@ -15,7 +18,7 @@ export interface CommandOptions {
 
 /**
  * Runs a program to its end, without a shell and with nobody to answer it: it has no terminal to ask on, so one that wants a password
- * fails and does not wait. Fails when the program cannot be started, or with the signal's reason once it has ended after an abort.
+ * fails and does not wait. What it leaves running is not waited for, though that has its output still. Fails when the program cannot be started, or with the signal's reason once it has ended after an abort.
  */
 export function runCommand(command: string, args: readonly string[], { env, signal }: CommandOptions): Promise<CommandResult> {
   return new Promise((resolve, reject) => {
@@ -25,21 +28,32 @@ export function runCommand(command: string, args: readonly string[], { env, sign
     const [stdout, stderr]: [Buffer[], Buffer[]] = [[], []];
     child.stdout.on('data', (chunk: Buffer) => stdout.push(chunk));
     child.stderr.on('data', (chunk: Buffer) => stderr.push(chunk));
-    const end = (): void => {
-      if (child.pid !== undefined) {
-        try {
-          process.kill(-child.pid);
-        } catch {
-          // It has ended by itself.
-        }
+    const kill = (how: NodeJS.Signals): void => {
+      try {
+        process.kill(-(child.pid ?? Number.NaN), how);
+      } catch {
+        // It has ended by itself.
       }
+    };
+    let insist: NodeJS.Timeout | undefined;
+    const end = (): void => {
+      kill('SIGTERM');
+      insist = setTimeout(kill, GRACE_MS, 'SIGKILL');
     };
     signal.addEventListener('abort', end, { once: true });
     child.once('error', (error) => {
       signal.removeEventListener('abort', end);
       reject(error);
     });
+    child.once('exit', () => {
+      // `close` comes once both are, by themselves or by this.
+      setTimeout(() => {
+        child.stdout.destroy();
+        child.stderr.destroy();
+      }, GRACE_MS).unref();
+    });
     child.once('close', (exitCode) => {
+      clearTimeout(insist);
       signal.removeEventListener('abort', end);
       if (signal.aborted) {
         reject(signal.reason instanceof Error ? signal.reason : new Error('The command was stopped'));

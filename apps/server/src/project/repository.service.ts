@@ -10,6 +10,7 @@ import { NotFoundError } from '../platform/errors/not-found.error.ts';
 import { Emitter } from '../platform/lib/emitter.ts';
 import { resolveFolder } from '../platform/lib/folder.ts';
 import { isWithin } from '../platform/lib/is-within.ts';
+import { KeyedQueue } from '../platform/lib/keyed-queue.ts';
 import { PendingWork } from '../platform/lib/pending-work.ts';
 import { logger } from '../platform/logger.ts';
 import type { GitService } from './git.service.ts';
@@ -41,6 +42,8 @@ export class RepositoryService {
   readonly #changes = new Emitter();
   /** What ends each clone under way, by the id of its repository. */
   readonly #clones = new Map<string, AbortController>();
+  /** The clones into one folder, one after the other: the next finds what the one before it made. */
+  readonly #inFolder = new KeyedQueue();
   readonly #pending = new PendingWork();
 
   constructor({ db, ...options }: RepositoryServiceOptions) {
@@ -84,12 +87,15 @@ export class RepositoryService {
     this.#requireProject(projectId);
     if (wanted.from === 'folder') {
       const input = await this.#readFolder(wanted.folder);
+      await this.#requireOther(projectId, input.folder);
       return this.#save(projectId, { ...input, status: 'ready' });
     }
     const { name: githubName, canPush } = await this.#options.githubService.find(wanted.name);
     const name = path.basename(githubName);
-    const parent = wanted.parentFolder === undefined ? this.#options.clonesFolder : resolveFolder('/', wanted.parentFolder);
-    const folder = path.join(parent, name);
+    const folder =
+      wanted.parentFolder === undefined
+        ? path.join(this.#options.clonesFolder, githubName)
+        : path.join(resolveFolder('/', wanted.parentFolder), name);
     this.#requireOwnFolder(folder);
     const connected = this.#save(projectId, { name, folder, githubName, canPush, branch: null, status: 'cloning' });
     this.#startClone(connected.id);
@@ -119,6 +125,15 @@ export class RepositoryService {
     this.#changes.emit();
   }
 
+  /** Keeps which branch new threads start from, as that is found with each of them: the remote can have another by now. */
+  updateBranch(id: string, branch: string): void {
+    const saved = this.#repositoryDao.get({ id });
+    if (saved && saved.branch !== branch) {
+      this.#repositoryDao.update({ id, branch });
+      this.#changes.emit();
+    }
+  }
+
   /** Ends the clones for a project that is deleted; what is saved of its repositories goes with it. */
   forgetProject(projectId: string): void {
     const repositories = this.listOfProject(projectId);
@@ -146,6 +161,22 @@ export class RepositoryService {
     return { name: path.basename(root), folder: realpathSync(root), githubName, branch, canPush };
   }
 
+  /**
+   * Refuses a second folder of one repository, as a worktree of it is: git keeps the two in one place, where a thread has only one
+   * branch of its own.
+   */
+  async #requireOther(projectId: string, folder: string): Promise<void> {
+    const { gitService } = this.#options;
+    const { gitFolder } = await gitService.foldersOf(folder);
+    const others = this.listOfProject(projectId).filter((other) => other.status === 'ready' && existsSync(other.folder));
+    for (const other of others) {
+      const folders = await gitService.foldersOf(other.folder);
+      if (folders.gitFolder === gitFolder) {
+        throw new ConflictError(`This project has that repository already, in ${other.folder}.`);
+      }
+    }
+  }
+
   /** Whether the login may push, or `null` when GitHub does not say: threads can start from a public repository without one. */
   async #mayPush(githubService: GithubService, githubName: string): Promise<boolean | null> {
     try {
@@ -170,11 +201,15 @@ export class RepositoryService {
       if (folder === undefined || githubName == null) {
         return;
       }
-      if (existsSync(folder) && (!statSync(folder).isDirectory() || readdirSync(folder).length > 0)) {
-        throw new ConflictError(`There is already something in ${folder}. Connect it as a local folder, or clone into another one.`);
-      }
-      await githubService.clone(githubName, folder, signal);
-      const branch = await gitService.startingBranch(folder);
+      await this.#inFolder.run(folder, async () => {
+        const isFree = !existsSync(folder) || (statSync(folder).isDirectory() && readdirSync(folder).length === 0);
+        if (isFree) {
+          await githubService.clone(githubName, folder, signal);
+        } else if (!(await this.#isCloneOf(folder, githubName))) {
+          throw new ConflictError(`There is already something else in ${folder}. Clone it into another folder.`);
+        }
+      });
+      const branch = await gitService.startingBranch(folder, signal);
       signal.throwIfAborted();
       this.#repositoryDao.update({ id, status: 'ready', branch });
     } catch (err) {
@@ -188,6 +223,19 @@ export class RepositoryService {
       this.#clones.delete(id);
     }
     this.#changes.emit();
+  }
+
+  /** Whether a folder is a clone of that repository on GitHub already: an earlier one of Cortex's, or the user's own. */
+  async #isCloneOf(folder: string, githubName: string): Promise<boolean> {
+    const { gitService } = this.#options;
+    try {
+      const { root } = await gitService.foldersOf(folder);
+      const url = await gitService.remoteUrl(root);
+      return root === realpathSync(folder) && githubNameOf(url ?? '')?.toLowerCase() === githubName.toLowerCase();
+    } catch {
+      // No repository at all.
+      return false;
+    }
   }
 
   #save(projectId: string, input: Omit<CreateRepositoryInput, 'projectId'>): Repository {

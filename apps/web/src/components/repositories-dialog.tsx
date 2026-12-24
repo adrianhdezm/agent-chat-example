@@ -1,4 +1,4 @@
-import type { SubmitEvent } from 'react';
+import { type SubmitEvent, useRef } from 'react';
 
 import type { Project } from '@cortex/protocol';
 
@@ -9,17 +9,26 @@ import { Button } from '~/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/components/ui/dialog';
 import { emptyRepositoryFields, toNewRepository } from '~/helpers/repository.helper';
 import { useForm } from '~/hooks/use-form';
+import { showError } from '~/lib/error-toast';
 import { useProjectListActions } from '~/state/project-list/project-list.context';
 
 function ConnectForm({ projectId }: { readonly projectId: string }) {
   const { connectRepository } = useProjectListActions();
+  const formRef = useRef<HTMLFormElement>(null);
   const { fields, status, error, edit, submit } = useForm(emptyRepositoryFields, async (given) => {
     const input = toNewRepository(given);
     if (typeof input === 'string') {
       return input;
     }
     const result = await connectRepository(projectId, input);
-    return result.ok ? undefined : result.message;
+    if (result.ok) {
+      return undefined;
+    }
+    if (formRef.current === null) {
+      // The dialog was closed meanwhile, and nothing else would say it.
+      showError(result.message);
+    }
+    return result.message;
   });
   const isSaving = status === 'saving';
 
@@ -29,7 +38,7 @@ function ConnectForm({ projectId }: { readonly projectId: string }) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex min-w-0 flex-col gap-4 border-t pt-4">
+    <form ref={formRef} onSubmit={handleSubmit} className="flex min-w-0 flex-col gap-4 border-t pt-4">
       <RepositoryFields fields={fields} onEdit={edit} />
       {error !== null && (
         <Alert variant="destructive">

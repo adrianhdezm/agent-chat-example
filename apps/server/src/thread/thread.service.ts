@@ -20,7 +20,6 @@ import type { HarnessService } from '../harness/harness.service.ts';
 import type { DbClient } from '../platform/database/client.ts';
 import { ConflictError } from '../platform/errors/conflict.error.ts';
 import { NotFoundError } from '../platform/errors/not-found.error.ts';
-import { logger } from '../platform/logger.ts';
 import type { ProjectService } from '../project/project.service.ts';
 import type { SkillService } from '../skill/skill.service.ts';
 import { type ThreadRegistry, createRegistryMachine } from './actors/thread-registry.actor.ts';
@@ -104,7 +103,6 @@ export class ThreadService {
   readonly #skillService: SkillService;
   readonly #projectService: ProjectService;
   readonly #harnessService: HarnessService;
-  readonly #workspaceService: Workspace;
   readonly #worktreeService: WorktreeService;
   /** The live threads. */
   readonly #registry: ThreadRegistry;
@@ -123,7 +121,6 @@ export class ThreadService {
     this.#skillService = skillService;
     this.#projectService = projectService;
     this.#harnessService = harnessService;
-    this.#workspaceService = workspaceService;
     this.#worktreeService = worktreeService;
     // The machines save through this service, which they call only once the registry has started.
     const threadMachine = createThreadMachine({ threads: this, harnesses: harnessService, workspace: workspaceService, notify });
@@ -134,7 +131,7 @@ export class ThreadService {
   start(): void {
     this.#registry.start();
     this.#endInterruptedTurns();
-    void this.#removeLeftOvers();
+    void this.#worktreeService.removeLeftOvers((threadId) => this.find(threadId) !== null);
   }
 
   /** Keeps what was said and closes every live thread, and settles once the process of each agent has ended. */
@@ -298,7 +295,7 @@ export class ThreadService {
   delete(threadId: string): void {
     this.#daos.threadDao.delete({ id: threadId });
     this.#registry.send({ type: 'thread_deleted', threadId });
-    void this.#removeFiles(threadId);
+    void this.#worktreeService.removeAll(threadId);
   }
 
   /** Deletes the threads of a project for good, as `delete` does with one. */
@@ -306,7 +303,7 @@ export class ThreadService {
     const deleted = this.#daos.threadDao.deleteByProject({ projectId });
     for (const threadId of deleted) {
       this.#registry.send({ type: 'thread_deleted', threadId });
-      void this.#removeFiles(threadId);
+      void this.#worktreeService.removeAll(threadId);
     }
   }
 
@@ -340,18 +337,31 @@ export class ThreadService {
   }
 
   /**
-   * The names of the repositories the thread is still to get before its agent starts. None once an agent has begun: a repository its
+   * The names of the repositories the thread is still to get before its agent starts. None once an agent has: a repository its
    * project is connected to later is for new threads.
    */
   missingRepositories(threadId: string): string[] {
     const thread = this.find(threadId);
-    return !thread || this.savedSession(threadId) ? [] : this.#worktreeService.missingFor(thread);
+    return !thread || thread.hasBegun ? [] : this.#worktreeService.missingFor(thread);
+  }
+
+  /**
+   * Marks that an agent starts in the thread, and gives what it is to be told first when it is the first: every message of the user's
+   * so far, as none had an agent, such as one whose repositories could not be had. `null` for a later one.
+   */
+  beginAgent(threadId: string): string | null {
+    if (this.find(threadId)?.hasBegun !== false) {
+      return null;
+    }
+    this.#daos.threadDao.update({ id: threadId, hasBegun: true });
+    const messages = this.#daos.threadMessageDao.listByThread({ threadId }).filter(({ role }) => role === 'user');
+    return messages.map(({ content }) => content).join('\n\n');
   }
 
   /** Gives the thread a worktree of each of those. Throws `ConflictError`, which says why, when it cannot. */
   async addRepositories(threadId: string, signal: AbortSignal): Promise<void> {
     const thread = this.requireThread(threadId);
-    await this.#worktreeService.addMissing(thread, this.#workspaceService.open(threadId), signal);
+    await this.#worktreeService.addMissing(thread, signal);
   }
 
   /** What is saved of the thread, as the clients get it: what was said, the turns that ended and the tool calls. */
@@ -550,21 +560,5 @@ export class ThreadService {
     const described = toThread(thread, { status: threadStatus(thread, isWorking), harnessModel, skills });
     const leavingAgent = isWorking ? live?.context.leavingAgent : undefined;
     return leavingAgent ? { ...described, agent: leavingAgent } : described;
-  }
-
-  async #removeLeftOvers(): Promise<void> {
-    try {
-      await this.#worktreeService.removeLeftOvers((threadId) => this.find(threadId) !== null);
-    } catch (err) {
-      logger.error({ err }, 'worktrees left over not removed');
-    }
-  }
-
-  async #removeFiles(threadId: string): Promise<void> {
-    try {
-      await this.#worktreeService.removeAll(threadId, () => this.#workspaceService.remove(threadId));
-    } catch (err) {
-      logger.error({ err, threadId }, 'files not removed');
-    }
   }
 }

@@ -141,7 +141,7 @@ export function startThreadServices({ db }: TestDb, { harnessService, workspaceS
     projectService,
     harnessService,
     workspaceService,
-    worktreeService: new WorktreeService({ db, gitService, repositoryService }),
+    worktreeService: new WorktreeService({ db, gitService, repositoryService, workspaceService }),
     notify: (connectionId, event) => {
       connections.notify(connectionId, event);
     }

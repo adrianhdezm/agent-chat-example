@@ -104,7 +104,7 @@ describe('repository.service', () => {
     await becomes('ready');
     services.repositoryService.disconnect(project.id, id);
 
-    expect(folder).toBe(path.join(repositories.clonesFolder, 'api'));
+    expect(folder).toBe(path.join(repositories.clonesFolder, 'acme/api'));
     expect(connected()).toEqual([]);
     expect(existsSync(path.join(folder, 'README.md'))).toBe(true);
   });
@@ -112,20 +112,59 @@ describe('repository.service', () => {
   it('never clones over what is in the folder, and clones again once that is out of the way', async () => {
     // Arrange
     repositories.onGithub('acme/api');
-    const inTheWay = path.join(repositories.clonesFolder, 'api');
+    const inTheWay = path.join(repositories.clonesFolder, 'acme/api');
     mkdirSync(inTheWay, { recursive: true });
     writeFileSync(path.join(inTheWay, 'notes.txt'), 'mine');
 
     // Act and assert
     const { id } = await connect({ from: 'github', name: 'acme/api' });
     await becomes('failed');
-    expect(connected()[0]?.error).toContain('There is already something in');
+    expect(connected()[0]?.error).toContain('There is already something else in');
     expect(readFileSync(path.join(inTheWay, 'notes.txt'), 'utf8')).toBe('mine');
 
     rmSync(inTheWay, { recursive: true });
     services.repositoryService.retry(project.id, id);
     await becomes('ready');
     expect(() => services.repositoryService.retry(project.id, id)).toThrow('has not failed');
+  });
+
+  it('takes a clone that is there already, as of another project or of an attempt that did not get to its branch', async () => {
+    // Arrange
+    repositories.onGithub('acme/api');
+    const finance = services.projectService.create({ name: 'Finance' });
+    const { folder } = await connect({ from: 'github', name: 'acme/api' });
+    await becomes('ready');
+    writeFileSync(path.join(folder, 'mine.txt'), 'mine');
+    git(folder, 'config', `url.${path.join(repositories.root, 'github')}/.insteadOf`, 'https://github.com/');
+    git(folder, 'remote', 'set-url', 'origin', 'https://github.com/acme/api');
+
+    // Act
+    await services.repositoryService.connect(finance.id, { from: 'github', name: 'acme/api' });
+
+    // Assert
+    await vi.waitFor(() => {
+      expect(services.projectService.find(finance.id)?.repositories).toMatchObject([{ status: 'ready', folder }]);
+    });
+    expect(existsSync(path.join(folder, 'mine.txt'))).toBe(true);
+  });
+
+  it('refuses a worktree of a repository the project has', async () => {
+    repositories.onGithub('acme/api');
+    const folder = repositories.cloned('acme/api');
+    const worktree = path.join(repositories.root, 'code/api-feature');
+    git(folder, 'worktree', 'add', '--quiet', worktree);
+    await connect({ from: 'folder', folder });
+
+    await expect(connect({ from: 'folder', folder: worktree })).rejects.toThrow('has that repository already');
+  });
+
+  it('says that git is missing when it is', async () => {
+    vi.stubEnv('PATH', '/nowhere');
+    try {
+      await expect(connect({ from: 'folder', folder: repositories.root })).rejects.toThrow('Git is not installed');
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('ends a clone that is let go of', async () => {

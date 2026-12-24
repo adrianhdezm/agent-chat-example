@@ -616,10 +616,14 @@ Boundaries, enforced in the package's `eslint.config.js`:
   Git runs in the repositories of the user's alone, never in a thread's folder: an agent can put another `.git` there, whose settings
   name programs to run. So a repository in a folder agents can write in is refused, `agentFolders` in `main.ts`. Neither has anyone to
   answer a question, and the user's hooks do not run.
+- **A fetch takes nothing from the user's settings that would have it write more**, as `remote.origin.fetch` can: with `--refmap=` only the
+  branch it names is written, and no submodule is fetched.
+- **A thread has begun once an agent has started in it**, `threads.has_begun`, and not once it has messages: a first message whose repositories
+  could not be had reaches no agent, so the first agent is told every message so far. From then on the thread gets no more repositories.
 - **`gh` has the login of GitHub, and Cortex keeps none**: git asks it, with the `credential` settings `GitService` runs with. What it says
   of the login's permission is saved as a repository is connected, to be shown; what needs it asks again.
 - **A thread's worktrees are `WorktreeService`'s**, in `thread/`: `thread_worktrees` has each before git makes it, and until git has
-  forgotten it, so that none is left in a repository of the user's when the server is stopped in between. The row has no foreign key: it outlives its
+  forgotten it, so that none is left in a repository of the user's when the server is stopped in between. One is also kept while its repository is not there, as on a disk that is not mounted. The row has no foreign key: it outlives its
   thread. What git keeps of a worktree is in the user's repository, so the agent can read the history and cannot commit.
 
 ### The database

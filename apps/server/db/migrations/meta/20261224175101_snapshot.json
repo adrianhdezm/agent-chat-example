@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "68e98744-d461-4181-bc7d-0fa31305c005",
+  "id": "76bf0991-ccc6-4b92-a34b-c5a3b1f68b27",
   "prevId": "3ac2f309-779b-4332-9455-3d1b7099d5ee",
   "tables": {
     "agents": {
@@ -1004,6 +1004,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "has_begun": {
+          "name": "has_begun",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         },
         "active_turn_started_at": {
           "name": "active_turn_started_at",

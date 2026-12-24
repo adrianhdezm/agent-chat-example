@@ -1,7 +1,7 @@
 import { ConflictError } from '../platform/errors/conflict.error.ts';
 import { runCommand } from '../platform/lib/run-command.ts';
 import { failureOf } from './helpers/git-failure.helper.ts';
-import { COMMAND_TIMEOUT_MS, UNATTENDED_VARIABLES } from './project.constants.ts';
+import { COMMAND_TIMEOUT_MS, GIT_MISSING_MESSAGE, TOO_LONG_MESSAGE, UNATTENDED_VARIABLES } from './project.constants.ts';
 
 /** Where a repository is on this machine: the top of its files, and the folder git keeps it in, which a worktree of it shares. */
 export interface GitFolders {
@@ -56,9 +56,9 @@ export class GitService {
   }
 
   /** The branch new work starts from: the default one of its remote, which is asked for it, or the one checked out when it has none. */
-  async startingBranch(root: string): Promise<string> {
+  async startingBranch(root: string, signal?: AbortSignal): Promise<string> {
     const remote = await this.#remoteOf(root);
-    return remote === undefined ? this.#checkedOutBranch(root) : this.#defaultBranch(root, remote);
+    return remote === undefined ? this.#checkedOutBranch(root) : this.#defaultBranch(root, remote, signal);
   }
 
   /**
@@ -73,8 +73,10 @@ export class GitService {
     }
     const branch = await this.#defaultBranch(root, remote, signal);
     const tracking = `refs/remotes/${remote}/${branch}`;
-    // Quietly beside a fetch of the user's own, whose `FETCH_HEAD` stays theirs.
-    await this.#git(root, ['fetch', '--no-tags', '--no-write-fetch-head', remote, `+refs/heads/${branch}:${tracking}`], signal);
+    // Of the user's settings none is to add to it: one can have a fetch write their own branches (`refmap`), or fetch submodules too.
+    // `FETCH_HEAD` stays that of a fetch of their own.
+    const onlyThis = ['--no-tags', '--no-write-fetch-head', '--no-recurse-submodules', '--refmap='];
+    await this.#git(root, ['fetch', ...onlyThis, remote, `+refs/heads/${branch}:${tracking}`], signal);
     return { branch, commit: await this.#git(root, ['rev-parse', '--verify', `${tracking}^{commit}`], signal) };
   }
 
@@ -83,13 +85,18 @@ export class GitService {
   }
 
   /**
-   * Has the repository forget a worktree, whose folder must be gone, and deletes its branch. Either may be gone already. Only that one:
+   * Has the repository forget a worktree, whose folder must be gone, and deletes its branch, unless
+   * another worktree is on it. Either may be gone already. Only that one:
    * a `prune` would also drop those of the user's on a disk that is not there now.
    */
   async forgetWorktree(root: string, { folder, branch }: Pick<NewWorktree, 'folder' | 'branch'>): Promise<void> {
-    const worktrees = await this.#git(root, ['worktree', 'list', '--porcelain', '-z']);
-    if (worktrees.split('\0').includes(`worktree ${folder}`)) {
+    const listed = await this.#git(root, ['worktree', 'list', '--porcelain']);
+    if (listed.split('\n').includes(`worktree ${folder}`)) {
       await this.#git(root, ['worktree', 'remove', '--force', '--force', folder]);
+    }
+    const left = await this.#git(root, ['worktree', 'list', '--porcelain']);
+    if (left.split('\n').includes(`branch refs/heads/${branch}`)) {
+      return;
     }
     const branches = await this.#git(root, ['branch', '--list', '--format=%(refname:short)', branch]);
     if (branches === branch) {
@@ -123,13 +130,23 @@ export class GitService {
   /** What git wrote, without the line break at its end. */
   async #git(root: string, args: readonly string[], signal?: AbortSignal): Promise<string> {
     const timeout = AbortSignal.timeout(COMMAND_TIMEOUT_MS);
-    const { exitCode, stdout, stderr } = await runCommand('git', [...this.#settings, '-C', root, ...args], {
-      env: { ...process.env, ...UNATTENDED_VARIABLES },
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout
-    });
-    if (exitCode !== 0) {
-      throw new ConflictError(failureOf(stderr));
+    try {
+      const { exitCode, stdout, stderr } = await runCommand('git', [...this.#settings, '-C', root, ...args], {
+        env: { ...process.env, ...UNATTENDED_VARIABLES },
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout
+      });
+      if (exitCode !== 0) {
+        throw new ConflictError(failureOf(stderr));
+      }
+      return stdout.trimEnd();
+    } catch (err) {
+      if (err instanceof Error && 'code' in err && err.code === 'ENOENT') {
+        throw new ConflictError(GIT_MISSING_MESSAGE);
+      }
+      if (err instanceof Error && err.name === 'TimeoutError') {
+        throw new ConflictError(TOO_LONG_MESSAGE);
+      }
+      throw err;
     }
-    return stdout.trimEnd();
   }
 }

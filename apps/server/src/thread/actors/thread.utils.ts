@@ -26,9 +26,14 @@ export function checkoutFailure(error: unknown): string {
   return CHECKOUT_FAILED_MESSAGE;
 }
 
-/** Whether something was said that the agent of the next turn does not know: no harness has it, and none can be continued. */
+/**
+ * Whether something was said that the agent of the next turn does not know: no harness has it, and none can be continued. The first
+ * agent of a thread is told all that was said before it.
+ */
 export function isForgotten(threads: ThreadService, { harness, threadId }: ThreadContext): boolean {
-  return harness === undefined && !threads.savedSession(threadId) && threads.hasMessages(threadId);
+  return (
+    harness === undefined && threads.find(threadId)?.hasBegun === true && !threads.savedSession(threadId) && threads.hasMessages(threadId)
+  );
 }
 
 /**

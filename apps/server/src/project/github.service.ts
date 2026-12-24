@@ -9,6 +9,7 @@ import {
   GH_LOGGED_OUT_EXIT_CODE,
   GH_LOGGED_OUT_MESSAGE,
   GH_MISSING_MESSAGE,
+  TOO_LONG_MESSAGE,
   UNATTENDED_VARIABLES
 } from './project.constants.ts';
 
@@ -65,6 +66,9 @@ export class GithubService {
     } catch (err) {
       if (err instanceof Error && 'code' in err && err.code === 'ENOENT') {
         throw new ConflictError(GH_MISSING_MESSAGE);
+      }
+      if (err instanceof Error && err.name === 'TimeoutError') {
+        throw new ConflictError(TOO_LONG_MESSAGE);
       }
       throw err;
     }

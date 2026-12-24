@@ -4,6 +4,7 @@ import { page, userEvent } from 'vitest/browser';
 
 import { ThreadSidebar } from '~/components/thread-sidebar';
 import { SidebarProvider } from '~/components/ui/sidebar';
+import { Toaster } from '~/components/ui/toast';
 import { failed, succeeded } from '~/lib/action-result';
 
 import { pickForRow } from '../utils/row-menu';
@@ -21,6 +22,7 @@ async function open(stub: Partial<ProjectListStub> = {}) {
       <SidebarProvider>
         <ThreadSidebar />
       </SidebarProvider>
+      <Toaster />
     </StubContexts>
   );
   await pickForRow('Webshop', 'Repositories');
@@ -72,6 +74,19 @@ describe('repositories-dialog', () => {
     await expect.element(dialog.getByRole('alert')).toHaveTextContent('not a git repository');
     await expect.element(dialog.getByRole('textbox', { name: 'Folder' })).toHaveValue('~/notes');
     expect(connectRepository.mock.calls).toEqual([[webshop.id, { from: 'folder', folder: '~/notes' }]]);
+  });
+
+  it('says in a toast why one could not be connected when it is closed before that is known', async () => {
+    const { promise, resolve } = Promise.withResolvers<ReturnType<typeof failed>>();
+    const dialog = await open({ connectRepository: () => promise });
+    await dialog.getByRole('textbox', { name: 'Repository' }).fill('acme/shared');
+    await userEvent.keyboard('{Enter}');
+
+    await userEvent.keyboard('{Escape}');
+    await expect.element(dialog).not.toBeInTheDocument();
+    resolve(failed('GitHub has no acme/shared'));
+
+    await expect.element(page.getByText('GitHub has no acme/shared').first()).toBeVisible();
   });
 
   it('leaves the focus on the menu it was opened from', async () => {

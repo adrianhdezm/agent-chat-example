@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -157,6 +157,8 @@ describe('thread.service: the repositories of a thread', () => {
     await agentStarts();
     expect(services.threads.repositoriesOf(thread.id)).toEqual(['api', 'web']);
     expect(worktreesOf(api)).toHaveLength(2);
+    expect(agents[0]?.sent).toEqual(['Hi\n\nAgain']);
+    expect(thread.events.map(({ type }) => type)).not.toContain('agent_reset');
   });
 
   it('are waited for no longer once the thread is stopped, and a message that waited then gets them', async () => {
@@ -169,7 +171,8 @@ describe('thread.service: the repositories of a thread', () => {
 
     await thread.isTold({ type: 'turn_ended', outcome: 'stopped' });
     await agentStarts();
-    expect(agents[0]?.sent).toEqual(['Rather this']);
+    // None had an agent yet, so the first one is told both.
+    expect(agents[0]?.sent).toEqual(['Hi\n\nRather this']);
     expect(worktreesOf(api)).toHaveLength(2);
   });
 
@@ -189,7 +192,7 @@ describe('thread.service: the repositories of a thread', () => {
     expect(agents).toEqual([]);
   });
 
-  it('are taken out as the server starts when it was stopped before they were', async () => {
+  it('are taken out with the folder as the server starts when it was stopped before they were, whatever is left of them', async () => {
     // Arrange
     const api = await connect('acme/api');
     const thread = follow();
@@ -197,7 +200,8 @@ describe('thread.service: the repositories of a thread', () => {
     await agentStarts();
     await services.close();
     daos.threadDao.delete({ id: thread.id });
-    rmSync(thread.folder, { recursive: true });
+    // As a removal that was cut short, or an agent, leaves it.
+    rmSync(path.join(thread.folder, 'api/.git'));
 
     // Act
     services = start();
@@ -206,6 +210,84 @@ describe('thread.service: the repositories of a thread', () => {
     await vi.waitFor(() => {
       expect(branchesOf(api)).toEqual(['main']);
     });
+    expect(existsSync(thread.folder)).toBe(false);
+  });
+
+  it('are taken out later when their repository is not there as the thread is deleted', async () => {
+    // Arrange
+    const api = await connect('acme/api');
+    const thread = follow();
+    thread.live.send('Hi');
+    await agentStarts();
+    renameSync(api, `${api}-away`);
+
+    // Act
+    thread.live.delete();
+    await vi.waitFor(() => {
+      expect(existsSync(thread.folder)).toBe(false);
+    });
+    await services.close();
+    renameSync(`${api}-away`, api);
+    services = start();
+
+    // Assert
+    await vi.waitFor(() => {
+      expect(branchesOf(api)).toEqual(['main']);
+    });
+  });
+
+  it('are got without a change to what the user has, whatever their settings have a fetch do', async () => {
+    // Arrange
+    const api = await connect('acme/api');
+    writeFileSync(path.join(api, 'mine.txt'), 'not pushed');
+    git(api, 'add', '.');
+    git(api, 'commit', '--quiet', '-m', 'Mine');
+    const mine = git(api, 'rev-parse', 'main');
+    git(api, 'switch', '--quiet', '-c', 'other');
+    git(api, 'config', 'remote.origin.fetch', '+refs/heads/*:refs/heads/*');
+    repositories.push('acme/api', 'new.txt', 'pushed since');
+    const thread = follow();
+
+    // Act
+    thread.live.send('Hi');
+    await agentStarts();
+
+    // Assert
+    expect(git(api, 'rev-parse', 'main')).toBe(mine);
+    expect(existsSync(path.join(thread.folder, 'api/new.txt'))).toBe(true);
+    expect(existsSync(path.join(thread.folder, 'api/mine.txt'))).toBe(false);
+  });
+
+  it('do not come to a thread that has begun when its session is forgotten', async () => {
+    // Arrange
+    const thread = follow();
+    thread.live.send('Hi');
+    await agentStarts();
+    agents[0]?.emit({ type: 'turn_started' }, sessionResumable('one'), turnEnded());
+    await thread.isTold({ type: 'turn_ended' });
+    await connect('acme/api');
+
+    // Act
+    thread.live.startAnew();
+    thread.live.send('Go on');
+    await agentStarts(2);
+
+    // Assert
+    expect(existsSync(path.join(thread.folder, 'api'))).toBe(false);
+    expect(agents[1]?.sent).toEqual(['Go on']);
+    await thread.isTold({ type: 'agent_reset' });
+  });
+
+  it('start from the branch the remote has by then, which the project then shows', async () => {
+    await connect('acme/api');
+    const remote = path.join(repositories.root, 'github/acme/api');
+    git(remote, 'branch', 'release/next', 'main');
+    git(remote, 'symbolic-ref', 'HEAD', 'refs/heads/release/next');
+
+    follow().live.send('Hi');
+    await agentStarts();
+
+    expect(services.projectService.find(project.id)?.repositories).toMatchObject([{ branch: 'release/next' }]);
   });
 
   it('are waited for by the user while one is still cloned', async () => {

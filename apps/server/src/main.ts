@@ -45,7 +45,7 @@ applyMigrations(db);
 const harnessService = HarnessService.fromSettings({
   ...config,
   // The keys, the login of GitHub, and the threads.
-  appFiles: [path.join(config.root, '.env'), config.githubHome, databaseFile, `${databaseFile}-wal`, `${databaseFile}-shm`]
+  appFiles: [path.join(config.root, '.env'), ...config.githubLogins, databaseFile, `${databaseFile}-wal`, `${databaseFile}-shm`]
 });
 logger.info(`Harnesses: ${harnessService.list().join(', ')}; new threads run on ${harnessService.defaultHarness}`);
 logger.info(`Threads work in ${config.workspace}`);
@@ -81,14 +81,15 @@ const projectService = new ProjectService(db, {
     repositoryService.forgetProject(projectId);
   }
 });
+const workspaceService = new WorkspaceService(config.workspace);
 const threadService = new ThreadService({
   db,
   agentService,
   skillService,
   projectService,
   harnessService,
-  workspaceService: new WorkspaceService(config.workspace),
-  worktreeService: new WorktreeService({ db, gitService, repositoryService }),
+  workspaceService,
+  worktreeService: new WorktreeService({ db, gitService, repositoryService, workspaceService }),
   notify: (connectionId, event) => {
     connections.notify(connectionId, event);
   }
