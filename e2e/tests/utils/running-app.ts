@@ -40,6 +40,7 @@ export class RunningApp {
       PORT: String(port),
       DATABASE_URL: path.join(folder, 'cortex.db'),
       WORKSPACE_DIR: path.join(folder, 'workspace'),
+      CORTEX_HOME: path.join(folder, 'cortex-home'),
       CLAUDE_CONFIG_DIR: path.join(folder, 'claude'),
       CODEX_HOME: path.join(folder, 'codex'),
       ANTHROPIC_API_KEY: 'not-a-key',
@@ -96,6 +97,12 @@ export class RunningApp {
   readFromThread(fileName: string): string {
     const [file] = globSync(path.join(this.#folder, 'workspace/*', fileName));
     return file === undefined ? '' : readFileSync(file, 'utf8');
+  }
+
+  /** The files of all the app keeps that have the text in them, whatever else they hold. */
+  filesWith(text: string): string[] {
+    const files = globSync(path.join(this.#folder, '**/*'), { withFileTypes: true }).filter((entry) => entry.isFile());
+    return files.map(({ parentPath, name }) => path.join(parentPath, name)).filter((file) => readFileSync(file).includes(text));
   }
 
   async #isUp(): Promise<boolean> {

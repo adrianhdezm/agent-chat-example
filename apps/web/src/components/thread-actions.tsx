@@ -1,11 +1,11 @@
-import { BotIcon, GraduationCapIcon, PlusIcon, SearchIcon } from 'lucide-react';
+import { BotIcon, GraduationCapIcon, KeyRoundIcon, PlugIcon, PlusIcon, SearchIcon } from 'lucide-react';
 import type { ReactNode, Ref } from 'react';
 import { Link, useMatch } from 'react-router';
 
 import { SidebarInput, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '~/components/ui/sidebar';
 import { type Shortcut, ariaShortcut, shortcutLabel } from '~/hooks/use-shortcut';
 import { cn } from '~/lib/utils';
-import { AGENTS_PATH, SKILLS_PATH } from '~/paths';
+import { ACCESS_TOKENS_PATH, AGENTS_PATH, MCP_SERVERS_PATH, SKILLS_PATH } from '~/paths';
 
 export const NEW_THREAD: Shortcut = { key: 'O', withShift: true };
 export const SEARCH_THREADS: Shortcut = { key: 'K', withShift: false };
@@ -52,7 +52,7 @@ interface ThreadActionsProps {
   readonly onLeave: () => void;
 }
 
-/** What can be done from the sidebar: start a thread, search them by title, or go to the agents they can be with and the skills there are. */
+/** What can be done from the sidebar: start a thread, search them by title, or go to the agents they can be with, the skills, the MCP servers and the tokens. */
 export function ThreadActions({ query, searchRef, onSearch, onCreate, onLeave }: ThreadActionsProps) {
   return (
     <SidebarMenu className="gap-0.5">
@@ -89,6 +89,14 @@ export function ThreadActions({ query, searchRef, onSearch, onCreate, onLeave }:
       <PageLink path={SKILLS_PATH} onLeave={onLeave}>
         <GraduationCapIcon />
         <span>Skills</span>
+      </PageLink>
+      <PageLink path={MCP_SERVERS_PATH} onLeave={onLeave}>
+        <PlugIcon />
+        <span>MCP servers</span>
+      </PageLink>
+      <PageLink path={ACCESS_TOKENS_PATH} onLeave={onLeave}>
+        <KeyRoundIcon />
+        <span>Tokens</span>
       </PageLink>
     </SidebarMenu>
   );

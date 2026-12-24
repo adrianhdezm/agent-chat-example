@@ -2,14 +2,20 @@ import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 
+import { AccessTokenController } from './access-token/access-token.controller.ts';
+import { AccessTokenService } from './access-token/access-token.service.ts';
 import { AgentController } from './agent/agent.controller.ts';
 import { AgentService } from './agent/agent.service.ts';
 import { readConfig } from './config.ts';
 import { HarnessController } from './harness/harness.controller.ts';
 import { HarnessService } from './harness/harness.service.ts';
+import { McpServerController } from './mcp-server/mcp-server.controller.ts';
+import { McpServerService } from './mcp-server/mcp-server.service.ts';
 import { createDbClient } from './platform/database/client.ts';
 import { DatabaseHealth } from './platform/database/database.health.ts';
 import { applyMigrations } from './platform/database/migrations.ts';
+import { loadKey } from './platform/lib/key-file.ts';
+import { SecretBox } from './platform/lib/secret-box.ts';
 import { logger } from './platform/logger.ts';
 import { createApp } from './platform/transport/http/app.factory.ts';
 import { closeServer } from './platform/transport/http/close-server.ts';
@@ -36,10 +42,19 @@ mkdirSync(path.dirname(databaseFile), { recursive: true });
 const { sqlite, db } = createDbClient(databaseFile);
 applyMigrations(db);
 
+// Made before any agent runs, so that none finds its place empty. Without it everything works but the access tokens, which are then refused.
+const keyFile = path.join(config.cortexHome, 'secret.key');
+let secretBox: SecretBox | null = null;
+try {
+  secretBox = new SecretBox(loadKey(keyFile));
+} catch (err) {
+  logger.error({ err }, `No access token can be saved or read: the key in ${keyFile} cannot be used`);
+}
+
 const harnessService = HarnessService.fromSettings({
   ...config,
-  // The keys, and the threads.
-  appFiles: [path.join(config.root, '.env'), databaseFile, `${databaseFile}-wal`, `${databaseFile}-shm`]
+  // The keys, the threads, and the folder of the key of the access tokens: a server that ends as it makes the key can leave a copy there.
+  appFiles: [path.join(config.root, '.env'), databaseFile, `${databaseFile}-wal`, `${databaseFile}-shm`, config.cortexHome]
 });
 logger.info(`Harnesses: ${harnessService.list().join(', ')}; new threads run on ${harnessService.defaultHarness}`);
 logger.info(`Threads work in ${config.workspace}`);
@@ -59,6 +74,14 @@ const agentService = new AgentService(db, {
   },
   hasSkill: (skillId) => skillService.find(skillId) !== null
 });
+const accessTokenService = new AccessTokenService(db, {
+  secretBox,
+  // First, so that no header is left with a token that is gone.
+  beforeDelete: (tokenId) => {
+    mcpServerService.forgetToken(tokenId);
+  }
+});
+const mcpServerService = new McpServerService(db, { hasToken: (tokenId) => accessTokenService.find(tokenId) !== null });
 const projectService = new ProjectService(db, {
   // First, so that no thread is left in a project that is gone.
   beforeDelete: (projectId) => {
@@ -85,6 +108,12 @@ agentService.onAgentsChange(() => {
 skillService.onSkillsChange(() => {
   connections.broadcast({ type: 'skills_changed' });
 });
+accessTokenService.onAccessTokensChange(() => {
+  connections.broadcast({ type: 'access_tokens_changed' });
+});
+mcpServerService.onMcpServersChange(() => {
+  connections.broadcast({ type: 'mcp_servers_changed' });
+});
 projectService.onProjectsChange(() => {
   connections.broadcast({ type: 'projects_changed' });
 });
@@ -95,6 +124,8 @@ const app = createApp({
     new HarnessController(harnessService),
     new AgentController(agentService),
     new SkillController(skillService),
+    new AccessTokenController(accessTokenService),
+    new McpServerController(mcpServerService),
     new ProjectController(projectService),
     new ThreadController(threadService)
   ],

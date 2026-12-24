@@ -64,6 +64,13 @@
       "when": 1798129575664,
       "tag": "20261224162615_projects",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798130515313,
+      "tag": "20261224164155_mcp-servers",
+      "breakpoints": true
     }
   ]
 }

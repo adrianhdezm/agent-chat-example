@@ -18,6 +18,8 @@ export interface Config extends HarnessConfig {
   readonly databaseFile: string;
   /** The folder in which each thread works in one of its own. */
   readonly workspace: string;
+  /** The folder of what is this user's and no repository's: the key that encrypts the access tokens. */
+  readonly cortexHome: string;
 }
 
 export function readConfig(): Config {
@@ -39,6 +41,7 @@ export function readConfig(): Config {
       codex: resolveFolder(ROOT, setEnv('CODEX_HOME') ?? 'data/codex')
     },
     workspace: resolveFolder(ROOT, setEnv('WORKSPACE_DIR') ?? 'data/workspace'),
+    cortexHome: resolveFolder(ROOT, setEnv('CORTEX_HOME') ?? '~/.cortex'),
     claude: {
       hasCredentials: (setEnv('ANTHROPIC_API_KEY') ?? setEnv('ANTHROPIC_AUTH_TOKEN')) !== undefined,
       defaultModel: modelEnv('CLAUDE_MODEL', 'claude')

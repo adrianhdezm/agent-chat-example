@@ -51,6 +51,21 @@ describe('codex-options', () => {
     rmSync(folder, { recursive: true, force: true });
   });
 
+  it('keeps from Codex what is private by where it really is, when a link leads there, and as it is when it is not there', () => {
+    const folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'codex-options-test-')));
+    mkdirSync(path.join(folder, 'real'));
+    symlinkSync(path.join(folder, 'real'), path.join(folder, 'link'));
+
+    const { permissions } = codexOptionsIn(
+      { cwd: '/app/data/workspace/a' },
+      { home: '/app/data/codex', privatePaths: [path.join(folder, 'link'), '/not/there'] },
+      profile
+    );
+
+    expect(permissions).toEqual({ privatePaths: [path.join(folder, 'real'), '/not/there'] });
+    rmSync(folder, { recursive: true, force: true });
+  });
+
   it('leaves Codex’s own list of skills off, with or without skills, so that the machine’s are not told of', () => {
     const skills = [
       { id: 'id-of-release-notes', version: 1, name: 'release-notes', description: 'Writes release notes.', invocableBy: 'anyone' as const }
