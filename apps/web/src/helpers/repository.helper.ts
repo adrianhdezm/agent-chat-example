@@ -1,0 +1,39 @@
+import { type NewRepository, type Repository, githubNameOf } from '@cortex/protocol';
+
+/** What the form that connects a repository holds. */
+export interface RepositoryFieldValues {
+  readonly from: NewRepository['from'];
+  /** What names it on GitHub: `owner/name`, or an address of it. */
+  readonly githubName: string;
+  /** The folder it is cloned into one of its own in; blank for the server's own. */
+  readonly parentFolder: string;
+  /** The folder it is in already. */
+  readonly folder: string;
+}
+
+export const emptyRepositoryFields: RepositoryFieldValues = { from: 'github', githubName: '', parentFolder: '', folder: '' };
+
+function isWholePath(folder: string): boolean {
+  return folder.startsWith('/') || folder === '~' || folder.startsWith('~/');
+}
+
+/** What the server is asked for, or what is wrong with the fields. */
+export function toNewRepository({ from, githubName, parentFolder, folder }: RepositoryFieldValues): NewRepository | string {
+  const [parent, own] = [parentFolder.trim(), folder.trim()];
+  if (from === 'folder') {
+    return isWholePath(own) ? { from, folder: own } : 'Give the whole path of the folder, such as ~/code/api';
+  }
+  const name = githubNameOf(githubName);
+  if (name === null) {
+    return 'Give a repository on GitHub, such as owner/name';
+  }
+  if (parent === '') {
+    return { from, name };
+  }
+  return isWholePath(parent) ? { from, name, parentFolder: parent } : 'Give the whole path of the folder to clone into, such as ~/code';
+}
+
+/** The names of the repositories in words, as "api and web". */
+export function listNames(repositories: readonly Pick<Repository, 'name'>[]): string {
+  return new Intl.ListFormat('en').format(repositories.map(({ name }) => name));
+}

@@ -1,12 +1,12 @@
 import { CircleAlertIcon, CircleCheckIcon, CircleSlashIcon, CircleStopIcon, LoaderCircleIcon } from 'lucide-react';
 import { useReducer } from 'react';
 
+import { EmptyThread } from '~/components/empty-thread';
 import { MessageText } from '~/components/message-text';
 import { ModelSwitch } from '~/components/model-switch';
 import { QueuedMessages } from '~/components/queued-messages';
 import { SkillsUpdate } from '~/components/skills-update';
 import { ToolUses } from '~/components/tool-uses';
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '~/components/ui/empty';
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -202,14 +202,7 @@ export function MessageList() {
     );
   }
   if (entries.length === 0) {
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>Ask the Agent a question...</EmptyTitle>
-          <EmptyDescription>Or give it a task to do in the workspace</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    );
+    return <EmptyThread />;
   }
 
   return <ScrolledMessages />;

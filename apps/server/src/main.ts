@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { AgentController } from './agent/agent.controller.ts';
@@ -17,14 +18,19 @@ import { closeSocketServer } from './platform/transport/socket/close-socket-serv
 import { Connections } from './platform/transport/socket/connections.ts';
 import { createSocketServer } from './platform/transport/socket/socket-server.factory.ts';
 import { HOST } from './platform/transport/transport.constants.ts';
+import { GitService } from './project/git.service.ts';
+import { GithubService } from './project/github.service.ts';
 import { ProjectController } from './project/project.controller.ts';
 import { ProjectService } from './project/project.service.ts';
+import { RepositoryController } from './project/repository.controller.ts';
+import { RepositoryService } from './project/repository.service.ts';
 import { SkillController } from './skill/skill.controller.ts';
 import { SkillService } from './skill/skill.service.ts';
 import { ThreadController } from './thread/thread.controller.ts';
 import { ThreadGateway } from './thread/thread.gateway.ts';
 import { ThreadService } from './thread/thread.service.ts';
 import { WorkspaceService } from './thread/workspace.service.ts';
+import { WorktreeService } from './thread/worktree.service.ts';
 
 const config = readConfig();
 const { databaseFile, harnessHome } = config;
@@ -38,8 +44,8 @@ applyMigrations(db);
 
 const harnessService = HarnessService.fromSettings({
   ...config,
-  // The keys, and the threads.
-  appFiles: [path.join(config.root, '.env'), databaseFile, `${databaseFile}-wal`, `${databaseFile}-shm`]
+  // The keys, the login of GitHub, and the threads.
+  appFiles: [path.join(config.root, '.env'), config.githubHome, databaseFile, `${databaseFile}-wal`, `${databaseFile}-shm`]
 });
 logger.info(`Harnesses: ${harnessService.list().join(', ')}; new threads run on ${harnessService.defaultHarness}`);
 logger.info(`Threads work in ${config.workspace}`);
@@ -59,10 +65,20 @@ const agentService = new AgentService(db, {
   },
   hasSkill: (skillId) => skillService.find(skillId) !== null
 });
+const gitService = new GitService();
+const repositoryService = new RepositoryService({
+  db,
+  gitService,
+  githubService: new GithubService(),
+  clonesFolder: config.clones,
+  agentFolders: [config.workspace, '/tmp', tmpdir()]
+});
+repositoryService.start();
 const projectService = new ProjectService(db, {
   // First, so that no thread is left in a project that is gone.
   beforeDelete: (projectId) => {
     threadService.deleteOfProject(projectId);
+    repositoryService.forgetProject(projectId);
   }
 });
 const threadService = new ThreadService({
@@ -72,6 +88,7 @@ const threadService = new ThreadService({
   projectService,
   harnessService,
   workspaceService: new WorkspaceService(config.workspace),
+  worktreeService: new WorktreeService({ db, gitService, repositoryService }),
   notify: (connectionId, event) => {
     connections.notify(connectionId, event);
   }
@@ -88,6 +105,10 @@ skillService.onSkillsChange(() => {
 projectService.onProjectsChange(() => {
   connections.broadcast({ type: 'projects_changed' });
 });
+// They are told with their project.
+repositoryService.onRepositoriesChange(() => {
+  connections.broadcast({ type: 'projects_changed' });
+});
 threadService.start();
 
 const app = createApp({
@@ -96,6 +117,7 @@ const app = createApp({
     new AgentController(agentService),
     new SkillController(skillService),
     new ProjectController(projectService),
+    new RepositoryController(repositoryService),
     new ThreadController(threadService)
   ],
   healthIndicators: [new DatabaseHealth(db)],
@@ -108,9 +130,10 @@ server.listen(config.port, HOST, () => {
   logger.info(`Server running at http://localhost:${String(config.port)}`);
 });
 
-/** Closes the threads, then the servers and the database. */
+/** Closes the threads and ends the clones, then the servers and the database. */
 async function shutDown(): Promise<void> {
   await threadService.close();
+  await repositoryService.close();
   closeSocketServer(socketServer);
   await closeServer(server);
   sqlite.close();

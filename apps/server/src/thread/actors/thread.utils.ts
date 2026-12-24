@@ -1,10 +1,30 @@
 import { isDeepStrictEqual } from 'node:util';
+import { fromPromise } from 'xstate';
 
 import type { ServerEvent } from '@cortex/protocol';
 
 import type { AgentProfile } from '../../harness/harness.interface.ts';
+import { AppError } from '../../platform/errors/app.error.ts';
+import { logger } from '../../platform/logger.ts';
+import { CHECKOUT_FAILED_MESSAGE } from '../thread.constants.ts';
 import type { ThreadService } from '../thread.service.ts';
 import type { ThreadContext } from './thread.context.ts';
+
+/** Gives a thread the repositories it is still to get. Stopping it stops that. */
+export function checkoutFor(threads: ThreadService) {
+  return fromPromise(({ input, signal }: { readonly input: Pick<ThreadContext, 'threadId'>; readonly signal: AbortSignal }) =>
+    threads.addRepositories(input.threadId, signal)
+  );
+}
+
+/** Why a thread did not get its repositories, for its clients. */
+export function checkoutFailure(error: unknown): string {
+  if (error instanceof AppError) {
+    return error.clientMessage;
+  }
+  logger.error({ err: error }, 'repositories not checked out');
+  return CHECKOUT_FAILED_MESSAGE;
+}
 
 /** Whether something was said that the agent of the next turn does not know: no harness has it, and none can be continued. */
 export function isForgotten(threads: ThreadService, { harness, threadId }: ThreadContext): boolean {

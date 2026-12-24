@@ -3,8 +3,20 @@ import path from 'node:path';
 
 import type { TokenUsage } from '@cortex/protocol';
 
-/** The variables the harnesses' logins are in. The server has them, and the commands an agent runs must not. */
-export const CREDENTIAL_VARIABLES = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_API_KEY', 'CODEX_API_KEY'] as const;
+/**
+ * The variables the logins are in: the harnesses', and those the GitHub CLI takes. The server has them, and the commands an agent runs
+ * must not.
+ */
+export const CREDENTIAL_VARIABLES = [
+  'ANTHROPIC_API_KEY',
+  'ANTHROPIC_AUTH_TOKEN',
+  'OPENAI_API_KEY',
+  'CODEX_API_KEY',
+  'GH_TOKEN',
+  'GITHUB_TOKEN',
+  'GH_ENTERPRISE_TOKEN',
+  'GITHUB_ENTERPRISE_TOKEN'
+] as const;
 
 /** What programs need in order to work in a sandbox: every agent's commands have these. */
 export const SANDBOX_VARIABLES = {

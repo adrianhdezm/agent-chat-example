@@ -23,7 +23,7 @@ describe('thread-registry.actor', () => {
   function startRegistry() {
     const { agents, harnesses } = fakeHarnesses();
     const workspace = fakeWorkspace();
-    const { threads } = startThreadServices(daos, harnesses, workspace);
+    const { threads } = startThreadServices(daos, { harnessService: harnesses, workspaceService: workspace });
     /** What the clients were told. */
     const told: ServerEvent[] = [];
     const notify = (_connectionId: string, event: ServerEvent) => {

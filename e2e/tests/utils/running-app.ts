@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, globSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
@@ -42,6 +42,7 @@ export class RunningApp {
       WORKSPACE_DIR: path.join(folder, 'workspace'),
       CLAUDE_CONFIG_DIR: path.join(folder, 'claude'),
       CODEX_HOME: path.join(folder, 'codex'),
+      GH_CONFIG_DIR: path.join(folder, 'gh'),
       ANTHROPIC_API_KEY: 'not-a-key',
       ANTHROPIC_BASE_URL: modelsUrl,
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
@@ -54,6 +55,9 @@ export class RunningApp {
     if (!existsSync(path.join(ROOT, 'apps/web/dist/index.html'))) {
       throw new Error('The web client is not built: run the tests with pnpm test:e2e from the root, which builds it');
     }
+    // Where the GitHub CLI would have a login.
+    mkdirSync(path.join(folder, 'gh'), { recursive: true });
+    writeFileSync(path.join(folder, 'gh/hosts.yml'), 'oauth_token: not-a-token');
     const port = await freePort();
     const app = new RunningApp(folder, modelsUrl, port);
     await app.start();

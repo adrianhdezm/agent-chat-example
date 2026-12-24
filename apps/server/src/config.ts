@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
 import path from 'node:path';
 
 import { harnessIdSchema } from '@cortex/protocol';
@@ -18,6 +19,10 @@ export interface Config extends HarnessConfig {
   readonly databaseFile: string;
   /** The folder in which each thread works in one of its own. */
   readonly workspace: string;
+  /** Where a repository on GitHub is cloned to when nobody says where. */
+  readonly clones: string;
+  /** Where the GitHub CLI keeps its login. */
+  readonly githubHome: string;
 }
 
 export function readConfig(): Config {
@@ -39,6 +44,9 @@ export function readConfig(): Config {
       codex: resolveFolder(ROOT, setEnv('CODEX_HOME') ?? 'data/codex')
     },
     workspace: resolveFolder(ROOT, setEnv('WORKSPACE_DIR') ?? 'data/workspace'),
+    clones: resolveFolder(ROOT, setEnv('REPOSITORIES_DIR') ?? 'data/repositories'),
+    // As `gh` itself looks for it.
+    githubHome: setEnv('GH_CONFIG_DIR') ?? path.join(setEnv('XDG_CONFIG_HOME') ?? path.join(homedir(), '.config'), 'gh'),
     claude: {
       hasCredentials: (setEnv('ANTHROPIC_API_KEY') ?? setEnv('ANTHROPIC_AUTH_TOKEN')) !== undefined,
       defaultModel: modelEnv('CLAUDE_MODEL', 'claude')

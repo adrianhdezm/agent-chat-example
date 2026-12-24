@@ -467,7 +467,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 ### The server's folders
 
 - **`src/` has a folder for each domain**, which holds all of its parts, whatever their role: `agent/` is who a thread can be with,
-  `skill/` what an agent can be taught, `project/` a group of threads, `harness/` what runs an agent, `thread/` a thread, saved and live, and its folder on disk.
+  `skill/` what an agent can be taught, `project/` a group of threads and the repositories it is connected to, `harness/` what runs an agent, `thread/` a thread, saved and live, and its folder on disk.
   `main.ts` builds them all, with what `config.ts` read from the environment.
 - **What the domains share is in `platform/`, a folder for each thing**, and none of it knows a domain:
 
@@ -539,7 +539,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   - **An outbound service** connects the server to something outside it, as `claude-harness.ts` does to Claude; the rest
     sees it through its interface, as `Harness` in `harness/harness.interface.ts`.
   - **An entity service** keeps an entity's rules and records, and is the only way to read or change it: `AgentService`,
-    `ProjectService`, `SkillService` and `ThreadService`. A method does its work and returns or throws, as a machine cannot answer. `AgentService` says
+    `ProjectService`, `RepositoryService`, `SkillService` and `ThreadService`. A method does its work and returns or throws, as a machine cannot answer. `AgentService` says
     what changed with `onAgentsChange`, `ProjectService` with `onProjectsChange` and `SkillService` with `onSkillsChange`; `ThreadService` tells its registry what it did, `thread_created` and the like, the registry says the list
     changed, and `onThreadsChange` passes that on. The thread machine reads and writes through `ThreadService` too, and there each write gives back the
     event that says what was saved, so that the machine tells nothing that is not saved.
@@ -609,6 +609,19 @@ Boundaries, enforced in the package's `eslint.config.js`:
   nothing changes later. `thread/` keeps it, and `project/` knows nothing of threads. Deleting a project deletes its threads as deleting
   each would, with their files and their agents stopped, which the client says, with how many they are, before it asks for it.
 
+- **Connect a project to a repository and let go of one through `RepositoryService`**, in `project/`. A repository is a folder of the
+  user's, a clone from GitHub too: Cortex never deletes one, and changes no file, no branch of the user's and no `FETCH_HEAD` in it.
+  They are sent with their project, and `projects_changed` is told for them too.
+- **Only `GitService` runs `git`, and only `GithubService` runs `gh`**, both in `project/` and both through `platform/lib/run-command.ts`.
+  Git runs in the repositories of the user's alone, never in a thread's folder: an agent can put another `.git` there, whose settings
+  name programs to run. So a repository in a folder agents can write in is refused, `agentFolders` in `main.ts`. Neither has anyone to
+  answer a question, and the user's hooks do not run.
+- **`gh` has the login of GitHub, and Cortex keeps none**: git asks it, with the `credential` settings `GitService` runs with. What it says
+  of the login's permission is saved as a repository is connected, to be shown; what needs it asks again.
+- **A thread's worktrees are `WorktreeService`'s**, in `thread/`: `thread_worktrees` has each before git makes it, and until git has
+  forgotten it, so that none is left in a repository of the user's when the server is stopped in between. The row has no foreign key: it outlives its
+  thread. What git keeps of a worktree is in the user's repository, so the agent can read the history and cannot commit.
+
 ### The database
 
 - **Drizzle on SQLite, through `better-sqlite3`.** Each entity that is saved has up to three files, in the `storage/` of its domain. `<entity>.schema.ts` has its table,
@@ -665,6 +678,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   - Codex's lets nothing write in the `.git` of the folder it starts in, nor commit in a git worktree: start it one folder above, in a clone.
   - Git over SSH works in neither once the network is limited, and Codex's list of websites is an experimental feature.
   - `gh`, and other programs written in Go, need `com.apple.trustd.agent` in Claude's `allowMachLookup` to check certificates.
+  - In a git worktree whose repository is elsewhere, on Linux: `git log`, `status`, `diff` and `blame` work, and what writes to the
+    repository is refused, as `add`, `commit` and `branch`. `e2e/tests/repositories.spec.ts` holds that.
   - The server must not run `git` with the `.git` of a folder an agent can write in: its settings and hooks name programs to run.
 - **An agent is a harness with a model, instructions and skills of its own**, a row in `agents`. Each harness has a built-in one, which the
   migration added with the ids in `BUILT_IN_AGENT_ID`, in `agent/agent.constants.ts`. Of a built-in agent only the skills can change.
@@ -682,7 +697,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   shown by its name too. A harness gives its SDK that effort each time, and none for a model that takes none. The levels a harness has
   besides, as Codex's `ultra`, are other ways to work and not offered.
 - **Each thread works in a folder of its own**, named for its id, in `data/workspace/`. `Workspace` in `thread/workspace.service.ts` is the only way to
-  it: it is made when the thread's first session starts, and removed with the thread. It never changes, as Claude finds what was said
+  it: it is made when the thread's first session starts, and removed with the thread. In a project with repositories it has a worktree of each, made before that session starts. It never changes, as Claude finds what was said
   by where it worked.
 - **A thread copies its agent into its own row** with its first message, which can name one, and runs on the copy: an agent that is
   changed changes no thread. It copies the agent's skills then too, into `thread_skills`. A harness gets the copy as an `AgentProfile`. The threads of one that is deleted go on with the

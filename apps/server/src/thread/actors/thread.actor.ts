@@ -2,7 +2,7 @@ import { assign, enqueueActions, raise, sendTo, setup, stopChild } from 'xstate'
 
 import { HARNESS_NAME, type SentMessage, type ServerEvent } from '@cortex/protocol';
 
-import { AGENT_STOPPED_MESSAGE } from '../../harness/harness.constants.ts';
+import { AGENT_STOPPED_MESSAGE, NO_TOKENS } from '../../harness/harness.constants.ts';
 import type { HarnessEvent } from '../../harness/harness.interface.ts';
 import type { HarnessService } from '../../harness/harness.service.ts';
 import { machineTypes } from '../../platform/lib/machine-types.ts';
@@ -13,7 +13,7 @@ import { INTERRUPT_TIMEOUT_MS, RESET_MESSAGE, STOP_FAILED_MESSAGE, STOP_TIMEOUT_
 import type { ThreadService } from '../thread.service.ts';
 import type { Workspace } from '../workspace.service.ts';
 import type { ThreadContext, ThreadEvent, ThreadInput, ThreadTag } from './thread.context.ts';
-import { isForgotten, notifySubscribers, runsAs, snapshotOf } from './thread.utils.ts';
+import { checkoutFailure, checkoutFor, isForgotten, notifySubscribers, runsAs, snapshotOf } from './thread.utils.ts';
 
 /** What an action is given of the event it is for. */
 interface Follower {
@@ -52,8 +52,11 @@ export interface ThreadMachineOptions {
 export function createThreadMachine({ threads, harnesses, workspace, notify }: ThreadMachineOptions) {
   return setup({
     types: machineTypes<{ input: ThreadInput; context: ThreadContext; events: ThreadEvent; tags: ThreadTag }>(),
-    actors: { harness: harnesses.machine },
+    actors: { harness: harnesses.machine, checkout: checkoutFor(threads) },
     guards: {
+      /** Before the agent starts, and only for a message: a turn the agent began itself has all it needs. */
+      lacksRepositories: ({ context }) =>
+        context.pending !== undefined && !context.harness && threads.missingRepositories(context.threadId).length > 0,
       hasHarness: ({ context }) => context.harness !== undefined,
       hasQueued: ({ context }) => context.queue.length > 0,
       hasNothingLeft: ({ context }) => !context.harness && context.subscribers.length === 0 && context.queue.length === 0,
@@ -189,6 +192,19 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
         notifySubscribers(notify, context, { type: 'agent_trouble', threadId: context.threadId, message });
       },
 
+      // While the thread gets its repositories.
+      notifyCheckout: ({ context }) => {
+        const names = new Intl.ListFormat('en').format(threads.missingRepositories(context.threadId));
+        notifySubscribers(notify, context, { type: 'agent_trouble', threadId: context.threadId, message: `Getting the latest ${names}…` });
+      },
+      /** The turn goes on: what held it up is over. */
+      notifyCheckedOut: ({ context }) => {
+        notifySubscribers(notify, context, { type: 'turn_started', threadId: context.threadId });
+      },
+      dropPending: assign({ pending: undefined }),
+      endStoppedTurn: raise({ type: 'turn_ended', turn: { outcome: 'stopped', durationMs: 0, ...NO_TOKENS } }),
+      failCheckout: raise((_, { message }: Said) => ({ type: 'harness_failed' as const, message })),
+
       // What starts, ends and fails a turn.
       saveTurnStarted: ({ context }) => {
         notifySubscribers(notify, context, threads.startTurn(context.threadId));
@@ -237,7 +253,7 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
           });
         }
         const skills = threads.skillsOf(threadId);
-        const profile = toAgentProfile(thread, skills);
+        const profile = toAgentProfile(thread, { skills, repositories: threads.repositoriesOf(threadId) });
         if (running && runsAs(context.sessionProfile, profile)) {
           return;
         }
@@ -380,8 +396,8 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
       // While the agent is on a turn: what it says is saved and told, and a message waits for the next turn, unless it is asked to go now.
       running: {
         tags: ['working'],
-        entry: ['forgetTools', 'saveTurnStarted', 'sendStatusChanged', 'startPending', 'sendPrompt'],
-        initial: 'answering',
+        entry: ['forgetTools', 'saveTurnStarted', 'sendStatusChanged'],
+        initial: 'starting',
         on: {
           send: {
             actions: [
@@ -472,6 +488,28 @@ export function createThreadMachine({ threads, harnesses, workspace, notify }: T
           }
         },
         states: {
+          // The first message of a thread waits for the repositories of its project; any other goes to the agent at once.
+          starting: {
+            always: [
+              { guard: 'lacksRepositories', target: 'checkingOut' },
+              { target: 'answering', actions: ['startPending', 'sendPrompt'] }
+            ]
+          },
+          // While the thread gets a worktree of each repository, which leaving the state ends.
+          checkingOut: {
+            entry: 'notifyCheckout',
+            invoke: {
+              id: 'checkout',
+              src: 'checkout',
+              input: ({ context }) => ({ threadId: context.threadId }),
+              onDone: { target: 'answering', actions: ['notifyCheckedOut', 'startPending', 'sendPrompt'] },
+              onError: {
+                actions: ['dropPending', { type: 'failCheckout', params: ({ event }) => ({ message: checkoutFailure(event.error) }) }]
+              }
+            },
+            // No agent has the message yet, so the thread ends the turn itself.
+            on: { stop: { actions: ['dropPending', 'endStoppedTurn'] } }
+          },
           // A message that is to go now is given to the agent while a tool call is under way, and else with the next one.
           answering: {
             on: {

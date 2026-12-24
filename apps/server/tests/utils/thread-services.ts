@@ -4,11 +4,16 @@ import { BUILT_IN_AGENT_ID } from '../../src/agent/agent.constants.ts';
 import { AgentService } from '../../src/agent/agent.service.ts';
 import type { HarnessService } from '../../src/harness/harness.service.ts';
 import { Connections } from '../../src/platform/transport/socket/connections.ts';
+import { GitService } from '../../src/project/git.service.ts';
+import { GithubService } from '../../src/project/github.service.ts';
 import { ProjectService } from '../../src/project/project.service.ts';
+import { RepositoryService } from '../../src/project/repository.service.ts';
 import { SkillService } from '../../src/skill/skill.service.ts';
 import { ThreadService } from '../../src/thread/thread.service.ts';
 import type { Workspace } from '../../src/thread/workspace.service.ts';
+import { WorktreeService } from '../../src/thread/worktree.service.ts';
 import type { TestDb } from './test-db.ts';
+import type { TestRepositories } from './test-repositories.ts';
 
 /** Receives every event of the thread it is subscribed to. */
 export type Subscriber = (event: ServerEvent) => void;
@@ -93,8 +98,20 @@ export class TestThread {
   }
 }
 
-/** The agents, the skills, the projects and the threads, started as `main.ts` starts them, on the harnesses and the workspace of a test. */
-export function startThreadServices({ db }: TestDb, harnessService: HarnessService, workspaceService: Workspace) {
+type RepositoryPlaces = Pick<TestRepositories, 'clonesFolder' | 'agentFolders' | 'gh'>;
+
+/** With none of its own, a test connects no repository. */
+const noRepositories: RepositoryPlaces = { clonesFolder: '/nowhere', agentFolders: ['/'], gh: '/nowhere/gh' };
+
+/** What a test starts the services on: its harnesses, its workspace and where its repositories are. */
+export interface TestSurroundings {
+  readonly harnessService: HarnessService;
+  readonly workspaceService: Workspace;
+  readonly repositories?: RepositoryPlaces | undefined;
+}
+
+/** The agents, the skills, the projects with their repositories, and the threads, started as `main.ts` starts them. */
+export function startThreadServices({ db }: TestDb, { harnessService, workspaceService, repositories = noRepositories }: TestSurroundings) {
   const connections = new Connections();
   const skillService = new SkillService(db, {
     beforeDelete: (skillId) => {
@@ -107,9 +124,14 @@ export function startThreadServices({ db }: TestDb, harnessService: HarnessServi
     },
     hasSkill: (skillId) => skillService.find(skillId) !== null
   });
+  const { gh, clonesFolder, agentFolders } = repositories;
+  const gitService = new GitService(gh);
+  const repositoryService = new RepositoryService({ db, gitService, githubService: new GithubService(gh), clonesFolder, agentFolders });
+  repositoryService.start();
   const projectService = new ProjectService(db, {
     beforeDelete: (projectId) => {
       threads.deleteOfProject(projectId);
+      repositoryService.forgetProject(projectId);
     }
   });
   const threads = new ThreadService({
@@ -119,6 +141,7 @@ export function startThreadServices({ db }: TestDb, harnessService: HarnessServi
     projectService,
     harnessService,
     workspaceService,
+    worktreeService: new WorktreeService({ db, gitService, repositoryService }),
     notify: (connectionId, event) => {
       connections.notify(connectionId, event);
     }
@@ -130,9 +153,13 @@ export function startThreadServices({ db }: TestDb, harnessService: HarnessServi
     agentService,
     skillService,
     projectService,
+    repositoryService,
     threads,
     connections,
-    close: () => threads.close(),
+    close: async () => {
+      await threads.close();
+      await repositoryService.close();
+    },
     open: (threadId: string): TestThread => {
       const front = fronts.get(threadId) ?? new TestThread(threadId, { threads, connections });
       fronts.set(threadId, front);

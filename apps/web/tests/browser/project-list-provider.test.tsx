@@ -7,20 +7,24 @@ import { Toaster } from '~/components/ui/toast';
 import { useProjectList, useProjectListActions } from '~/state/project-list/project-list.context';
 import { ProjectListProvider } from '~/state/project-list/project-list.provider';
 
-import { projectOf, stubApi } from '../utils/stub-api';
+import { projectOf, repositoryOf, stubApi } from '../utils/stub-api';
 import { OfflineConnection } from '../utils/stub-contexts';
 
 const webshop = projectOf(1, 'Webshop');
+const api = repositoryOf(1, 'api');
 const onCreated = vi.fn();
 
 function Screen() {
   const { projects } = useProjectList();
-  const { create, rename, remove } = useProjectListActions();
+  const { create, rename, remove, connectRepository, disconnectRepository } = useProjectListActions();
   return (
     <>
       <button onClick={() => void create({ name: 'Webshop' }).then(onCreated)}>Create</button>
       <button onClick={() => void rename(webshop.id, 'Shop')}>Rename</button>
       <button onClick={() => void remove(webshop.id)}>Delete</button>
+      <button onClick={() => void connectRepository(webshop.id, { from: 'folder', folder: api.folder })}>Connect</button>
+      <button onClick={() => void disconnectRepository(webshop.id, api.id)}>Let go</button>
+      <p data-testid="repositories">{projects.flatMap(({ repositories }) => repositories.map(({ name }) => name)).join(', ')}</p>
       <p data-testid="names">{projects.map(({ name }) => name).join(', ')}</p>
     </>
   );
@@ -61,6 +65,29 @@ describe('project-list-provider', () => {
       'POST /api/projects',
       `PATCH /api/projects/${webshop.id}`,
       `DELETE /api/projects/${webshop.id}`
+    ]);
+  });
+
+  it('reads the projects again once a repository is connected, and says in a toast why one could not be let go of', async () => {
+    // Arrange
+    vi.spyOn(console, 'error').mockReturnValue();
+    const requests = stubApi();
+    await render(<Screen />, { wrapper: Providers });
+
+    // Act and assert
+    await click('Connect');
+    requests[0]?.answer(api, 201);
+    await expect.poll(() => requests[1]?.request).toBe('GET /api/projects');
+    requests[1]?.answer([{ ...webshop, repositories: [api] }]);
+    await expect.poll(() => page.getByTestId('repositories').element().textContent).toBe('api');
+
+    await click('Let go');
+    requests[2]?.answer({ status: 'error', message: 'Repository not found' }, 404);
+    await expect.element(page.getByText('Repository not found').first()).toBeVisible();
+    expect(requests.map(({ request }) => request)).toEqual([
+      `POST /api/projects/${webshop.id}/repositories`,
+      'GET /api/projects',
+      `DELETE /api/projects/${webshop.id}/repositories/${api.id}`
     ]);
   });
 

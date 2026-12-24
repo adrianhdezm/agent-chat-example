@@ -1,0 +1,163 @@
+import { existsSync, realpathSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
+import path from 'node:path';
+
+import type { DbClient } from '../platform/database/client.ts';
+import { AppError } from '../platform/errors/app.error.ts';
+import { ConflictError } from '../platform/errors/conflict.error.ts';
+import { KeyedQueue } from '../platform/lib/keyed-queue.ts';
+import { logger } from '../platform/logger.ts';
+import type { GitService } from '../project/git.service.ts';
+import type { RepositoryService } from '../project/repository.service.ts';
+import { ThreadWorktreeDao } from './storage/thread-worktree.dao.ts';
+import type { ThreadWorktreeModel } from './storage/thread-worktree.schema.ts';
+import type { ThreadModel } from './storage/thread.schema.ts';
+import { BRANCH_PREFIX } from './thread.constants.ts';
+
+export interface WorktreeServiceOptions {
+  readonly db: DbClient;
+  readonly gitService: GitService;
+  readonly repositoryService: RepositoryService;
+}
+
+type RepositoryPlace = Pick<ThreadWorktreeModel, 'name' | 'repositoryFolder'>;
+
+/**
+ * The worktrees of the threads: of each repository of a thread's project one, in a folder of its name in the thread's own and on a branch
+ * of the thread's. What git keeps of it is in the repository, where no agent can write.
+ */
+export class WorktreeService {
+  readonly #worktreeDao: ThreadWorktreeDao;
+  readonly #gitService: GitService;
+  readonly #repositoryService: RepositoryService;
+  /** What is done in a repository, one after the other: two fetches of a branch at once refuse each other. */
+  readonly #inRepository = new KeyedQueue();
+  /** What is done for a thread, so that its worktrees are not taken away while they are made. */
+  readonly #forThread = new KeyedQueue();
+
+  constructor({ db, gitService, repositoryService }: WorktreeServiceOptions) {
+    this.#worktreeDao = new ThreadWorktreeDao(db);
+    this.#gitService = gitService;
+    this.#repositoryService = repositoryService;
+  }
+
+  /** The names of those a thread has, which are the folders they are in. */
+  namesOf(threadId: string): string[] {
+    const worktrees = this.#worktreeDao.listByThread({ threadId });
+    return worktrees.filter(({ isReady }) => isReady).map(({ name }) => name);
+  }
+
+  /** The names of the repositories of its project that a thread has no worktree of. */
+  missingFor({ id, projectId }: Pick<ThreadModel, 'id' | 'projectId'>): string[] {
+    const names = this.namesOf(id);
+    const repositories = projectId === null ? [] : this.#repositoryService.listOfProject(projectId);
+    return repositories.map(({ name }) => name).filter((name) => !names.includes(name));
+  }
+
+  /**
+   * Gives a thread a worktree of each repository of its project that it has none of, at the latest of the branch new work starts from. All
+   * at once, as each can take a while. Throws `ConflictError`, which says of which repository and why, when it cannot have them all;
+   * those it has by then it keeps.
+   */
+  async addMissing({ id, projectId }: Pick<ThreadModel, 'id' | 'projectId'>, threadFolder: string, signal: AbortSignal): Promise<void> {
+    const missing = this.missingFor({ id, projectId });
+    const repositories = projectId === null ? [] : this.#repositoryService.listOfProject(projectId);
+    const wanted = repositories.filter(({ name }) => missing.includes(name));
+    const unready = wanted.find(({ status }) => status !== 'ready');
+    if (unready) {
+      throw new ConflictError(
+        unready.status === 'cloning'
+          ? `${unready.name} is still being cloned. Send your message again once it is there.`
+          : `${unready.name} could not be cloned. Try that again in the repositories of the project, then send your message again.`
+      );
+    }
+    // As git writes it down, which follows links.
+    const realFolder = realpathSync(threadFolder);
+    await this.#forThread.run(id, async () => {
+      const added = await Promise.allSettled(
+        wanted.map(({ name, folder }) => this.#add({ name, repositoryFolder: folder }, { threadId: id, threadFolder: realFolder, signal }))
+      );
+      for (const result of added) {
+        if (result.status === 'rejected') {
+          throw result.reason;
+        }
+      }
+    });
+  }
+
+  /**
+   * Takes the worktrees of a thread out of their repositories, with their branches, after `removeFolder` has removed the thread's folder.
+   * One that cannot be is tried again as the server next starts.
+   */
+  async removeAll(threadId: string, removeFolder: () => Promise<void>): Promise<void> {
+    await this.#forThread.run(threadId, async () => {
+      await removeFolder();
+      const worktrees = this.#worktreeDao.listByThread({ threadId });
+      for (const worktree of worktrees) {
+        await this.#remove(worktree);
+      }
+    });
+  }
+
+  /** Takes out those of the threads that are gone, which the server was stopped before it had. */
+  async removeLeftOvers(isThere: (threadId: string) => boolean): Promise<void> {
+    for (const threadId of this.#worktreeDao.listThreadIds()) {
+      if (!isThere(threadId)) {
+        await this.removeAll(threadId, () => Promise.resolve());
+      }
+    }
+  }
+
+  async #add(
+    { name, repositoryFolder }: RepositoryPlace,
+    { threadId, threadFolder, signal }: { readonly threadId: string; readonly threadFolder: string; readonly signal: AbortSignal }
+  ): Promise<void> {
+    await this.#inRepository.run(repositoryFolder, async () => {
+      signal.throwIfAborted();
+      const cutShort = this.#worktreeDao.listByThread({ threadId }).find((worktree) => worktree.name === name);
+      if (cutShort) {
+        await this.#undo(cutShort);
+      }
+      const folder = path.join(threadFolder, name);
+      if (existsSync(folder)) {
+        throw new ConflictError(`${name} cannot be put in the thread's folder: there is something of that name in it.`);
+      }
+      try {
+        const { commit } = await this.#gitService.fetchStart(repositoryFolder, signal);
+        const branch = `${BRANCH_PREFIX}${threadId.slice(0, 8)}`;
+        // Saved first, so that whatever happens it is known what to take away.
+        const worktree = this.#worktreeDao.create({ threadId, name, repositoryFolder, folder, branch });
+        try {
+          await this.#gitService.addWorktree(repositoryFolder, { folder, branch, commit }, signal);
+          this.#worktreeDao.markReady(worktree);
+        } catch (err) {
+          await this.#undo(worktree);
+          throw err;
+        }
+      } catch (err) {
+        throw err instanceof AppError ? new ConflictError(`Could not get the latest of ${name}: ${err.clientMessage}`) : err;
+      }
+    });
+  }
+
+  async #undo(worktree: ThreadWorktreeModel): Promise<void> {
+    await rm(worktree.folder, { recursive: true, force: true });
+    await this.#takeOut(worktree);
+  }
+
+  async #remove(worktree: ThreadWorktreeModel): Promise<void> {
+    try {
+      await this.#inRepository.run(worktree.repositoryFolder, () => this.#takeOut(worktree));
+    } catch (err) {
+      logger.error({ err, worktree }, 'worktree not removed');
+    }
+  }
+
+  /** Has the repository forget it, unless that is gone itself. */
+  async #takeOut(worktree: ThreadWorktreeModel): Promise<void> {
+    if (existsSync(worktree.repositoryFolder)) {
+      await this.#gitService.forgetWorktree(worktree.repositoryFolder, worktree);
+    }
+    this.#worktreeDao.delete(worktree);
+  }
+}

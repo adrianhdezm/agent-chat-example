@@ -2,7 +2,7 @@
 
 Cortex is an agent chat app over the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) and Codex's [app server](https://www.npmjs.com/package/@openai/codex), through [a package of its own](packages/codex-agent) with an API in the shape of the Claude Agent SDK's: a React client, and an Express and WebSocket server that runs one agent per thread, on Claude or on Codex. It does what Anthropic's [simple-chatapp](https://github.com/anthropics/claude-agent-sdk-demos/tree/main/simple-chatapp) demo does, rebuilt as a pnpm monorepo.
 
-> **The agent can run commands on your machine.** It has Bash and file tools that run without asking. Claude and Codex each run commands in a sandbox: they change files only in the thread's own folder and the temporary ones, do not get your API keys, and have no network. They can still read most files on the machine, though not `.env`, the threads, or what the other agent keeps. The server only listens on localhost and refuses requests from other websites. Do not expose it to a network.
+> **The agent can run commands on your machine.** It has Bash and file tools that run without asking. Claude and Codex each run commands in a sandbox: they change files only in the thread's own folder and the temporary ones, do not get your API keys or your GitHub login, and have no network. They can still read most files on the machine, though not `.env`, what the GitHub CLI keeps, the threads, or what the other agent keeps. The server only listens on localhost and refuses requests from other websites. Do not expose it to a network.
 
 ## Getting started
 
@@ -60,7 +60,18 @@ Under each message of yours, while the pointer is on it, is when you sent it and
 
 A project groups threads that belong together. **Projects** in the sidebar shows them all, each with its threads under it, and the plus beside it makes a new one, with a name no other project has. The plus on a project's row starts a thread in it; **New** at the top starts one outside any, listed under **Threads**. A thread stays where it was started. A click on a project folds its threads away or shows them again, and the search looks in every project, also in a folded one.
 
-**Deleting a project deletes its threads and their files**, once you confirm it: the question says how many there are.
+**Repositories**, behind the three dots of a project, connects it to git repositories, one or several. Each is a folder on the computer Cortex runs on:
+
+- **Local folder** connects one you have already, by its path.
+- **GitHub** clones one, by its `owner/name` or its address, into a folder of its own in the one you choose, or in `data/repositories/`, which `REPOSITORIES_DIR` in `.env` changes. It is a clone like any other, for you to work in too.
+
+GitHub is reached with the [GitHub CLI](https://cli.github.com), whose login says which repositories there are for you and whether you may push: install it and run `gh auth login` once. A repository with another remote, or with SSH, is fetched as git does it on that computer. Git cannot ask for a password here.
+
+With its first message, a thread of the project gets a [worktree](https://git-scm.com/docs/git-worktree) of each repository in its own folder, on a branch of its own, `cortex/<start of the thread's id>`. It starts from the latest of the default branch, which is fetched then, so not from what you have not pushed; one without a remote starts from the branch that is checked out. When one cannot be had, the thread says why, and your next message tries again. In your folder nothing changes but that branch and what git fetched: your files, your branches and what you have not committed stay as they are, and Cortex never deletes a folder of yours. The agent reads the history and changes the files, and cannot commit: git's own files are in your repository, where it cannot write. For the same reason a repository in a temporary folder, where agents can write, is refused. Submodules are not fetched, and nothing is installed.
+
+A thread keeps the repositories it began with, whatever its project is connected to later. **Deleting a thread deletes its worktrees and their branches.**
+
+**Deleting a project deletes its threads and their files**, once you confirm it: the question says how many there are. The repositories it was connected to stay.
 
 ### Agents
 
@@ -86,33 +97,36 @@ packages/codex-agent  Codex through `codex app-server`, in the shape of the Clau
 e2e                   end-to-end tests of the whole app
 tooling/              the ESLint and TypeScript configs every package extends
 data/                 what the app keeps: the threads in SQLite, Claude's and Codex's own folders,
-                      and workspace/, where the agents work (git-ignored)
+                      workspace/, where the agents work, and repositories/, for clones (git-ignored)
 ```
 
 The instructions every agent has are in [thread.constants.ts](apps/server/src/thread/thread.constants.ts); Claude's default model and tools in [claude.constants.ts](apps/server/src/harness/adapters/claude/claude.constants.ts) and its sandbox in [claude-options.ts](apps/server/src/harness/adapters/claude/claude-options.ts), Codex's default model and settings in [codex.constants.ts](apps/server/src/harness/adapters/codex/codex.constants.ts), and its sandbox in [permissions.ts](packages/codex-agent/src/permissions.ts). [coding-conventions.md](coding-conventions.md) says how the code is written.
 
 ## Protocol
 
-| REST                           |                                                                                                  |
-| ------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `GET /api/harnesses`           | the harnesses an agent can run on, which this server can run, the model of each, and the default |
-| `GET /api/agents`              | list the agents a thread can be with, the built-in ones first                                    |
-| `POST /api/agents`             | create an agent, with a `name`, `harness`, `model`, `effort`, `instructions` and `skillIds`      |
-| `PATCH /api/agents/:id`        | change some of these, for new threads; of a built-in agent, only `skillIds`                      |
-| `DELETE /api/agents/:id`       | delete an agent; its threads go on with the built-in one                                         |
-| `GET /api/skills`              | list the skills, by name, each with what its latest version says                                 |
-| `POST /api/skills`             | create a skill, with a `name`, `description`, `instructions`, `files` and `invocableBy`          |
-| `PATCH /api/skills/:id`        | change some of these; a change to what the skill says adds a version                             |
-| `DELETE /api/skills/:id`       | delete a skill, with every version of it; the agents that have it lose it                        |
-| `GET /api/skills/:id/versions` | list what a skill said at each version, the latest first                                         |
-| `GET /api/projects`            | list the projects, by name                                                                       |
-| `POST /api/projects`           | create a project, with a `name`                                                                  |
-| `PATCH /api/projects/:id`      | rename a project                                                                                 |
-| `DELETE /api/projects/:id`     | delete a project, with its threads                                                               |
-| `GET /api/threads`             | list threads, the most recently active first, with the status of each                            |
-| `POST /api/threads`            | create a thread, with an optional `title`, in a project when `projectId` names one               |
-| `DELETE /api/threads/:id`      | delete a thread and stop its agent                                                               |
-| `GET /health`                  | check the server and its database are up                                                         |
+| REST                                                      |                                                                                                                                              |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/harnesses`                                      | the harnesses an agent can run on, which this server can run, the model of each, and the default                                             |
+| `GET /api/agents`                                         | list the agents a thread can be with, the built-in ones first                                                                                |
+| `POST /api/agents`                                        | create an agent, with a `name`, `harness`, `model`, `effort`, `instructions` and `skillIds`                                                  |
+| `PATCH /api/agents/:id`                                   | change some of these, for new threads; of a built-in agent, only `skillIds`                                                                  |
+| `DELETE /api/agents/:id`                                  | delete an agent; its threads go on with the built-in one                                                                                     |
+| `GET /api/skills`                                         | list the skills, by name, each with what its latest version says                                                                             |
+| `POST /api/skills`                                        | create a skill, with a `name`, `description`, `instructions`, `files` and `invocableBy`                                                      |
+| `PATCH /api/skills/:id`                                   | change some of these; a change to what the skill says adds a version                                                                         |
+| `DELETE /api/skills/:id`                                  | delete a skill, with every version of it; the agents that have it lose it                                                                    |
+| `GET /api/skills/:id/versions`                            | list what a skill said at each version, the latest first                                                                                     |
+| `GET /api/projects`                                       | list the projects, by name                                                                                                                   |
+| `POST /api/projects`                                      | create a project, with a `name`                                                                                                              |
+| `PATCH /api/projects/:id`                                 | rename a project                                                                                                                             |
+| `DELETE /api/projects/:id`                                | delete a project, with its threads                                                                                                           |
+| `POST /api/projects/:id/repositories`                     | connect a project to a repository: `from` `folder` with its `folder`, or `github` with its `name` and `parentFolder`; the projects list them |
+| `POST /api/projects/:id/repositories/:repositoryId/retry` | clone a repository again that could not be                                                                                                   |
+| `DELETE /api/projects/:id/repositories/:repositoryId`     | let go of a repository; its folder stays                                                                                                     |
+| `GET /api/threads`                                        | list threads, the most recently active first, with the status of each                                                                        |
+| `POST /api/threads`                                       | create a thread, with an optional `title`, in a project when `projectId` names one                                                           |
+| `DELETE /api/threads/:id`                                 | delete a thread and stop its agent                                                                                                           |
+| `GET /health`                                             | check the server and its database are up                                                                                                     |
 
 | WebSocket, at `/ws`        |                                                                                                                                                                                                                                                                                      |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -136,7 +150,7 @@ The instructions every agent has are in [thread.constants.ts](apps/server/src/th
 | server: `threads_changed`  | to every client: a thread was created or deleted, or its status changed                                                                                                                                                                                                              |
 | server: `agents_changed`   | to every client: an agent was created, changed or deleted                                                                                                                                                                                                                            |
 | server: `skills_changed`   | to every client: a skill was created, changed or deleted                                                                                                                                                                                                                             |
-| server: `projects_changed` | to every client: a project was created, renamed or deleted                                                                                                                                                                                                                           |
+| server: `projects_changed` | to every client: a project was created, renamed or deleted, or its repositories changed                                                                                                                                                                                              |
 | server: `thread_deleted`   | the thread was deleted, here or elsewhere                                                                                                                                                                                                                                            |
 | server: `command_rejected` | a command could not be read, its thread was not found, it named another agent than the thread's, or it would rewind a thread or update its skills while its agent works                                                                                                              |
 | server: `agent_trouble`    | something holds the agent up, as a connection it has lost; it goes on once it can                                                                                                                                                                                                    |

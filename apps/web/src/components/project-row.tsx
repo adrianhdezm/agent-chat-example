@@ -1,8 +1,9 @@
-import { ChevronRightIcon, FolderIcon, PlusIcon } from 'lucide-react';
-import { useRef } from 'react';
+import { ChevronRightIcon, FolderGit2Icon, FolderIcon, PlusIcon } from 'lucide-react';
+import { useReducer, useRef } from 'react';
 
 import { MAX_PROJECT_NAME_LENGTH, type Project } from '@cortex/protocol';
 
+import { RepositoriesDialog } from '~/components/repositories-dialog';
 import { RowMenu } from '~/components/row-menu';
 import { RowNameInput } from '~/components/row-name-input';
 import { CollapsibleTrigger } from '~/components/ui/collapsible';
@@ -22,9 +23,10 @@ interface ProjectRowProps {
   readonly onDelete: () => void;
 }
 
-/** The row of a project, in a `Collapsible`: it folds the threads away or shows them, starts one in it, and has a menu to rename or delete it. */
+/** The row of a project, in a `Collapsible`: it folds the threads away or shows them, starts one in it, and has a menu for the rest. */
 export function ProjectRow({ project, threadCount, onCreate, onDelete }: ProjectRowProps) {
   const { rename } = useProjectListActions();
+  const [isRepositoriesOpen, openRepositories] = useReducer((_isOpen: boolean, next: boolean) => next, false);
   const rowRef = useRef<HTMLDivElement>(null);
   const { isRenaming, startRename, endRename, attachRow } = useRowRename(rowRef);
 
@@ -67,7 +69,21 @@ export function ProjectRow({ project, threadCount, onCreate, onDelete }: Project
           <PlusIcon />
           New thread
         </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() => {
+            openRepositories(true);
+          }}
+        >
+          <FolderGit2Icon />
+          Repositories
+        </DropdownMenuItem>
       </RowMenu>
+      <RepositoriesDialog
+        project={project}
+        isOpen={isRepositoriesOpen}
+        onOpenChange={openRepositories}
+        focusAfter={() => rowRef.current?.querySelector<HTMLElement>('[aria-haspopup=menu]') ?? null}
+      />
     </div>
   );
 }

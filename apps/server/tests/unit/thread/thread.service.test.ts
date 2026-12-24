@@ -21,7 +21,10 @@ describe('thread.service', () => {
   /** A server that starts on the database the last one left. */
   function startServer() {
     const { agents, harnesses } = fakeHarnesses();
-    const { agentService, projectService, threads, open, close } = startThreadServices(daos, harnesses, fakeWorkspace());
+    const { agentService, projectService, threads, open, close } = startThreadServices(daos, {
+      harnessService: harnesses,
+      workspaceService: fakeWorkspace()
+    });
     const statusOf = (id: string) => threads.get(id).status;
     const closeAll = () => void close();
     return { agents, agentService, projectService, threads, open, closeAll, close, statusOf };

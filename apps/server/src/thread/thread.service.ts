@@ -44,6 +44,7 @@ import { toThread, toThreadAgentInput, toTurnModel } from './storage/thread.mapp
 import type { ThreadAgentInput, ThreadModel } from './storage/thread.schema.ts';
 import { DEFAULT_TITLE } from './thread.constants.ts';
 import type { Workspace } from './workspace.service.ts';
+import type { WorktreeService } from './worktree.service.ts';
 
 /** The DAOs of what is saved of the threads. */
 export interface ThreadDaos {
@@ -63,6 +64,7 @@ export interface ThreadServiceOptions {
   readonly projectService: ProjectService;
   readonly harnessService: HarnessService;
   readonly workspaceService: Workspace;
+  readonly worktreeService: WorktreeService;
   /** Tells one client what happens in a thread it follows, by the id of its connection. How it reaches the client is not the threads' to know. */
   readonly notify: (connectionId: string, event: ServerEvent) => void;
 }
@@ -103,10 +105,12 @@ export class ThreadService {
   readonly #projectService: ProjectService;
   readonly #harnessService: HarnessService;
   readonly #workspaceService: Workspace;
+  readonly #worktreeService: WorktreeService;
   /** The live threads. */
   readonly #registry: ThreadRegistry;
 
-  constructor({ db, agentService, skillService, projectService, harnessService, workspaceService, notify }: ThreadServiceOptions) {
+  constructor(options: ThreadServiceOptions) {
+    const { db, agentService, skillService, projectService, harnessService, workspaceService, worktreeService, notify } = options;
     this.#daos = {
       threadDao: new ThreadDao(db),
       threadMessageDao: new ThreadMessageDao(db),
@@ -120,6 +124,7 @@ export class ThreadService {
     this.#projectService = projectService;
     this.#harnessService = harnessService;
     this.#workspaceService = workspaceService;
+    this.#worktreeService = worktreeService;
     // The machines save through this service, which they call only once the registry has started.
     const threadMachine = createThreadMachine({ threads: this, harnesses: harnessService, workspace: workspaceService, notify });
     this.#registry = createActor(createRegistryMachine({ threadMachine, notify }));
@@ -129,6 +134,7 @@ export class ThreadService {
   start(): void {
     this.#registry.start();
     this.#endInterruptedTurns();
+    void this.#removeLeftOvers();
   }
 
   /** Keeps what was said and closes every live thread, and settles once the process of each agent has ended. */
@@ -326,6 +332,26 @@ export class ThreadService {
   /** The skills the thread took of its agent, by name, each as it was then. */
   skillsOf(threadId: string): ThreadSkillModel[] {
     return this.#daos.threadSkillDao.listByThread({ threadId });
+  }
+
+  /** The names of the repositories the thread has a worktree of, each the folder that is in. */
+  repositoriesOf(threadId: string): string[] {
+    return this.#worktreeService.namesOf(threadId);
+  }
+
+  /**
+   * The names of the repositories the thread is still to get before its agent starts. None once an agent has begun: a repository its
+   * project is connected to later is for new threads.
+   */
+  missingRepositories(threadId: string): string[] {
+    const thread = this.find(threadId);
+    return !thread || this.savedSession(threadId) ? [] : this.#worktreeService.missingFor(thread);
+  }
+
+  /** Gives the thread a worktree of each of those. Throws `ConflictError`, which says why, when it cannot. */
+  async addRepositories(threadId: string, signal: AbortSignal): Promise<void> {
+    const thread = this.requireThread(threadId);
+    await this.#worktreeService.addMissing(thread, this.#workspaceService.open(threadId), signal);
   }
 
   /** What is saved of the thread, as the clients get it: what was said, the turns that ended and the tool calls. */
@@ -526,9 +552,17 @@ export class ThreadService {
     return leavingAgent ? { ...described, agent: leavingAgent } : described;
   }
 
+  async #removeLeftOvers(): Promise<void> {
+    try {
+      await this.#worktreeService.removeLeftOvers((threadId) => this.find(threadId) !== null);
+    } catch (err) {
+      logger.error({ err }, 'worktrees left over not removed');
+    }
+  }
+
   async #removeFiles(threadId: string): Promise<void> {
     try {
-      await this.#workspaceService.remove(threadId);
+      await this.#worktreeService.removeAll(threadId, () => this.#workspaceService.remove(threadId));
     } catch (err) {
       logger.error({ err, threadId }, 'files not removed');
     }

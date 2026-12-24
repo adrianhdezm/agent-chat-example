@@ -6,6 +6,8 @@ import { NotFoundError } from '../platform/errors/not-found.error.ts';
 import { Emitter } from '../platform/lib/emitter.ts';
 import { ProjectDao } from './storage/project.dao.ts';
 import { toProject } from './storage/project.mapper.ts';
+import type { ProjectModel } from './storage/project.schema.ts';
+import { RepositoryDao } from './storage/repository.dao.ts';
 
 /** What the server connects the projects to. */
 export interface ProjectHooks {
@@ -16,11 +18,13 @@ export interface ProjectHooks {
 /** The projects there are: the only way to read or change one. It tells who shows them of each change, and knows nothing of threads. */
 export class ProjectService {
   readonly #projectDao: ProjectDao;
+  readonly #repositoryDao: RepositoryDao;
   readonly #beforeDelete: ProjectHooks['beforeDelete'];
   readonly #changes = new Emitter();
 
   constructor(db: DbClient, { beforeDelete }: ProjectHooks) {
     this.#projectDao = new ProjectDao(db);
+    this.#repositoryDao = new RepositoryDao(db);
     this.#beforeDelete = beforeDelete;
   }
 
@@ -29,15 +33,16 @@ export class ProjectService {
     this.#changes.on(listener);
   }
 
-  /** Every project, by name. */
+  /** Every project, by name, each with its repositories. */
   list(): Project[] {
-    return this.#projectDao.listAll().map(toProject);
+    const byProject = Map.groupBy(this.#repositoryDao.listAll(), ({ projectId }) => projectId);
+    return this.#projectDao.listAll().map((project) => toProject(project, byProject.get(project.id) ?? []));
   }
 
   /** The project with that id, or `null` when there is none. */
   find(id: string): Project | null {
     const project = this.#projectDao.get({ id });
-    return project && toProject(project);
+    return project && this.#describe(project);
   }
 
   /** Throws `ConflictError` when another project has its name. */
@@ -45,7 +50,7 @@ export class ProjectService {
     this.#requireFreeName(name);
     const created = this.#projectDao.create({ name });
     this.#changes.emit();
-    return toProject(created);
+    return this.#describe(created);
   }
 
   /** Throws `NotFoundError` when there is no such project, and `ConflictError` for a name another has. */
@@ -54,7 +59,7 @@ export class ProjectService {
     this.#requireFreeName(name, id);
     const renamed = this.#projectDao.update({ id, name });
     this.#changes.emit();
-    return toProject(renamed);
+    return this.#describe(renamed);
   }
 
   /** Deletes the project, and what `beforeDelete` takes with it. Throws `NotFoundError` when there is no such project. */
@@ -63,6 +68,10 @@ export class ProjectService {
     this.#beforeDelete(id);
     this.#projectDao.delete({ id });
     this.#changes.emit();
+  }
+
+  #describe(project: ProjectModel): Project {
+    return toProject(project, this.#repositoryDao.listByProject({ projectId: project.id }));
   }
 
   #require(id: string): void {
