@@ -36,6 +36,7 @@ import { RepositoryController } from './project/repository.controller.ts';
 import { RepositoryService } from './project/repository.service.ts';
 import { SkillController } from './skill/skill.controller.ts';
 import { SkillService } from './skill/skill.service.ts';
+import { GitToolsController } from './thread/git-tools.controller.ts';
 import { SetupService } from './thread/setup.service.ts';
 import { ThreadController } from './thread/thread.controller.ts';
 import { ThreadGateway } from './thread/thread.gateway.ts';
@@ -190,7 +191,8 @@ const app = createApp({
     new FolderController(new FolderService()),
     new ThreadController(threadService)
   ],
-  rawControllers: [new McpRelayController(mcpRelayService)],
+  // The first is at an address of the second's.
+  rawControllers: [new GitToolsController(threadService, mcpRelayService), new McpRelayController(mcpRelayService)],
   healthIndicators: [new DatabaseHealth(db)],
   webRoot: config.webRoot
 });

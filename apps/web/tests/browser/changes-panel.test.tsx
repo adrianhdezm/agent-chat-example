@@ -53,6 +53,22 @@ describe('changes-panel', () => {
     await expect.element(api.getByRole('button', { name: /^src/ })).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('shows the commits, and whether anything is not committed yet, also when no file is changed after all', async () => {
+    const commits = [
+      { id: 'b2c3d4e5f6a7', subject: 'Second' },
+      { id: 'a1b2c3d4e5f6', subject: 'First' }
+    ];
+    const screen = await render(<Screen diffs={[repositoryDiffOf('api', [changedFileOf('a.ts')], { commits })]} isShown />);
+    const listed = panel.getByRole('list', { name: 'Commits' }).getByRole('listitem');
+    await expect.element(listed.first()).toHaveTextContent('b2c3d4eSecond');
+    await expect.element(panel).toMatchTextContent(/1 file not committed yet/);
+
+    await screen.rerender(<Screen diffs={[repositoryDiffOf('api', [], { commits })]} isShown />);
+
+    await expect.element(panel).toMatchTextContent(/Everything is committed/);
+    await expect.element(page.getByRole('button', { name: 'Changes', exact: true })).toBeVisible();
+  });
+
   it('shows what an agent wrote as text, in a line and in a name', async () => {
     const markup = '<img src=x onerror="document.title=1">';
     const file = changedFileOf(`${markup}\n@@ -1 +1 @@.html`, { hunks: `@@ -0,0 +1 @@\n+${markup}\n` });

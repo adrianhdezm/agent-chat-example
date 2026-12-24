@@ -13,7 +13,7 @@ import { useThreadChanges, useThreadChangesActions } from '~/state/thread-change
 function Changes() {
   const { status, diffs } = useThreadChanges();
   const { refresh } = useThreadChangesActions();
-  const changed = diffs.filter(({ fileCount, error }) => fileCount > 0 || error !== null);
+  const changed = diffs.filter(({ fileCount, commits, error }) => fileCount > 0 || commits.length > 0 || error !== null);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-3">

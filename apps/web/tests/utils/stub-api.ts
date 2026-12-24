@@ -144,7 +144,17 @@ export function changedFileOf(path: string, changes: Partial<ChangedFile> = {}):
 
 export function repositoryDiffOf(name: string, files: ChangedFile[], changes: Partial<RepositoryDiff> = {}): RepositoryDiff {
   const count = (of: 'additions' | 'deletions'): number => files.reduce((sum, file) => sum + file[of], 0);
-  return { name, files, fileCount: files.length, additions: count('additions'), deletions: count('deletions'), error: null, ...changes };
+  return {
+    name,
+    files,
+    fileCount: files.length,
+    additions: count('additions'),
+    deletions: count('deletions'),
+    commits: [],
+    uncommittedCount: files.length,
+    error: null,
+    ...changes
+  };
 }
 
 /** Keeps the requests to the API from a server, in the order they were made. */

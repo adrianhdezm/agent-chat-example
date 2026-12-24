@@ -54,6 +54,23 @@ export const DIFF_COMMAND = [
   '--dst-prefix=b/'
 ];
 
+/** Lists the files git does not know yet, but for those it is to ignore. One that ends in a slash is a repository. */
+export const NEW_FILES_COMMAND = ['ls-files', '--others', '--exclude-standard', '-z'];
+
+/** Lists commits, the latest first, by id and subject. Those that a merge brought are not listed. */
+export const LOG_COMMAND = [
+  'log',
+  '-z',
+  '--first-parent',
+  '--no-show-signature',
+  '--no-color',
+  '--max-count=100',
+  '--format=tformat:%H%x00%s'
+];
+
+/** What git has beside the index of a worktree while something is under way in it that ends in a commit of its own. */
+export const UNFINISHED_WORK = ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'rebase-merge', 'rebase-apply'];
+
 /** How much of what a thread changed in a repository is sent: files at all, lines of all of them, and lines and characters of one. */
 export const FILES_SENT = 300;
 export const LINES_SENT = 10_000;

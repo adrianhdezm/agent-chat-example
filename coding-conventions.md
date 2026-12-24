@@ -630,6 +630,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
   within the folder. A `.gitattributes` of the agent's can still have a filter run that the user has set up, as Git LFS. How a diff is written is set in full, `DIFF_COMMAND`,
   as the user's settings change it, and how much is sent has limits, in `project.constants.ts`. It is compared with
   `thread_worktrees.start_commit`, so with commits made since too.
+- **An agent commits through `GitService.commit`, and never by itself**: it asks with the tool of `GIT_TOOLS`, an MCP server that is Cortex's
+  own, `GitToolsController`, in each thread that has a worktree. The pass of the session says which thread, so an agent names only the repository.
+  The commit is made with the plumbing, `update-index`, `write-tree`, `commit-tree` and `update-ref`, by the same rules as `changesIn`:
+  `git add` and `git commit` would look into a repository within the folder. It is made in `index.lock`, which keeps any other git out, and that
+  becomes the index at the end, so one that fails changes nothing. It is refused on any branch but the thread's. No hook runs and nothing is signed.
 - **A fetch takes nothing from the user's settings that would have it write more**, as `remote.origin.fetch` can: with `--refmap=` only the
   branch it names is written, and no submodule is fetched.
 - **A thread has begun once an agent has started in it**, `threads.has_begun`, and not once it has messages: a first message whose repositories
@@ -641,7 +646,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   of the login's permission is saved as a repository is connected, to be shown; what needs it asks again.
 - **A thread's worktrees are `WorktreeService`'s**, in `thread/`: `thread_worktrees` has each before git makes it, and until git has
   forgotten it, so that none is left in a repository of the user's when the server is stopped in between. One is also kept while its repository is not there, as on a disk that is not mounted. The row has no foreign key: it outlives its
-  thread. What git keeps of a worktree is in the user's repository, so the agent can read the history and cannot commit.
+  thread. What git keeps of a worktree is in the user's repository, so the agent can read the history, and its commands cannot commit.
 
 ### The database
 
@@ -909,6 +914,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   the value of a token. A session opens access as it starts, with `openMcpAccess`, and gets a pass and an address of this server for
   each of its servers; the pass counts for its thread, until the session ends. `McpRelayController` takes what the agent's client says,
   and the relay checks it, fills in the tokens and sends it on.
+- **`GIT_TOOLS` is reached with the same pass, and is not relayed**: it is at an address of the relay's, so its controller comes first. Its name
+  has an underscore, which no server of the user's can have.
 - **What an agent may reach is asked with each request**, of the agent as it is by then, and never kept: so a server that is taken away
   is refused at once, and a token that is replaced is used at once, in a session that goes on. `main.ts` calls `recheck` when an agent or
   a server changes, which ends each request under way that would not be let through now, or would go elsewhere.

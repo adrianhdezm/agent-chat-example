@@ -1,5 +1,6 @@
-import type { ChangedFile, FileChange } from '@cortex/protocol';
+import type { ChangedFile, Commit, FileChange } from '@cortex/protocol';
 
+import { ConflictError } from '../../platform/errors/conflict.error.ts';
 import { FILES_SENT, FILE_CHARACTERS_SENT, FILE_LINES_SENT, LINES_SENT } from '../project.constants.ts';
 
 /** A file as `git diff --raw --numstat -z` lists it. */
@@ -81,4 +82,39 @@ export function readSizes(output: string): Map<string, number> {
     return size === undefined || path === undefined ? [] : [[path, Number(size)] as const];
   });
   return new Map(listed);
+}
+
+/** The files `NEW_FILES_COMMAND` lists, without the repositories. */
+export function readNewFiles(output: string): string[] {
+  return output.split('\0').filter((file) => file !== '' && !file.endsWith('/'));
+}
+
+/** The commits `LOG_COMMAND` lists. */
+export function readCommits(output: string): Commit[] {
+  const fields = output.split('\0');
+  return fields.flatMap((id, index) => (index % 2 === 0 && id !== '' ? [{ id, subject: fields[index + 1] ?? '' }] : []));
+}
+
+/** What git says is changed: `git diff --name-status --no-renames -z`, and the new files. `named` has the files and folders that count. */
+export interface ChangesToCommit {
+  readonly comparison: string;
+  readonly untracked: string;
+  readonly named?: readonly string[] | undefined;
+}
+
+/** The files to commit, those that are gone apart. Throws `ConflictError` for a name nothing is changed at, which can be a typing error. */
+export function filesToCommit({ comparison, untracked, named }: ChangesToCommit): { readonly gone: string[]; readonly there: string[] } {
+  // `<letter>`, then `<path>`.
+  const fields = comparison.split('\0');
+  const listed = fields.flatMap((letter, index) => (index % 2 === 0 && letter !== '' ? [{ letter, file: fields[index + 1] ?? '' }] : []));
+  const isGone = new Set(listed.flatMap(({ letter, file }) => (letter === 'D' ? [file] : [])));
+  const changed = [...listed.map(({ file }) => file), ...readNewFiles(untracked)];
+  const places = named?.map((name) => ({ name, place: name.replace(/^(?:\.\/)+/, '').replace(/\/+$/, '') }));
+  const isAt = (file: string, place: string): boolean => place === '.' || file === place || file.startsWith(`${place}/`);
+  const missed = places?.find(({ place }) => !changed.some((file) => isAt(file, place)));
+  if (missed) {
+    throw new ConflictError(`Nothing is changed at ${missed.name}`);
+  }
+  const chosen = changed.filter((file) => places?.some(({ place }) => isAt(file, place)) ?? true);
+  return { gone: chosen.filter((file) => isGone.has(file)), there: chosen.filter((file) => !isGone.has(file)) };
 }

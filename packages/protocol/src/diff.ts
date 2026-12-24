@@ -23,6 +23,15 @@ export const changedFileSchema = z.object({
 });
 export type ChangedFile = z.infer<typeof changedFileSchema>;
 
+/** A commit of a thread's in a repository. */
+export const commitSchema = z.object({
+  /** Its whole id, as git has it. */
+  id: z.string(),
+  /** The first line of its message. */
+  subject: z.string()
+});
+export type Commit = z.infer<typeof commitSchema>;
+
 /** What a thread changed in one of its repositories. `GET /api/threads/:id/diff` gives one for each it has, by name. */
 export const repositoryDiffSchema = z.object({
   /** The name of the repository, which its folder in the thread's has too. */
@@ -32,6 +41,10 @@ export const repositoryDiffSchema = z.object({
   fileCount: z.int().nonnegative(),
   additions: z.int().nonnegative(),
   deletions: z.int().nonnegative(),
+  /** What was committed since the thread got its worktree, the latest first. Only the latest when there are very many. */
+  commits: commitSchema.array(),
+  /** How many files have something that is in no commit yet. */
+  uncommittedCount: z.int().nonnegative(),
   /** Why it could not be read; null when it was. */
   error: z.string().nullable()
 });

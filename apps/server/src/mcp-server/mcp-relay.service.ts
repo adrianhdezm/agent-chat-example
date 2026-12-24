@@ -92,6 +92,15 @@ export class McpRelayService {
     };
   }
 
+  /** The thread whose session has the pass, for what this server answers itself. Throws `ForbiddenError` for one that does not count. */
+  threadOf(pass: string): string {
+    const threadId = this.#threads.get(pass);
+    if (threadId === undefined) {
+      throw new ForbiddenError(NO_ACCESS_MESSAGE);
+    }
+    return threadId;
+  }
+
   /** Ends each request under way that would not be let through now, or would go elsewhere. Called when anything of that changes. */
   recheck(): void {
     const exchanges = [...this.#exchanges];

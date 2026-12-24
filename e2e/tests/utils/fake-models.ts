@@ -146,13 +146,13 @@ async function answerClaude(request: ClaudeRequest, res: ServerResponse, send: S
   } else {
     const [name, input] =
       answer.type === 'call'
-        ? [`mcp__${answer.server}__${answer.tool}`, { text: 'hello' }]
-        : ['Bash', { command: answer.command, description: 'Run the command', run_in_background: answer.isLeftRunning }];
+        ? [`mcp__${answer.server}__${answer.tool}`, answer.input]
+        : ['Bash', JSON.stringify({ command: answer.command, description: 'Run the command', run_in_background: answer.isLeftRunning })];
     send('content_block_start', {
       index: 0,
       content_block: { type: 'tool_use', id: `toolu_${randomUUID()}`, name, input: {} }
     });
-    send('content_block_delta', { index: 0, delta: { type: 'input_json_delta', partial_json: JSON.stringify(input) } });
+    send('content_block_delta', { index: 0, delta: { type: 'input_json_delta', partial_json: input } });
   }
   send('content_block_stop', { index: 0 });
   send('message_delta', { delta: { stop_reason: answer.type === 'text' ? 'end_turn' : 'tool_use' }, usage: USAGE });
@@ -192,7 +192,7 @@ async function answerCodex(request: CodexRequest, res: ServerResponse, send: Sen
     // Codex gives its model one tool, which runs JavaScript that calls the others. It waits for a command as long as it is told to.
     const call =
       answer.type === 'call'
-        ? `mcp__${answer.server.replaceAll('-', '_')}__${answer.tool}({"text":"hello"})`
+        ? `mcp__${answer.server.replaceAll('-', '_')}__${answer.tool}(${answer.input})`
         : `exec_command(${JSON.stringify({ cmd: answer.command, yield_time_ms: answer.isLeftRunning ? 250 : 30_000 })})`;
     const input = `text(await tools.${call});\n`;
     send('response.output_item.done', { item: { type: 'custom_tool_call', id: `ctc_${id}`, call_id: `call_${id}`, name: 'exec', input } });
