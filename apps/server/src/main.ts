@@ -43,6 +43,10 @@ import { ThreadService } from './thread/thread.service.ts';
 import { WorkspaceService } from './thread/workspace.service.ts';
 import { WorktreeService } from './thread/worktree.service.ts';
 
+// `pnpm dev` runs the server with `node --watch`, which makes each Node process below it report the files it loads as well. Some fail as
+// they do, such as `wrangler`, so no agent and no setup command is to have it. The server has reported its own by now.
+delete process.env.WATCH_REPORT_DEPENDENCIES;
+
 const config = readConfig();
 const { databaseFile, harnessHome } = config;
 
