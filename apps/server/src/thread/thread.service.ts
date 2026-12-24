@@ -4,6 +4,7 @@ import {
   type HarnessId,
   type ModelId,
   type NewThread,
+  type RepositoryDiff,
   type SentMessage,
   type ServerEvent,
   type Thread,
@@ -247,6 +248,14 @@ export class ThreadService {
       throw new NotFoundError('Thread', threadId);
     }
     return this.#describe(thread);
+  }
+
+  /** What the thread changed in each repository it has. Throws `NotFoundError` when there is no such thread. */
+  async diff(threadId: string): Promise<RepositoryDiff[]> {
+    if (!this.find(threadId)) {
+      throw new NotFoundError('Thread', threadId);
+    }
+    return this.#worktreeService.diffOf(threadId);
   }
 
   /** The thread as it is saved, with its agent's columns, or `null` when there is no such thread. */

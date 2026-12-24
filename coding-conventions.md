@@ -420,6 +420,10 @@ Boundaries, enforced in the package's `eslint.config.js`:
   and it would jump from one place to the other. Only when the projects could not be loaded are all threads under Threads. Which
   projects are folded is in the `project-list` slice, as a phone unmounts the sidebar each time it closes, and is forgotten with the
   page. A search shows what it found in a folded project too, and leaves it folded.
+- **What the open thread changed is the `thread-changes` slice**, read as a thread of a project is opened, after each `turn_ended` and as it is
+  shown. `components/changes-panel.tsx` shows it beside the messages, or in a `Sheet` where there is no room. The lines are drawn by
+  [`@pierre/diffs`](https://diffs.com), at an exact version, in `components/file-diff.tsx` alone, which is imported lazily, as it is big. It
+  is given the hunks with a made-up name, and the real one apart: an agent names the files.
 - **The messages that wait are at the end of the thread**, in `components/queued-messages.tsx`: each in a bubble like the one it will
   be said in, with a dashed border, and under it whether it only waits or goes next and what can be done with it. Send now, Edit and
   Remove each ask the server, and nothing changes on the screen until it says what waits by then, with a `queue_changed` or the
@@ -617,9 +621,15 @@ Boundaries, enforced in the package's `eslint.config.js`:
   user's, a clone from GitHub too: Cortex never deletes one, and changes no file, no branch of the user's and no `FETCH_HEAD` in it.
   They are sent with their project, and `projects_changed` is told for them too.
 - **Only `GitService` runs `git`, and only `GithubService` runs `gh`**, both in `project/` and both through `platform/lib/run-command.ts`.
-  Git runs in the repositories of the user's alone, never in a thread's folder: an agent can put another `.git` there, whose settings
+  Git takes the repositories of the user's alone, never one it finds in a thread's folder: an agent can put another `.git` there, whose settings
   name programs to run. So a repository in a folder agents can write in is refused, `agentFolders` in `main.ts`. Neither has anyone to
   answer a question, and the user's hooks do not run.
+- **What a thread changed is read with what the user's repository knows of the worktree**, `GitService.changesIn`: `--git-dir` is
+  `.git/worktrees/<name>` there, and the thread's folder only the `--work-tree`. Files git does not know yet are put in a copy of the index, which is
+  gone after, so nothing is written that stays. Neither `git add .` nor a diff of submodules is used, as both read the settings of a repository
+  within the folder. A `.gitattributes` of the agent's can still have a filter run that the user has set up, as Git LFS. How a diff is written is set in full, `DIFF_COMMAND`,
+  as the user's settings change it, and how much is sent has limits, in `project.constants.ts`. It is compared with
+  `thread_worktrees.start_commit`, so with commits made since too.
 - **A fetch takes nothing from the user's settings that would have it write more**, as `remote.origin.fetch` can: with `--refmap=` only the
   branch it names is written, and no submodule is fetched.
 - **A thread has begun once an agent has started in it**, `threads.has_begun`, and not once it has messages: a first message whose repositories

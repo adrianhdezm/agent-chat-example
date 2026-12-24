@@ -1,6 +1,18 @@
 import { vi } from 'vitest';
 
-import type { AccessToken, Agent, HarnessId, Harnesses, McpServer, Project, Repository, Skill, Thread } from '@cortex/protocol';
+import type {
+  AccessToken,
+  Agent,
+  ChangedFile,
+  HarnessId,
+  Harnesses,
+  McpServer,
+  Project,
+  Repository,
+  RepositoryDiff,
+  Skill,
+  Thread
+} from '@cortex/protocol';
 
 /** A request the test answers when it wants to, so that it decides what is late. */
 export interface PendingRequest {
@@ -114,6 +126,25 @@ export function threadOf(digit: number, title: string): Thread {
     skills: [],
     status: 'waiting'
   };
+}
+
+/** A file whose first line was changed. */
+export function changedFileOf(path: string, changes: Partial<ChangedFile> = {}): ChangedFile {
+  return {
+    path,
+    previousPath: null,
+    change: 'modified',
+    additions: 1,
+    deletions: 1,
+    hunks: '@@ -1 +1 @@\n-old line\n+new line\n',
+    size: null,
+    ...changes
+  };
+}
+
+export function repositoryDiffOf(name: string, files: ChangedFile[], changes: Partial<RepositoryDiff> = {}): RepositoryDiff {
+  const count = (of: 'additions' | 'deletions'): number => files.reduce((sum, file) => sum + file[of], 0);
+  return { name, files, fileCount: files.length, additions: count('additions'), deletions: count('deletions'), error: null, ...changes };
 }
 
 /** Keeps the requests to the API from a server, in the order they were made. */

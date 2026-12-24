@@ -92,6 +92,13 @@
       "when": 1798149506153,
       "tag": "20261224215826_repository-setup",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1798151384801,
+      "tag": "20261224222944_worktree-start-commit",
+      "breakpoints": true
     }
   ]
 }

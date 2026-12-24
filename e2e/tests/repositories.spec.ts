@@ -11,7 +11,7 @@ function git(folder: string, ...args: string[]): string {
 
 test.describe('repositories', () => {
   for (const agent of AGENTS) {
-    test(`gives a thread of ${agent}'s a worktree it can change and not commit in, keeps the login of GitHub from it, and takes it away with the thread`, async ({
+    test(`gives a thread of ${agent}'s a worktree it can change and not commit in, shows what it changed, keeps the login of GitHub from it, and takes it away with the thread`, async ({
       page,
       app
     }, testInfo) => {
@@ -62,6 +62,14 @@ test.describe('repositories', () => {
 
       expect(app.readFromThread(file)).toBe('Begin\n M README.md\n?? setup.log\nby /\nrefused\nprivate\n');
       expect(readFileSync(path.join(folder, 'README.md'), 'utf8')).toBe('An API\n');
+
+      // What it changed is beside the thread.
+      await page.getByRole('button', { name: '2 files' }).click();
+      const changes = page.getByRole('complementary', { name: 'Changes' }).getByRole('region', { name: 'api' });
+      await expect(changes.getByRole('listitem').filter({ hasText: 'README.md' })).toContainText('changed');
+      await expect(changes.getByRole('button', { name: 'setup.log New' })).toBeVisible();
+      await page.getByRole('button', { name: 'Close the changes' }).click();
+      expect(git(folder, 'status', '--porcelain')).toBe('');
       expect(git(folder, 'branch', '--list', 'cortex/*')).not.toBe('');
 
       // Gone with the project, but for the repository.

@@ -1,6 +1,7 @@
 import { CircleAlertIcon } from 'lucide-react';
 import { Link } from 'react-router';
 
+import { ChangesPanel } from '~/components/changes-panel';
 import { MessageComposer } from '~/components/message-composer';
 import { MessageList } from '~/components/message-list';
 import { Notice, NoticePage } from '~/components/notice';
@@ -31,25 +32,28 @@ export function ThreadPage() {
     );
   }
   return (
-    <>
-      <ThreadHeader />
-      {threadId === null ? (
-        <Welcome />
-      ) : (
-        <>
-          <MessageList />
-          <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pb-4">
-            {error !== null && (
-              <Alert variant="destructive">
-                <CircleAlertIcon />
-                <AlertDescription className="max-h-48 overflow-y-auto wrap-anywhere whitespace-pre-wrap">{error}</AlertDescription>
-              </Alert>
-            )}
-            {/* Keyed, so a draft does not follow the reader into another thread. */}
-            <MessageComposer key={threadId} />
-          </div>
-        </>
-      )}
-    </>
+    <div className="flex min-h-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <ThreadHeader />
+        {threadId === null ? (
+          <Welcome />
+        ) : (
+          <>
+            <MessageList />
+            <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pb-4">
+              {error !== null && (
+                <Alert variant="destructive">
+                  <CircleAlertIcon />
+                  <AlertDescription className="max-h-48 overflow-y-auto wrap-anywhere whitespace-pre-wrap">{error}</AlertDescription>
+                </Alert>
+              )}
+              {/* Keyed, so a draft does not follow the reader into another thread. */}
+              <MessageComposer key={threadId} />
+            </div>
+          </>
+        )}
+      </div>
+      <ChangesPanel />
+    </div>
   );
 }

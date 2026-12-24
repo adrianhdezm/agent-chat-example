@@ -1,6 +1,7 @@
 export * from './thread.ts';
 export * from './turn.ts';
 export * from './commands.ts';
+export * from './diff.ts';
 export * from './events.ts';
 export * from './folder.ts';
 export * from './harness.ts';

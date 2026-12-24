@@ -1,4 +1,4 @@
-import { type NewThread, type Thread, threadSchema } from '@cortex/protocol';
+import { type NewThread, type RepositoryDiff, type Thread, repositoryDiffSchema, threadSchema } from '@cortex/protocol';
 
 import { type HttpClient, httpClient } from '~/lib/http-client';
 
@@ -12,6 +12,11 @@ export class ThreadService {
 
   list(): Promise<Thread[]> {
     return this.#http.get('/api/threads', threadSchema.array());
+  }
+
+  /** What a thread changed in each of its repositories. */
+  diff(threadId: string): Promise<RepositoryDiff[]> {
+    return this.#http.get(`/api/threads/${threadId}/diff`, repositoryDiffSchema.array());
   }
 
   create(input: NewThread = {}): Promise<Thread> {
