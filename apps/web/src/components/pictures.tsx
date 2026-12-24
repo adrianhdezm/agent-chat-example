@@ -206,6 +206,16 @@ export function SkillNotFoundPicture() {
   );
 }
 
+/** For an MCP server there is not: nothing is plugged in where it was. */
+export function McpServerNotFoundPicture() {
+  return (
+    <NetworkWithout title="A network around the empty outline of a plug">
+      <path d="M116 78H204V104C204 130 186 144 160 144C134 144 116 130 116 104Z" className={cn(ABSENT, 'fill-muted')} />
+      <path d="M140 78V44M180 78V44M160 144V172" className={ABSENT} />
+    </NetworkWithout>
+  );
+}
+
 /** For an error: a dizzy brain with a connection torn. */
 export function ErrorPicture() {
   return (

@@ -25,3 +25,6 @@ export const GH_LOGGED_OUT_MESSAGE = 'GitHub CLI is not logged in. Run gh auth l
 
 /** What is kept of a clone the server was stopped in. */
 export const CLONE_CUT_SHORT_MESSAGE = 'Cortex was stopped while it was cloning';
+
+/** The folders of the home folder that macOS asks the user about as soon as a program looks into one: only when they open it themselves. */
+export const ASKED_FOR_FOLDERS = ['Desktop', 'Documents', 'Downloads'];

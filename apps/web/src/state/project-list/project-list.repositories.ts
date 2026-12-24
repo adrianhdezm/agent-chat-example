@@ -4,7 +4,7 @@ import type { NewRepository } from '@cortex/protocol';
 
 import { type ActionResult, failed, succeeded } from '~/lib/action-result';
 import { showError } from '~/lib/error-toast';
-import { HttpError } from '~/lib/http-error';
+import { reasonOf } from '~/lib/http-error';
 import { RepositoryService } from '~/services/repository.service';
 
 const repositoryService = new RepositoryService();
@@ -17,10 +17,6 @@ export interface RepositoryActions {
   readonly retryRepository: (projectId: string, repositoryId: string) => Promise<ActionResult>;
   /** Lets go of one. Its folder stays. */
   readonly disconnectRepository: (projectId: string, repositoryId: string) => Promise<ActionResult>;
-}
-
-function reasonOf(err: unknown, otherwise: string): string {
-  return err instanceof HttpError && err.status < 500 ? err.message : otherwise;
 }
 
 /** The actions for the repositories, after each of which the projects are read again: they come with those. */

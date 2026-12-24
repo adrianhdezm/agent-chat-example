@@ -1,8 +1,9 @@
 import { useId } from 'react';
 
+import { FolderDialog } from '~/components/folder-dialog';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
-import type { RepositoryFieldValues } from '~/helpers/repository.helper';
+import { type RepositoryFieldValues, isWholePath } from '~/helpers/repository.helper';
 
 interface RepositoryFieldsProps {
   readonly fields: RepositoryFieldValues;
@@ -24,25 +25,36 @@ const TEXTS = {
   folder: { label: 'Folder', placeholder: '~/code/api', hint: 'Its files, its branches and what you have not committed stay as they are.' }
 } as const;
 
-function PathField({ field, fields, onEdit }: RepositoryFieldsProps & { readonly field: keyof typeof TEXTS }) {
+function TextField({ field, fields, onEdit }: RepositoryFieldsProps & { readonly field: keyof typeof TEXTS }) {
   const id = useId();
   const { label, placeholder, hint } = TEXTS[field];
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        name={field}
-        autoComplete="off"
-        autoCapitalize="none"
-        spellCheck={false}
-        placeholder={placeholder}
-        aria-describedby={`${id}-hint`}
-        value={fields[field]}
-        onChange={(event) => {
-          onEdit({ [field]: event.target.value });
-        }}
-      />
+      <div className="flex gap-2">
+        <Input
+          id={id}
+          name={field}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          placeholder={placeholder}
+          aria-describedby={`${id}-hint`}
+          value={fields[field]}
+          onChange={(event) => {
+            onEdit({ [field]: event.target.value });
+          }}
+        />
+        {field !== 'githubName' && (
+          <FolderDialog
+            label={label}
+            start={isWholePath(fields[field].trim()) ? fields[field].trim() : '~'}
+            onChoose={(folder) => {
+              onEdit({ [field]: folder });
+            }}
+          />
+        )}
+      </div>
       <p id={`${id}-hint`} className="text-xs text-muted-foreground">
         {hint}
       </p>
@@ -56,7 +68,7 @@ export function RepositoryFields({ fields, onEdit }: RepositoryFieldsProps) {
   return (
     <>
       <fieldset className="flex flex-wrap gap-x-4 gap-y-2">
-        <legend className="mb-2 text-sm font-medium">Connect a repository</legend>
+        <legend className="mb-2 text-sm font-medium">Where it is</legend>
         {SOURCES.map(({ value, name }) => (
           <label key={value} className="flex cursor-pointer items-center gap-2">
             <input
@@ -75,11 +87,11 @@ export function RepositoryFields({ fields, onEdit }: RepositoryFieldsProps) {
       </fieldset>
       {fields.from === 'github' ? (
         <>
-          <PathField field="githubName" fields={fields} onEdit={onEdit} />
-          <PathField field="parentFolder" fields={fields} onEdit={onEdit} />
+          <TextField field="githubName" fields={fields} onEdit={onEdit} />
+          <TextField field="parentFolder" fields={fields} onEdit={onEdit} />
         </>
       ) : (
-        <PathField field="folder" fields={fields} onEdit={onEdit} />
+        <TextField field="folder" fields={fields} onEdit={onEdit} />
       )}
     </>
   );

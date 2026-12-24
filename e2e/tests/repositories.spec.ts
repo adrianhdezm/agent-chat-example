@@ -33,11 +33,17 @@ test.describe('repositories', () => {
       await page.getByRole('button', { name: project, exact: true }).hover();
       await page.getByRole('button', { name: `Actions for ${project}` }).click();
       await page.getByRole('menuitem', { name: 'Repositories' }).click();
-      const dialog = page.getByRole('dialog');
+      await page.getByRole('button', { name: 'Connect a repository' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Connect a repository' });
       await dialog.getByRole('radio', { name: 'Local folder' }).click();
-      await dialog.getByRole('textbox', { name: 'Folder' }).fill(folder);
+      await dialog.getByRole('textbox', { name: 'Folder' }).fill(path.dirname(folder));
+      await dialog.getByRole('button', { name: 'Browse for Folder' }).click();
+      const chooser = page.getByRole('dialog', { name: 'Choose a folder' });
+      await chooser.getByRole('button', { name: 'api Git' }).click();
+      await expect(chooser.getByRole('status')).toHaveText(folder);
+      await chooser.getByRole('button', { name: 'Choose this folder' }).click();
       await dialog.getByRole('button', { name: 'Connect', exact: true }).click();
-      await expect(dialog.getByRole('listitem')).toContainText('main');
+      await expect(page.getByRole('dialog', { name: `Repositories of ${project}` }).getByRole('listitem')).toContainText('main');
       await page.keyboard.press('Escape');
 
       // A thread in it.

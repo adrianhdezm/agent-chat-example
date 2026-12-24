@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { folderSchema } from './folder.ts';
+
 /** How GitHub names a repository: `owner/name`. */
 const GITHUB_NAME = /^[A-Za-z0-9][A-Za-z0-9-]*\/(?!\.{1,2}$)[\w.-]+$/;
 
@@ -12,13 +14,6 @@ export function githubNameOf(text: string): string | null {
   const name = (GITHUB_ADDRESS.exec(trimmed)?.[1] ?? trimmed).replace(/\.git$/, '');
   return GITHUB_NAME.test(name) ? name : null;
 }
-
-/** A folder on the machine the server runs on, as a person writes one: whole, or from the home folder with `~`. */
-const folderSchema = z
-  .string()
-  .trim()
-  .max(1000)
-  .regex(/^(?:\/|~(?:\/|$))/, 'Give the whole path of the folder, such as ~/code/api');
 
 /**
  * The body of `POST /api/projects/:id/repositories`: a repository that is in a folder already, or one on GitHub that is cloned into a

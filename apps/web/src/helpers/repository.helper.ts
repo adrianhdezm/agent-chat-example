@@ -13,7 +13,8 @@ export interface RepositoryFieldValues {
 
 export const emptyRepositoryFields: RepositoryFieldValues = { from: 'github', githubName: '', parentFolder: '', folder: '' };
 
-function isWholePath(folder: string): boolean {
+/** Whether the server can find a folder by it, from wherever it runs. */
+export function isWholePath(folder: string): boolean {
   return folder.startsWith('/') || folder === '~' || folder.startsWith('~/');
 }
 

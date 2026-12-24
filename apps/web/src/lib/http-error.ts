@@ -8,3 +8,8 @@ export class HttpError extends Error {
     this.status = status;
   }
 }
+
+/** Why a request failed, in words for the user: the server's own when it refused, and `otherwise` when it could not answer. */
+export function reasonOf(err: unknown, otherwise: string): string {
+  return err instanceof HttpError && err.status < 500 ? err.message : otherwise;
+}

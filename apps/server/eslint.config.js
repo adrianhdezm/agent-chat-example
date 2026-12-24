@@ -32,7 +32,7 @@ const savedOnly = {
   message: 'The DAOs, schemas and mappers are only what is saved: they know nothing of actors, services or harnesses.'
 };
 
-const DOMAINS = '(?:agent|harness|project|skill|thread)';
+const DOMAINS = '(?:access-token|agent|harness|mcp-server|project|skill|thread)';
 /** A path through the folder of a domain, seen from outside it, to any file but those directly in it with one of the suffixes. */
 const allBut = (/** @type {string[]} */ ...suffixes) => `(?:^|/)${DOMAINS}/(?![^/]+\\.(?:${suffixes.join('|')})\\.ts$)`;
 const privateFile = {
@@ -46,7 +46,7 @@ const privateFromMain = {
 const anyDomain = {
   regex: `(?:^|/)${DOMAINS}/`,
   message:
-    'Only thread/ knows another domain. agent/, harness/, project/, skill/ and what all of them share know none; main.ts connects them.'
+    'Only thread/ knows another domain. access-token/, agent/, harness/, mcp-server/, project/, skill/ and what all of them share know none; main.ts connects them.'
 };
 // What is general knows nothing of this project, so it can be read, tested and moved alone.
 const anyProject = {
@@ -131,12 +131,26 @@ export default defineConfig([
     rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [privateFromMain] }] }
   },
   {
-    files: ['src/agent/**/*.ts', 'src/harness/**/*.ts', 'src/project/**/*.ts', 'src/skill/**/*.ts'],
+    files: [
+      'src/access-token/**/*.ts',
+      'src/agent/**/*.ts',
+      'src/harness/**/*.ts',
+      'src/mcp-server/**/*.ts',
+      'src/project/**/*.ts',
+      'src/skill/**/*.ts'
+    ],
     rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [anyDomain] }] }
   },
   // Below its ways in, a domain knows nothing of how requests come in.
   {
-    files: ['src/agent/**/*.ts', 'src/harness/**/*.ts', 'src/project/**/*.ts', 'src/skill/**/*.ts'],
+    files: [
+      'src/access-token/**/*.ts',
+      'src/agent/**/*.ts',
+      'src/harness/**/*.ts',
+      'src/mcp-server/**/*.ts',
+      'src/project/**/*.ts',
+      'src/skill/**/*.ts'
+    ],
     ignores: ['**/*.controller.ts', '**/*.gateway.ts'],
     rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [anyDomain, transportSide] }] }
   },

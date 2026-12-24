@@ -1,4 +1,4 @@
-import express, { type Express } from 'express';
+import express, { type ErrorRequestHandler, type Express } from 'express';
 import createError from 'http-errors';
 import { pinoHttp } from 'pino-http';
 
@@ -29,7 +29,11 @@ export function createApp({ controllers, healthIndicators, webRoot }: AppOptions
 
   app.use(pinoHttp({ logger }));
   app.use(new LocalOnlyGuard().handle);
-  app.use(express.json({ limit: MAX_BODY_BYTES }));
+  app.use(express.json({ limit: MAX_BODY_BYTES }), ((err: unknown, _req, _res, next) => {
+    // The parser's own error has the body whole, and says a piece of it: that can be a secret, which no log or answer may have.
+    const isUnread = createError.isHttpError(err) && err.type === 'entity.parse.failed';
+    next(isUnread ? createError(400, 'The body is not valid JSON', { expose: true }) : err);
+  }) satisfies ErrorRequestHandler);
 
   for (const controller of [new HealthController(healthIndicators), ...controllers]) {
     controller.addRoutes(app);
