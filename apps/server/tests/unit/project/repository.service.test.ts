@@ -226,7 +226,7 @@ describe('repository.service', () => {
     // Act and assert
     const refusals = [
       [path.join(repositories.root, 'none'), 'There is no folder'],
-      [plain, 'not a git repository'],
+      [plain, `${plain} is not a git repository. Choose a folder that is one.`],
       [empty, 'no commits yet'],
       [unreachable, 'does not appear to be a git repository'],
       [written, 'Agents can change what is in']

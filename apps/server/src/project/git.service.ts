@@ -44,7 +44,14 @@ export class GitService {
   }
 
   async foldersOf(folder: string): Promise<GitFolders> {
-    const written = await this.#git(folder, ['rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir']);
+    const args = ['rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir'];
+    const written = await this.#git(folder, args).catch((err: unknown) => {
+      // Git does not say which folder.
+      if (err instanceof ConflictError && err.message.startsWith('not a git repository')) {
+        throw new ConflictError(`${folder} is not a git repository. Choose a folder that is one.`);
+      }
+      throw err;
+    });
     const [root = '', gitFolder = ''] = written.split('\n');
     return { root, gitFolder };
   }

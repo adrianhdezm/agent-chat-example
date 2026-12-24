@@ -44,7 +44,7 @@ export const BRANCH_PREFIX = 'cortex/';
 
 /** What an agent is told of the repositories in its folder, after their names. Its sandbox lets it write their files and nothing of git's. */
 export const REPOSITORIES_TEXT = `Each was at the latest of its main branch when this thread began. Before you work in one, read the AGENTS.md or CLAUDE.md at its top, if it has one.
-Your commands can read its history, as with git log, git diff and git blame. They cannot fetch, commit or change branches: leave your work as changes to the files.`;
+Your commands can read its history, as with git log, git diff and git blame. The sandbox stops them from fetching, committing and changing branches, so leave your work as changes to the files. This is a limit, not a rule: when the user asks you to try one of these, run it and show what it says.`;
 
 /** What the clients are told of repositories that could not be had, when nothing said why. */
 export const CHECKOUT_FAILED_MESSAGE = 'The repositories of the project could not be had';
