@@ -201,7 +201,8 @@ errors:  thrown, or no route took the request ─► httpExceptionFilter ─► 
 - **One logger in `src/platform/logger.ts`**, writing JSON to stdout; nothing else creates one.
 - **The level comes from `LOG_LEVEL`**: `debug` by default, `info` in production, `silent` in tests.
 - **Errors are logged as `{ err }`** with a short message.
-- **What can hold a secret is taken out by the logger's `redact`**, as the body the JSON parser puts in its error.
+- **What can hold a secret does not get to the log**: `createApp` puts an error of its own in place of the JSON parser's, which has the
+  body.
 - **Pretty output is a pipe in the `dev` script only**, never an import or a transport.
 
 ## Express + Pino
@@ -859,7 +860,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   computer, written one way however it was typed. What belongs to a request itself, or to the protocol, is no header to set.
 - **A header says its text, then its token**, either of which it can be without. All of it is shown but the value of the token, which it
   names by its id. `isSecretHeader` tells by a header's name that what it says is a secret: that one needs a token, so that no key is
-  saved as text.
+  saved as text. An address with a parameter of such a name is refused.
 - **No header includes a token there is not**: `McpServerService` asks `hasToken` before it saves one, and `main.ts` has `forgetToken` take
   the headers out before a token is deleted.
 - **A token goes to another address only when that is asked for.** A change of the `url` alone takes out the headers that include one.
@@ -876,7 +877,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   does not open. Nor does any once the key is lost: `isReadable` says so, and the client asks for it again.
 - **The key is a file of 32 bytes, `secret.key` in `CORTEX_HOME`**, `~/.cortex` unless `.env` names another: away from `data/`, so that who
   copies the one has not the other. `loadKey` makes it as the server starts, before an agent runs, for this account alone, and
-  never writes over what is there. It is among the `appFiles`, which no agent may read. A server that cannot have it starts all the
+  never writes over what is there. Its folder is among the `appFiles`, which no agent may read, and is for nothing else. A server that cannot have it starts all the
   same, and says so in its log.
 - **The client keeps a value only while it is typed**: its form is gone once it is saved. The field is a password with
   `autoComplete="new-password"`, as a browser fills one that says `off` with what it keeps for the page.

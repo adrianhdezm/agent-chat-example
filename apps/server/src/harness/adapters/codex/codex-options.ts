@@ -55,7 +55,8 @@ export function codexOptionsIn(
     startNewIfResumeFails: START_NEW_IF_RESUME_FAILS,
     apiKey,
     gateway,
-    permissions: { privatePaths },
+    // By where they really are: with a link on the way to one, its sandbox does not start on Linux.
+    permissions: { privatePaths: privatePaths.map((file) => (existsSync(file) ? realpathSync(file) : file)) },
     config: asked === null ? CONFIG : { ...CONFIG, model_reasoning_effort: asked },
     env: { ...environment, ...SANDBOX_VARIABLES, CODEX_HOME: home },
     codexPath

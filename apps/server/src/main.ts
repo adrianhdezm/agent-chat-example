@@ -53,8 +53,8 @@ try {
 
 const harnessService = HarnessService.fromSettings({
   ...config,
-  // The keys, the threads, and the key of the access tokens.
-  appFiles: [path.join(config.root, '.env'), databaseFile, `${databaseFile}-wal`, `${databaseFile}-shm`, keyFile]
+  // The keys, the threads, and the folder of the key of the access tokens: a server that ends as it makes the key can leave a copy there.
+  appFiles: [path.join(config.root, '.env'), databaseFile, `${databaseFile}-wal`, `${databaseFile}-shm`, config.cortexHome]
 });
 logger.info(`Harnesses: ${harnessService.list().join(', ')}; new threads run on ${harnessService.defaultHarness}`);
 logger.info(`Threads work in ${config.workspace}`);

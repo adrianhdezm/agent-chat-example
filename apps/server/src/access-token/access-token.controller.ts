@@ -9,7 +9,7 @@ import type { AccessTokenService } from './access-token.service.ts';
 
 const paramsSchema = z.strictObject({ id: z.uuid() });
 
-/** The routes of the tokens. */
+/** The routes of the tokens. What is wrong with a body is not logged: it names the fields it has, and one can be the token by mistake. */
 export class AccessTokenController implements Controller {
   readonly #accessTokenService: AccessTokenService;
 
@@ -31,7 +31,7 @@ export class AccessTokenController implements Controller {
   readonly #createAccessToken: RequestHandler = async (req, res) => {
     const body = newAccessTokenSchema.safeParse(req.body);
     if (!body.success) {
-      throw createError(400, 'Invalid token', { expose: true, cause: z.flattenError(body.error) });
+      throw createError(400, 'Invalid token', { expose: true });
     }
     res.status(201).json(this.#accessTokenService.create(body.data));
   };
@@ -43,7 +43,7 @@ export class AccessTokenController implements Controller {
     }
     const body = accessTokenChangesSchema.safeParse(req.body);
     if (!body.success) {
-      throw createError(400, 'Invalid token', { expose: true, cause: z.flattenError(body.error) });
+      throw createError(400, 'Invalid token', { expose: true });
     }
     res.json(this.#accessTokenService.update(params.data.id, body.data));
   };

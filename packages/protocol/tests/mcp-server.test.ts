@@ -22,6 +22,10 @@ describe('mcp-server', () => {
   it.each([
     [' HTTPS://Tools.Example.com ', 'https://tools.example.com/'],
     ['https://tools.example.com:443/mcp?set=all', 'https://tools.example.com/mcp?set=all'],
+    [
+      'https://tools.example.com/mcp?keywords=a&max_tokens=5&path=token',
+      'https://tools.example.com/mcp?keywords=a&max_tokens=5&path=token'
+    ],
     ['http://localhost:4000/mcp', 'http://localhost:4000/mcp'],
     ['http://127.1:4000', 'http://127.0.0.1:4000/'],
     ['http://[::1]:4000/mcp', 'http://[::1]:4000/mcp'],
@@ -41,6 +45,10 @@ describe('mcp-server', () => {
     'https://me:secret@tools.example.com/mcp',
     'https://token@tools.example.com/mcp',
     'https://tools.example.com/mcp#part',
+    'https://tools.example.com/mcp?api_key=a',
+    'https://tools.example.com/mcp?set=all&tavilyApiKey=a',
+    'https://tools.example.com/mcp?sig=a',
+    'https://tools.example.com/mcp?token',
     'file:///etc/passwd',
     `https://tools.example.com/${'x'.repeat(2000)}`
   ])('refuses the address "%s"', (url) => {
@@ -83,15 +91,25 @@ describe('mcp-server', () => {
     expect(mcpServerHeaderSchema.safeParse(header).error?.issues[0]?.path).toEqual([part]);
   });
 
-  it.each(['Authorization', 'x-api-key', 'X-Auth', 'X-Auth-Token', 'Cookie', 'Client-Secret', 'X-Password'])(
-    'takes no key as the text of %s, which needs a token',
-    (name) => {
-      expect(mcpServerHeaderSchema.safeParse({ name, text: 'a', tokenId: null }).error?.issues[0]?.path).toEqual(['tokenId']);
-      expect(mcpServerHeaderSchema.safeParse({ name, text: 'a', tokenId }).success).toBe(true);
-    }
-  );
+  it.each([
+    'Authorization',
+    'x-api-key',
+    'X-Auth',
+    'X-Auth-Token',
+    'Cookie',
+    'Client-Secret',
+    'X-Password',
+    'X-Credential',
+    'X-Session-Id',
+    'X-Signature',
+    'X-JWT',
+    'GitHub-PAT'
+  ])('takes no key as the text of %s, which needs a token', (name) => {
+    expect(mcpServerHeaderSchema.safeParse({ name, text: 'a', tokenId: null }).error?.issues[0]?.path).toEqual(['tokenId']);
+    expect(mcpServerHeaderSchema.safeParse({ name, text: 'a', tokenId }).success).toBe(true);
+  });
 
-  it.each(['X-Author', 'X-Team', 'X-MCP-Toolsets'])('takes %s without a token', (name) => {
+  it.each(['X-Author', 'X-Team', 'X-Keywords', 'X-Path', 'X-MCP-Toolsets'])('takes %s without a token', (name) => {
     expect(mcpServerHeaderSchema.safeParse({ name, text: 'a', tokenId: null }).success).toBe(true);
   });
 

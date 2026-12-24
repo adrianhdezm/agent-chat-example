@@ -4,6 +4,7 @@ import {
   type McpServer,
   type McpServerHeader,
   type NewMcpServer,
+  hasSecretParameter,
   mcpServerUrlSchema,
   newMcpServerSchema
 } from '@cortex/protocol';
@@ -35,6 +36,8 @@ export function nextHeader(headers: readonly McpServerHeader[]): McpServerHeader
 const NAME_ERROR = `Name the server in lowercase letters, digits and single hyphens, as issue-tracker, in up to ${String(MAX_MCP_SERVER_NAME_LENGTH)} characters.`;
 const URL_ERROR =
   'Give the whole address, as https://example.com/mcp, with no user name or password in it. Only a server on this computer can have one that starts with http://.';
+const URL_SECRET_ERROR =
+  'This address has a key in it, which would be saved and shown as it is. Take it out, and send it in a header with a token, if the server takes one.';
 
 /** Why the headers cannot be saved, by where in them the mistake is: a place and a part of the header there, or the whole list. */
 function headersError({ headers }: McpServerFieldValues, [index, part]: readonly PropertyKey[]): string {
@@ -69,7 +72,7 @@ export function readFields(fields: McpServerFieldValues): NewMcpServer | string 
     case 'name':
       return NAME_ERROR;
     case 'url':
-      return URL_ERROR;
+      return hasSecretParameter(fields.url) ? URL_SECRET_ERROR : URL_ERROR;
     case 'headers':
       return headersError(fields, rest);
     default:

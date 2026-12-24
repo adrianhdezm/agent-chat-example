@@ -11,7 +11,9 @@ test.describe('mcp servers', () => {
     // Arrange
     const name = unique('github');
     const tokenName = unique('work');
-    const value = `known-token-${randomUUID()}`;
+    const value = `x${randomUUID()}`;
+    // Enough of it to be no chance, and little enough to find a piece.
+    const piece = value.slice(0, 9);
     await page.goto('/#/mcp-servers');
 
     // Act
@@ -28,12 +30,12 @@ test.describe('mcp servers', () => {
     await expect(dialog).toHaveCount(0);
     await page.getByRole('button', { name: 'Create' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    // Bodies the server refuses: one that is no token, and one that is no JSON, which the parser puts in the error it throws.
+    // Bodies the server refuses: one that is no token, and one that is no JSON, which the parser says a piece of.
     const headers = { 'Content-Type': 'application/json' };
-    const refused = await request.post('/api/access-tokens', { headers, data: JSON.stringify({ name: value, value, url: value }) });
-    const unread = await request.post('/api/access-tokens', { headers, data: Buffer.from(`{ "value": "${value}", }`) });
+    const refused = await request.post('/api/access-tokens', { headers, data: JSON.stringify({ name: value, value, [value]: '' }) });
+    const unread = await request.post('/api/access-tokens', { headers, data: Buffer.from(`{ "value": ${value} }`) });
     await app.stop();
-    const kept = app.filesWith(value);
+    const kept = app.filesWith(piece);
     await app.start();
 
     // Assert
@@ -43,10 +45,10 @@ test.describe('mcp servers', () => {
     const answers = [await refused.text(), await unread.text(), await servers.text(), await tokens.text()].join('\n');
     expect(answers).toContain(name);
     expect(answers).toContain(tokenName);
-    expect(answers).not.toContain(value);
+    expect(answers).not.toContain(piece);
     expect(kept).toEqual([]);
     expect(app.log).toContain('/api/access-tokens');
-    expect(app.log).not.toContain(value);
+    expect(app.log).not.toContain(piece);
     await page.reload();
     await expect(main(page).getByRole('listitem').filter({ hasText: name })).toContainText('1 header');
     await page.goto('/#/tokens');

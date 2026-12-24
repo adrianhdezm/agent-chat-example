@@ -72,6 +72,17 @@ describe('access-token API', () => {
     });
   });
 
+  it('repeats nothing of a body that is no JSON', async () => {
+    const response = await fetch(`${server.baseUrl}/api/access-tokens`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"value":known-secret}'
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ status: 'error', message: 'The body is not valid JSON' });
+  });
+
   it.each([
     { what: 'a name that is taken', method: 'POST', body: github, status: 409, message: /named github$/ },
     { what: 'a change to one there is not', method: 'PATCH', id: UNKNOWN_ID, body: {}, status: 404, message: 'Token not found' },
