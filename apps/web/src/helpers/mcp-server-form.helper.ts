@@ -37,7 +37,19 @@ const NAME_ERROR = `Name the server in lowercase letters, digits and single hyph
 const URL_ERROR =
   'Give the whole address, as https://example.com/mcp, with no user name or password in it. Only a server on this computer can have one that starts with http://.';
 const URL_SECRET_ERROR =
-  'This address has a key in it, which would be saved and shown as it is. Take it out, and send it in a header with a token, if the server takes one.';
+  'This address has a key in it, which would be saved and shown as it is. Save the key as a token, and write the name of that in its place, as ?api_key={github-work}.';
+
+/** Why the address cannot be saved. By now it has the ids of the tokens it names, so what is still a name is no token's. */
+function urlError(url: string): string {
+  const [, unknown] = /\{([^{}]*)\}/.exec(url.replace(/\{[0-9a-f-]{36}\}/g, '')) ?? [];
+  if (unknown !== undefined) {
+    return `There is no token named "${unknown}". Make it under Tokens first, or take it out of the address.`;
+  }
+  if (/^[^/]*\/\/[^/?]*\{/.test(url)) {
+    return 'A token can be in the path or the parameters of an address, and not in the name of the computer it leads to.';
+  }
+  return hasSecretParameter(url) ? URL_SECRET_ERROR : URL_ERROR;
+}
 
 /** Why the headers cannot be saved, by where in them the mistake is: a place and a part of the header there, or the whole list. */
 function headersError({ headers }: McpServerFieldValues, [index, part]: readonly PropertyKey[]): string {
@@ -72,7 +84,7 @@ export function readFields(fields: McpServerFieldValues): NewMcpServer | string 
     case 'name':
       return NAME_ERROR;
     case 'url':
-      return hasSecretParameter(fields.url) ? URL_SECRET_ERROR : URL_ERROR;
+      return urlError(fields.url);
     case 'headers':
       return headersError(fields, rest);
     default:

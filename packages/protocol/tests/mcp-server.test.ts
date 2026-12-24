@@ -5,7 +5,8 @@ import {
   mcpServerHeaderSchema,
   mcpServerNameSchema,
   mcpServerUrlSchema,
-  newMcpServerSchema
+  newMcpServerSchema,
+  tokenIdsOf
 } from '../src/index.ts';
 
 const tokenId = '7d8f7a52-5f0e-4d5e-9a3b-0c5f2d1e8a11';
@@ -25,6 +26,10 @@ describe('mcp-server', () => {
     [
       'https://tools.example.com/mcp?keywords=a&max_tokens=5&path=token',
       'https://tools.example.com/mcp?keywords=a&max_tokens=5&path=token'
+    ],
+    [
+      ` HTTPS://Tools.example.com/s/{${tokenId}}/mcp?api_key={${tokenId}}`,
+      `https://tools.example.com/s/{${tokenId}}/mcp?api_key={${tokenId}}`
     ],
     ['http://localhost:4000/mcp', 'http://localhost:4000/mcp'],
     ['http://127.1:4000', 'http://127.0.0.1:4000/'],
@@ -49,10 +54,31 @@ describe('mcp-server', () => {
     'https://tools.example.com/mcp?set=all&tavilyApiKey=a',
     'https://tools.example.com/mcp?sig=a',
     'https://tools.example.com/mcp?token',
+    'https://{github}.example.com/mcp',
+    `https://{${tokenId}}/mcp`,
+    `https://{${tokenId}}.example.com/mcp`,
+    `https://tools.example.com:{${tokenId}}/mcp`,
+    `https://{${tokenId}}@tools.example.com/mcp`,
+    'https://tools.example.com/{github}/mcp',
+    'https://tools.example.com/%7Bgithub%7D/mcp',
     'file:///etc/passwd',
     `https://tools.example.com/${'x'.repeat(2000)}`
   ])('refuses the address "%s"', (url) => {
     expect(mcpServerUrlSchema.safeParse(url).success).toBe(false);
+  });
+
+  it('tells which tokens a server is sent, in its address and its headers', () => {
+    const other = '11111111-2222-4333-8444-555555555555';
+
+    expect(
+      tokenIdsOf({
+        url: `https://a.example.com/{${tokenId}}/mcp`,
+        headers: [
+          { name: 'X-Team', text: 'design', tokenId: null },
+          { name: 'X-Api-Key', text: '', tokenId: other }
+        ]
+      })
+    ).toEqual([tokenId, other]);
   });
 
   it.each(['Authorization', 'X-Api-Key', 'API_KEY', 'X-MCP-Toolsets'])('takes the header %s', (name) => {

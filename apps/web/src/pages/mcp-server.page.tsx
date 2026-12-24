@@ -14,8 +14,10 @@ import { McpServerNotFoundPicture } from '~/components/pictures';
 import { Button, buttonVariants } from '~/components/ui/button';
 import { Skeleton } from '~/components/ui/skeleton';
 import { UnsavedChangesGuard } from '~/components/unsaved-changes-guard';
+import { withTokenNames } from '~/helpers/access-token.helper';
 import { useMcpServerForm } from '~/hooks/use-mcp-server-form';
 import { MCP_SERVERS_PATH } from '~/paths';
+import { useAccessTokenList } from '~/state/access-token-list/access-token-list.context';
 import { useMcpServerList, useMcpServerListActions } from '~/state/mcp-server-list/mcp-server-list.context';
 
 /** The form that changes the server. */
@@ -64,13 +66,14 @@ function DeleteSection({ server }: { readonly server: McpServer }) {
 }
 
 function McpServerDetails({ server }: { readonly server: McpServer }) {
+  const { tokens } = useAccessTokenList();
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-4 sm:p-6">
       <div className="flex items-center gap-3">
         <PlugIcon aria-hidden="true" className="size-8 shrink-0 text-muted-foreground" />
         <div className="min-w-0">
           <h1 className="truncate font-mono text-lg font-medium">{server.name}</h1>
-          <p className="truncate text-sm text-muted-foreground">{server.url}</p>
+          <p className="truncate text-sm text-muted-foreground">{withTokenNames(server.url, tokens)}</p>
         </div>
       </div>
       <EditMcpServer server={server} />

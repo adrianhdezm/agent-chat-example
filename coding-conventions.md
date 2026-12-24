@@ -860,9 +860,12 @@ Boundaries, enforced in the package's `eslint.config.js`:
   computer, written one way however it was typed. What belongs to a request itself, or to the protocol, is no header to set.
 - **A header says its text, then its token**, either of which it can be without. All of it is shown but the value of the token, which it
   names by its id. `isSecretHeader` tells by a header's name that what it says is a secret: that one needs a token, so that no key is
-  saved as text. An address with a parameter of such a name is refused.
-- **No header includes a token there is not**: `McpServerService` asks `hasToken` before it saves one, and `main.ts` has `forgetToken` take
-  the headers out before a token is deleted.
+  saved as text. An address with a parameter of such a name is refused, unless a token is its value.
+- **A token can be part of an address**, by its id in braces, in its path or parameters: never before those, so that no token says which
+  computer is asked. The client shows the name in place of the id. Whoever sends the request encodes the value as a part of an
+  address, and keeps the whole out of logs and errors.
+- **No server is sent a token there is not**: `McpServerService` asks `hasToken` for each of `tokenIdsOf`, and `main.ts` has `forgetToken` take
+  the headers out before a token is deleted. It refuses that for a token in an address, which is none without it.
 - **A token goes to another address only when that is asked for.** A change of the `url` alone takes out the headers that include one.
   The form sends the headers with it, and says before that which tokens go there.
 

@@ -1,4 +1,4 @@
-import type { McpServer, McpServerChanges, McpServerHeader, NewMcpServer } from '@cortex/protocol';
+import { type McpServer, type McpServerChanges, type McpServerRequest, type NewMcpServer, tokenIdsOf } from '@cortex/protocol';
 
 import type { DbClient } from '../platform/database/client.ts';
 import { ConflictError } from '../platform/errors/conflict.error.ts';
@@ -9,13 +9,13 @@ import { toMcpServer } from './storage/mcp-server.mapper.ts';
 
 /** What the server connects the MCP servers to. */
 export interface McpServerHooks {
-  /** Whether there is a token with that id: a header includes only tokens there are. */
+  /** Whether there is a token with that id: a server is sent only tokens there are. */
   readonly hasToken: (tokenId: string) => boolean;
 }
 
 /**
  * The MCP servers there are: the only way to read or change one. It tells who shows them of each change. Of the tokens it knows the
- * ids its headers include, and asks the server whether there is one.
+ * ids its servers have in their address and headers, and asks the server whether there is one.
  */
 export class McpServerService {
   readonly #mcpServerDao: McpServerDao;
@@ -37,10 +37,10 @@ export class McpServerService {
     return this.#mcpServerDao.listAll().map(toMcpServer);
   }
 
-  /** Throws `ConflictError` when another server has its name, or a header includes a token there is not. */
+  /** Throws `ConflictError` when another server has its name, or it is sent a token there is not. */
   create(input: NewMcpServer): McpServer {
     this.#requireFreeName(input.name);
-    this.#requireTokens(input.headers);
+    this.#requireTokens(input);
     const created = this.#mcpServerDao.create(input);
     this.#changes.emit();
     return toMcpServer(created);
@@ -58,7 +58,7 @@ export class McpServerService {
     if (name !== undefined) {
       this.#requireFreeName(name, id);
     }
-    this.#requireTokens(headers ?? []);
+    this.#requireTokens({ url: url ?? '', headers: headers ?? [] });
     const isMoved = url !== undefined && url !== saved.url;
     const kept = isMoved ? saved.headers.filter(({ tokenId }) => tokenId === null) : saved.headers;
     const changed = this.#mcpServerDao.update({ id, name, url, headers: headers ?? kept });
@@ -72,9 +72,18 @@ export class McpServerService {
     this.#changes.emit();
   }
 
-  /** Takes the headers that include a token from every server, as when it is deleted: without it they would say half of what they should. */
+  /**
+   * Takes the headers that include a token from every server, as when it is deleted: without it they would say half of what they should.
+   * Throws `ConflictError`, and changes nothing, when it is in an address: a server is nowhere without all of its own.
+   */
   forgetToken(tokenId: string): void {
     const holders = this.#mcpServerDao.listByToken({ tokenId });
+    const addressed = holders.filter(({ url }) => tokenIdsOf({ url, headers: [] }).includes(tokenId));
+    if (addressed.length > 0) {
+      throw new ConflictError(
+        `This token is in the address of ${addressed.map(({ name }) => name).join(', ')}. Take it out of there first.`
+      );
+    }
     for (const { id, headers } of holders) {
       this.#mcpServerDao.update({ id, headers: headers.filter((header) => header.tokenId !== tokenId) });
     }
@@ -83,9 +92,9 @@ export class McpServerService {
     }
   }
 
-  /** Throws unless there is a token for each header that includes one. */
-  #requireTokens(headers: readonly McpServerHeader[]): void {
-    if (!headers.every(({ tokenId }) => tokenId === null || this.#hasToken(tokenId))) {
+  /** Throws unless there is each token the server is sent. */
+  #requireTokens(server: McpServerRequest): void {
+    if (!tokenIdsOf(server).every((tokenId) => this.#hasToken(tokenId))) {
       throw new ConflictError('One of these tokens is gone. Pick among those there are.');
     }
   }

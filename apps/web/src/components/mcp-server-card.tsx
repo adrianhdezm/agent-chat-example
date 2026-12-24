@@ -5,6 +5,7 @@ import type { McpServer } from '@cortex/protocol';
 
 import { Badge } from '~/components/ui/badge';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { withTokenNames } from '~/helpers/access-token.helper';
 import { describeHeaders } from '~/helpers/mcp-server.helper';
 import { pathOfMcpServer } from '~/paths';
 import { useAccessTokenList } from '~/state/access-token-list/access-token-list.context';
@@ -30,7 +31,7 @@ export function McpServerCard({ server }: { readonly server: McpServer }) {
         )}
       </CardHeader>
       <CardContent>
-        <p className="line-clamp-2 wrap-anywhere text-muted-foreground">{server.url}</p>
+        <p className="line-clamp-2 wrap-anywhere text-muted-foreground">{withTokenNames(server.url, tokens)}</p>
       </CardContent>
     </Card>
   );

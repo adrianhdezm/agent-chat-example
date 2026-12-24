@@ -1,4 +1,4 @@
-import { asc, eq, sql } from 'drizzle-orm';
+import { asc, eq, or, sql } from 'drizzle-orm';
 
 import type { DbClient } from '../../platform/database/client.ts';
 import type { Dao, IdInput } from '../../platform/database/dao.interface.ts';
@@ -26,12 +26,17 @@ export class McpServerDao implements Dao<McpServerModel, CreateMcpServerInput, U
     return this.#db.select().from(mcpServer).orderBy(asc(mcpServer.name)).all();
   }
 
-  /** The servers with a header that includes the token. */
+  /** The servers that are sent the token, in their address or a header. */
   listByToken({ tokenId }: { readonly tokenId: string }): McpServerModel[] {
     return this.#db
       .select()
       .from(mcpServer)
-      .where(sql`exists (select 1 from json_each(${mcpServer.headers}) where json_extract(value, '$.tokenId') = ${tokenId})`)
+      .where(
+        or(
+          sql`instr(${mcpServer.url}, ${`{${tokenId}}`})`,
+          sql`exists (select 1 from json_each(${mcpServer.headers}) where json_extract(value, '$.tokenId') = ${tokenId})`
+        )
+      )
       .all();
   }
 

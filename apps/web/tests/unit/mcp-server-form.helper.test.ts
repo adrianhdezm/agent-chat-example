@@ -28,6 +28,12 @@ describe('mcp-server-form.helper', () => {
     ['an address that is none', { url: 'github' }, /^Give the whole address/],
     ['an address without encryption', { url: 'http://github.example.com/mcp' }, /^Give the whole address/],
     ['an address with a key', { url: 'https://github.example.com/mcp?api_key=abc' }, /^This address has a key in it/],
+    ['an address with a token there is not', { url: 'https://github.example.com/{nobody}/mcp' }, /^There is no token named "nobody"/],
+    [
+      'an address with a token for a computer',
+      { url: `https://{${authorization.tokenId}}.example.com/mcp` },
+      /^A token can be in the path/
+    ],
     ['a header without a name', { headers: [authorization, { ...team, name: ' ' }] }, /^Name header 2/],
     ['a header it cannot set', { headers: [{ ...team, name: 'Host' }] }, /^"Host" is not a header you can set/],
     ['a header that says nothing', { headers: [{ ...team, text: '' }] }, /^Give X-Team a text or a token/],

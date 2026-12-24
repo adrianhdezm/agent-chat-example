@@ -20,7 +20,7 @@ interface McpServerHeadersFieldProps {
 export function McpServerHeadersField({ server, fields, onEdit }: McpServerHeadersFieldProps) {
   const { tokens } = useAccessTokenList();
   const { headers } = fields;
-  const sent = tokensIn(headers, tokens).map(({ name }) => name);
+  const sent = tokensIn(fields, tokens).map(({ name }) => name);
   return (
     <fieldset className="flex min-w-0 flex-col gap-3">
       <legend className="text-sm font-medium">Headers</legend>
@@ -62,7 +62,7 @@ export function McpServerHeadersField({ server, fields, onEdit }: McpServerHeade
       {server && sent.length > 0 && isMoved(server, fields) && (
         <Alert>
           <AlertDescription className="wrap-anywhere">
-            Saving sends {sent.join(', ')} to the new address. Take the token out if it is not meant for it.
+            Saving sends {sent.join(', ')} to the new address. Take out what is not meant for it.
           </AlertDescription>
         </Alert>
       )}

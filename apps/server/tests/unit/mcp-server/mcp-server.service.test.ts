@@ -35,12 +35,13 @@ describe('mcp-server.service', () => {
     expect(servers.list()).toMatchObject([{ id, headers }]);
   });
 
-  it('takes no header with a token there is not, and changes nothing then', () => {
+  it('takes no token there is not, in a header or the address, and changes nothing then', () => {
     const headers = [{ ...authorization, tokenId: crypto.randomUUID() }];
     const created = servers.create(github);
 
     expect(() => servers.create({ ...github, name: 'other', headers })).toThrow(ConflictError);
     expect(() => servers.update(created.id, { name: 'code', headers })).toThrow(ConflictError);
+    expect(() => servers.update(created.id, { url: `${elsewhere}/{${crypto.randomUUID()}}` })).toThrow(ConflictError);
 
     expect(servers.list()).toEqual([created]);
   });
@@ -66,6 +67,18 @@ describe('mcp-server.service', () => {
 
     expect(servers.list().map(({ headers }) => headers)).toEqual([[team], []]);
     expect(onChange).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a token that is in an address, with every header that includes it', () => {
+    servers.create(github);
+    servers.create({ name: 'search', url: `${elsewhere}?key={${tokenId}}`, headers: [] });
+    const before = servers.list();
+
+    expect(() => {
+      servers.forgetToken(tokenId);
+    }).toThrow('in the address of search.');
+
+    expect(servers.list()).toEqual(before);
   });
 
   it('says the servers changed when one is created, changed or deleted', () => {

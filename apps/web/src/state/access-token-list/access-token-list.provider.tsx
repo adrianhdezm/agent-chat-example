@@ -62,8 +62,10 @@ export function AccessTokenListProvider({ children }: { readonly children: React
         return succeeded();
       } catch (err) {
         console.error('Could not delete the token', err);
-        showError('Could not delete the token');
-        return failed('Could not delete the token');
+        // As that it is in the address of a server.
+        const message = err instanceof HttpError && err.status < 500 ? err.message : 'Could not delete the token';
+        showError(message);
+        return failed(message);
       }
     },
     [markChanged]

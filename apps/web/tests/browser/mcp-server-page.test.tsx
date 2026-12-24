@@ -83,6 +83,22 @@ describe('mcp-server-page', () => {
     expect(change).toHaveBeenCalledExactlyOnceWith(github.id, { ...saved, headers: [team, { ...authorization, tokenId: bot.id }] });
   });
 
+  it('shows a token in the address by its name, and takes one that is typed so', async () => {
+    const change = vi.fn(() => Promise.resolve(succeeded(github)));
+    await show(github.id, { change });
+
+    await field('Address').fill('https://github.example.com/{tracker-bot}/mcp');
+    await expect.element(field('Address')).toHaveValue('https://github.example.com/{tracker-bot}/mcp');
+    await expect.element(page.getByRole('alert')).toMatchTextContent(/^Saving sends github-work, tracker-bot to the new address/);
+    await button('Save').click();
+
+    expect(change).toHaveBeenCalledExactlyOnceWith(github.id, {
+      ...saved,
+      url: `https://github.example.com/{${bot.id}}/mcp`,
+      headers: github.headers
+    });
+  });
+
   it('says which tokens go to another address before that is saved', async () => {
     await show(github.id);
     expect(page.getByText(/to the new address/).elements()).toHaveLength(0);

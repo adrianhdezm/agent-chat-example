@@ -38,13 +38,14 @@ describe('mcp-server.dao', () => {
     expect(() => daos.mcpServerDao.create(serverNamed('github'))).toThrow();
   });
 
-  it('finds the servers with a header that includes a token, whatever else they have', () => {
+  it('finds the servers with a token in their address or a header, whatever else they have', () => {
     const { id } = daos.mcpServerDao.create(serverNamed('github', team, key));
     daos.mcpServerDao.create(serverNamed('tracker', team));
     daos.mcpServerDao.create(serverNamed('wiki', { ...key, tokenId: crypto.randomUUID() }));
     daos.mcpServerDao.create(serverNamed('open'));
+    const search = daos.mcpServerDao.create({ ...serverNamed('search'), url: `https://search.example.com/{${tokenId}}/mcp` });
 
-    expect(daos.mcpServerDao.listByToken({ tokenId }).map((server) => server.id)).toEqual([id]);
+    expect(daos.mcpServerDao.listByToken({ tokenId }).map((server) => server.id)).toEqual([id, search.id]);
     expect(daos.mcpServerDao.listByToken({ tokenId: crypto.randomUUID() })).toEqual([]);
   });
 

@@ -72,6 +72,17 @@ describe('access-token API', () => {
     });
   });
 
+  it('keeps a token that is in the address of a server, and says which', async () => {
+    const { id: tokenId } = accessTokenSchema.parse(await (await send('POST', '/access-tokens', github)).json());
+    await send('POST', '/mcp-servers', { name: 'search', url: `https://search.example.com/{${tokenId}}/mcp`, headers: [] });
+
+    const response = await send('DELETE', `/access-tokens/${tokenId}`);
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ message: expect.stringContaining('address of search') as string });
+    expect(JSON.parse(await listText())).toMatchObject([{ id: tokenId }]);
+  });
+
   it('repeats nothing of a body that is no JSON', async () => {
     const response = await fetch(`${server.baseUrl}/api/access-tokens`, {
       method: 'POST',

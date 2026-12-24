@@ -21,10 +21,19 @@ export function isSecretHeader(name: string): boolean {
   return SECRET_NAME.test(name);
 }
 
-/** Whether an address has a secret in it, by the names of its parameters, as `?api_key=`: it is shown, so no token can be there. */
+/** Where a token goes in an address: its id in braces. */
+const TOKEN_PLACE = /\{([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\}/g;
+
+/** What stands for such a place while the address is parsed, which would encode the braces. */
+const STAND_IN = 'cortex-token-';
+
+/** Whether an address has a secret in it as it is, by the names of its parameters, as `?api_key=abc`. One that is a token is none. */
 export function hasSecretParameter(url: string): boolean {
   const [, query = ''] = url.split('?', 2);
-  return query.split('&').some((parameter) => SECRET_NAME.test(parameter.split('=', 1)[0] ?? ''));
+  return query.split('&').some((parameter) => {
+    const [name = '', value = ''] = parameter.split('=', 2);
+    return SECRET_NAME.test(name) && !value.includes('{');
+  });
 }
 
 /** The names this computer has for itself. What goes to them never leaves it. */
@@ -33,10 +42,17 @@ const LOOPBACK_HOST = /^(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])$/;
 /**
  * Where an MCP server is, written one way however it was typed: over HTTPS, as a token can travel with each request, or over HTTP on
  * this computer alone. A user name, a password or a key in it is refused: an address is shown, and is no place for a secret.
+ *
+ * A token can be part of its path or its parameters, by its id in braces, and of nothing before: no token says which computer is asked.
+ * Whoever sends the request puts the value there, encoded as a part of an address, and keeps the whole out of what is shown or logged.
  */
 export const mcpServerUrlSchema = z
-  .union([z.url({ protocol: /^https$/, normalize: true }), z.url({ protocol: /^http$/, hostname: LOOPBACK_HOST, normalize: true })])
-  .refine((url) => url.length <= 2000 && !url.includes('#') && !/^https?:\/\/[^/?]*@/.test(url) && !hasSecretParameter(url));
+  .string()
+  .transform((url) => url.replace(TOKEN_PLACE, `${STAND_IN}$1`))
+  .pipe(z.union([z.url({ protocol: /^https$/, normalize: true }), z.url({ protocol: /^http$/, hostname: LOOPBACK_HOST, normalize: true })]))
+  .refine((url) => url.length <= 2000 && !/[#{}]|%7[bd]/i.test(url) && !/^https?:\/\/[^/?]*(?:@|cortex-token-)/.test(url))
+  .transform((url) => url.replace(/cortex-token-([0-9a-f-]{36})/g, '{$1}'))
+  .refine((url) => !hasSecretParameter(url));
 
 /** The most headers an MCP server may have. */
 export const MAX_MCP_SERVER_HEADERS = 10;
@@ -101,3 +117,15 @@ export const mcpServerSchema = z.object({
   updatedAt: z.iso.datetime()
 });
 export type McpServer = z.infer<typeof mcpServerSchema>;
+
+/** What a server is sent its tokens in. */
+export interface McpServerRequest {
+  readonly url: string;
+  readonly headers: readonly McpServerHeader[];
+}
+
+/** The tokens a server is sent, in its address or a header, by their ids. */
+export function tokenIdsOf({ url, headers }: McpServerRequest): readonly string[] {
+  const inUrl = [...url.matchAll(TOKEN_PLACE)].map(([, id = '']) => id);
+  return [...inUrl, ...headers.flatMap(({ tokenId }) => tokenId ?? [])];
+}

@@ -7,7 +7,7 @@ import { AccessTokenDialog } from '~/components/access-token-dialog';
 import { ConfirmDestructive } from '~/components/confirm-destructive';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
-import { describeUse, serversWithToken } from '~/helpers/access-token.helper';
+import { describeLoss, describeUse, serversWithToken } from '~/helpers/access-token.helper';
 import { useAccessTokenListActions } from '~/state/access-token-list/access-token-list.context';
 import { useMcpServerList } from '~/state/mcp-server-list/mcp-server-list.context';
 
@@ -41,11 +41,7 @@ export function AccessTokenRow({ token }: { readonly token: AccessToken }) {
       <ConfirmDestructive
         trigger={<Button variant="destructive" size="icon" aria-label={`Delete ${token.name}`} />}
         title={`Delete ${token.name}?`}
-        description={
-          users.length === 0
-            ? 'It is deleted for good. No server uses it.'
-            : `It is deleted for good, and so is each header that includes it. ${describeUse(users)}.`
-        }
+        description={describeLoss(token.id, users)}
         onConfirm={() => void remove(token.id)}
       >
         <Trash2Icon />

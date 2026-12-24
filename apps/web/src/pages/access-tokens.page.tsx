@@ -32,7 +32,7 @@ export function AccessTokensPage() {
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 sm:p-6">
           <p className="text-sm text-muted-foreground">
-            Keys and tokens the headers of MCP servers can include. They are saved encrypted, and never shown again.
+            Keys and tokens for the headers and addresses of MCP servers. They are saved encrypted, and never shown again.
           </p>
           {error !== null && <LoadError error={error} onRetry={refresh} />}
           {status === 'loading' && (

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, main, test, unique } from './utils/test.ts';
 
 test.describe('mcp servers', () => {
-  test('keeps a server and the token its header includes through a restart, and has the value in no file, log or answer', async ({
+  test('keeps a server and the token its header and address include through a restart, and has the value in no file, log or answer', async ({
     app,
     page,
     request
@@ -28,6 +28,7 @@ test.describe('mcp servers', () => {
     await dialog.getByLabel('Token', { exact: true }).fill(value);
     await dialog.getByRole('button', { name: 'Create' }).click();
     await expect(dialog).toHaveCount(0);
+    await page.getByLabel('Address', { exact: true }).fill(`https://github.example.com/{${tokenName}}/mcp`);
     await page.getByRole('button', { name: 'Create' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     // Bodies the server refuses: one that is no token, and one that is no JSON, which the parser says a piece of.
@@ -51,6 +52,7 @@ test.describe('mcp servers', () => {
     expect(app.log).not.toContain(piece);
     await page.reload();
     await expect(main(page).getByRole('listitem').filter({ hasText: name })).toContainText('1 header');
+    await expect(main(page).getByRole('listitem').filter({ hasText: name })).toContainText(`https://github.example.com/{${tokenName}}/mcp`);
     await page.goto('/#/tokens');
     const row = main(page).getByRole('listitem').filter({ hasText: tokenName });
     await expect(row).toContainText(`Used by ${name}`);

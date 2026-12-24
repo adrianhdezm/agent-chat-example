@@ -80,13 +80,13 @@ An agent takes up a skill by itself when a task fits what the skill says it is f
 
 An MCP server gives agents tools over the [Model Context Protocol](https://modelcontextprotocol.io), as those of an issue tracker. **MCP servers** in the sidebar shows them all and adds new ones; each has a page of its own, where it is changed and deleted. A server has a name, an address and, when it asks for them, headers. **Agents cannot use these servers yet**: choosing which agent has which comes next. Only servers reached over HTTP can be added, and not those that ask you to sign in with the browser or that run as a command.
 
-The address starts with `https://`, or with `http://` for a server on this computer alone. It is shown as it is, so a key does not belong in it: one with a parameter as `api_key` is refused.
+The address starts with `https://`, or with `http://` for a server on this computer alone. It is shown as it is, so a key does not belong in it: one with a parameter as `api_key` is refused. For a server that takes its key in the address, write the name of a token in braces in its place, in the path or a parameter: `https://example.com/{search-key}/mcp`. Prefer a header where the server takes one, as many servers log the addresses they are asked for.
 
 A header has a name and says a text, a token, or the one and then the other: `Authorization` with the text `Bearer` and the token `github-work`, or `X-Api-Key` with a token alone. Names and texts are shown as they are. A header whose name says that it is secret, as `Authorization`, `X-Api-Key` or `Cookie`, has to include a token, so that a key is not saved as text by mistake. When a server gets another address, its page says which tokens go there before you save.
 
 ### Tokens
 
-A token is a key or a token of yours under a name, for headers to include. **Tokens** in the sidebar shows them all, with the servers that use each; a new one can also be made from a header. Several servers can use the same one, and a token that is replaced is replaced for all of them. Deleting a token deletes the headers that include it.
+A token is a key or a token of yours under a name, for headers and addresses to include. **Tokens** in the sidebar shows them all, with the servers that use each; a new one can also be made from a header. Several servers can use the same one, and a token that is replaced is replaced for all of them. Deleting a token deletes the headers that include it; one that is in an address has to be taken out of there first.
 
 A token is saved encrypted, with AES-256-GCM, and is never shown again. The key is in `~/.cortex/secret.key`, made the first time Cortex starts and readable by your account alone, away from the database, so a copy of the database has no token anyone can read. `CORTEX_HOME` in `.env` names another folder, which should have nothing else in it: agents are kept from reading it. Without it the saved tokens cannot be read, and Cortex says which to enter again. None of this keeps a token from other programs you run under your account, which can read both.
 
@@ -126,8 +126,8 @@ The instructions every agent has are in [thread.constants.ts](apps/server/src/th
 | `GET /api/access-tokens`        | list the tokens, by name, each with whether it can still be read, and never its value            |
 | `POST /api/access-tokens`       | save a token, with a `name` and a `value`                                                        |
 | `PATCH /api/access-tokens/:id`  | change either                                                                                    |
-| `DELETE /api/access-tokens/:id` | delete a token, with the headers that include it                                                 |
-| `GET /api/mcp-servers`          | list the MCP servers, by name, each with its headers, a token in one by its id                   |
+| `DELETE /api/access-tokens/:id` | delete a token, with the headers that include it; refused for one in an address                  |
+| `GET /api/mcp-servers`          | list the MCP servers, by name, each with its headers; its tokens are there by id                 |
 | `POST /api/mcp-servers`         | add an MCP server, with a `name`, a `url` and `headers`, each a `name`, a `text` and a `tokenId` |
 | `PATCH /api/mcp-servers/:id`    | change some of these; another `url` without `headers` takes out those with a token               |
 | `DELETE /api/mcp-servers/:id`   | delete an MCP server, with its headers                                                           |
