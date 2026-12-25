@@ -3,9 +3,10 @@ import { render } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
 
 import { AgentPicker } from '~/components/agent-picker';
+import { succeeded } from '~/lib/action-result';
 
 import { renderRoutes } from '../utils/render-routes';
-import { agentOf, bothHarnesses, claude, codex, threadOf } from '../utils/stub-api';
+import { agentOf, bothHarnesses, claude, codex, projectOf, threadOf } from '../utils/stub-api';
 import type { AgentListStub } from '../utils/stub-contexts';
 import type { OpenThreadStub } from '../utils/stub-contexts';
 import { StubContexts } from '../utils/stub-contexts';
@@ -48,11 +49,63 @@ describe('agent-picker', () => {
     await expect.poll(shown).toBe('Reviewer');
   });
 
-  it('only says the agent once something has been said', async () => {
-    await render(<Screen open={{ entries: [{ role: 'user', content: 'hi' }] }} />);
+  it('says what each agent runs on, its own or that of its harness', async () => {
+    const own = { ...reviewer, model: 'gpt-6.3-astra', effort: 'xhigh' } as const;
+    await render(<Screen agents={{ agents: [claude, own] }} />);
 
-    await expect.element(page.getByText('Agent: Claude')).toBeVisible();
-    expect(picker().elements()).toHaveLength(0);
+    await picker().click();
+
+    await expect.element(page.getByRole('option', { name: 'Claude' })).toHaveAccessibleDescription('Opus 5.5 · Medium');
+    await expect.element(page.getByRole('option', { name: 'Reviewer' })).toHaveAccessibleDescription('GPT-6.3 Astra · Extra high');
+  });
+
+  describe('once something has been said', () => {
+    const entries = [{ role: 'user', content: 'hi' }] as const;
+    const menu = page.getByRole('button', { name: 'Agent: Claude' });
+
+    it('says that the agent stays, and offers no other for the thread', async () => {
+      await render(<Screen open={{ entries }} />);
+
+      await menu.click();
+
+      await expect.element(page.getByText('This thread stays with Claude')).toBeVisible();
+      expect(picker().elements()).toHaveLength(0);
+    });
+
+    it('starts a new thread with another agent, in the same project', async () => {
+      // Arrange
+      const inProject = { ...thread, projectId: projectOf(1, 'Webshop').id };
+      const started = threadOf(2, 'New Thread');
+      const create = vi.fn(() => Promise.resolve(succeeded(started)));
+      const open = vi.fn();
+      await render(
+        <StubContexts
+          threads={{ threads: [inProject], create }}
+          open={{ threadId: thread.id, entries, open }}
+          agents={{ agents: [claude, codex, reviewer] }}
+        >
+          <AgentPicker />
+        </StubContexts>
+      );
+
+      // Act
+      await menu.click();
+      expect(page.getByRole('menuitem', { name: 'Claude' }).elements()).toHaveLength(0);
+      await page.getByRole('menuitem', { name: 'Reviewer' }).click();
+
+      // Assert
+      await expect.poll(() => open.mock.calls).toEqual([[started.id, reviewer.id]]);
+      expect(create).toHaveBeenCalledExactlyOnceWith(inProject.projectId);
+    });
+
+    it('does not offer a new thread with an agent the server has no credentials for', async () => {
+      const harnesses = { ...bothHarnesses, harnesses: bothHarnesses.harnesses.filter(({ id }) => id === 'claude') };
+      await render(<Screen open={{ entries }} agents={{ harnesses }} />);
+
+      await menu.click();
+
+      await expect.element(page.getByRole('menuitem', { name: 'Codex Not set up' })).toHaveAttribute('aria-disabled', 'true');
+    });
   });
 
   it('shows the agents of a harness the server has no credentials for, which cannot be picked', async () => {
@@ -61,8 +114,9 @@ describe('agent-picker', () => {
 
     await picker().click();
 
-    for (const name of ['Codex Not set up', 'Reviewer Not set up']) {
+    for (const name of ['Codex', 'Reviewer']) {
       await expect.element(page.getByRole('option', { name })).toHaveAttribute('aria-disabled', 'true');
+      await expect.element(page.getByRole('option', { name })).toHaveAccessibleDescription('Not set up');
     }
   });
 

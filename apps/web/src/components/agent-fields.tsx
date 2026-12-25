@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-import { EFFORTS, HARNESS_NAME, MODELS, harnessIdSchema } from '@cortex/protocol';
+import { EFFORTS, EFFORT_NAME, HARNESS_NAME, MODELS, MODEL_NAME, harnessIdSchema } from '@cortex/protocol';
 
 import { AgentMcpServersField } from '~/components/agent-mcp-servers-field';
 import { AgentSkillsField } from '~/components/agent-skills-field';
@@ -60,6 +60,7 @@ function HarnessField({ fields, onEdit }: FieldsProps) {
 
 function ModelField({ fields, onEdit }: FieldsProps) {
   const id = useId();
+  const picked = MODELS[fields.harness].find((model) => model === fields.model);
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>Model</Label>
@@ -74,13 +75,13 @@ function ModelField({ fields, onEdit }: FieldsProps) {
         }}
       >
         <SelectTrigger id={id} className="w-full">
-          <SelectValue>{fields.model === '' ? 'Pick a model' : fields.model}</SelectValue>
+          <SelectValue>{picked === undefined ? 'Pick a model' : MODEL_NAME[picked]}</SelectValue>
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
           <SelectGroup>
             {MODELS[fields.harness].map((model) => (
               <SelectItem key={model} value={model}>
-                {model}
+                {MODEL_NAME[model]}
               </SelectItem>
             ))}
           </SelectGroup>
@@ -93,6 +94,7 @@ function ModelField({ fields, onEdit }: FieldsProps) {
 function EffortField({ fields, onEdit }: FieldsProps) {
   const id = useId();
   const isTaken = takesEffort(fields.model);
+  const picked = EFFORTS.find((effort) => effort === fields.effort);
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>Effort</Label>
@@ -105,13 +107,13 @@ function EffortField({ fields, onEdit }: FieldsProps) {
         }}
       >
         <SelectTrigger id={id} className="w-full">
-          <SelectValue>{isTaken ? fields.effort : 'This model takes none'}</SelectValue>
+          <SelectValue>{picked === undefined ? 'This model takes none' : EFFORT_NAME[picked]}</SelectValue>
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
           <SelectGroup>
             {EFFORTS.map((effort) => (
               <SelectItem key={effort} value={effort}>
-                {effort}
+                {EFFORT_NAME[effort]}
               </SelectItem>
             ))}
           </SelectGroup>

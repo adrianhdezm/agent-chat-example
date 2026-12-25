@@ -16,7 +16,8 @@ export type OpenThreadSummary = Pick<OpenThreadValue, 'threadId' | 'isConnected'
 
 /** What changes the open thread. Each changes only with what it depends on: the thread, the connection or a choice. */
 export interface OpenThreadActions {
-  readonly open: (threadId: string) => void;
+  /** Opens the thread; with `agentId`, one that nothing was said in, with that agent picked for it. */
+  readonly open: (threadId: string, agentId?: string) => void;
   /** Closes the thread if it is the one that is open by now. */
   readonly close: (threadId: string) => void;
   /** Sends a message; with `rewindTo`, in place of the message of the user's with that id, which the thread is rewound to first. */

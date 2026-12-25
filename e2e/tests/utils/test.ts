@@ -57,6 +57,17 @@ export async function startThread(page: Page, agent: (typeof AGENTS)[number]): P
   await page.getByRole('option', { name: agent, exact: true }).click();
 }
 
+/** The button of the message box that shows the model and the effort of the next message, and opens the menu they are picked in. */
+export const runPicker = (page: Page) => page.getByRole('button', { name: 'Model and effort' });
+
+/** Picks the latest model of a family for the next message, by its name. */
+export async function pickModel(page: Page, model: string): Promise<void> {
+  await runPicker(page).click();
+  await page.getByRole('menuitemradio', { name: model, exact: true }).click();
+  // The menu stays open, for the effort.
+  await page.keyboard.press('Escape');
+}
+
 export async function say(page: Page, message: string): Promise<void> {
   const box = page.getByRole('textbox', { name: 'Message' });
   await box.fill(message);

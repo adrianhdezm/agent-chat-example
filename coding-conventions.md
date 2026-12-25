@@ -466,9 +466,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **`components/ui/` comes from the shadcn CLI**, in the `base-nova` style, and is the project's code once added. So do
   `hooks/use-mobile.ts`, `hooks/use-highlighted-code.ts` and `lib/highlighter.tsx`; `eslint.config.js` names them, and another
   one is added there.
-- **A select whose items depend on something else has that as its `key`**, as the model select has its harness. Base UI clears the
+- **A select whose items depend on something else has that as its `key`**, as the model select of a form has its harness. Base UI clears the
   value of a select when its items change under it, once they were shown, and calls `onValueChange` with none or with the value
-  it began with: the form would lose the model it was just given, and the picker would pick one by itself.
+  it began with: the form would lose the model it was just given.
 - **`src/typeset.css` is [shadcn/typeset](https://ui.shadcn.com/docs/typeset)**, the styles for rendered markdown, imported by
   `app.css`. It is kept as published: `.typeset-chat` in `app.css` is what fits it to a thread.
 - **Icons come from `lucide-react`**; one that stands alone in a control needs an accessible name on that control. The marks of the
@@ -490,10 +490,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
   | `database/`  | the connection, the migrations, the `Dao` contract, and whether it answers                                  | `HealthIndicator`, of `transport/` |
   | `errors/`    | what a service or a DAO throws to refuse                                                                    | nothing                            |
   | `logger.ts`  | the one logger                                                                                              | nothing                            |
-  | `lib/`       | what knows nothing of this project, as `AsyncQueue`, `sendRequest`, `PendingWork` and `SecretBox`            | nothing                            |
+  | `lib/`       | what knows nothing of this project, as `AsyncQueue`, `sendRequest`, `PendingWork` and `SecretBox`           | nothing                            |
 
   `transport/` knows nothing of the database: how requests come in and how rows are kept change apart. Of each other they import
   only an `.interface.ts`, and `errors/` and the logger, which import nothing, are for everyone. Lint holds all of it.
+
 - **A contract is beside what calls it**, and what implements it imports it as a type: `Controller` and `HealthIndicator` beside
   `createApp`, `Gateway` beside the socket server, `Dao` in `platform/database/`.
 - **Below its ways in, a domain knows nothing of how requests come in.** Only a `.controller.ts`, a `.gateway.ts` and `main.ts` import
@@ -725,6 +726,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A model is shown by its name, never as "the default".** `GET /api/harnesses` gives the model each harness runs an agent on that
   names none, also for a harness without credentials, and the client shows that one for such an agent, as the built-in ones. The agent
   form starts on it and saves it, so an agent made there names its model.
+- **People read a model and an effort by name, and only the code uses their ids**: `MODEL_NAME` and `EFFORT_NAME`, in `model.ts` too. Whatever
+  goes into `MODELS` gets its name there, and a new family also gets what it is for, `FAMILY_PURPOSE` in the client's
+  `helpers/model.helper.ts`. That file's `offeredModels` takes the first of each family in `MODELS` as its latest, so the newest goes first.
 - **A model works with an effort, one of `EFFORTS`, or takes none**: `MODEL_EFFORT`, beside `MODELS`, has the one each model works
   with unless it is asked for another, read from the installed SDK as a model goes in. `codex debug models --bundled` says Codex's;
   Claude's is what the Agent SDK sends for the model when it is given none. An agent and a thread ask for an effort, or for none,
@@ -737,6 +741,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A thread copies its agent into its own row** with its first message, which can name one, and runs on the copy: an agent that is
   changed changes no thread. It copies the agent's skills then too, into `thread_skills`; its MCP servers it does not, and has as they are. A harness gets the copy as an `AgentProfile`. The threads of one that is deleted go on with the
   built-in agent of the harness they run on, in a new session: the old one would stay the agent it began with.
+- **In a thread that has begun, another agent means a new thread**: the agent button of the message box then makes one in the same project
+  and opens it with that agent picked, `open(threadId, agentId)` of the open thread. The agent is still only told to the server by the first message.
 - **A thread's model can change, among those of its harness, and so can the effort asked of it**, with any message: `send` names
   them, as the first names the agent, and the thread's row keeps them. A session runs on the model and with the effort it was started
   with, so the thread machine closes one that runs otherwise as the message's turn starts, and the new one continues it: the agent

@@ -1,8 +1,10 @@
-import { cn } from 'cn';
+import { useId } from 'react';
 import { useNavigate } from 'react-router';
 
+import type { Agent } from '@cortex/protocol';
+
+import { FixedAgentMenu } from '~/components/fixed-agent-menu';
 import { HarnessIcon } from '~/components/harness-icon';
-import { InputGroupText } from '~/components/ui/input-group';
 import {
   Select,
   SelectContent,
@@ -13,9 +15,10 @@ import {
   SelectTrigger,
   SelectValue
 } from '~/components/ui/select';
+import { formatRun } from '~/helpers/run.helper';
 import { AGENTS_PATH } from '~/paths';
 import { useAgentList } from '~/state/agent-list/agent-list.context';
-import { isAvailable } from '~/state/agent-list/agent-list.selectors';
+import { isAvailable, runOfAgent } from '~/state/agent-list/agent-list.selectors';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 import { hasMessages } from '~/state/open-thread/open-thread.selectors';
 import { useThreadList } from '~/state/thread-list/thread-list.context';
@@ -23,13 +26,41 @@ import { useThreadList } from '~/state/thread-list/thread-list.context';
 /** The row that leads to the agents' page, rather than picking one. No agent has it for an id. */
 const MANAGE = 'manage';
 
+/** An agent to pick, with what it runs on; or that it is not set up, when the server has no credentials for it. */
+function AgentItem({ agent }: { readonly agent: Agent }) {
+  const { harnesses } = useAgentList();
+  const id = useId();
+  const isSetUp = isAvailable(agent, harnesses);
+  const run = runOfAgent(agent, harnesses);
+  return (
+    <SelectItem
+      value={agent.id}
+      disabled={!isSetUp}
+      aria-labelledby={`${id}-name`}
+      aria-describedby={`${id}-run`}
+      className="rounded-lg py-1.5 pr-9 pl-2.5"
+    >
+      <HarnessIcon harness={agent.harness} className="mt-0.5" />
+      {/* Its width is set by hand, as the item does not shrink its text: what is left beside the icon. */}
+      <span className="flex max-w-56 flex-col">
+        <span id={`${id}-name`} className="truncate font-medium">
+          {agent.name}
+        </span>
+        <span id={`${id}-run`} className="truncate text-xs text-muted-foreground">
+          {isSetUp ? run && formatRun(run) : 'Not set up'}
+        </span>
+      </span>
+    </SelectItem>
+  );
+}
+
 /**
  * Which agent the open thread is with. It can be changed until the first message, which takes the choice to the server; from then on a
- * label says the thread's own. One the server has no credentials for shows, and cannot be picked.
+ * menu says that it stays. One the server has no credentials for shows, and cannot be picked.
  */
 export function AgentPicker() {
   const { threads } = useThreadList();
-  const { agents, harnesses } = useAgentList();
+  const { agents } = useAgentList();
   const navigate = useNavigate();
   const openThread = useOpenThread();
   const { chooseAgent } = useOpenThreadActions();
@@ -37,18 +68,8 @@ export function AgentPicker() {
   if (!thread || agents.length === 0) {
     return null;
   }
-  // No longer a control: a disabled one would dim the whole message box.
   if (hasMessages(openThread)) {
-    return (
-      // Where the picker had its icon and name, so that nothing moves as the first message is sent.
-      <InputGroupText className="h-8 min-w-0 gap-1.5 pl-[5px] font-medium">
-        <HarnessIcon harness={thread.agent.harness} />
-        <span className="truncate">
-          <span className="sr-only">Agent: </span>
-          {thread.agent.name}
-        </span>
-      </InputGroupText>
-    );
+    return <FixedAgentMenu thread={thread} />;
   }
 
   const chosen = agents.find(({ id }) => id === openThread.chosenAgentId) ?? thread.agent;
@@ -65,7 +86,7 @@ export function AgentPicker() {
     >
       <SelectTrigger
         aria-label="Agent"
-        className="-ml-1 max-w-64 min-w-0 rounded-full border-transparent px-2 font-medium hover:bg-muted data-popup-open:bg-muted dark:bg-transparent dark:hover:bg-muted"
+        className="-ml-1 max-w-64 min-w-0 rounded-full border-transparent px-2 font-medium text-foreground hover:bg-muted data-popup-open:bg-muted dark:bg-transparent dark:hover:bg-muted"
       >
         <SelectValue>
           <HarnessIcon harness={chosen.harness} />
@@ -76,13 +97,7 @@ export function AgentPicker() {
         <SelectGroup className="p-0">
           <SelectLabel className="px-2.5 pt-1.5 pb-2">Agent for this whole thread</SelectLabel>
           {agents.map((agent) => (
-            <SelectItem key={agent.id} value={agent.id} disabled={!isAvailable(agent, harnesses)} className="rounded-lg py-2 pr-9 pl-2.5">
-              <HarnessIcon harness={agent.harness} className="mt-0.5" />
-              {/* Set by hand, as the item does not shrink its text: what is left beside the icon, and beside "Not set up". */}
-              <span className={cn('truncate font-medium', isAvailable(agent, harnesses) ? 'max-w-56' : 'max-w-36')}>{agent.name}</span>
-              {/* The space is for a screen reader, which would run the two together. */}
-              {!isAvailable(agent, harnesses) && <span className="text-muted-foreground"> Not set up</span>}
-            </SelectItem>
+            <AgentItem key={agent.id} agent={agent} />
           ))}
         </SelectGroup>
         <SelectSeparator />
