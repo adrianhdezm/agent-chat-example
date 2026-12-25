@@ -442,6 +442,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **What deletes or archives goes through `ConfirmDestructive`**, which asks first, behind a red button, wherever that is. Rewinding
   a thread does: it takes messages out for good. Saving an edited message does not ask again: the box it is edited in says what
   saving does, beside the button. Nor does removing a message that waits: it was never said.
+- **The settings are pages in a layout of their own**, `layouts/settings.layout.tsx`, a route within `MainLayout`'s with the links between
+  them: `pages/general-settings.page.tsx`, and one for each other part. A new part is a page, a path below `SETTINGS_PATH` and a link in the
+  layout. A setting is a `SettingRow`, saved as it is picked, with no button.
+- **Only the lists of the sidebar scroll**: what is above them and the settings below stay. Whether the server is reachable is said beside
+  the link to the settings, in `components/settings-link.tsx`; the message box says it too, for when the sidebar is closed.
 - **A form keeps what was changed, not a copy of what it changes**, with `hooks/use-form.ts`: the rest follows what the server
   says, and `UnsavedChangesGuard` knows when leaving would lose something.
 - **The URL says which thread is open**, as `#/threads/<id>`, and only `state/open-thread/use-routed-thread.ts` reads or changes it. Opening a
@@ -714,6 +719,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
   or fewer when no more are offered. What a client sends, `CLAUDE_MODEL` and `CODEX_MODEL` are held to it. A new version goes in there
   and the oldest of its family out, once the installed SDK knows it: `codex debug models --bundled` lists Codex's. A saved agent or
   thread whose model was taken out needs no migration: `toAgent` and `toAgentProfile` read it as the harness's default.
+- **What is picked in the settings goes before `.env`**: `HarnessService` keeps it in `harness_settings`, and gives the harness of new threads and
+  the model of each harness from there, or as `.env` has them when nothing is picked or what was is no longer there. So neither is fixed while the
+  server runs: ask the service each time. A harness is always told its model by name, `AgentProfile.model`, and has no default of its own.
 - **A model is shown by its name, never as "the default".** `GET /api/harnesses` gives the model each harness runs an agent on that
   names none, also for a harness without credentials, and the client shows that one for such an agent, as the built-in ones. The agent
   form starts on it and saves it, so an agent made there names its model.

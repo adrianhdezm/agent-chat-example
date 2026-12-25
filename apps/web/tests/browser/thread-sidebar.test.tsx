@@ -372,6 +372,45 @@ describe('thread-sidebar', () => {
     expect(dialog.scrollWidth).toBe(dialog.clientWidth);
   });
 
+  it('says beside the link to the settings whether the server is reachable', async () => {
+    const show = (isConnected: boolean) => (
+      <StubContexts open={{ isConnected }}>
+        <SidebarProvider>
+          <ThreadSidebar />
+        </SidebarProvider>
+      </StubContexts>
+    );
+
+    const screen = await render(show(true));
+    await expect.element(page.getByRole('status')).toHaveTextContent('Connected');
+    await screen.rerender(show(false));
+
+    await expect.element(page.getByRole('status')).toHaveTextContent('Disconnected');
+    await expect.element(page.getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
+  });
+
+  it('scrolls a long list of threads between the actions and the settings, which stay in view', async () => {
+    // Arrange
+    const many = Array.from({ length: 80 }, (_, index) => thread(String(index), `Thread ${String(index)}`));
+    await render(
+      <StubContexts threads={{ threads: many }}>
+        <SidebarProvider>
+          <ThreadSidebar />
+        </SidebarProvider>
+      </StubContexts>
+    );
+    const last = page.getByRole('button', { name: 'Thread 79', exact: true });
+    await expect.element(last).not.toBeInViewport();
+
+    // Act
+    last.element().scrollIntoView();
+
+    // Assert
+    await expect.element(last).toBeInViewport({ ratio: 1 });
+    await expect.element(page.getByRole('button', { name: 'New Thread' })).toBeInViewport({ ratio: 1 });
+    await expect.element(page.getByRole('link', { name: 'Settings' })).toBeInViewport({ ratio: 1 });
+  });
+
   describe('on a phone', () => {
     beforeEach(() => page.viewport(390, 800));
     afterEach(() => page.viewport(1280, 720));

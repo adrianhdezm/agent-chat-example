@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { harnessesSchema, threadSchema } from '@cortex/protocol';
+import { threadSchema } from '@cortex/protocol';
 
 import { seedThread } from '../utils/test-db.ts';
 import { type TestServer, startTestServer } from '../utils/test-server.ts';
@@ -104,18 +104,6 @@ describe('thread API', () => {
 
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ status: 'error' });
-  });
-
-  it('lists the harnesses, which this server can run, and the one new threads run on', async () => {
-    const response = await fetch(`${server.baseUrl}/api/harnesses`);
-
-    expect(harnessesSchema.parse(await response.json())).toEqual({
-      harnesses: [
-        { id: 'claude', isAvailable: true, defaultModel: 'claude-opus-5-5' },
-        { id: 'codex', isAvailable: true, defaultModel: 'gpt-6.1-sol' }
-      ],
-      defaultHarness: 'claude'
-    });
   });
 
   it('answers 413 to a body over 400 kB', async () => {

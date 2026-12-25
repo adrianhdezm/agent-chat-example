@@ -15,6 +15,7 @@ export interface AgentListState {
 export type AgentListAction =
   | { readonly type: 'loaded'; readonly agents: readonly Agent[]; readonly harnesses: Harnesses }
   | { readonly type: 'saved'; readonly agent: Agent }
+  | { readonly type: 'harnesses_changed'; readonly harnesses: Harnesses }
   | { readonly type: 'deleted'; readonly agentId: string }
   | { readonly type: 'failed'; readonly error: string };
 
@@ -37,6 +38,8 @@ export function agentListReducer(state: AgentListState, action: AgentListAction)
       const others = state.agents.filter(({ id }) => id !== action.agent.id);
       return { ...state, agents: [...others, action.agent].toSorted(byName) };
     }
+    case 'harnesses_changed':
+      return { ...state, harnesses: action.harnesses };
     case 'deleted':
       return { ...state, agents: state.agents.filter(({ id }) => id !== action.agentId) };
     case 'failed':

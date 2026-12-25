@@ -4,9 +4,10 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AgentProfile, HarnessEvent, HarnessSession } from '../../../../src/harness/harness.interface.ts';
+import { DEFAULT_MODELS } from '../../../utils/fake-harness.ts';
 import { realClaude, realCodex } from '../../../utils/real-harnesses.ts';
 
-const profile: AgentProfile = { model: null, effort: null, instructions: 'Be brief.', skills: [], mcpServers: [] };
+const profile: Omit<AgentProfile, 'model'> = { effort: null, instructions: 'Be brief.', skills: [], mcpServers: [] };
 
 /** Reads a session to its end, keeping how each turn ended and whether its events ended with an error. */
 function follow(session: HarnessSession) {
@@ -52,7 +53,7 @@ function follow(session: HarnessSession) {
 describe('harness session', { timeout: 30_000 }, () => {
   describe.each([realClaude(), realCodex()])('on $name', (subject) => {
     let folder: string;
-    const start = () => subject.harness(folder).start({ cwd: folder, profile });
+    const start = () => subject.harness(folder).start({ cwd: folder, profile: { ...profile, model: DEFAULT_MODELS[subject.id] } });
 
     beforeEach(async () => {
       folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'harness-test-')));

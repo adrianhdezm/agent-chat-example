@@ -8,7 +8,7 @@ import { createHarnessMachine } from '../../../../src/harness/actors/harness.act
 import { sessionFor } from '../../../../src/harness/actors/harness.utils.ts';
 import type { HarnessEvent, ResumeState, SessionStart } from '../../../../src/harness/harness.interface.ts';
 import { PendingWork } from '../../../../src/platform/lib/pending-work.ts';
-import { noMcpAccess } from '../../../utils/fake-harness.ts';
+import { DEFAULT_MODELS, noMcpAccess } from '../../../utils/fake-harness.ts';
 import { type RealHarness, realClaude, realCodex } from '../../../utils/real-harnesses.ts';
 
 /** A harness actor on a real harness, under a parent that keeps what the harness passes on. */
@@ -19,7 +19,7 @@ function run(subject: RealHarness, folder: string, resumeFrom?: ResumeState) {
   const start: SessionStart = {
     threadId: 'thread-1',
     harnessId: subject.id,
-    profile: { model: null, effort: null, instructions: 'Be brief.', skills: [], mcpServers: [] },
+    profile: { model: DEFAULT_MODELS[subject.id], effort: null, instructions: 'Be brief.', skills: [], mcpServers: [] },
     cwd: folder,
     ...(resumeFrom === undefined ? {} : { resumeFrom })
   };

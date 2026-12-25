@@ -2,9 +2,10 @@ import { useReducer } from 'react';
 
 import { LoadError } from '~/components/load-error';
 import { ProjectList } from '~/components/project-list';
+import { SettingsLink } from '~/components/settings-link';
 import { NEW_THREAD, SEARCH_THREADS, ThreadActions } from '~/components/thread-actions';
 import { ThreadList } from '~/components/thread-list';
-import { Sidebar, SidebarContent, SidebarHeader, SidebarRail, useSidebar } from '~/components/ui/sidebar';
+import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarRail, useSidebar } from '~/components/ui/sidebar';
 import { useShortcut } from '~/hooks/use-shortcut';
 import { useSidebarSearch } from '~/hooks/use-sidebar-search';
 import { useOpenThreadActions } from '~/state/open-thread/open-thread.context';
@@ -19,7 +20,8 @@ function queryReducer(_query: string, action: QueryAction): string {
 }
 
 /**
- * The sidebar: the projects with their threads, the threads outside any, a search over all of them, and the button that starts one. On
+ * The sidebar: the projects with their threads, the threads outside any, a search over all of them, the button that starts one, and the settings
+ * at the bottom. Only the threads scroll. On
  * a phone it lies over the open thread until one is opened.
  */
 export function ThreadSidebar() {
@@ -45,6 +47,10 @@ export function ThreadSidebar() {
     }
   };
 
+  const handleLeave = (): void => {
+    setOpenMobile(false);
+  };
+
   const { attach, focus } = useSidebarSearch();
 
   // Here and not in the actions, which are not there while the sidebar is closed on a phone.
@@ -65,9 +71,7 @@ export function ThreadSidebar() {
             dispatch({ type: 'edited', query: text });
           }}
           onCreate={() => void handleCreate()}
-          onLeave={() => {
-            setOpenMobile(false);
-          }}
+          onLeave={handleLeave}
         />
         {error !== null && <LoadError error={error} onRetry={refresh} />}
       </SidebarHeader>
@@ -75,6 +79,9 @@ export function ThreadSidebar() {
         <ProjectList found={found} isSearching={isSearching} onCreate={(projectId) => void handleCreate(projectId)} />
         <ThreadList found={found} isSearching={isSearching} />
       </SidebarContent>
+      <SidebarFooter className="border-t border-sidebar-border">
+        <SettingsLink onLeave={handleLeave} />
+      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   );
