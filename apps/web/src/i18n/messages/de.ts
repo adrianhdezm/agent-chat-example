@@ -21,7 +21,7 @@ export const de: Messages = {
     goToStart: 'Zur Startseite',
     instructions: 'Anweisungen',
     loading: 'Wird geladen…',
-    maybeDeleted: 'Vielleicht wurde es gelöscht, oder der Link ist falsch.',
+    maybeDeleted: 'Möglicherweise gelöscht, oder der Link ist falsch.',
     mcpServers: 'MCP-Server',
     name: 'Name',
     nameHint: 'Kleinbuchstaben, Ziffern und Bindestriche.',
@@ -124,9 +124,9 @@ export const de: Messages = {
     editHint:
       'Änderungen gelten für neue Threads. Threads, die diesen Agenten schon verwenden, bleiben, wie sie sind, bis auf seine Skills und MCP-Server.',
     deleteTitle: 'Diesen Agenten löschen',
-    deleteHint: 'Threads, die ihn schon verwenden, laufen mit dem einfachen Claude oder Codex weiter.',
+    deleteHint: 'Threads, die ihn schon verwenden, laufen mit Claude oder Codex ohne eigene Anweisungen weiter.',
     deleteLoss:
-      'Du kannst keinen Thread mehr mit ihm beginnen. Threads, die ihn schon verwenden, laufen mit dem einfachen Claude oder Codex weiter, das sich nicht an das bisher Gesagte erinnert.',
+      'Du kannst keinen Thread mehr mit ihm beginnen. Threads, die ihn schon verwenden, laufen mit Claude oder Codex ohne eigene Anweisungen weiter und erinnern sich nicht an das bisher Gesagte.',
     deleteAction: 'Agenten löschen',
     notFound: 'Agent nicht gefunden',
     loadingOne: 'Agent wird geladen',
@@ -181,7 +181,7 @@ export const de: Messages = {
       medium: 'Alltägliche Arbeit mit klarem Umfang.',
       high: 'Fehlerbehebungen und Arbeit, bei der Sonderfälle zählen.',
       xhigh: 'Tieferes Nachdenken, das mehr Tokens verbraucht.',
-      max: 'Schwierige Probleme, die er allein durcharbeitet.'
+      max: 'Schwierige Probleme, die es allein durcharbeitet.'
     },
     familyPurpose: {
       fable: 'Anspruchsvolles Denken, lange eigenständige Arbeit',
@@ -377,7 +377,7 @@ export const de: Messages = {
     headerCount_other: '{{count, number}} Header',
     tokenAgain: 'Token erneut eingeben',
     addHeader: 'Header hinzufügen',
-    movedWarning: 'Beim Speichern wird {{names}} an die neue Adresse gesendet. Entferne, was nicht für sie bestimmt ist.',
+    movedWarning: 'Speichern sendet {{names}} an die neue Adresse. Entferne, was nicht für sie bestimmt ist.',
     tokenOfHeader: 'Token von Header {{number}}',
     nameOfHeader: 'Name von Header {{number}}',
     textOfHeader: 'Text von Header {{number}}',
@@ -581,12 +581,12 @@ export const de: Messages = {
     all: 'Nachrichten',
     send: 'Senden',
     placeholder: 'Schreibe eine Nachricht...',
-    placeholderWithSkills: 'Schreibe eine Nachricht, oder / für einen Skill...',
+    placeholderWithSkills: 'Schreibe eine Nachricht oder / für einen Skill...',
     connecting: 'Verbindung wird hergestellt...',
     you: 'Du:',
     youQueued: 'Du, in der Warteschlange:',
     thinking: 'Denkt nach...',
-    agentStopped: 'Der Agent wurde vor dem Ende gestoppt',
+    agentStopped: 'Der Agent hat aufgehört, bevor er fertig war',
     serverStopped: 'Der Server wurde während dieser Runde beendet',
     outcome: {
       completed: 'Fertig',

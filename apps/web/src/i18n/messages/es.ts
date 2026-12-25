@@ -123,9 +123,9 @@ export const es: Messages = {
     editHint:
       'Los cambios se aplican a los hilos nuevos. Los que ya usan este agente siguen como están, salvo por sus habilidades y sus servidores MCP.',
     deleteTitle: 'Eliminar este agente',
-    deleteHint: 'Los hilos que ya lo usan siguen con Claude o Codex sin más.',
+    deleteHint: 'Los hilos que ya lo usan siguen con Claude o Codex sin instrucciones propias.',
     deleteLoss:
-      'Ya no podrás empezar un hilo con él. Los hilos que ya lo usan siguen con Claude o Codex sin más, que no recordarán lo que se dijo en ellos.',
+      'Ya no podrás empezar un hilo con él. Los hilos que ya lo usan siguen con Claude o Codex sin instrucciones propias, que no recordarán lo que se dijo en ellos.',
     deleteAction: 'Eliminar agente',
     notFound: 'Agente no encontrado',
     loadingOne: 'Cargando el agente',
@@ -219,8 +219,8 @@ export const es: Messages = {
   },
   comments: {
     title: 'Comentarios',
-    on: 'Comentar {{place}}',
-    placeholder: 'Comentar {{place}}...',
+    on: 'Comentar: {{place}}',
+    placeholder: 'Comentar: {{place}}...',
     add: 'Comentar',
     remove: 'Quitar el comentario sobre {{path}}, {{place}}',
     changedSince: '{{place}}, que ha cambiado desde entonces',
@@ -291,8 +291,8 @@ export const es: Messages = {
       label: 'Carpetas',
       empty: 'Aquí no hay carpetas',
       choose: 'Elegir esta carpeta',
-      browseFor: 'Buscar: {{label}}',
-      browse: 'Buscar…',
+      browseFor: 'Examinar: {{label}}',
+      browse: 'Examinar…',
       title: 'Elige una carpeta',
       hint: 'En el ordenador donde se ejecuta Cortex. Haz clic en una carpeta para abrirla.',
       loadError: 'No se pudo ver el contenido de la carpeta'
@@ -374,7 +374,7 @@ export const es: Messages = {
     headerCount_other: '{{count, number}} encabezados',
     tokenAgain: 'Hay que volver a introducir un token',
     addHeader: 'Añadir encabezado',
-    movedWarning: 'Al guardar se enviará {{names}} a la nueva dirección. Quita lo que no sea para ella.',
+    movedWarning: 'Guardar envía {{names}} a la nueva dirección. Quita lo que no sea para ella.',
     tokenOfHeader: 'Token del encabezado {{number}}',
     nameOfHeader: 'Nombre del encabezado {{number}}',
     textOfHeader: 'Texto del encabezado {{number}}',
@@ -480,7 +480,7 @@ export const es: Messages = {
       'La habilidad y todas sus versiones se eliminan para siempre, y los agentes que la tienen la pierden. Los hilos ya empezados conservan lo que decía.',
     deleteAction: 'Eliminar habilidad',
     agentOnly: 'Solo el agente',
-    userOnly: 'Solo el usuario',
+    userOnly: 'Solo tú',
     whoCanStart: 'Quién puede iniciarla',
     invoker: {
       anyone: 'Tú o el agente',

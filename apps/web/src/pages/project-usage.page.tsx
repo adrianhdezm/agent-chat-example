@@ -46,7 +46,7 @@ function TopThreads({ threads }: { readonly threads: ProjectUsage['topThreads'] 
               {title}
             </Link>
             <span className="text-muted-foreground tabular-nums">{formatTokenCount(tokens)}</span>
-            <span className="w-10 text-right text-muted-foreground tabular-nums">{formatShare(share)}</span>
+            <span className="w-12 text-right text-muted-foreground tabular-nums">{formatShare(share)}</span>
           </li>
         ))}
       </ol>
