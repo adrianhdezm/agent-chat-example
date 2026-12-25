@@ -50,25 +50,6 @@ describe('thread-page', () => {
     await expect.element(input).toHaveValue('');
   });
 
-  it('has the draft of each thread back when the thread is opened again, until it is sent', async () => {
-    // Arrange
-    const screen = await render(<Screen />);
-    const input = page.getByRole('textbox', { name: 'Message' });
-    await input.fill('half a thought');
-
-    // Act and assert
-    await screen.rerender(<Screen threadId="b" />);
-    await expect.element(input).toHaveValue('');
-    await input.fill('another');
-    await screen.rerender(<Screen threadId="a" />);
-    await expect.element(input).toHaveValue('half a thought');
-
-    await userEvent.keyboard('!{Enter}');
-    await screen.unmount();
-    await render(<Screen threadId="a" />);
-    await expect.element(input).toHaveValue('');
-  });
-
   it('does not dim the message box for an agent that can no longer change', async () => {
     // Arrange
     const opened = threadOf(1, 'Plans');

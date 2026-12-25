@@ -8,6 +8,12 @@ export function hasMessages({ entries }: Pick<OpenThreadState, 'entries'>): bool
   return entries.some(({ role }) => role === 'user' || role === 'assistant');
 }
 
+/** What the user has said in the thread, the oldest first. The same said again and again is there once. */
+export function sentMessagesOf(entries: readonly ThreadEntry[]): readonly string[] {
+  const said = entries.flatMap((entry) => (entry.role === 'user' ? [entry.content] : []));
+  return said.filter((content, index) => content !== said[index - 1]);
+}
+
 /** Whether a model is picked that the thread is not on: the next message then has it take the skills of its agent again. */
 export function isSwitchingModel(
   { chosenModel }: { readonly chosenModel: ModelId | null },

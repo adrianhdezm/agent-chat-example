@@ -115,7 +115,7 @@ function EditingNote({ id, hasSetAside, canCancel, onCancel }: EditingNoteProps)
 export function MessageComposer({ threadId }: { readonly threadId: string }) {
   const { status, isConnected, refusedMessages, editedMessage } = useOpenThread();
   const { send } = useOpenThreadActions();
-  const { draft, hasSetAside, edit, clear } = useDraft(threadId, refusedMessages, editedMessage);
+  const { draft, hasSetAside, isRecalled, edit, recall, clear } = useDraft(threadId, refusedMessages, editedMessage);
   const tooLongId = useId();
   const editingId = useId();
   const missingId = useId();
@@ -150,6 +150,8 @@ export function MessageComposer({ threadId }: { readonly threadId: string }) {
         <MessageInput
           value={draft}
           onChange={edit}
+          isRecalled={isRecalled}
+          onRecall={recall}
           isInvalid={isTooLong}
           describedBy={[
             ...(missing === null ? [] : [missingId]),
