@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 
 import type { NewRepository, RepositoryChanges } from '@cortex/protocol';
 
+import { t } from '~/i18n/i18n';
 import { type ActionResult, failed, succeeded } from '~/lib/action-result';
 import { showError } from '~/lib/error-toast';
 import { reasonOf } from '~/lib/http-error';
@@ -42,14 +43,13 @@ export function useRepositoryActions(refresh: () => Promise<ActionResult>): Repo
       return result;
     };
     return {
-      connectRepository: (projectId, input) =>
-        change(() => repositoryService.connect(projectId, input), 'Could not connect the repository'),
+      connectRepository: (projectId, input) => change(() => repositoryService.connect(projectId, input), t('repositories.connectError')),
       updateRepository: (projectId, repositoryId, changes) =>
-        change(() => repositoryService.update(projectId, repositoryId, changes), 'Could not change the setup command'),
+        change(() => repositoryService.update(projectId, repositoryId, changes), t('repositories.setupError')),
       retryRepository: (projectId, repositoryId) =>
-        changeOrShow(() => repositoryService.retry(projectId, repositoryId), 'Could not clone the repository again'),
+        changeOrShow(() => repositoryService.retry(projectId, repositoryId), t('repositories.cloneError')),
       disconnectRepository: (projectId, repositoryId) =>
-        changeOrShow(() => repositoryService.disconnect(projectId, repositoryId), 'Could not disconnect the repository')
+        changeOrShow(() => repositoryService.disconnect(projectId, repositoryId), t('repositories.disconnectError'))
     };
   }, [refresh]);
 }

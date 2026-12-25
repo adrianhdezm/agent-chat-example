@@ -9,6 +9,8 @@ import {
   newMcpServerSchema
 } from '@cortex/protocol';
 
+import { t } from '~/i18n/i18n';
+
 /** An MCP server as the form shows it. */
 export interface McpServerFieldValues {
   readonly name: string;
@@ -33,44 +35,34 @@ export function nextHeader(headers: readonly McpServerHeader[]): McpServerHeader
   return hasAuthorization ? { name: '', text: '', tokenId: null } : { name: 'Authorization', text: 'Bearer', tokenId: null };
 }
 
-const NAME_ERROR = `Name the server in lowercase letters, digits and single hyphens, as issue-tracker, in up to ${String(MAX_MCP_SERVER_NAME_LENGTH)} characters.`;
-const URL_ERROR =
-  'Give the whole address, as https://example.com/mcp, with no user name or password in it. Only a server on this computer can have one that starts with http://.';
-const URL_SECRET_ERROR =
-  'This address has a key in it, which would be saved and shown as it is. Save the key as a token, and write the name of that in its place, as ?api_key={github-work}.';
-
 /** Why the address cannot be saved. By now it has the ids of the tokens it names, so what is still a name is no token's. */
 function urlError(url: string): string {
   const [, unknown] = /\{([^{}]*)\}/.exec(url.replace(/\{[0-9a-f-]{36}\}/g, '')) ?? [];
   if (unknown !== undefined) {
-    return `There is no token named "${unknown}". Make it under Tokens first, or take it out of the address.`;
+    return t('mcp.urlTokenError', { name: unknown });
   }
   if (/^[^/]*\/\/[^/?]*\{/.test(url)) {
-    return 'A token can be in the path or the parameters of an address, and not in the name of the computer it leads to.';
+    return t('mcp.urlHostError');
   }
-  return hasSecretParameter(url) ? URL_SECRET_ERROR : URL_ERROR;
+  return hasSecretParameter(url) ? t('mcp.urlSecretError') : t('mcp.urlError');
 }
 
 /** Why the headers cannot be saved, by where in them the mistake is: a place and a part of the header there, or the whole list. */
 function headersError({ headers }: McpServerFieldValues, [index, part]: readonly PropertyKey[]): string {
   if (typeof index !== 'number') {
-    return headers.length > MAX_MCP_SERVER_HEADERS
-      ? `A server can have up to ${String(MAX_MCP_SERVER_HEADERS)} headers.`
-      : 'No two headers can have the same name.';
+    return headers.length > MAX_MCP_SERVER_HEADERS ? t('mcp.headersError', { limit: MAX_MCP_SERVER_HEADERS }) : t('mcp.sameHeaderError');
   }
   const { name = '', text = '' } = headers[index] ?? {};
   if (name.trim() === '') {
-    return `Name header ${String(index + 1)}, as Authorization, or remove it.`;
+    return t('mcp.headerUnnamedError', { number: index + 1 });
   }
   if (part === 'name') {
-    return `"${name}" is not a header you can set. A name has letters, digits and hyphens, as X-Api-Key, and some are Cortex's own to send.`;
+    return t('mcp.headerNameError', { name });
   }
   if (part === 'tokenId') {
-    return `Pick a token for ${name}, so that its key is kept encrypted. Text is saved and shown as it is.`;
+    return t('mcp.headerTokenError', { name });
   }
-  return text.trim() === ''
-    ? `Give ${name} a text or a token, or remove it.`
-    : `The text of ${name} is too long, or has a character no header can have.`;
+  return t(text.trim() === '' ? 'mcp.headerEmptyError' : 'mcp.headerTextError', { name });
 }
 
 /** The MCP server the form describes, or why it is none. */
@@ -82,12 +74,12 @@ export function readFields(fields: McpServerFieldValues): NewMcpServer | string 
   const [field, ...rest] = parsed.error.issues[0]?.path ?? [];
   switch (field) {
     case 'name':
-      return NAME_ERROR;
+      return t('mcp.nameError', { limit: MAX_MCP_SERVER_NAME_LENGTH });
     case 'url':
       return urlError(fields.url);
     case 'headers':
       return headersError(fields, rest);
     default:
-      return 'This MCP server cannot be saved.';
+      return t('mcp.otherError');
   }
 }

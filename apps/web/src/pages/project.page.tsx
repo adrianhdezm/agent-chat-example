@@ -13,8 +13,8 @@ import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { UnsavedChangesGuard } from '~/components/unsaved-changes-guard';
 import { describeLoss } from '~/helpers/project.helper';
-import { ABOUT_REPOSITORIES } from '~/helpers/repository.helper';
 import { useForm } from '~/hooks/use-form';
+import { t } from '~/i18n/i18n';
 import { showError } from '~/lib/error-toast';
 import { useProjectListActions } from '~/state/project-list/project-list.context';
 import { useThreadList } from '~/state/thread-list/thread-list.context';
@@ -26,7 +26,7 @@ function NameForm({ project }: { readonly project: Project }) {
   const formRef = useRef<HTMLFormElement>(null);
   const { fields, isChanged, status, error, edit, discard, submit } = useForm({ name: project.name }, async ({ name }) => {
     if (name.trim() === '') {
-      return 'Give the project a name';
+      return t('projects.nameError');
     }
     const result = await rename(project.id, name.trim());
     if (result.ok) {
@@ -47,7 +47,7 @@ function NameForm({ project }: { readonly project: Project }) {
   return (
     <form ref={formRef} onSubmit={handleSubmit} className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <Label htmlFor={nameId}>Name</Label>
+        <Label htmlFor={nameId}>{t('common.name')}</Label>
         <Input
           id={nameId}
           name="name"
@@ -71,9 +71,9 @@ function RepositoriesSection({ project }: { readonly project: Project }) {
     <section aria-labelledby={titleId} className="flex flex-col gap-3">
       <div className="text-sm">
         <h2 id={titleId} className="font-medium">
-          Repositories
+          {t('common.repositories')}
         </h2>
-        <p className="text-muted-foreground">{ABOUT_REPOSITORIES}</p>
+        <p className="text-muted-foreground">{t('repositories.about')}</p>
       </div>
       <RepositoryList project={project} />
       <div className="flex">
@@ -95,17 +95,17 @@ function DeleteSection({ project }: { readonly project: Project }) {
     >
       <div className="text-sm">
         <h2 id={titleId} className="font-medium">
-          Delete this project
+          {t('projects.deleteTitle')}
         </h2>
-        <p className="text-muted-foreground">Its threads and their files go with it. The folders of its repositories stay.</p>
+        <p className="text-muted-foreground">{t('projects.deleteHint')}</p>
       </div>
       <ConfirmDestructive
         trigger={<Button variant="destructive" className="self-start sm:self-auto" />}
-        title="Delete this project?"
+        title={t('projects.deleteQuestion')}
         description={describeLoss(project, status === 'ready' ? threadsIn(threads, project.id).length : null)}
         onConfirm={() => void remove(project.id)}
       >
-        <Trash2Icon /> Delete project
+        <Trash2Icon /> {t('projects.deleteAction')}
       </ConfirmDestructive>
     </section>
   );

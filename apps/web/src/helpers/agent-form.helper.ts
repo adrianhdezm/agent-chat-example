@@ -12,6 +12,8 @@ import {
   newAgentSchema
 } from '@cortex/protocol';
 
+import { t } from '~/i18n/i18n';
+
 /** An agent as the form shows it. */
 export interface AgentFieldValues {
   readonly name: string;
@@ -59,15 +61,25 @@ export function fieldsOf(agent: Agent | undefined, harness: HarnessId, harnessMo
     : { name: '', harness, model, effort, instructions: '', skillIds: [], mcpServerIds: [] };
 }
 
-const FIELD_ERROR: Record<keyof NewAgent, string> = {
-  name: 'Give the agent a name of up to 50 characters.',
-  harness: 'Pick what it runs on.',
-  model: 'Pick one of the models.',
-  effort: 'Pick one of the effort levels.',
-  instructions: `The instructions are too long. The limit is ${MAX_INSTRUCTIONS_LENGTH.toLocaleString('en')} characters.`,
-  skillIds: `An agent can have up to ${String(MAX_AGENT_SKILLS)} skills.`,
-  mcpServerIds: `An agent can have up to ${String(MAX_AGENT_MCP_SERVERS)} MCP servers.`
-};
+/** Why the agent cannot be saved, by the field that is wrong. */
+function errorAt(field: keyof NewAgent): string {
+  switch (field) {
+    case 'name':
+      return t('agents.nameError');
+    case 'harness':
+      return t('agents.harnessError');
+    case 'model':
+      return t('agents.modelError');
+    case 'effort':
+      return t('agents.effortError');
+    case 'instructions':
+      return t('agents.instructionsError', { limit: MAX_INSTRUCTIONS_LENGTH });
+    case 'skillIds':
+      return t('agents.skillsError', { limit: MAX_AGENT_SKILLS });
+    case 'mcpServerIds':
+      return t('agents.serversError', { limit: MAX_AGENT_MCP_SERVERS });
+  }
+}
 
 /** The agent the form describes, or why it is none. */
 export function readFields({ model, effort, ...fields }: AgentFieldValues): NewAgent | string {
@@ -78,5 +90,5 @@ export function readFields({ model, effort, ...fields }: AgentFieldValues): NewA
     return parsed.data;
   }
   const field = newAgentSchema.keyof().safeParse(parsed.error.issues[0]?.path[0]);
-  return field.success ? FIELD_ERROR[field.data] : 'This agent cannot be saved.';
+  return field.success ? errorAt(field.data) : t('agents.otherError');
 }

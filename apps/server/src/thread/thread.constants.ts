@@ -2,9 +2,6 @@ import type { SkillInvoker } from '@cortex/protocol';
 
 import type { AgentMcpServer } from '../harness/harness.interface.ts';
 
-/** The title of a thread that was given none, until its first message gives it one. */
-export const DEFAULT_TITLE = 'New Thread';
-
 /** How much of its first message a thread's title takes. */
 export const TITLE_LENGTH = 50;
 

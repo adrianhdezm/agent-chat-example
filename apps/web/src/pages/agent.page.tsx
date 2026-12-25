@@ -19,6 +19,7 @@ import { Skeleton } from '~/components/ui/skeleton';
 import { UnsavedChangesGuard } from '~/components/unsaved-changes-guard';
 import { useAgentForm } from '~/hooks/use-agent-form';
 import { useAgentToolsForm } from '~/hooks/use-agent-tools-form';
+import { t } from '~/i18n/i18n';
 import { AGENTS_PATH } from '~/paths';
 import { useAgentList, useAgentListActions } from '~/state/agent-list/agent-list.context';
 import { describeAgent } from '~/state/agent-list/agent-list.selectors';
@@ -34,9 +35,7 @@ function EditAgentForm({ agent }: { readonly agent: Agent }) {
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <AgentFields fields={fields} onEdit={edit} />
-      <p className="text-sm text-muted-foreground">
-        Changes apply to new threads. Threads already using this agent stay as they are, but for its skills and its MCP servers.
-      </p>
+      <p className="text-sm text-muted-foreground">{t('agents.editHint')}</p>
       <FormActions status={status} error={error} isChanged={isChanged} discard={discard} />
       <UnsavedChangesGuard isChanged={isChanged} what="agent" />
     </form>
@@ -83,17 +82,17 @@ function DeleteSection({ agent }: { readonly agent: Agent }) {
     >
       <div className="text-sm">
         <h2 id={titleId} className="font-medium">
-          Delete this agent
+          {t('agents.deleteTitle')}
         </h2>
-        <p className="text-muted-foreground">Threads already using it go on with plain Claude or Codex.</p>
+        <p className="text-muted-foreground">{t('agents.deleteHint')}</p>
       </div>
       <ConfirmDestructive
         trigger={<Button variant="destructive" className="self-start sm:self-auto" />}
-        title={`Delete ${agent.name}?`}
-        description="You can no longer start a thread with it. Threads already using it go on with plain Claude or Codex, which will not remember what was said in them."
+        title={t('common.deleteNameQuestion', { name: agent.name })}
+        description={t('agents.deleteLoss')}
         onConfirm={() => void remove(agent.id)}
       >
-        <Trash2Icon /> Delete agent
+        <Trash2Icon /> {t('agents.deleteAction')}
       </ConfirmDestructive>
     </section>
   );
@@ -112,10 +111,7 @@ function AgentDetails({ agent }: { readonly agent: Agent }) {
       </div>
       {agent.isBuiltIn ? (
         <>
-          <p className="text-sm text-muted-foreground">
-            This agent is built in: only its skills and its MCP servers can be changed, and it cannot be deleted. For other instructions or
-            another model, make an agent of your own.
-          </p>
+          <p className="text-sm text-muted-foreground">{t('agents.builtInHint')}</p>
           <BuiltInAgentForm agent={agent} />
         </>
       ) : (
@@ -143,9 +139,9 @@ export function AgentPage() {
     return agentId === shownId ? (
       <Navigate to={AGENTS_PATH} replace />
     ) : (
-      <NoticePage picture={<AgentNotFoundPicture />} title="Agent not found" description="It may have been deleted, or the link is wrong.">
+      <NoticePage picture={<AgentNotFoundPicture />} title={t('agents.notFound')} description={t('common.maybeDeleted')}>
         <Link to={AGENTS_PATH} className={buttonVariants()}>
-          See all agents
+          {t('common.seeAllAgents')}
         </Link>
       </NoticePage>
     );
@@ -153,9 +149,9 @@ export function AgentPage() {
   return (
     <>
       <PageHeader>
-        <nav aria-label="Breadcrumb" className="min-w-0 flex-1 truncate text-sm">
+        <nav aria-label={t('common.breadcrumb')} className="min-w-0 flex-1 truncate text-sm">
           <Link to={AGENTS_PATH} className="text-muted-foreground hover:text-foreground">
-            Agents
+            {t('common.agents')}
           </Link>
           {agent && <span aria-current="page"> / {agent.name}</span>}
         </nav>
@@ -164,7 +160,7 @@ export function AgentPage() {
         {agent && <AgentDetails key={agent.id} agent={agent} />}
         {!agent && status === 'loading' && (
           <div role="status" className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4 sm:p-6">
-            <span className="sr-only">Loading the agent</span>
+            <span className="sr-only">{t('agents.loadingOne')}</span>
             <Skeleton className="h-10 w-48" />
             <Skeleton className="h-64" />
           </div>

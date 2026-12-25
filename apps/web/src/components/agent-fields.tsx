@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-import { EFFORTS, EFFORT_NAME, HARNESS_NAME, MODELS, MODEL_NAME, harnessIdSchema } from '@cortex/protocol';
+import { EFFORTS, HARNESS_NAME, MODELS, MODEL_NAME, harnessIdSchema } from '@cortex/protocol';
 
 import { AgentMcpServersField } from '~/components/agent-mcp-servers-field';
 import { AgentSkillsField } from '~/components/agent-skills-field';
@@ -10,6 +10,7 @@ import { Label } from '~/components/ui/label';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '~/components/ui/select';
 import { Textarea } from '~/components/ui/textarea';
 import { type AgentFieldValues, effortFieldOf, takesEffort } from '~/helpers/agent-form.helper';
+import { t } from '~/i18n/i18n';
 import { useAgentList } from '~/state/agent-list/agent-list.context';
 import { defaultModelOf, lacksSetup } from '~/state/agent-list/agent-list.selectors';
 
@@ -23,7 +24,7 @@ function HarnessField({ fields, onEdit }: FieldsProps) {
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id}>Runs on</Label>
+      <Label htmlFor={id}>{t('agents.runsOn')}</Label>
       <Select
         name="harness"
         value={fields.harness}
@@ -48,7 +49,7 @@ function HarnessField({ fields, onEdit }: FieldsProps) {
               <SelectItem key={harness} value={harness} disabled={lacksSetup(harness, harnesses)}>
                 <HarnessIcon harness={harness} className="mt-0.5" />
                 {HARNESS_NAME[harness]}
-                {lacksSetup(harness, harnesses) && <span className="text-muted-foreground"> Not set up</span>}
+                {lacksSetup(harness, harnesses) && <span className="text-muted-foreground"> {t('common.notSetUp')}</span>}
               </SelectItem>
             ))}
           </SelectGroup>
@@ -63,7 +64,7 @@ function ModelField({ fields, onEdit }: FieldsProps) {
   const picked = MODELS[fields.harness].find((model) => model === fields.model);
   return (
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id}>Model</Label>
+      <Label htmlFor={id}>{t('agents.model')}</Label>
       {/* One for each harness: with other items under it, the select would drop the model it was just given. */}
       <Select
         key={fields.harness}
@@ -75,7 +76,7 @@ function ModelField({ fields, onEdit }: FieldsProps) {
         }}
       >
         <SelectTrigger id={id} className="w-full">
-          <SelectValue>{picked === undefined ? 'Pick a model' : MODEL_NAME[picked]}</SelectValue>
+          <SelectValue>{picked === undefined ? t('agents.pickModel') : MODEL_NAME[picked]}</SelectValue>
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
           <SelectGroup>
@@ -97,7 +98,7 @@ function EffortField({ fields, onEdit }: FieldsProps) {
   const picked = EFFORTS.find((effort) => effort === fields.effort);
   return (
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id}>Effort</Label>
+      <Label htmlFor={id}>{t('agents.effort')}</Label>
       <Select
         name="effort"
         value={fields.effort}
@@ -107,13 +108,13 @@ function EffortField({ fields, onEdit }: FieldsProps) {
         }}
       >
         <SelectTrigger id={id} className="w-full">
-          <SelectValue>{picked === undefined ? 'This model takes none' : EFFORT_NAME[picked]}</SelectValue>
+          <SelectValue>{picked === undefined ? t('agents.noEffort') : t(`run.effort.${picked}`)}</SelectValue>
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
           <SelectGroup>
             {EFFORTS.map((effort) => (
               <SelectItem key={effort} value={effort}>
-                {EFFORT_NAME[effort]}
+                {t(`run.effort.${effort}`)}
               </SelectItem>
             ))}
           </SelectGroup>
@@ -130,12 +131,12 @@ export function AgentFields({ fields, onEdit }: FieldsProps) {
     <>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${id}-name`}>Name</Label>
+          <Label htmlFor={`${id}-name`}>{t('common.name')}</Label>
           <Input
             id={`${id}-name`}
             name="name"
             autoComplete="off"
-            placeholder="Release writer"
+            placeholder={t('agents.namePlaceholder')}
             value={fields.name}
             onChange={(event) => {
               onEdit({ name: event.target.value });
@@ -149,12 +150,12 @@ export function AgentFields({ fields, onEdit }: FieldsProps) {
         <EffortField fields={fields} onEdit={onEdit} />
       </div>
       <div className="flex min-h-0 flex-col gap-1.5">
-        <Label htmlFor={`${id}-instructions`}>Instructions</Label>
+        <Label htmlFor={`${id}-instructions`}>{t('common.instructions')}</Label>
         <Textarea
           id={`${id}-instructions`}
           name="instructions"
           autoComplete="off"
-          placeholder="You write release notes. Keep them short, and group them by what changed for the reader."
+          placeholder={t('agents.instructionsPlaceholder')}
           value={fields.instructions}
           onChange={(event) => {
             onEdit({ instructions: event.target.value });

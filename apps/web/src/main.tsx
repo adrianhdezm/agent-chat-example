@@ -4,6 +4,7 @@ import { createHashRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 
 import '~/app.css';
+import { LanguageRoot } from '~/components/language-root';
 import { routes } from '~/router';
 
 const root = document.getElementById('root');
@@ -14,6 +15,8 @@ if (!root) {
 const router = createHashRouter(routes);
 createRoot(root).render(
   <StrictMode>
-    <RouterProvider router={router} />
+    <LanguageRoot>
+      <RouterProvider router={router} />
+    </LanguageRoot>
   </StrictMode>
 );

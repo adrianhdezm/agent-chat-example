@@ -8,6 +8,7 @@ import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '~/components/ui/dialog';
 import { useFolderListing } from '~/hooks/use-folder-listing';
+import { t } from '~/i18n/i18n';
 
 interface FolderItemProps {
   readonly entry: FolderListing['folders'][number];
@@ -57,7 +58,7 @@ function FolderBrowser({ start, onChoose }: FolderBrowserProps) {
           type="button"
           variant="outline"
           size="icon-sm"
-          aria-label="Up one folder"
+          aria-label={t('repositories.folders.up')}
           disabled={parent === null}
           focusableWhenDisabled
           className="aria-disabled:opacity-50"
@@ -69,11 +70,11 @@ function FolderBrowser({ start, onChoose }: FolderBrowserProps) {
         >
           <ArrowUpIcon />
         </Button>
-        <Button type="button" variant="outline" size="icon-sm" aria-label="Home folder" onClick={() => void goTo('~')}>
+        <Button type="button" variant="outline" size="icon-sm" aria-label={t('repositories.folders.home')} onClick={() => void goTo('~')}>
           <HouseIcon />
         </Button>
         <p role="status" className="min-w-0 flex-1 pl-1 font-medium wrap-anywhere">
-          {listing?.folder ?? (isLoading ? 'Loading…' : '')}
+          {listing?.folder ?? (isLoading ? t('common.loading') : '')}
         </p>
       </div>
       {error !== null && (
@@ -84,17 +85,17 @@ function FolderBrowser({ start, onChoose }: FolderBrowserProps) {
       <ul
         ref={listRef}
         tabIndex={-1}
-        aria-label="Folders"
+        aria-label={t('repositories.folders.label')}
         aria-busy={isLoading}
         className="h-72 max-h-[45dvh] min-w-0 overflow-y-auto rounded-lg border p-1 outline-none"
       >
         {listing?.folders.map((entry) => (
           <FolderItem key={entry.folder} entry={entry} onOpen={(folder) => void goTo(folder)} />
         ))}
-        {listing?.folders.length === 0 && <li className="px-2 py-1.5 text-muted-foreground">No folders in here</li>}
+        {listing?.folders.length === 0 && <li className="px-2 py-1.5 text-muted-foreground">{t('repositories.folders.empty')}</li>}
       </ul>
       <div className="flex justify-end gap-2">
-        <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
+        <DialogClose render={<Button type="button" variant="outline" />}>{t('common.cancel')}</DialogClose>
         <Button
           type="button"
           disabled={listing === null || isLoading}
@@ -106,7 +107,7 @@ function FolderBrowser({ start, onChoose }: FolderBrowserProps) {
             }
           }}
         >
-          Choose this folder
+          {t('repositories.folders.choose')}
         </Button>
       </div>
     </>
@@ -123,11 +124,13 @@ export function FolderDialog({ label, start, onChoose }: FolderDialogProps) {
   const [isOpen, setOpen] = useReducer((_isOpen: boolean, next: boolean) => next, false);
   return (
     <Dialog open={isOpen} onOpenChange={setOpen} disablePointerDismissal>
-      <DialogTrigger render={<Button type="button" variant="outline" aria-label={`Browse for ${label}`} />}>Browse…</DialogTrigger>
+      <DialogTrigger render={<Button type="button" variant="outline" aria-label={t('repositories.folders.browseFor', { label })} />}>
+        {t('repositories.folders.browse')}
+      </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Choose a folder</DialogTitle>
-          <DialogDescription>On the computer Cortex runs on. Click a folder to open it.</DialogDescription>
+          <DialogTitle>{t('repositories.folders.title')}</DialogTitle>
+          <DialogDescription>{t('repositories.folders.hint')}</DialogDescription>
         </DialogHeader>
         <FolderBrowser
           start={start}

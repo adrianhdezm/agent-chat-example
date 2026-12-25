@@ -8,6 +8,7 @@ import { ConfirmDestructive } from '~/components/confirm-destructive';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { describeLoss, describeUse, serversWithToken } from '~/helpers/access-token.helper';
+import { t } from '~/i18n/i18n';
 import { useAccessTokenListActions } from '~/state/access-token-list/access-token-list.context';
 import { useMcpServerList } from '~/state/mcp-server-list/mcp-server-list.context';
 
@@ -23,14 +24,14 @@ export function AccessTokenRow({ token }: { readonly token: AccessToken }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <h3 className="truncate font-mono text-sm font-medium">{token.name}</h3>
-          {!token.isReadable && <Badge variant="destructive">Enter it again</Badge>}
+          {!token.isReadable && <Badge variant="destructive">{t('tokens.enterAgain')}</Badge>}
         </div>
         <p className="text-sm wrap-anywhere text-muted-foreground">{describeUse(users)}</p>
       </div>
       <Button
         variant="outline"
         size="icon"
-        aria-label={`Change ${token.name}`}
+        aria-label={t('tokens.change', { name: token.name })}
         onClick={() => {
           setEditing(true);
         }}
@@ -39,8 +40,8 @@ export function AccessTokenRow({ token }: { readonly token: AccessToken }) {
       </Button>
       <AccessTokenDialog token={token} isOpen={isEditing} onOpenChange={setEditing} onSaved={() => undefined} />
       <ConfirmDestructive
-        trigger={<Button variant="destructive" size="icon" aria-label={`Delete ${token.name}`} />}
-        title={`Delete ${token.name}?`}
+        trigger={<Button variant="destructive" size="icon" aria-label={t('common.deleteName', { name: token.name })} />}
+        title={t('common.deleteNameQuestion', { name: token.name })}
         description={describeLoss(token.id, users)}
         onConfirm={() => void remove(token.id)}
       >

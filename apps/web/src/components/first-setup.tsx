@@ -2,6 +2,7 @@ import type { Harnesses } from '@cortex/protocol';
 
 import { HarnessList } from '~/components/harness-list';
 import { WelcomePicture } from '~/components/pictures';
+import { t } from '~/i18n/i18n';
 
 /** The welcome while there is nothing a thread could run on. It goes by itself: once a login works, the welcome proper is there. */
 export function FirstSetup({ harnesses }: { readonly harnesses: Harnesses }) {
@@ -12,10 +13,8 @@ export function FirstSetup({ harnesses }: { readonly harnesses: Harnesses }) {
           <div className="w-44">
             <WelcomePicture />
           </div>
-          <h1 className="text-xl font-medium tracking-tight">Welcome to Cortex</h1>
-          <p className="text-sm text-muted-foreground">
-            Agents run on Claude or Codex. Set up one of these runners to start. You can add the other at any time in the settings.
-          </p>
+          <h1 className="text-xl font-medium tracking-tight">{t('common.welcome')}</h1>
+          <p className="text-sm text-muted-foreground">{t('harness.firstSetup')}</p>
         </div>
         <HarnessList harnesses={harnesses} />
       </div>

@@ -1,5 +1,7 @@
 import { type FocusEvent, type KeyboardEvent, type ReactNode, useCallback, useRef } from 'react';
 
+import { t } from '~/i18n/i18n';
+
 interface RowNameInputProps {
   /** The name it has: a thread's title, or a project's name. */
   readonly name: string;
@@ -67,7 +69,7 @@ export function RowNameInput({ name, maxLength, onRename, onClose, children }: R
         ref={attach}
         type="text"
         name="row-name"
-        aria-label={`Rename ${name}`}
+        aria-label={t('common.renameName', { name })}
         autoComplete="off"
         defaultValue={name}
         maxLength={maxLength}

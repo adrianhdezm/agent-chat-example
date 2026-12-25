@@ -20,6 +20,7 @@ import { Trace, TraceDescription, TraceIcon, TraceLine, TraceTitle } from '~/com
 import type { RunChange } from '~/helpers/run.helper';
 import { formatTurnStats } from '~/helpers/turn.helper';
 import { usePickedRun } from '~/hooks/use-picked-run';
+import { t } from '~/i18n/i18n';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 import { type OpenThreadState, type TurnEnd } from '~/state/open-thread/open-thread.reducer';
 import { groupToolUses, pendingSwitch } from '~/state/open-thread/open-thread.selectors';
@@ -40,34 +41,32 @@ function Thinking() {
         </TraceIcon>
         {/* All of it: why is at the end. */}
         <TraceTitle className={trouble === null ? undefined : 'overflow-visible wrap-anywhere whitespace-normal'}>
-          {trouble ?? 'Thinking...'}
+          {trouble ?? t('messages.thinking')}
         </TraceTitle>
       </TraceLine>
     </Trace>
   );
 }
 
-const TURN_END = {
-  completed: { icon: CircleCheckIcon, title: 'Done' },
-  stopped: { icon: CircleStopIcon, title: 'Stopped' },
-  failed: { icon: CircleAlertIcon, title: 'Failed' },
-  interrupted: { icon: CircleSlashIcon, title: 'Interrupted' }
+const TURN_END_ICON = {
+  completed: CircleCheckIcon,
+  stopped: CircleStopIcon,
+  failed: CircleAlertIcon,
+  interrupted: CircleSlashIcon
 } as const;
 
 /** Where a turn ended, how, and what it took. */
 function TurnEndLine({ turnEnd }: { readonly turnEnd: TurnEnd }) {
-  const { icon: Icon, title } = TURN_END[turnEnd.outcome];
+  const Icon = TURN_END_ICON[turnEnd.outcome];
   return (
     <Trace>
       <TraceLine status={turnEnd.outcome === 'failed' ? 'error' : undefined}>
         <TraceIcon>
           <Icon />
         </TraceIcon>
-        <TraceTitle>{title}</TraceTitle>
+        <TraceTitle>{t(`messages.outcome.${turnEnd.outcome}`)}</TraceTitle>
         {/* Nobody knows how long it ran, nor what it used. */}
-        <TraceDescription>
-          {turnEnd.outcome === 'interrupted' ? 'The server stopped during this turn' : formatTurnStats(turnEnd)}
-        </TraceDescription>
+        <TraceDescription>{turnEnd.outcome === 'interrupted' ? t('messages.serverStopped') : formatTurnStats(turnEnd)}</TraceDescription>
       </TraceLine>
     </Trace>
   );
@@ -86,7 +85,7 @@ function Messages() {
   const thread = threads.find(({ id }) => id === threadId);
   const pending = pendingSwitch(openThread, thread, usePickedRun());
   // Until the list is in, nobody knows which one it is.
-  const agentName = thread?.agent.name ?? 'Agent';
+  const agentName = thread?.agent.name ?? t('common.agent');
   const isWorking = isAtWork(status);
 
   const blocks = groupToolUses(entries);
@@ -178,7 +177,7 @@ function ScrolledMessages() {
   return (
     <MessageScrollerProvider autoScroll defaultScrollPosition={position} scrollPreviousItemPeek={0}>
       <MessageScroller className="flex-1">
-        <MessageScrollerViewport aria-label="Messages">
+        <MessageScrollerViewport aria-label={t('messages.all')}>
           {/* As much space between the rows as above them, so that nothing of the row before shows over one at the top. */}
           <MessageScrollerContent className="mx-auto w-full max-w-3xl gap-6 px-4 py-6">
             <Messages />
@@ -197,7 +196,7 @@ export function MessageList() {
   if (status === 'opening') {
     return (
       <div role="status" className="flex flex-1 items-center justify-center">
-        <span className="sr-only">Opening the thread</span>
+        <span className="sr-only">{t('threads.opening')}</span>
         {/* Late, as it is rarely needed: the messages are mostly here at once. */}
         <LoaderCircleIcon className="animate-in animate-spin text-muted-foreground delay-300 fill-mode-both fade-in" />
       </div>

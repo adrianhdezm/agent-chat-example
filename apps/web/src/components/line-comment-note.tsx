@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { Button } from '~/components/ui/button';
 import { type LineComment, describeLines } from '~/helpers/line-comment.helper';
+import { t } from '~/i18n/i18n';
 import { cn } from '~/lib/utils';
 import { useLineCommentsActions } from '~/state/line-comments/line-comments.context';
 
@@ -26,7 +27,7 @@ export function LineCommentNote({ comment, children, className }: LineCommentNot
         type="button"
         variant="ghost"
         size="icon-xs"
-        aria-label={`Remove the comment on ${comment.path}, ${describeLines(comment)}`}
+        aria-label={t('comments.remove', { path: comment.path, place: describeLines(comment) })}
         onClick={() => {
           remove(comment.id);
         }}

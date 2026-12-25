@@ -80,7 +80,7 @@ describe('general-settings-page', () => {
     await show({ harnesses: harnessesWith('refused', 'not_set_up') });
 
     await expect.element(page.getByRole('link', { name: 'Set up Claude or Codex' })).toBeVisible();
-    expect(page.getByRole('combobox').elements()).toHaveLength(0);
+    expect(setting('Agent for new threads').elements()).toHaveLength(0);
   });
 
   it('says that the settings load, and why when they cannot be read', async () => {

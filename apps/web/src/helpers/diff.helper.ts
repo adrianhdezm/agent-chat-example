@@ -1,5 +1,8 @@
 import type { ChangedFile, RepositoryDiff } from '@cortex/protocol';
 
+import { formatNumber } from '~/i18n/format';
+import { t } from '~/i18n/i18n';
+
 /** How many lines of diffs are drawn before anyone asks: more take a while. */
 const LINES_OPEN_AT_FIRST = 1500;
 
@@ -12,10 +15,6 @@ export function totalOf(diffs: readonly DiffCounts[]): DiffCounts {
     additions: diffs.reduce((sum, { additions }) => sum + additions, 0),
     deletions: diffs.reduce((sum, { deletions }) => sum + deletions, 0)
   };
-}
-
-export function formatFileCount(count: number): string {
-  return count === 1 ? '1 file' : `${count.toLocaleString('en')} files`;
 }
 
 /** The paths of the files whose diff is open at first: those from the first on that take no long time to draw together. */
@@ -31,20 +30,20 @@ export function openAtFirst(files: readonly ChangedFile[]): ReadonlySet<string> 
 /** A number of bytes as one reads it, such as `120 KB`. */
 export function formatBytes(bytes: number): string {
   if (bytes < 1000) {
-    return `${String(bytes)} B`;
+    return `${formatNumber(bytes)} B`;
   }
   const [value, unit] = bytes < 1_000_000 ? [bytes / 1000, 'KB'] : [bytes / 1_000_000, 'MB'];
-  return `${value < 10 ? value.toFixed(1) : String(Math.round(value))} ${unit}`;
+  return `${formatNumber(value, value < 10 ? { minimumFractionDigits: 1, maximumFractionDigits: 1 } : { maximumFractionDigits: 0 })} ${unit}`;
 }
 
 /** What stands in place of the lines of a file that has none to show. */
 export function withoutLines({ additions, deletions, size, change }: ChangedFile): string {
   if (size) {
     const sizes = [size.before, size.after].filter((bytes) => bytes !== null).map(formatBytes);
-    return `Not shown line by line: ${sizes.join(' → ')}`;
+    return t('changes.notByLine', { sizes: sizes.join(' → ') });
   }
   if (additions + deletions > 0) {
-    return 'Too long to show here';
+    return t('changes.tooLong');
   }
-  return change === 'added' || change === 'deleted' ? 'Empty file' : 'No lines changed';
+  return change === 'added' || change === 'deleted' ? t('changes.emptyFile') : t('changes.noLines');
 }

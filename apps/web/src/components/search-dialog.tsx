@@ -7,7 +7,8 @@ import type { Thread } from '@cortex/protocol';
 import { ThreadStatusDot } from '~/components/thread-status-dot';
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '~/components/ui/command';
 import { useSidebar } from '~/components/ui/sidebar';
-import { STATUS_TEXT } from '~/helpers/thread-status.helper';
+import { titleOf } from '~/helpers/thread-title.helper';
+import { t } from '~/i18n/i18n';
 import { hasEveryWord } from '~/lib/has-every-word';
 import { cn } from '~/lib/utils';
 import { AGENTS_PATH, MCP_SERVERS_PATH, SETTINGS_PATH, SKILLS_PATH } from '~/paths';
@@ -16,10 +17,10 @@ import { useProjectList } from '~/state/project-list/project-list.context';
 import { useThreadList } from '~/state/thread-list/thread-list.context';
 
 const PAGES = [
-  { path: AGENTS_PATH, name: 'Agents', icon: BotIcon },
-  { path: SKILLS_PATH, name: 'Skills', icon: GraduationCapIcon },
-  { path: MCP_SERVERS_PATH, name: 'MCP servers', icon: PlugIcon },
-  { path: SETTINGS_PATH, name: 'Settings', icon: SettingsIcon }
+  { path: AGENTS_PATH, name: 'common.agents', icon: BotIcon },
+  { path: SKILLS_PATH, name: 'common.skills', icon: GraduationCapIcon },
+  { path: MCP_SERVERS_PATH, name: 'common.mcpServers', icon: PlugIcon },
+  { path: SETTINGS_PATH, name: 'common.settings', icon: SettingsIcon }
 ] as const;
 
 /** How many threads there are to pick from before anything is typed. */
@@ -32,7 +33,9 @@ interface ThreadItemProps {
   readonly onSelect: () => void;
 }
 
-function ThreadItem({ thread: { id, title, status }, project, onSelect }: ThreadItemProps) {
+function ThreadItem({ thread, project, onSelect }: ThreadItemProps) {
+  const { id, status } = thread;
+  const title = titleOf(thread);
   const { isConnected } = useOpenThreadSummary();
   return (
     <CommandItem value={id} keywords={[title, project ?? '']} onSelect={onSelect}>
@@ -45,7 +48,7 @@ function ThreadItem({ thread: { id, title, status }, project, onSelect }: Thread
       <span data-slot="command-shortcut" className="ml-auto max-w-2/5 shrink-0 truncate text-xs text-muted-foreground">
         {project}
       </span>
-      {isConnected && <span className="sr-only">{STATUS_TEXT[status]}</span>}
+      {isConnected && <span className="sr-only">{t(`threads.status.${status}`)}</span>}
     </CommandItem>
   );
 }
@@ -83,15 +86,15 @@ export function SearchDialog({ isOpen, onOpenChange, onCreate }: SearchDialogPro
     <CommandDialog
       open={isOpen}
       onOpenChange={handleOpenChange}
-      title="Search"
-      description="Search threads, projects and pages"
+      title={t('common.search')}
+      description={t('search.hint')}
       className="top-4 sm:top-1/6 sm:max-w-lg"
     >
-      <Command label="Search" filter={(_id, search, keywords = []) => (hasEveryWord(keywords.join(' '), search) ? 1 : 0)}>
-        <CommandInput name="search" placeholder="Search threads and projects..." value={query} onValueChange={edit} />
+      <Command label={t('common.search')} filter={(_id, search, keywords = []) => (hasEveryWord(keywords.join(' '), search) ? 1 : 0)}>
+        <CommandInput name="search" placeholder={t('search.placeholder')} value={query} onValueChange={edit} />
         <CommandList className="max-h-96">
-          <CommandEmpty>Nothing found</CommandEmpty>
-          <CommandGroup heading={isSearching ? 'Threads' : 'Recent threads'}>
+          <CommandEmpty>{t('search.empty')}</CommandEmpty>
+          <CommandGroup heading={isSearching ? t('common.threads') : t('search.recent')}>
             {(isSearching ? threads : threads.slice(0, RECENT)).map((thread) => (
               <ThreadItem
                 key={thread.id}
@@ -103,9 +106,9 @@ export function SearchDialog({ isOpen, onOpenChange, onCreate }: SearchDialogPro
               />
             ))}
           </CommandGroup>
-          <CommandGroup heading="Actions">
+          <CommandGroup heading={t('common.actions')}>
             {targets.map((project) => {
-              const name = project ? `New thread in ${project.name}` : 'New thread';
+              const name = project ? t('common.newThreadIn', { name: project.name }) : t('common.newThread');
               return (
                 <CommandItem
                   key={project?.id ?? 'new'}
@@ -121,9 +124,9 @@ export function SearchDialog({ isOpen, onOpenChange, onCreate }: SearchDialogPro
               );
             })}
             {PAGES.map(({ path, name, icon: Icon }) => (
-              <CommandItem key={path} value={path} keywords={[name]} onSelect={pick(() => void navigate(path))}>
+              <CommandItem key={path} value={path} keywords={[t(name)]} onSelect={pick(() => void navigate(path))}>
                 <Icon />
-                {name}
+                {t(name)}
               </CommandItem>
             ))}
           </CommandGroup>

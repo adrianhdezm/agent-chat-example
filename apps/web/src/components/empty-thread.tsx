@@ -1,5 +1,6 @@
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '~/components/ui/empty';
-import { listNames } from '~/helpers/repository.helper';
+import { formatNames } from '~/i18n/format';
+import { t } from '~/i18n/i18n';
 import { useOpenThread } from '~/state/open-thread/open-thread.context';
 import { useProjectList } from '~/state/project-list/project-list.context';
 import { useThreadList } from '~/state/thread-list/thread-list.context';
@@ -15,10 +16,10 @@ export function EmptyThread() {
   return (
     <Empty>
       <EmptyHeader>
-        <EmptyTitle>Ask the Agent a question...</EmptyTitle>
-        <EmptyDescription>Or give it a task to do in the workspace</EmptyDescription>
+        <EmptyTitle>{t('threads.askQuestion')}</EmptyTitle>
+        <EmptyDescription>{t('threads.askTask')}</EmptyDescription>
         {repositories.length > 0 && (
-          <EmptyDescription>It gets a fresh worktree of {listNames(repositories)} with your first message</EmptyDescription>
+          <EmptyDescription>{t('threads.worktree', { names: formatNames(repositories.map(({ name }) => name)) })}</EmptyDescription>
         )}
       </EmptyHeader>
     </Empty>

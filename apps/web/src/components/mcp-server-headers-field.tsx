@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from '~/components/ui/alert';
 import { Button } from '~/components/ui/button';
 import { tokensIn } from '~/helpers/access-token.helper';
 import { type McpServerFieldValues, isMoved, nextHeader } from '~/helpers/mcp-server-form.helper';
+import { t } from '~/i18n/i18n';
 import { useAccessTokenList } from '~/state/access-token-list/access-token-list.context';
 
 interface McpServerHeadersFieldProps {
@@ -23,12 +24,10 @@ export function McpServerHeadersField({ server, fields, onEdit }: McpServerHeade
   const sent = tokensIn(fields, tokens).map(({ name }) => name);
   return (
     <fieldset className="flex min-w-0 flex-col gap-3">
-      <legend className="text-sm font-medium">Headers</legend>
-      <p className="text-sm text-muted-foreground">
-        Sent with each request. A header says its text, then its token, as Bearer and a key. Text is shown as it is, so keep keys in tokens.
-      </p>
+      <legend className="text-sm font-medium">{t('mcp.headers')}</legend>
+      <p className="text-sm text-muted-foreground">{t('mcp.headersHint')}</p>
       {headers.length > 0 && (
-        <ul aria-label="Headers" className="flex flex-col gap-3">
+        <ul aria-label={t('mcp.headers')} className="flex flex-col gap-3">
           {headers.map((header, index) => (
             // A header has nothing of its own but its place: its name is being typed.
             <li key={index}>
@@ -56,14 +55,12 @@ export function McpServerHeadersField({ server, fields, onEdit }: McpServerHeade
             onEdit([...headers, nextHeader(headers)]);
           }}
         >
-          <PlusIcon /> Add header
+          <PlusIcon /> {t('mcp.addHeader')}
         </Button>
       )}
       {server && sent.length > 0 && isMoved(server, fields) && (
         <Alert>
-          <AlertDescription className="wrap-anywhere">
-            Saving sends {sent.join(', ')} to the new address. Take out what is not meant for it.
-          </AlertDescription>
+          <AlertDescription className="wrap-anywhere">{t('mcp.movedWarning', { names: sent.join(', ') })}</AlertDescription>
         </Alert>
       )}
     </fieldset>

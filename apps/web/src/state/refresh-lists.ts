@@ -1,3 +1,4 @@
+import { t } from '~/i18n/i18n';
 import type { ActionResult } from '~/lib/action-result';
 import { showError } from '~/lib/error-toast';
 
@@ -20,13 +21,16 @@ export async function refreshList({ status, refresh }: RefreshableList): Promise
     outdated.delete(refresh);
   } else if (status === 'ready') {
     outdated.add(refresh);
-    showError('Could not refresh the lists', {
-      description: 'What they show may be out of date.',
-      onRetry: () => {
-        const lists = [...outdated];
-        outdated.clear();
-        for (const again of lists) {
-          void refreshList({ status: 'ready', refresh: again });
+    showError(t('threads.refreshError'), {
+      description: t('threads.refreshErrorHint'),
+      retry: {
+        label: t('common.retry'),
+        onClick: () => {
+          const lists = [...outdated];
+          outdated.clear();
+          for (const again of lists) {
+            void refreshList({ status: 'ready', refresh: again });
+          }
         }
       }
     });

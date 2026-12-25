@@ -2,14 +2,15 @@ import { type ReactNode, useCallback, useMemo, useReducer } from 'react';
 
 import type { NewProject, ServerEvent } from '@cortex/protocol';
 
+import { t } from '~/i18n/i18n';
 import { failed, succeeded } from '~/lib/action-result';
 import { showError } from '~/lib/error-toast';
 import { reasonOf } from '~/lib/http-error';
-import { refreshList } from '~/lib/refresh-lists';
 import { ProjectService } from '~/services/project.service';
 import { ProjectListActionsContext, ProjectListContext } from '~/state/project-list/project-list.context';
 import { emptyProjectList, projectListReducer } from '~/state/project-list/project-list.reducer';
 import { useRepositoryActions } from '~/state/project-list/project-list.repositories';
+import { refreshList } from '~/state/refresh-lists';
 import { useServerEvent } from '~/state/server-connection/server-connection.context';
 import { useListRefresh } from '~/state/use-list-refresh';
 
@@ -25,7 +26,7 @@ async function loadProjects() {
 /** Holds the projects and the requests that change them, and reads them again when the server says they changed. */
 export function ProjectListProvider({ children }: { readonly children: ReactNode }) {
   const [state, dispatch] = useReducer(projectListReducer, emptyProjectList);
-  const { refresh, markChanged } = useListRefresh(loadProjects, dispatch, 'Could not load the projects');
+  const { refresh, markChanged } = useListRefresh(loadProjects, dispatch, t('projects.loadError'));
 
   useServerEvent((event) => {
     if (REFRESH_EVENTS.includes(event.type)) {
@@ -43,7 +44,7 @@ export function ProjectListProvider({ children }: { readonly children: ReactNode
         return succeeded(project);
       } catch (err) {
         console.error('Could not create the project', err);
-        return failed(reasonOf(err, 'Could not create the project'));
+        return failed(reasonOf(err, t('projects.createError')));
       }
     },
     [markChanged]
@@ -58,7 +59,7 @@ export function ProjectListProvider({ children }: { readonly children: ReactNode
         return succeeded();
       } catch (err) {
         console.error('Could not rename the project', err);
-        return failed(reasonOf(err, 'Could not rename the project'));
+        return failed(reasonOf(err, t('projects.renameError')));
       }
     },
     [markChanged]
@@ -73,8 +74,8 @@ export function ProjectListProvider({ children }: { readonly children: ReactNode
         return succeeded();
       } catch (err) {
         console.error('Could not delete the project', err);
-        showError('Could not delete the project');
-        return failed('Could not delete the project');
+        showError(t('projects.deleteError'));
+        return failed(t('projects.deleteError'));
       }
     },
     [markChanged]
