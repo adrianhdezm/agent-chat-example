@@ -2,6 +2,7 @@ import { CircleAlertIcon } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { ChangesPanel } from '~/components/changes-panel';
+import { FilesPanel } from '~/components/files-panel';
 import { FirstSetup } from '~/components/first-setup';
 import { MessageComposer } from '~/components/message-composer';
 import { MessageList } from '~/components/message-list';
@@ -14,6 +15,7 @@ import { t } from '~/i18n/i18n';
 import { useAgentList } from '~/state/agent-list/agent-list.context';
 import { isNothingSetUp } from '~/state/agent-list/agent-list.selectors';
 import { useOpenThread } from '~/state/open-thread/open-thread.context';
+import { useShownFiles } from '~/state/shown-files/shown-files.context';
 
 function Welcome() {
   const { harnesses } = useAgentList();
@@ -25,6 +27,7 @@ function Welcome() {
 
 export function ThreadPage() {
   const { threadId, status, error } = useOpenThread();
+  const { files } = useShownFiles();
 
   if (status === 'not_found') {
     return (
@@ -58,7 +61,7 @@ export function ThreadPage() {
           </>
         )}
       </div>
-      <ChangesPanel />
+      {files.length > 0 ? <FilesPanel /> : <ChangesPanel />}
     </div>
   );
 }

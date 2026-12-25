@@ -564,6 +564,7 @@ export const en = {
   },
   files: {
     all: 'Files',
+    close: 'Close the files',
     attach: 'Attach files',
     attachHint: 'Or paste them, or drop them anywhere on the page.',
     toAttach: 'Files to attach',

@@ -575,6 +575,7 @@ export const es: Messages = {
   },
   files: {
     all: 'Archivos',
+    close: 'Cerrar los archivos',
     attach: 'Adjuntar archivos',
     attachHint: 'También puedes pegarlos o soltarlos en cualquier parte de la página.',
     toAttach: 'Archivos para adjuntar',

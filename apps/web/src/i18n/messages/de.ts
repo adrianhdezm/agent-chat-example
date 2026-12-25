@@ -578,6 +578,7 @@ export const de: Messages = {
   },
   files: {
     all: 'Dateien',
+    close: 'Dateien schließen',
     attach: 'Dateien anhängen',
     attachHint: 'Oder füge sie ein, oder zieh sie irgendwo auf die Seite.',
     toAttach: 'Dateien zum Anhängen',

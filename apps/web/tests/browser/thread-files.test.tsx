@@ -9,7 +9,7 @@ import { ThreadPage } from '~/pages/thread.page';
 import { noOpenThread } from '~/state/open-thread/open-thread.reducer';
 
 import { PageFrame } from '../utils/page-frame';
-import { type PendingRequest, stubApi } from '../utils/stub-api';
+import { type PendingRequest, changedFileOf, repositoryDiffOf, stubApi } from '../utils/stub-api';
 import { type OpenThreadStub, StubContexts } from '../utils/stub-contexts';
 
 function Screen(open: Partial<OpenThreadStub>) {
@@ -28,11 +28,13 @@ function storedOf(digit: number, filename: string, contentType = 'text/plain'): 
 }
 const plan = storedOf(1, 'plan.txt');
 const photo = storedOf(2, 'photo.png', 'image/png');
+const sunset = storedOf(3, 'sunset.png', 'image/png');
 
 const fileOf = (name: string, type = 'text/plain') => new File(['hello'], name, { type });
 
 const box = page.getByRole('textbox', { name: 'Message' });
 const sendButton = page.getByRole('button', { name: 'Send' });
+const panel = (name: string) => page.getByRole('complementary', { name, exact: true });
 const attached = page.getByRole('list', { name: 'Attached files' });
 
 const pick = (...files: File[]) => userEvent.upload(page.getByLabelText('Files to attach'), files);
@@ -108,16 +110,19 @@ describe('thread-files', () => {
     expect(send).toHaveBeenCalledExactlyOnceWith('', { files: [plan] });
   });
 
-  it('says how many files a message has, and lists them to open a picture large and download any other', async () => {
+  it('says how many files a message has, and shows them beside the messages, pictures large, to be downloaded', async () => {
     await render(<Screen entries={[{ role: 'user', content: 'Look', files: [plan, photo] }]} />);
 
-    await page.getByRole('button', { name: '2 files' }).click();
-    await page.getByRole('list', { name: 'Files' }).getByRole('button', { name: 'Preview photo.png' }).click();
+    const button = page.getByRole('button', { name: '2 files' });
+    await button.click();
 
-    await expect.element(page.getByRole('dialog', { name: 'photo.png' })).toBeVisible();
-    await expect.element(page.getByRole('img', { name: 'photo.png' })).toHaveAttribute('src', `/api/threads/a/files/${photo.id}`);
-    await userEvent.keyboard('{Escape}');
+    await expect.element(button).toHaveAttribute('aria-expanded', 'true');
+    await expect
+      .element(panel('2 files').getByRole('img', { name: 'photo.png' }))
+      .toHaveAttribute('src', `/api/threads/a/files/${photo.id}`);
     await expect.element(page.getByRole('link', { name: 'Download plan.txt' })).toHaveAttribute('href', `/api/threads/a/files/${plan.id}`);
+    await page.getByRole('button', { name: 'Close the files' }).click();
+    await expect.element(panel('2 files')).not.toBeInTheDocument();
   });
 
   it('names a file that is alone on its message, and opens it at once', async () => {
@@ -127,7 +132,46 @@ describe('thread-files', () => {
     expect(preview.element().textContent).toBe('photo.png');
     await preview.click();
 
-    await expect.element(page.getByRole('dialog', { name: 'photo.png' })).toBeVisible();
+    await expect.element(panel('photo.png').getByRole('img', { name: 'photo.png' })).toBeVisible();
+    await preview.click();
+    await expect.element(panel('photo.png')).not.toBeInTheDocument();
+  });
+
+  it('closes the files of a message that leaves the thread, and one that is taken out of the message box', async () => {
+    // Arrange
+    const entries = [{ role: 'user', content: 'Look', files: [plan, photo] }] as const;
+    const refusedMessages = [{ content: '', files: [sunset], commandId: 'one' }];
+    const screen = await render(<Screen entries={entries} refusedMessages={refusedMessages} />);
+
+    // Act and assert
+    await page.getByRole('button', { name: '2 files' }).click();
+    await expect.element(panel('2 files')).toBeVisible();
+    await screen.rerender(<Screen refusedMessages={refusedMessages} />);
+    await expect.element(panel('2 files')).not.toBeInTheDocument();
+    await page.getByRole('button', { name: 'Preview sunset.png' }).click();
+    await expect.element(panel('sunset.png')).toBeVisible();
+    await page.getByRole('button', { name: 'Remove sunset.png' }).click();
+    await expect.element(panel('sunset.png')).not.toBeInTheDocument();
+  });
+
+  it('shows files in place of the changes, which are back once those are closed or asked for', async () => {
+    await render(
+      <StubContexts
+        open={{ threadId: 'a', entries: [{ role: 'user', content: 'Look', files: [plan, photo] }] }}
+        changes={{ threadId: 'a', status: 'ready', diffs: [repositoryDiffOf('api', [changedFileOf('a.ts')])], isShown: true }}
+      >
+        <PageFrame>
+          <ThreadPage />
+        </PageFrame>
+      </StubContexts>
+    );
+    await expect.element(panel('Changes')).toBeVisible();
+
+    await page.getByRole('button', { name: '2 files' }).click();
+    await expect.element(panel('Changes')).not.toBeInTheDocument();
+    await expect.element(panel('2 files')).toBeVisible();
+    await page.getByRole('button', { name: /^1 file Lines/ }).click();
+    await expect.element(panel('Changes')).toBeVisible();
   });
 
   it('takes one that is removed out of the thread, and sends the others', async () => {
