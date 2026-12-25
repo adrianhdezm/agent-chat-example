@@ -20,7 +20,7 @@ const show = (stubs: Partial<OpenThreadStub> = {}) =>
   render(
     <StubContexts threads={{ threads: [begun] }} open={{ ...open, ...stubs }}>
       <div className="mt-80">
-        <MessageComposer />
+        <MessageComposer threadId="a" />
       </div>
     </StubContexts>
   );
@@ -135,7 +135,7 @@ describe('skill-menu', () => {
         skills={{ skills: [review, notes] }}
         open={{ ...noOpenThread, threadId: fresh.id, chosenAgentId }}
       >
-        <MessageComposer />
+        <MessageComposer threadId="a" />
       </StubContexts>
     );
 
@@ -160,7 +160,7 @@ describe('skill-menu', () => {
         open={{ ...open, chosenModel }}
       >
         <div className="mt-80">
-          <MessageComposer />
+          <MessageComposer threadId="a" />
         </div>
       </StubContexts>
     );
@@ -184,7 +184,7 @@ describe('skill-menu', () => {
     // Act and assert: in a thread that has begun.
     const { rerender } = await render(
       <StubContexts threads={{ threads: [ofThread] }} open={open}>
-        <MessageComposer />
+        <MessageComposer threadId="a" />
       </StubContexts>
     );
     await input.fill('/');
@@ -198,7 +198,7 @@ describe('skill-menu', () => {
         skills={{ skills: [notes, style] }}
         open={{ ...noOpenThread, threadId: fresh.id }}
       >
-        <MessageComposer />
+        <MessageComposer threadId="a" />
       </StubContexts>
     );
     await input.fill('/');
@@ -209,7 +209,7 @@ describe('skill-menu', () => {
     const plain = threadOf(3, 'Plain');
     await render(
       <StubContexts threads={{ threads: [plain] }} open={{ ...open, threadId: plain.id }}>
-        <MessageComposer />
+        <MessageComposer threadId="a" />
       </StubContexts>
     );
 

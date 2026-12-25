@@ -47,11 +47,20 @@ export class TestThread {
     this.#threads.onThreadsChange(listener);
   }
 
-  subscribe(subscriber: Subscriber): void {
+  /** With `isLooking` false, the client's page is out of sight as it opens the thread. */
+  subscribe(subscriber: Subscriber, isLooking = true): void {
     const connectionId = crypto.randomUUID();
     this.#connectionIds.set(subscriber, connectionId);
     this.#connections.add(connectionId, subscriber);
-    this.#threads.subscribe(this.#threadId, connectionId);
+    this.#threads.subscribe(this.#threadId, connectionId, isLooking);
+  }
+
+  /** The page of the subscriber goes out of sight, or is back. */
+  look(subscriber: Subscriber, isLooking: boolean): void {
+    const connectionId = this.#connectionIds.get(subscriber);
+    if (connectionId !== undefined) {
+      this.#threads.look(this.#threadId, connectionId, isLooking);
+    }
   }
 
   unsubscribe(subscriber: Subscriber): void {

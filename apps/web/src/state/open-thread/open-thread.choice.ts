@@ -7,7 +7,7 @@ import type { OpenThreadAction, OpenThreadState } from '~/state/open-thread/open
 import { hasMessages } from '~/state/open-thread/open-thread.selectors';
 import { useThreadList } from '~/state/thread-list/thread-list.context';
 
-interface ThreadChoice {
+export interface ThreadChoice {
   /** The agent that is picked, while there is still such an agent. */
   readonly chosenAgentId: string | null;
   /** The model that is picked, while it is one of what the thread will run on. */

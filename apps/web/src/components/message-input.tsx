@@ -1,7 +1,10 @@
 import { type KeyboardEvent, useEffect, useId, useRef } from 'react';
 
+import type { ThreadSkill } from '@cortex/protocol';
+
 import { SkillMenu } from '~/components/skill-menu';
 import { InputGroupTextarea } from '~/components/ui/input-group';
+import { useRecall } from '~/hooks/use-recall';
 import { useSkillMenu } from '~/hooks/use-skill-menu';
 import { useThreadSkills } from '~/hooks/use-thread-skills';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
@@ -9,12 +12,18 @@ import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-th
 interface MessageInputProps {
   readonly value: string;
   readonly onChange: (text: string) => void;
+  /** Whether an earlier message is in it, as it was said. */
+  readonly isRecalled: boolean;
+  /** Puts the message before or after that one in it, of those that were sent. */
+  readonly onRecall: (messages: readonly string[], step: -1 | 1) => void;
   readonly isInvalid: boolean;
   /** The ids of what says something of what is typed, for a screen reader to say there too. */
   readonly describedBy: readonly string[];
   /** The id of the `send` of a message from the queue that was put in to be edited, while one is. */
   readonly editedId: string | undefined;
 }
+
+const NO_SKILLS: readonly ThreadSkill[] = [];
 
 /**
  * Where a message is typed, in the message box. Enter sends, Shift+Enter starts a new line, and Escape stops the agent. It is ready
@@ -23,19 +32,24 @@ interface MessageInputProps {
  *
  * A `/` that starts a word opens the menu of the thread's skills over the box, which then has the arrows, Enter, Tab and Escape
  * until a skill is picked or the menu is closed: see `useSkillMenu`.
+ *
+ * In an empty box the arrows bring back the messages sent in this thread: see `useRecall`. No menu opens on a skill one of them calls.
  */
-export function MessageInput({ value, onChange, isInvalid, describedBy, editedId }: MessageInputProps) {
+export function MessageInput({ value, onChange, isRecalled, onRecall, isInvalid, describedBy, editedId }: MessageInputProps) {
   const { status, isConnected } = useOpenThread();
   const { stop } = useOpenThreadActions();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const skills = useThreadSkills();
   const menuId = useId();
-  const menu = useSkillMenu({ id: menuId, text: value, skills, inputRef, onChange });
+  const menu = useSkillMenu({ id: menuId, text: value, skills: isRecalled ? NO_SKILLS : skills, inputRef, onChange });
+  const recall = useRecall({ isRecalled, onRecall });
 
-  // On a touch screen this would bring up the keyboard, over the messages.
+  // On a touch screen this would bring up the keyboard, over the messages. A draft that was kept is gone on with at its end.
   useEffect(() => {
-    if (window.matchMedia('(pointer: fine)').matches) {
-      inputRef.current?.focus();
+    const input = inputRef.current;
+    if (input && window.matchMedia('(pointer: fine)').matches) {
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
     }
   }, []);
 
@@ -53,7 +67,7 @@ export function MessageInput({ value, onChange, isInvalid, describedBy, editedId
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     // While an input method is composing, Enter picks a word and Escape drops it.
-    if (event.nativeEvent.isComposing || menu.handleKeyDown(event)) {
+    if (event.nativeEvent.isComposing || menu.handleKeyDown(event) || recall(event)) {
       return;
     }
     if (event.key === 'Enter' && !event.shiftKey) {

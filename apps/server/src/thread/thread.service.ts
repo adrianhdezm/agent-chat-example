@@ -16,7 +16,7 @@ import {
 
 import type { AgentService } from '../agent/agent.service.ts';
 import { NO_TOKENS } from '../harness/harness.constants.ts';
-import type { AgentMcpServer, JsonValue, ResumeState } from '../harness/harness.interface.ts';
+import type { AgentMcpServer, JsonValue, SessionStart } from '../harness/harness.interface.ts';
 import type { HarnessService } from '../harness/harness.service.ts';
 import type { McpServerService } from '../mcp-server/mcp-server.service.ts';
 import type { DbClient } from '../platform/database/client.ts';
@@ -61,10 +61,7 @@ type ToolStarted = Omit<Event<'tool_started'>, 'type' | 'threadId' | 'seq'>;
 type ThreadHistory = Pick<Event<'subscribed'>, 'messages' | 'turns' | 'toolCalls'>;
 
 /** What continues a thread's session: what its harness gave last, and what it gave at the earlier time the thread was rewound to since. */
-export interface SavedSession {
-  readonly resumeFrom: ResumeState;
-  readonly rewindTo?: ResumeState;
-}
+export type SavedSession = Required<Pick<SessionStart, 'resumeFrom'>> & Pick<SessionStart, 'rewindTo'>;
 
 /** What a `send` gives: the message, what it chooses, and the message of the user's it takes the place of, when it does. */
 type Sent = SentMessage & ThreadChoice & { readonly rewindTo?: string | undefined };
@@ -137,10 +134,16 @@ export class ThreadService {
     this.#registry.on('threads_changed', listener);
   }
 
-  /** Has the client follow the thread: it is sent the thread as it is, also when it follows it already, then every new event. */
-  subscribe(threadId: string, connectionId: string): void {
+  /** Has the client follow the thread: it is sent the thread as it is, also when it follows it already, then every new event. What the agent finished is seen by it, unless its page is out of sight. */
+  subscribe(threadId: string, connectionId: string, isLooking = true): void {
     this.requireThread(threadId);
-    this.#registry.send({ type: 'subscribe', threadId, connectionId });
+    this.#registry.send({ type: 'subscribe', threadId, connectionId, isLooking });
+  }
+
+  /** Says whether the page of a client that follows the thread is in sight by now: what the agent finishes is seen only by one that is. */
+  look(threadId: string, connectionId: string, isLooking: boolean): void {
+    this.requireThread(threadId);
+    this.#registry.send({ type: 'look', threadId, connectionId, isLooking });
   }
 
   unsubscribe(threadId: string, connectionId: string): void {
@@ -412,7 +415,7 @@ export class ThreadService {
     return { type: 'turn_started', threadId };
   }
 
-  /** Marks the turn over, and seen when someone follows the thread now. */
+  /** Marks the turn over, and seen when someone looks at the thread now. */
   finishWork(threadId: string, isSeen: boolean): void {
     const now = new Date();
     this.#daos.threadDao.update({ id: threadId, lastFinishedAt: now, activeTurnStartedAt: null, ...(isSeen ? { lastSeenAt: now } : {}) });

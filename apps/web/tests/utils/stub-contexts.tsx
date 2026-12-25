@@ -10,6 +10,7 @@ import {
 import { type AccessTokenListState, emptyAccessTokenList } from '~/state/access-token-list/access-token-list.reducer';
 import { type AgentListActions, AgentListActionsContext, AgentListContext } from '~/state/agent-list/agent-list.context';
 import { type AgentListState, emptyAgentList } from '~/state/agent-list/agent-list.reducer';
+import { LineCommentsProvider } from '~/state/line-comments/line-comments.provider';
 import {
   type McpServerListActions,
   McpServerListActionsContext,
@@ -125,6 +126,7 @@ const stubOpenThread: OpenThreadStub = {
   open: () => undefined,
   close: () => undefined,
   send: () => undefined,
+  sendAside: () => undefined,
   stop: () => undefined,
   rewind: () => undefined,
   updateSkills: () => undefined,
@@ -166,7 +168,7 @@ interface StubContextsProps {
 /**
  * The contexts the components read, without a server: connected, with the built-in agents, and empty but for what the test passes. Each
  * slice's state and actions come from the one object, as a component would not know which context they are in. Also a router for their
- * links, unless the test has one.
+ * links, unless the test has one. The comments on lines are the real ones: only the browser keeps them.
  */
 export function StubContexts({
   pullRequests,
@@ -210,7 +212,7 @@ export function StubContexts({
                                     <ThreadChangesActionsContext value={threadChanges}>
                                       <ThreadPullRequestsContext value={threadPullRequests}>
                                         <ThreadPullRequestsActionsContext value={threadPullRequests}>
-                                          {children}
+                                          <LineCommentsProvider>{children}</LineCommentsProvider>
                                         </ThreadPullRequestsActionsContext>
                                       </ThreadPullRequestsContext>
                                     </ThreadChangesActionsContext>

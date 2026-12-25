@@ -48,7 +48,7 @@ export function RepositoryChanges({ diff }: { readonly diff: RepositoryDiff }) {
       {files.length > 0 && (
         <ul className="flex flex-col gap-2">
           {files.map((file) => (
-            <ChangedFile key={file.path} file={file} isOpenAtFirst={open.has(file.path)} />
+            <ChangedFile key={file.path} repository={name} file={file} isOpenAtFirst={open.has(file.path)} />
           ))}
         </ul>
       )}

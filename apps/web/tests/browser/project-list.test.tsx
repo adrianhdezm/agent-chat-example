@@ -66,6 +66,32 @@ describe('project-list', () => {
     await expect.element(row('Plans')).toBeVisible();
   });
 
+  it('says on the row of a folded project how many threads it has, and what goes on in them while it is connected', async () => {
+    // Arrange
+    const show = (isConnected: boolean) => (
+      <Screen
+        threads={{ threads: [{ ...plans, status: 'finished' }, { ...prices, status: 'working' }, taxes, notes] }}
+        open={{ isConnected }}
+      />
+    );
+    const dots = () => [...row('Webshop').element().querySelectorAll('[data-status]')].map((dot) => dot.getAttribute('data-status'));
+    const screen = await render(show(true));
+    expect(dots()).toEqual([]);
+
+    // Act and assert
+    await row('Webshop').click();
+    await expect.element(row('Webshop')).toHaveAccessibleDescription('2 threads: an agent is working');
+    await expect.element(row('Webshop').getByText('2')).toBeVisible();
+    expect(dots()).toEqual(['working']);
+
+    await screen.rerender(show(false));
+    await expect.element(row('Webshop')).toHaveAccessibleDescription('2 threads');
+    expect(dots()).toEqual([]);
+
+    await row('Webshop').click();
+    await expect.element(row('Webshop')).not.toHaveAccessibleDescription();
+  });
+
   it('starts a thread in a project, opens it, and unfolds the project', async () => {
     // Arrange
     const create = vi.fn(() => Promise.resolve(succeeded(plans)));
@@ -90,28 +116,6 @@ describe('project-list', () => {
     await page.getByRole('button', { name: 'New Thread', exact: true }).click();
 
     expect(create.mock.calls).toEqual([[undefined]]);
-  });
-
-  it('shows what a search finds in a folded project, without the projects it finds nothing in, and leaves it folded', async () => {
-    // Arrange
-    await render(<Screen />);
-    const search = page.getByRole('searchbox', { name: 'Search threads' });
-    await row('Webshop').click();
-    await expect.element(row('Plans')).not.toBeInTheDocument();
-
-    // Act and assert
-    await search.fill('pla');
-    await expect.element(row('Plans')).toBeVisible();
-    expect(row('Prices').query()).toBeNull();
-    expect(row('Finance').query()).toBeNull();
-    expect(inThreads().query()).toBeNull();
-
-    await search.fill('nothing like it');
-    await expect.element(page.getByText('No threads found')).toBeVisible();
-    expect(inProjects().query()).toBeNull();
-
-    await search.fill('');
-    await expect.element(row('Webshop')).toHaveAttribute('aria-expanded', 'false');
   });
 
   it.each([

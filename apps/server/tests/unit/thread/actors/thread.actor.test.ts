@@ -184,6 +184,8 @@ describe('thread.actor', () => {
     await lastEventIs('agent_failed');
 
     expect(messagesOf(threadId).map(({ content }) => content)).toEqual(['one', 'Half a', 'two']);
+    // Also told to who comes later, whom nobody told that it died.
+    expect(opened(liveThread)).toMatchObject({ isWorking: false, turns: [{ outcome: 'failed' }] });
   });
 
   it('reports each time its agent starts working and is done, also by dying', async () => {
@@ -256,6 +258,28 @@ describe('thread.actor', () => {
       // Assert
       expect(betweenTurns).toBe('working');
       expect(statuses.slice(-2)).toEqual(['finished', 'waiting']);
+    });
+
+    it('has finished while everyone who has it open looks elsewhere, until one of them is back', async () => {
+      // Arrange
+      const { agents, liveThread, statusIs } = setUpAlone();
+      const follower = () => undefined;
+      liveThread.subscribe(follower);
+
+      // Act and assert
+      liveThread.send('one');
+      agents[0]?.emit(turnEnded());
+      await statusIs('waiting');
+
+      liveThread.look(follower, false);
+      liveThread.send('two');
+      agents[0]?.emit(turnEnded());
+      await statusIs('finished');
+      liveThread.subscribe(() => undefined, false);
+      expect(liveThread.status).toBe('finished');
+
+      liveThread.look(follower, true);
+      expect(liveThread.status).toBe('waiting');
     });
 
     it('has finished when its agent dies in a turn, but not between turns', async () => {

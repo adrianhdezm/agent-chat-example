@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
 
+import { keepDraft, readDraft } from '~/helpers/thread-store.helper';
 import { useThreadList, useThreadListActions } from '~/state/thread-list/thread-list.context';
 import { ThreadListProvider } from '~/state/thread-list/thread-list.provider';
 
@@ -90,5 +91,22 @@ describe('thread-list-provider', () => {
 
     // Assert
     await expect.poll(titles).toBe('Notes');
+  });
+
+  it('lets go of the drafts of threads that are gone, and keeps the others', async () => {
+    // Arrange
+    keepDraft(plans.id, 'to a thread that is deleted elsewhere');
+    keepDraft(notes.id, 'to one that is there');
+    const requests = stubApi();
+    await render(<Screen />, { wrapper: Providers });
+
+    // Act
+    await click('Refresh');
+    requests[0]?.answer([notes]);
+    await expect.poll(titles).toBe('Notes');
+
+    // Assert
+    expect(readDraft(plans.id)).toBe('');
+    expect(readDraft(notes.id)).toBe('to one that is there');
   });
 });

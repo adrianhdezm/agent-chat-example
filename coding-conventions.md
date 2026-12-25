@@ -399,6 +399,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **State one component uses stays in it**, in a `useReducer` of its own, or in the hook it uses, with the reducer in the same file
   as in `hooks/use-form.ts`. The message draft does: in a context, each
   keystroke would render the messages again.
+- **What the browser keeps from one visit to the next goes through `lib/browser-store.ts`**, under a key that starts with `cortex.` and that one
+  helper owns: what is written in a thread and not sent, in `helpers/thread-store.helper.ts`, and whether to notify, in `helpers/notification.helper.ts`. A browser can refuse to keep anything, so nothing may depend on
+  it, and what belongs to a thread goes when a list of the threads comes without that one. What the server should know is not kept there.
 - **The messages only scroll through their `MessageScroller`**, or it puts the last question back at the top: use
   `hooks/use-reveal.ts`, not `scrollIntoView`. Its `autoScroll` follows a reply to the end until the reader scrolls up; what
   opens within the messages calls `hold` first, or the line that was clicked moves away, as a tool call does and the box a message of
@@ -410,6 +413,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
   its id. Rewinding and editing are offered between turns only, and say why when they are not, as the server refuses both while the
   agent works. An edit is sent as a `send` that names the message it takes the place of, so the server rewinds and sends in one
   step, or does neither; nothing changes on the screen until the server says what the thread holds by then.
+- **A turn that did not get done is tried again with the same `send`**, `components/retry-turn.tsx` in the last row: `retryOf` says what to send in
+  place of which message, with what was given to the agent during the turn, as that goes with it. Not one the user stopped. It does not ask
+  first, as it says beside the button what goes.
 - **What can be done with a thread or a project is behind the three dots at the end of its row**, in `components/row-menu.tsx`: rename it, or
   delete it; and for a project, open its page, or start a thread in it, which a button beside the dots does too. They show while the pointer or the focus is on the row, and always on a narrow screen. Each is renamed in its row,
   in `components/row-name-input.tsx`, with no button: Enter saves, and so does leaving the field, while Escape leaves the name as it was.
@@ -419,7 +425,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `components/thread-list.tsx`. A thread whose project the client does not have yet, or no longer, is shown in neither: the lists are read apart,
   and it would jump from one place to the other. Only when the projects could not be loaded are all threads under Threads. Which
   projects are folded is in the `project-list` slice, as a phone unmounts the sidebar each time it closes, and is forgotten with the
-  page. A search shows what it found in a folded project too, and leaves it folded.
+  page. The row of a folded one says for its threads what their own would: `statusOfHidden`, where work goes before what has finished, and nothing
+  is said of threads that only wait. The search is a dialog of its own,
+  `components/search-dialog.tsx`, and changes nothing in the sidebar. A page that is added to the sidebar is added there too.
 - **What the open thread changed is the `thread-changes` slice**, read as a thread of a project is opened, after each `turn_ended` and as it is
   shown. `components/changes-panel.tsx` shows it beside the messages, or in a `Sheet` where there is no room. The lines are drawn by
   [`@pierre/diffs`](https://diffs.com), at an exact version, in `components/file-diff.tsx` alone, which is imported lazily, as it is big. It
@@ -427,6 +435,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **The pull requests of the open thread are the `thread-pull-requests` slice**, read at the same times, as their list is opened and as the user comes
   back to the page, as they may have merged one. It is apart from the changes, which do not wait for GitHub. `components/pull-requests-button.tsx` is
   all there is of them: one button, which opens the first with a click and then has the list.
+- **Comments on what changed are the `line-comments` slice** until they are sent, all as one message like any other: `toMessage` in `helpers/line-comment.helper.ts`
+  puts them in words, with the lines they are of, so neither the server nor the agent knows of comments. One is shown under its lines
+  only while the diff still has them as they were, and always in `components/line-comments-bar.tsx`: the diff is read again after each turn.
+  So the one being written is in the slice too, and not in its form, which goes to the bar when its lines are gone. The tabs of a
+  browser share the comments, and each has its own that is being written.
 - **The messages that wait are at the end of the thread**, in `components/queued-messages.tsx`: each in a bubble like the one it will
   be said in, with a dashed border, and under it whether it only waits or goes next and what can be done with it. Send now, Edit and
   Remove each ask the server, and nothing changes on the screen until it says what waits by then, with a `queue_changed` or the
@@ -445,6 +458,10 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **What deletes or archives goes through `ConfirmDestructive`**, which asks first, behind a red button, wherever that is. Rewinding
   a thread does: it takes messages out for good. Saving an edited message does not ask again: the box it is edited in says what
   saving does, beside the button. Nor does removing a message that waits: it was never said.
+- **What the agent finishes is seen by a page that is in sight**, `hooks/use-page-in-sight.ts`: the client says as it follows a thread whether it is, and with a
+  `look` when that changes, so that the server marks a thread in a tab in the background as `finished`. `components/thread-alerts.tsx` tells of those
+  outside the page: how many in the title of the tab, and each as it finishes, with a notification, while the page is out of sight. Whether to notify is up to each browser, as its permission is, in
+  `helpers/notification.helper.ts`.
 - **The settings are pages in a layout of their own**, `layouts/settings.layout.tsx`, a route within `MainLayout`'s with the links between
   them: `pages/general-settings.page.tsx`, and one for each other part. A new part is a page, a path below `SETTINGS_PATH` and a link in the
   layout. A setting is a `SettingRow`, saved as it is picked, with no button.
@@ -707,7 +724,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `cache_write_input_tokens`, written to it. What is left is new to the model and in no cache. A turn from before the writes were counted has none.
 - **A turn under way is marked on its thread**, `active_turn_started_at`, until it ends. At start, before it listens, the server
   ends each marked turn as `interrupted`: no agent runs it any longer. A thread is `finished` while its `last_finished_at` is
-  after its `last_seen_at`.
+  after its `last_seen_at`. It is seen by a client that follows it and looks, one of the `watchers` of its machine: a page that is out of sight
+  follows it and sees nothing.
 
 ### The agent
 

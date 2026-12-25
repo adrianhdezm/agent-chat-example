@@ -5,6 +5,8 @@ import type { ThreadEvent } from './thread.context.ts';
 export function forThread(event: ForThread): ThreadEvent {
   switch (event.type) {
     case 'subscribe':
+    case 'look':
+      return { type: event.type, connectionId: event.connectionId, isLooking: event.isLooking };
     case 'unsubscribe':
       return { type: event.type, connectionId: event.connectionId };
     case 'send':
