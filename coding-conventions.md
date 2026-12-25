@@ -442,7 +442,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   is said of threads that only wait. The search is a dialog of its own,
   `components/search-dialog.tsx`, and changes nothing in the sidebar. A page that is added to the sidebar is added there too.
 - **What the open thread changed is the `thread-changes` slice**, read as a thread of a project is opened, after each `turn_ended` and as it is
-  shown. `components/changes-panel.tsx` shows it in a `SidePanel`. The lines are drawn by
+  shown. `components/changes-panel.tsx` shows it beside the messages, or in a `Sheet` where there is no room. The lines are drawn by
   [`@pierre/diffs`](https://diffs.com), at an exact version, in `components/file-diff.tsx` alone, which is imported lazily, as it is big. It
   is given the hunks with a made-up name, and the real one apart: an agent names the files.
 - **Comments on what changed are the `line-comments` slice** until they are sent, all as one message like any other: `toMessage` in `helpers/line-comment.helper.ts`
@@ -463,10 +463,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   of the box is deleted on the server too. What is left in it stays there, and the browser keeps which it is with the text of the draft. Only what is taken out of an edited message waits
   for that to be sent: Cancel edit says it again with all its files.
 - **A file in the thread is a `FileTile`**: a tile in the message box, and a chip where it is alone on a message. A message with more, said or in the
-  queue, has the one button of `MessageFiles`, which says how many. `isPicture` says what is a picture: that is shown, and any other file
-  is downloaded.
-- **What is looked at along with a thread is in a `SidePanel`**, and not in a dialog: beside the messages, or in a `Sheet` where there is no room. There is one
-  at a time. The files, which files being the `shown-files` slice, go before the changes, which are back once the files are closed.
+  queue, has the one button of `MessageFiles`, which says how many. What opens is always `FileViewer`, a dialog with the list of them and the one
+  that is picked large. `isPicture` says what can be shown, and any other file is downloaded.
 - **Pages are React Router routes**, in `router.tsx`, the children of a route without a path whose `element` is
   `MainLayout`. The layout is then mounted once and draws each page in its `Outlet`; as its element is made once, React Router hands
   the same one back on every navigation, and only the `Outlet` is drawn again. The layout has the state, the sidebar and the

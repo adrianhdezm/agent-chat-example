@@ -43,13 +43,16 @@ test.describe('files', () => {
       await expect(openRow(page)).toHaveAttribute('title', 'Waiting for you');
       await page.reload();
       await main(page).getByRole('button', { name: '3 files' }).click();
-      const files = page.getByRole('complementary', { name: '3 files' }).getByRole('list', { name: 'Files' });
+      const files = page.getByRole('list', { name: 'Files' });
       await expect(files.getByRole('listitem')).toHaveCount(3);
       const download = page.waitForEvent('download');
       await files.getByRole('link', { name: 'Download my apples.txt' }).click();
       expect((await download).suggestedFilename()).toBe('my apples.txt');
-      await expect(files.getByRole('img', { name: 'pixel.png' })).toHaveJSProperty('naturalWidth', 1);
-      await page.getByRole('button', { name: 'Close the files' }).click();
+      await files.getByRole('button', { name: 'Preview pixel.png' }).click();
+      const preview = page.getByRole('dialog', { name: '3 files' }).getByRole('img', { name: 'pixel.png' });
+      await expect(preview).toHaveJSProperty('naturalWidth', 1);
+      await page.keyboard.press('Escape');
+      await expect(preview).toHaveCount(0);
 
       await openRow(page).locator('..').getByRole('button').last().click();
       await page.getByRole('menuitem', { name: 'Delete' }).click();

@@ -5,39 +5,21 @@ import { Button } from '~/components/ui/button';
 import { totalOf } from '~/helpers/diff.helper';
 import { t } from '~/i18n/i18n';
 import { cn } from '~/lib/utils';
-import { useShownFiles, useShownFilesActions } from '~/state/shown-files/shown-files.context';
 import { useThreadChanges, useThreadChangesActions } from '~/state/thread-changes/thread-changes.context';
 
 /** What the open thread changed in its repositories, in short. It shows and hides all of it, and is there once there is something. */
 export function ChangesButton() {
-  const { status, diffs, isShown: isOpen } = useThreadChanges();
+  const { status, diffs, isShown } = useThreadChanges();
   const { show, hide } = useThreadChangesActions();
-  const { files } = useShownFiles();
-  const { hide: hideFiles } = useShownFilesActions();
-  // Files that are looked at are in their place, until those are closed.
-  const isShown = isOpen && files.length === 0;
   const { fileCount, ...lines } = totalOf(diffs);
   const isUnread = status === 'failed' || diffs.some(({ error }) => error !== null);
   // Commits can undo each other, which leaves no file changed.
   const hasCommits = diffs.some(({ commits }) => commits.length > 0);
-  if (fileCount === 0 && !hasCommits && !isUnread && !isOpen) {
+  if (fileCount === 0 && !hasCommits && !isUnread && !isShown) {
     return null;
   }
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      aria-expanded={isShown}
-      onClick={() => {
-        if (isShown) {
-          hide();
-        } else {
-          hideFiles();
-          show();
-        }
-      }}
-    >
+    <Button type="button" variant="outline" size="sm" aria-expanded={isShown} onClick={isShown ? hide : show}>
       <FileDiffIcon />
       {fileCount === 0 ? (
         t('changes.title')

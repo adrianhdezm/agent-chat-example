@@ -564,7 +564,6 @@ export const en = {
   },
   files: {
     all: 'Files',
-    close: 'Close the files',
     attach: 'Attach files',
     attachHint: 'Or paste them, or drop them anywhere on the page.',
     toAttach: 'Files to attach',
@@ -574,6 +573,8 @@ export const en = {
     remove: 'Remove {{name}}',
     download: 'Download {{name}}',
     preview: 'Preview {{name}}',
+    noPreview: 'There is no preview of this kind of file.',
+    downloadIt: 'Download',
     tooLarge: 'Larger than {{size}}',
     badName: 'Rename it: too long, or an odd character',
     tooMany: 'Too many files to send. The limit is {{limit, number}}.',

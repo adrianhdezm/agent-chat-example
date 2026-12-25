@@ -7,8 +7,6 @@ import { Button } from '~/components/ui/button';
 import { InputGroupAddon } from '~/components/ui/input-group';
 import type { DraftFile } from '~/hooks/use-draft';
 import { t } from '~/i18n/i18n';
-import { useShownFiles, useShownFilesActions } from '~/state/shown-files/shown-files.context';
-import { areShown } from '~/state/shown-files/shown-files.selectors';
 
 interface DraftFilesProps {
   readonly threadId: string;
@@ -77,8 +75,6 @@ function PendingTile({ file, onRetry }: { readonly file: DraftFile; readonly onR
 export function DraftFiles({ threadId, files, onRetry, onRemove }: DraftFilesProps) {
   const listRef = useRef<HTMLUListElement>(null);
   const shown = useRef(0);
-  const { files: looked } = useShownFiles();
-  const { hide } = useShownFilesActions();
 
   useEffect(() => {
     const list = listRef.current;
@@ -108,9 +104,6 @@ export function DraftFiles({ threadId, files, onRetry, onRemove }: DraftFilesPro
               data-remove
               onClick={(event) => {
                 moveFocus(event.currentTarget, true);
-                if (file.uploaded !== null && areShown({ files: looked }, [file.uploaded])) {
-                  hide();
-                }
                 onRemove(file);
               }}
               // As large under a finger as it can be without covering the picture.

@@ -578,7 +578,6 @@ export const de: Messages = {
   },
   files: {
     all: 'Dateien',
-    close: 'Dateien schließen',
     attach: 'Dateien anhängen',
     attachHint: 'Oder füge sie ein, oder zieh sie irgendwo auf die Seite.',
     toAttach: 'Dateien zum Anhängen',
@@ -588,6 +587,8 @@ export const de: Messages = {
     remove: '{{name}} entfernen',
     download: '{{name}} herunterladen',
     preview: 'Vorschau von {{name}}',
+    noPreview: 'Für diese Art von Datei gibt es keine Vorschau.',
+    downloadIt: 'Herunterladen',
     tooLarge: 'Größer als {{size}}',
     badName: 'Benenne sie um: zu lang oder ein ungewöhnliches Zeichen',
     tooMany: 'Zu viele Dateien zum Senden. Das Limit liegt bei {{limit, number}}.',

@@ -575,7 +575,6 @@ export const es: Messages = {
   },
   files: {
     all: 'Archivos',
-    close: 'Cerrar los archivos',
     attach: 'Adjuntar archivos',
     attachHint: 'También puedes pegarlos o soltarlos en cualquier parte de la página.',
     toAttach: 'Archivos para adjuntar',
@@ -585,6 +584,8 @@ export const es: Messages = {
     remove: 'Quitar {{name}}',
     download: 'Descargar {{name}}',
     preview: 'Vista previa de {{name}}',
+    noPreview: 'No hay vista previa para este tipo de archivo.',
+    downloadIt: 'Descargar',
     tooLarge: 'Ocupa más de {{size}}',
     badName: 'Cámbiale el nombre: es muy largo o tiene un carácter raro',
     tooMany: 'Son demasiados archivos para enviarlos. El límite es de {{limit, number}}.',

@@ -28,7 +28,6 @@ import { noOpenThread } from '~/state/open-thread/open-thread.reducer';
 import { type ProjectListActions, ProjectListActionsContext, ProjectListContext } from '~/state/project-list/project-list.context';
 import { type ProjectListState, emptyProjectList } from '~/state/project-list/project-list.reducer';
 import { type ServerConnection, ServerConnectionContext } from '~/state/server-connection/server-connection.context';
-import { ShownFilesProvider } from '~/state/shown-files/shown-files.provider';
 import { type SkillListActions, SkillListActionsContext, SkillListContext } from '~/state/skill-list/skill-list.context';
 import { type SkillListState, emptySkillList } from '~/state/skill-list/skill-list.reducer';
 import {
@@ -155,7 +154,7 @@ interface StubContextsProps {
 /**
  * The contexts the components read, without a server: connected, with the built-in agents, and empty but for what the test passes. Each
  * slice's state and actions come from the one object, as a component would not know which context they are in. Also a router for their
- * links, unless the test has one. The comments on lines and the files that are looked at are the real ones: only the browser has them.
+ * links, unless the test has one. The comments on lines are the real ones: only the browser keeps them.
  */
 export function StubContexts({ changes, threads, projects, open, agents, skills, mcpServers, accessTokens, children }: StubContextsProps) {
   const isRouted = useInRouterContext();
@@ -185,9 +184,7 @@ export function StubContexts({ changes, threads, projects, open, agents, skills,
                                 <OpenThreadActionsContext value={openThread}>
                                   <ThreadChangesContext value={threadChanges}>
                                     <ThreadChangesActionsContext value={threadChanges}>
-                                      <LineCommentsProvider>
-                                        <ShownFilesProvider>{children}</ShownFilesProvider>
-                                      </LineCommentsProvider>
+                                      <LineCommentsProvider>{children}</LineCommentsProvider>
                                     </ThreadChangesActionsContext>
                                   </ThreadChangesContext>
                                 </OpenThreadActionsContext>
