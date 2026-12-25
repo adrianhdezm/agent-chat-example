@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { PullRequestState } from '@cortex/protocol';
+
 import { ConflictError } from '../platform/errors/conflict.error.ts';
 import { type CommandResult, runCommand } from '../platform/lib/run-command.ts';
 import { failureOf } from './helpers/git-failure.helper.ts';
@@ -9,12 +11,26 @@ import {
   GH_LOGGED_OUT_EXIT_CODE,
   GH_LOGGED_OUT_MESSAGE,
   GH_MISSING_MESSAGE,
+  GITHUB_TIMEOUT_MS,
   TOO_LONG_MESSAGE,
   UNATTENDED_VARIABLES
 } from './project.constants.ts';
 
 const viewSchema = z.object({ nameWithOwner: z.string(), viewerPermission: z.string().nullable() });
-const pullRequestSchema = z.object({ number: z.int(), html_url: z.string() });
+const pullRequestSchema = z
+  .object({
+    number: z.int(),
+    html_url: z.string(),
+    state: z.enum(['open', 'closed']),
+    draft: z.boolean().optional(),
+    merged_at: z.string().nullable()
+  })
+  .transform(({ number, html_url: url, state, draft, merged_at: mergedAt }): GithubPullRequest => {
+    if (state === 'closed') {
+      return { number, url, state: mergedAt === null ? 'closed' : 'merged' };
+    }
+    return { number, url, state: draft === true ? 'draft' : 'ready' };
+  });
 const refusalSchema = z.object({ errors: z.array(z.object({ message: z.string() })).min(1) });
 const MAY_PUSH = ['ADMIN', 'MAINTAIN', 'WRITE'];
 
@@ -25,11 +41,12 @@ export interface GithubRepository {
   readonly canPush: boolean;
 }
 
-/** A pull request that is open. */
+/** A pull request, and how far it is. */
 export interface GithubPullRequest {
   readonly number: number;
   /** Its page. */
   readonly url: string;
+  readonly state: PullRequestState;
 }
 
 /** A pull request to open: from which branch into which, and what it says. */
@@ -79,7 +96,13 @@ export class GithubService {
     const query = new URLSearchParams({ state: 'open', head: `${owner}:${branch}` }).toString();
     const written = await this.#api([`repos/${name}/pulls?${query}`]);
     const [found] = pullRequestSchema.array().parse(JSON.parse(written));
-    return found ? { number: found.number, url: found.html_url } : null;
+    return found ?? null;
+  }
+
+  /** A pull request of the repository, as it is by now. */
+  async readPullRequest(name: string, number: number): Promise<GithubPullRequest> {
+    const written = await this.#api([`repos/${name}/pulls/${String(number)}`]);
+    return pullRequestSchema.parse(JSON.parse(written));
   }
 
   /** Opens a pull request from a branch that is pushed. Throws `ConflictError`, which says why, when GitHub refuses it. */
@@ -89,13 +112,12 @@ export class GithubService {
       ['--method', 'POST', `repos/${name}/pulls`, '--input', '-'],
       JSON.stringify({ title, body, base, head: branch })
     );
-    const { number, html_url: url } = pullRequestSchema.parse(JSON.parse(written));
-    return { number, url };
+    return pullRequestSchema.parse(JSON.parse(written));
   }
 
   /** What GitHub's API answers. */
   async #api(args: readonly string[], input?: string): Promise<string> {
-    const { exitCode, stdout, stderr } = await this.#run(['api', ...args], AbortSignal.timeout(COMMAND_TIMEOUT_MS), input);
+    const { exitCode, stdout, stderr } = await this.#run(['api', ...args], AbortSignal.timeout(GITHUB_TIMEOUT_MS), input);
     if (exitCode === 0) {
       return stdout;
     }

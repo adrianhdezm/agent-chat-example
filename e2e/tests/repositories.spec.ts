@@ -30,11 +30,14 @@ test.describe('repositories', () => {
       git(folder, 'remote', 'add', 'origin', 'https://github.com/acme/api');
       git(folder, 'config', `url.${github}.insteadOf`, 'https://github.com/acme/api');
       git(folder, 'push', '--quiet', 'origin', 'main');
+      const opened = { number: 7, html_url: 'https://github.com/acme/api/pull/7', state: 'open', draft: false, merged_at: null };
+      const pullRequest = JSON.stringify(opened);
       app.addProgram(
         'gh',
         `case "$*" in
   'repo view'*) echo '{"nameWithOwner":"acme/api","viewerPermission":"WRITE"}' ;;
-  *POST*) cat > '${github}/asked.json'; echo '{"number":7,"html_url":"https://github.com/acme/api/pull/7"}' ;;
+  *POST*) cat > '${github}/asked.json'; echo '${pullRequest}' | tee '${github}/pull-7.json' ;;
+  *pulls/7) cat '${github}/pull-7.json' ;;
   *) echo '[]' ;;
 esac
 `
@@ -106,7 +109,8 @@ esac
       await page.getByRole('button', { name: 'Create PR' }).hover();
       await expect(page.getByText('Pushes 1 commit to acme/api').locator('..')).toContainText('Correct the readme');
       await page.getByRole('button', { name: 'Create PR' }).click();
-      await expect(page.getByRole('link', { name: '#7 on GitHub' })).toBeVisible();
+      const pullRequests = page.getByRole('button', { name: '#7 Ready' });
+      await expect(pullRequests).toBeVisible();
       expect(git(github, 'rev-parse', branch)).toBe(git(folder, 'rev-parse', branch));
       expect(JSON.parse(readFileSync(path.join(github, 'asked.json'), 'utf8'))).toMatchObject({
         title: 'Correct the readme',
@@ -114,6 +118,14 @@ esac
         head: branch,
         base: 'main'
       });
+
+      // Someone merges it, and the thread says so.
+      const merged = JSON.stringify({ ...opened, state: 'closed', merged_at: '2026-01-01T00:00:00Z' });
+      writeFileSync(path.join(github, 'pull-7.json'), merged);
+      await pullRequests.click();
+      await expect(page.getByRole('menuitem').filter({ hasText: 'Correct the readme' })).toContainText('Merged');
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('button', { name: '#7 Merged' })).toBeVisible();
 
       // Gone with the project, but for the repository.
       await page.getByRole('button', { name: project, exact: true }).hover();

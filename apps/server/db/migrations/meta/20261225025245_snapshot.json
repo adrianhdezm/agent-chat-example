@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e9058baf-b081-4bdf-a15c-68389a5e890b",
+  "id": "198b7169-2783-48c5-ae93-de50bd65643a",
   "prevId": "4e40cb0b-c80e-42da-bd34-0518732466ec",
   "tables": {
     "access_tokens": {
@@ -694,6 +694,14 @@
           "notNull": true,
           "autoincrement": false
         },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'proposed'"
+        },
         "number": {
           "name": "number",
           "type": "integer",
@@ -723,7 +731,7 @@
             "thread_id",
             "name"
           ],
-          "isUnique": true
+          "isUnique": false
         }
       },
       "foreignKeys": {

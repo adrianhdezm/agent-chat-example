@@ -9,6 +9,7 @@ import { ServerConnectionProvider } from '~/state/server-connection/server-conne
 import { SkillListProvider } from '~/state/skill-list/skill-list.provider';
 import { ThreadChangesProvider } from '~/state/thread-changes/thread-changes.provider';
 import { ThreadListProvider } from '~/state/thread-list/thread-list.provider';
+import { ThreadPullRequestsProvider } from '~/state/thread-pull-requests/thread-pull-requests.provider';
 
 /**
  * All the app's state, a slice in a provider of its own, as a store would hold it. The server's connection comes first: every slice
@@ -26,7 +27,9 @@ export function AppStateProvider({ children }: { readonly children: ReactNode })
               <McpServerListProvider>
                 <AccessTokenListProvider>
                   <OpenThreadProvider>
-                    <ThreadChangesProvider>{children}</ThreadChangesProvider>
+                    <ThreadChangesProvider>
+                      <ThreadPullRequestsProvider>{children}</ThreadPullRequestsProvider>
+                    </ThreadChangesProvider>
                   </OpenThreadProvider>
                 </AccessTokenListProvider>
               </McpServerListProvider>

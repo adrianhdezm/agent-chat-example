@@ -10,6 +10,8 @@ export const UNATTENDED_VARIABLES = {
 
 /** How long git or `gh` may take for all but a clone, which has `CLONE_TIMEOUT_MS`. */
 export const COMMAND_TIMEOUT_MS = 10 * 60_000;
+/** How long GitHub's API has to answer: someone may be looking at a list that waits for it. */
+export const GITHUB_TIMEOUT_MS = 30_000;
 export const CLONE_TIMEOUT_MS = 3 * 60 * 60_000;
 
 /** What `gh` ends with when it has no login for what it is asked. */

@@ -1,18 +1,14 @@
 import { ChangesButton } from '~/components/changes-button';
 import { PageHeader } from '~/components/page-header';
-import { PullRequestButton } from '~/components/pull-request-button';
-import { pullRequestsOf } from '~/helpers/diff.helper';
+import { PullRequestsButton } from '~/components/pull-requests-button';
 import { formatTokens } from '~/helpers/turn.helper';
 import { useOpenThreadSummary } from '~/state/open-thread/open-thread.context';
-import { useThreadChanges } from '~/state/thread-changes/thread-changes.context';
 import { useThreadList } from '~/state/thread-list/thread-list.context';
 
 /** The bar over the messages: the sidebar's toggle and, with a thread open, its title, its tokens, what it changed and its pull requests. */
 export function ThreadHeader() {
   const { threads } = useThreadList();
   const { threadId } = useOpenThreadSummary();
-  const { diffs } = useThreadChanges();
-  const pullRequests = pullRequestsOf(diffs);
   const thread = threads.find(({ id }) => id === threadId);
   const tokens = thread && formatTokens(thread.usage);
 
@@ -25,9 +21,7 @@ export function ThreadHeader() {
             {tokens != null && <p className="truncate text-xs text-muted-foreground tabular-nums">Total: {tokens}</p>}
           </div>
           <ChangesButton />
-          {pullRequests.map((pullRequest) => (
-            <PullRequestButton key={pullRequest.repository} pullRequest={pullRequest} isNamed={pullRequests.length > 1} />
-          ))}
+          <PullRequestsButton />
         </>
       )}
     </PageHeader>

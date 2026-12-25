@@ -3,7 +3,9 @@ import {
   type PushPullRequest,
   type RepositoryDiff,
   type Thread,
+  type ThreadPullRequests,
   repositoryDiffSchema,
+  threadPullRequestsSchema,
   threadSchema
 } from '@cortex/protocol';
 
@@ -24,6 +26,11 @@ export class ThreadService {
   /** What a thread changed in each of its repositories. */
   diff(threadId: string): Promise<RepositoryDiff[]> {
     return this.#http.get(`/api/threads/${threadId}/diff`, repositoryDiffSchema.array());
+  }
+
+  /** Its pull requests, each as far as it is on GitHub by now, and what could be pushed. */
+  listPullRequests(threadId: string): Promise<ThreadPullRequests> {
+    return this.#http.get(`/api/threads/${threadId}/pull-requests`, threadPullRequestsSchema);
   }
 
   /** Pushes what is committed, up to the commit that was shown, and opens the pull request when it is not open yet. */

@@ -86,7 +86,7 @@ export class WorktreeService {
   }
 
   /** What a thread changed in each of its worktrees since it got them. One that cannot be read says why, and the others are there still. */
-  diffOf(threadId: string): Promise<Omit<RepositoryDiff, 'pullRequest'>[]> {
+  diffOf(threadId: string): Promise<RepositoryDiff[]> {
     return Promise.all(
       this.listOf(threadId).map(async ({ name, folder, repositoryFolder, startCommit }) => {
         try {

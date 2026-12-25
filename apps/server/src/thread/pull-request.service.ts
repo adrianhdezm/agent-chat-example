@@ -1,4 +1,4 @@
-import { type PullRequest, type PushPullRequest, type RepositoryDiff, githubNameOf } from '@cortex/protocol';
+import { type PullRequest, type PullRequestPush, type PushPullRequest, type ThreadPullRequests, githubNameOf } from '@cortex/protocol';
 
 import type { DbClient } from '../platform/database/client.ts';
 import { AppError } from '../platform/errors/app.error.ts';
@@ -49,10 +49,17 @@ export class PullRequestService {
     this.#worktreeService = worktreeService;
   }
 
-  /** What a thread changed in each of its repositories, with the pull request it has there. */
-  async diffOf(threadId: string): Promise<RepositoryDiff[]> {
-    const diffs = await this.#worktreeService.diffOf(threadId);
-    return Promise.all(diffs.map(async (diff) => ({ ...diff, pullRequest: await this.#find(threadId, diff.name) })));
+  /** Those of a thread, each as far as it is on GitHub by now, and what could be pushed. */
+  async listOf(threadId: string): Promise<ThreadPullRequests> {
+    const error = await this.#readStates(threadId);
+    const worktrees = this.#worktreeService.listOf(threadId);
+    const found = await Promise.all(worktrees.map((worktree) => this.#findPush(worktree)));
+    const opened = this.#pullRequestDao
+      .listByThread({ threadId })
+      .flatMap(({ name: repository, githubName, number, title, url, state }): PullRequest[] =>
+        state === 'proposed' || number === null || url === null ? [] : [{ repository, githubName, number, title, url, state }]
+      );
+    return { opened, pushes: found.filter((push) => push !== null), error };
   }
 
   /**
@@ -63,59 +70,84 @@ export class PullRequestService {
     return this.#forThread.run(threadId, async () => {
       const worktree = this.#worktreeService.get(threadId, repository);
       const target = await this.#targetOf(worktree);
-      const open = await this.#githubService.findPullRequest(target.githubName, worktree.branch);
-      if (open && this.#pullRequestDao.get({ threadId, name: repository })?.number === open.number) {
+      await this.#readStates(threadId);
+      const current = this.#pullRequestDao.getCurrent(worktree);
+      if (current !== null && current.state !== 'proposed') {
         throw new ConflictError(
-          `Pull request #${String(open.number)} of it is open already: ${open.url}. The user has a button to push new commits to it`
+          `Pull request #${String(current.number)} of it is open already: ${String(current.url)}. The user has a button to push new commits to it`
         );
       }
-      return this.#pullRequestDao.replace({ threadId, name: repository, title, body, ...target });
+      return this.#pullRequestDao.propose({ threadId, name: repository, title, body, ...target });
     });
   }
 
   /**
    * Pushes the thread's branch up to the commit the user was shown, and opens the pull request when it is not open yet. Throws
-   * `ConflictError`, which says why, when it cannot, and when the proposal or the commit is not the latest by now.
+   * `ConflictError`, which says why, when it cannot, and when the pull request or the commit is not the latest by now.
    */
-  push(threadId: string, { repository, proposalId, commit }: PushPullRequest): Promise<void> {
+  push(threadId: string, { repository, pullRequestId, commit }: PushPullRequest): Promise<void> {
     return this.#forThread.run(threadId, async () => {
       const worktree = this.#worktreeService.get(threadId, repository);
       const { repositoryFolder, branch } = worktree;
-      const saved = this.#pullRequestDao.get({ threadId, name: repository });
+      const current = this.#pullRequestDao.getCurrent(worktree);
       const last = await this.#gitService.lastCommit(repositoryFolder, branch);
-      if (last !== commit || (saved?.id ?? null) !== proposalId) {
+      if (last !== commit || (current?.id ?? null) !== pullRequestId) {
         throw new ConflictError('The pull request has changed by now. Look at it, then try again.');
       }
-      const { title, body, githubName, base } = saved ?? (await this.#fromCommits(worktree, commit));
+      const { title, body, githubName, base } = current ?? (await this.#fromCommits(worktree, commit));
       // Also one that was opened when the server stopped before it could save that.
       const open = await this.#githubService.findPullRequest(githubName, branch);
-      if (saved && saved.number !== null && open?.number !== saved.number) {
-        throw new ConflictError(`Pull request #${String(saved.number)} is no longer open. Ask the agent for a new one.`);
+      if (current && current.number !== null && open?.number !== current.number) {
+        throw new ConflictError(`Pull request #${String(current.number)} is no longer open. What is committed since needs another one.`);
       }
       await this.#gitService.push(repositoryFolder, { branch, commit });
-      const { number, url } = open ?? (await this.#githubService.openPullRequest(githubName, { branch, base, title, body }));
-      const { id } = saved ?? this.#pullRequestDao.replace({ threadId, name: repository, title, body, githubName, base });
-      this.#pullRequestDao.update({ id, number, url, pushedCommit: commit });
+      const { number, url, state } = open ?? (await this.#githubService.openPullRequest(githubName, { branch, base, title, body }));
+      const { id } = current ?? this.#pullRequestDao.propose({ threadId, name: repository, title, body, githubName, base });
+      this.#pullRequestDao.update({ id, number, url, state, pushedCommit: commit });
       logger.info({ threadId, githubName, number }, 'pull request pushed');
     });
+  }
+
+  /** Asks GitHub how far those of a thread are that can still change. Gives why it could not be asked, or `null` when it was. */
+  async #readStates(threadId: string): Promise<string | null> {
+    const errors = await Promise.all(
+      this.#pullRequestDao.listByThread({ threadId }).map(async ({ id, githubName, number, state: before }) => {
+        if (number === null || before === 'merged') {
+          return null;
+        }
+        try {
+          const { state } = await this.#githubService.readPullRequest(githubName, number);
+          this.#pullRequestDao.update({ id, state });
+          return null;
+        } catch (err) {
+          if (!(err instanceof AppError)) {
+            throw err;
+          }
+          logger.warn({ err, githubName, number }, 'pull request not read');
+          return err.clientMessage;
+        }
+      })
+    );
+    return errors.find((error) => error !== null) ?? null;
   }
 
   /** The pull request of a worktree up to a commit when its agent proposed nothing. */
   async #fromCommits(worktree: ThreadWorktreeModel, commit: string): Promise<PullRequestTarget & Omit<PullRequestProposal, 'repository'>> {
     const target = await this.#targetOf(worktree);
-    const messages = await this.#gitService.messagesOf(worktree.repositoryFolder, worktree.startCommit, commit);
+    const messages = await this.#gitService.messagesOf(worktree.repositoryFolder, this.#pushedCommitOf(worktree), commit);
     return { ...pullRequestText(messages), ...target };
   }
 
   /** Where a pull request of a worktree would go. Throws `ConflictError`, which says why, when there can be none. */
-  async #targetOf({ name, repositoryFolder, branch, startCommit }: ThreadWorktreeModel): Promise<PullRequestTarget> {
+  async #targetOf(worktree: ThreadWorktreeModel): Promise<PullRequestTarget> {
+    const { name, repositoryFolder, branch } = worktree;
     const wanted = await this.#githubNameOf(repositoryFolder);
     if (wanted === null) {
       throw new ConflictError(`${name} is not from GitHub, and only there can a pull request be opened`);
     }
-    const count = await this.#gitService.countCommits(repositoryFolder, startCommit, `refs/heads/${branch}`);
+    const count = await this.#gitService.countCommits(repositoryFolder, this.#pushedCommitOf(worktree), `refs/heads/${branch}`);
     if (count === 0) {
-      throw new ConflictError(`Nothing is committed in ${name} yet`);
+      throw new ConflictError(`Nothing new is committed in ${name}`);
     }
     const { name: githubName, canPush } = await this.#githubService.find(wanted);
     if (!canPush) {
@@ -130,29 +162,34 @@ export class PullRequestService {
     return address?.includes('github.com') === true ? githubNameOf(address) : null;
   }
 
-  /** The pull request of one of a thread's worktrees, or `null` when there can be none, or its branch cannot be read. */
-  async #find(threadId: string, repository: string): Promise<PullRequest | null> {
+  /** From where on the commits of a worktree are in no pull request yet that is open or merged. */
+  #pushedCommitOf(worktree: ThreadWorktreeModel): string | null {
+    return this.#pullRequestDao.getPushedCommit(worktree) ?? worktree.startCommit;
+  }
+
+  /** What could be pushed of a worktree, or `null` when there is nothing, it is not from GitHub, or its branch cannot be read. */
+  async #findPush(worktree: ThreadWorktreeModel): Promise<PullRequestPush | null> {
+    const { name: repository, repositoryFolder, branch } = worktree;
     try {
-      const { repositoryFolder, branch, startCommit } = this.#worktreeService.get(threadId, repository);
-      const saved = this.#pullRequestDao.get({ threadId, name: repository });
+      const from = this.#pushedCommitOf(worktree);
       const commit = await this.#gitService.lastCommit(repositoryFolder, branch);
-      const unpushedCount = await this.#gitService.countCommits(repositoryFolder, saved?.pushedCommit ?? startCommit, commit);
-      if (saved) {
-        const { id: proposalId, title, githubName, number, url } = saved;
-        const opened = number === null || url === null ? null : { number, url };
-        return { proposalId, title, githubName, opened, commit, unpushedCount };
-      }
-      const githubName = unpushedCount === 0 ? null : await this.#githubNameOf(repositoryFolder);
-      if (githubName === null) {
+      const commitCount = await this.#gitService.countCommits(repositoryFolder, from, commit);
+      const current = this.#pullRequestDao.getCurrent(worktree);
+      const githubName = current?.githubName ?? (await this.#githubNameOf(repositoryFolder));
+      if (commitCount === 0 || githubName === null) {
         return null;
       }
-      const messages = await this.#gitService.messagesOf(repositoryFolder, startCommit, commit);
-      return { proposalId: null, title: pullRequestText(messages).title, githubName, opened: null, commit, unpushedCount };
+      if (current) {
+        return { repository, githubName, pullRequestId: current.id, number: current.number, title: current.title, commit, commitCount };
+      }
+      const messages = await this.#gitService.messagesOf(repositoryFolder, from, commit);
+      const { title } = pullRequestText(messages);
+      return { repository, githubName, pullRequestId: null, number: null, title, commit, commitCount };
     } catch (err) {
       if (!(err instanceof AppError)) {
         throw err;
       }
-      logger.warn({ err, threadId, repository }, 'pull request not read');
+      logger.warn({ err, repositoryFolder, branch }, 'commits to push not read');
       return null;
     }
   }

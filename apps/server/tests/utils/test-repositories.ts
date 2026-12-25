@@ -8,11 +8,16 @@ const FAKE_GH = `#!/bin/sh
 here=$(dirname "$0")
 if [ -e "$here/logged-out" ]; then echo 'To get started with GitHub CLI, please run:  gh auth login' >&2; exit 4; fi
 if [ "$1" = api ]; then
-  if [ "$2" != --method ]; then cat "$here/open.json" 2>/dev/null || echo '[]'; exit 0; fi
+  case "$2" in
+    *pulls\\?*) cat "$here/open.json" 2>/dev/null || echo '[]'; exit 0 ;;
+    */pulls/*) cat "$here/pull-\${2##*/}.json" && exit 0; exit 1 ;;
+  esac
   cat > "$here/asked.json"; echo "$4" > "$here/asked-at"
   if [ -e "$here/refusal.json" ]; then cat "$here/refusal.json"; echo 'gh: Validation Failed (HTTP 422)' >&2; exit 1; fi
-  echo '{"number":7,"html_url":"https://github.com/acme/api/pull/7"}' | tee "$here/one.json"
-  echo "[$(cat "$here/one.json")]" > "$here/open.json"
+  number=7; while [ -e "$here/pull-$number.json" ]; do number=$((number + 1)); done
+  echo '{"number":'$number',"html_url":"https://github.com/acme/api/pull/'$number'","state":"open","draft":false,"merged_at":null}' \\
+    | tee "$here/pull-$number.json"
+  echo "[$(cat "$here/pull-$number.json")]" > "$here/open.json"
   exit 0
 fi
 if [ ! -d "$here/github/$3" ]; then echo "GraphQL: Could not resolve to a Repository with the name '$3'. (repository)" >&2; exit 1; fi
@@ -81,6 +86,14 @@ export class TestRepositories {
     git(folder, 'config', 'user.name', 'Ada');
     git(folder, 'config', 'user.email', 'ada@example.com');
     return folder;
+  }
+
+  /** Has a pull request be further on GitHub, as someone does there. */
+  setPullRequest(number: number, changes: { readonly state?: 'closed'; readonly draft?: boolean; readonly merged_at?: string }): void {
+    const url = `https://github.com/acme/api/pull/${String(number)}`;
+    const written = JSON.stringify({ number, html_url: url, state: 'open', draft: false, merged_at: null, ...changes });
+    writeFileSync(path.join(this.root, `pull-${String(number)}.json`), written);
+    writeFileSync(path.join(this.root, 'open.json'), changes.state === 'closed' ? '[]' : `[${written}]`);
   }
 
   /** Has a clone wait until it is let go on, or the login gone. */

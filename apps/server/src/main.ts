@@ -200,7 +200,7 @@ const app = createApp({
     new RepositoryController(repositoryService),
     new FolderController(new FolderService()),
     new ThreadController(threadService),
-    new ThreadRepositoryController(threadService, pullRequestService)
+    new ThreadRepositoryController(threadService, worktreeService, pullRequestService)
   ],
   // The first is at an address of the second's.
   rawControllers: [new GitToolsController(worktreeService, pullRequestService, mcpRelayService), new McpRelayController(mcpRelayService)],

@@ -1,10 +1,11 @@
-import { constants, existsSync } from 'node:fs';
-import { copyFile, lstat, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { lstat, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { RepositoryDiff } from '@cortex/protocol';
 
 import { ConflictError } from '../platform/errors/conflict.error.ts';
+import { copyWithTimes } from '../platform/lib/copy-with-times.ts';
 import { runCommand } from '../platform/lib/run-command.ts';
 import {
   filesToCommit,
@@ -185,7 +186,7 @@ export class GitService {
     const newFiles = `${index}-new`;
     const git = this.#gitIn(known, folder, index);
     try {
-      await copyFile(path.join(known, 'index'), index);
+      await copyWithTimes(path.join(known, 'index'), index);
       await this.#addNewFiles(git, newFiles);
       const compared = await this.#compare(folder, commit ?? 'HEAD', git);
       const log = commit === null ? '' : await git([...LOG_COMMAND, `${commit}..HEAD`]);
@@ -259,7 +260,7 @@ export class GitService {
   async #lockIndex(known: string): Promise<string> {
     const index = path.join(known, 'index.lock');
     try {
-      await copyFile(path.join(known, 'index'), index, constants.COPYFILE_EXCL);
+      await copyWithTimes(path.join(known, 'index'), index);
       return index;
     } catch (err) {
       if (err instanceof Error && 'code' in err && err.code === 'EEXIST') {
