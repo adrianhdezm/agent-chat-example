@@ -42,13 +42,18 @@ test.describe('files', () => {
       await expect(main(page)).toContainText('The command is done');
       await expect(openRow(page)).toHaveAttribute('title', 'Waiting for you');
       await page.reload();
-      const files = main(page).getByRole('list', { name: 'Files' });
+      await main(page).getByRole('button', { name: '3 files' }).click();
+      const files = page.getByRole('list', { name: 'Files' });
       await expect(files.getByRole('listitem')).toHaveCount(3);
       const download = page.waitForEvent('download');
       await files.getByRole('link', { name: 'Download my apples.txt' }).click();
       expect((await download).suggestedFilename()).toBe('my apples.txt');
       await files.getByRole('button', { name: 'Preview pixel.png' }).click();
-      await expect(page.getByRole('dialog').getByRole('img', { name: 'pixel.png' })).toHaveJSProperty('naturalWidth', 1);
+      await expect(page.getByRole('dialog', { name: 'pixel.png' }).getByRole('img', { name: 'pixel.png' })).toHaveJSProperty(
+        'naturalWidth',
+        1
+      );
+      await page.keyboard.press('Escape');
       await page.keyboard.press('Escape');
 
       await openRow(page).locator('..').getByRole('button').last().click();

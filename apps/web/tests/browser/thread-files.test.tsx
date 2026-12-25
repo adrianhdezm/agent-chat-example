@@ -108,15 +108,26 @@ describe('thread-files', () => {
     expect(send).toHaveBeenCalledExactlyOnceWith('', { files: [plan] });
   });
 
-  it('opens a picture large, and has any other file downloaded', async () => {
+  it('says how many files a message has, and lists them to open a picture large and download any other', async () => {
     await render(<Screen entries={[{ role: 'user', content: 'Look', files: [plan, photo] }]} />);
 
-    await page.getByRole('button', { name: 'Preview photo.png' }).click();
+    await page.getByRole('button', { name: '2 files' }).click();
+    await page.getByRole('list', { name: 'Files' }).getByRole('button', { name: 'Preview photo.png' }).click();
 
     await expect.element(page.getByRole('dialog', { name: 'photo.png' })).toBeVisible();
     await expect.element(page.getByRole('img', { name: 'photo.png' })).toHaveAttribute('src', `/api/threads/a/files/${photo.id}`);
     await userEvent.keyboard('{Escape}');
     await expect.element(page.getByRole('link', { name: 'Download plan.txt' })).toHaveAttribute('href', `/api/threads/a/files/${plan.id}`);
+  });
+
+  it('names a file that is alone on its message, and opens it at once', async () => {
+    await render(<Screen entries={[{ role: 'user', content: 'Look', files: [photo] }]} />);
+
+    const preview = page.getByRole('button', { name: 'Preview photo.png' });
+    expect(preview.element().textContent).toBe('photo.png');
+    await preview.click();
+
+    await expect.element(page.getByRole('dialog', { name: 'photo.png' })).toBeVisible();
   });
 
   it('takes one that is removed out of the thread, and sends the others', async () => {

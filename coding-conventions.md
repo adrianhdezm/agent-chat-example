@@ -462,7 +462,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   over the text meanwhile, in two lines at most that scroll. One that is on its way or failed holds the message back, so that none goes without a file it was to have. What is taken out
   of the box is deleted on the server too. What is left in it stays there, and the browser keeps which it is with the text of the draft. Only what is taken out of an edited message waits
   for that to be sent: Cancel edit says it again with all its files.
-- **A file is a `FileTile` wherever it is shown**: in the box, on a message and in the queue. A picture opens large, `isPicture` says what is
+- **A file is a `FileTile` wherever it is shown**. In the box each is a tile. On a message, said or in the queue, `MessageFiles` takes one line: it
+  says how many there are and lists them once it is clicked, and names one that is alone. A picture opens large, `isPicture` says what is
   one, and any other file is downloaded.
 - **Pages are React Router routes**, in `router.tsx`, the children of a route without a path whose `element` is
   `MainLayout`. The layout is then mounted once and draws each page in its `Outlet`; as its element is made once, React Router hands
