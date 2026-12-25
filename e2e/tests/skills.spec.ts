@@ -1,9 +1,9 @@
-import { AGENTS, expect, main, say, test, unique } from './utils/test.ts';
+import { AGENTS, expect, main, pickModel, say, test, unique } from './utils/test.ts';
 
 type Page = Parameters<typeof main>[0];
 
 /** A model of each harness that its agents do not start on. */
-const OTHER_MODEL = { Claude: 'claude-fable-5-2', Codex: 'gpt-6.2-sol' } as const;
+const OTHER_MODEL = { Claude: 'Fable 5.2', Codex: 'GPT-6.2 Sol' } as const;
 
 /** Makes a skill on the Skills page, which anyone can start unless it says who. */
 async function makeSkill(page: Page, name: string, instructions: string, startedBy?: 'Only you' | 'Only the agent'): Promise<void> {
@@ -186,8 +186,7 @@ test.describe('skills', () => {
       await box.fill('');
 
       // With another model picked, the box offers what the agent has by now, and the model is told of it with the next message.
-      await page.getByRole('combobox', { name: 'Model' }).click();
-      await page.getByRole('option', { name: OTHER_MODEL[harness], exact: true }).click();
+      await pickModel(page, OTHER_MODEL[harness]);
       await box.pressSequentially('/');
       await expect(offered).toHaveText([new RegExp(`^/${second}`)]);
       await box.fill('');
@@ -278,8 +277,7 @@ test.describe('skills', () => {
 
       // With another model the thread takes what its agent has by now, which is the skill no more: the box offers none, and a
       // message that names it calls nothing.
-      await page.getByRole('combobox', { name: 'Model' }).click();
-      await page.getByRole('option', { name: OTHER_MODEL[harness], exact: true }).click();
+      await pickModel(page, OTHER_MODEL[harness]);
       await box.pressSequentially('/');
       await expect(menu).toHaveCount(0);
       await box.fill('');

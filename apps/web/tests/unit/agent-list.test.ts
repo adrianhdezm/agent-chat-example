@@ -62,10 +62,10 @@ describe('agent-list', () => {
     const fable = { harness: 'claude', model: 'claude-fable-5-2', effort: null } as const;
     const plain = { harness: 'claude', model: null, effort: null } as const;
 
-    expect(describeAgent(fable, harnesses)).toBe('Claude, claude-fable-5-2, medium effort');
-    expect(describeAgent({ ...fable, effort: 'max' }, harnesses)).toBe('Claude, claude-fable-5-2, max effort');
-    expect(describeAgent({ ...fable, model: 'claude-haiku-4-5', effort: 'max' }, harnesses)).toBe('Claude, claude-haiku-4-5');
-    expect(describeAgent(plain, harnesses)).toBe('Claude, claude-opus-5-5, medium effort');
+    expect(describeAgent(fable, harnesses)).toBe('Claude, Fable 5.2, medium effort');
+    expect(describeAgent({ ...fable, effort: 'max' }, harnesses)).toBe('Claude, Fable 5.2, max effort');
+    expect(describeAgent({ ...fable, model: 'claude-haiku-4-5', effort: 'max' }, harnesses)).toBe('Claude, Haiku 4.5');
+    expect(describeAgent(plain, harnesses)).toBe('Claude, Opus 5.5, medium effort');
     expect(describeAgent(plain, null)).toBe('Claude');
     expect(defaultModelOf('codex', harnesses)).toBeUndefined();
   });

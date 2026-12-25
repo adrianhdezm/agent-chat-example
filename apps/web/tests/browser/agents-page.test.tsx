@@ -38,10 +38,8 @@ describe('agents-page', () => {
   it('shows each agent on a card that leads to its page', async () => {
     await show();
 
-    await expect.element(card('Writer')).toHaveTextContent('WriterCodex, gpt-6.2-sol, low effortWrite.');
-    await expect
-      .element(card('Claude'))
-      .toHaveTextContent('ClaudeClaude, claude-opus-5-5, medium effortBuilt inNo instructions of its own.');
+    await expect.element(card('Writer')).toHaveTextContent('WriterCodex, GPT-6.2 Sol, low effortWrite.');
+    await expect.element(card('Claude')).toHaveTextContent('ClaudeClaude, Opus 5.5, medium effortBuilt inNo instructions of its own.');
     await card('Writer').getByText('Write.', { exact: true }).click({ force: true });
 
     await expect.poll(() => window.location.hash).toBe(`#/agents/${writer.id}`);
