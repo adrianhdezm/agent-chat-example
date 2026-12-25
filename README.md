@@ -20,7 +20,7 @@ To run the built app from the server alone, use `pnpm build`, then `pnpm start`,
 
 ### Credentials
 
-Cortex runs Claude, Codex or both, whichever have a login that works. Without one it starts all the same, and its first page says how to set one up; so does **Logins** in the [settings](#settings). Keys go in `.env`, which is read as Cortex starts: start it again after a change. `pnpm dev` does that by itself.
+Cortex runs Claude, Codex or both, whichever have a login that works. Without one it starts all the same, and its first page says how to set one up; so does **Agent runners** in the [settings](#settings). Keys go in `.env`, which is read as Cortex starts: start it again after a change. `pnpm dev` does that by itself.
 
 | For                                                     | Set                                                                                                                                                                          |
 | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -121,14 +121,14 @@ A token is saved encrypted, with AES-256-GCM, and is never shown again. The key 
 
 ### Settings
 
-**Settings**, at the bottom of the sidebar, says beside it whether the server is reachable, and which of Claude and Codex are set up. It has three parts: **General**, **Logins**, and [**Tokens**](#tokens). General has what threads run on unless you pick something else, each saved as you pick it:
+**Settings**, at the bottom of the sidebar, says beside it whether the server is reachable, and which of Claude and Codex are set up. It has three parts: **General**, **Agent runners**, and [**Tokens**](#tokens). General has what threads run on unless you pick something else, each saved as you pick it:
 
 - **Agent for new threads**: Claude or Codex, in place of `DEFAULT_HARNESS`.
 - **Default Claude model** and **Default Codex model**, in place of `CLAUDE_MODEL` and `CODEX_MODEL`: for the built-in agents and any other without a model of its own. A thread that was not switched to a model goes on with the new one from its next message.
 
 What is picked there goes before what `.env` says, which holds until then, and again when the agent or the model is no longer there. Keys and folders are set in `.env` alone.
 
-**Logins** shows whether Claude and Codex are set up, and how to set up the one that is not:
+**Agent runners** shows whether Claude and Codex are set up, and how to set up the one that is not:
 
 - **Connected**: the login was tried, and works.
 - **Login refused**: there is one, and it is not accepted.

@@ -14,7 +14,7 @@ export function FirstSetup({ harnesses }: { readonly harnesses: Harnesses }) {
           </div>
           <h1 className="text-xl font-medium tracking-tight">Welcome to Cortex</h1>
           <p className="text-sm text-muted-foreground">
-            Threads run on Claude or Codex. Set up one of them to start. You can add the other at any time in the settings.
+            Agents run on Claude or Codex. Set up one of these runners to start. You can add the other at any time in the settings.
           </p>
         </div>
         <HarnessList harnesses={harnesses} />

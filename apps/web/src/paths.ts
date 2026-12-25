@@ -19,7 +19,7 @@ export const MCP_SERVER_PATH = '/mcp-servers/:serverId';
 
 /** Where the settings are, with the general ones first, and each other part below. */
 export const SETTINGS_PATH = '/settings';
-export const HARNESSES_PATH = '/settings/harnesses';
+export const HARNESSES_PATH = '/settings/agent-runners';
 export const ACCESS_TOKENS_PATH = '/settings/tokens';
 
 /** The thread the URL names; null when it names none, or what it names is no id of one. */

@@ -38,7 +38,7 @@ export function useHarnessActions(
   return useMemo(
     () => ({
       changeHarness: (harnessId, changes) => ask(() => harnessService.update(harnessId, changes), 'Could not save the setting'),
-      checkHarnesses: () => ask(() => harnessService.check(), 'Could not check the logins')
+      checkHarnesses: () => ask(() => harnessService.check(), 'Could not check the agent runners')
     }),
     [ask]
   );

@@ -84,7 +84,7 @@ describe('agents-page', () => {
     expect(card('Claude').getByText('Not set up').elements()).toHaveLength(0);
     expect(card('Codex').elements()).toHaveLength(0);
     await page.getByRole('link', { name: 'Set up Codex' }).click();
-    await expect.poll(() => window.location.hash).toBe('#/settings/harnesses');
+    await expect.poll(() => window.location.hash).toBe('#/settings/agent-runners');
   });
 
   it('makes an agent in a dialog, ready to type in and on the model of what it runs on, which closes once it is saved', async () => {

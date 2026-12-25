@@ -10,15 +10,15 @@ export function HarnessesPage() {
   return (
     <>
       <div>
-        <h2 className="font-medium">Logins</h2>
+        <h2 className="font-medium">Agent runners</h2>
         <p className="text-sm text-muted-foreground">
-          Threads run on Claude or Codex. One is enough: agents of the other can be picked once it is set up.
+          Agents run on Claude or Codex. One is enough: agents of the other can be picked once it is set up.
         </p>
       </div>
       {error !== null && <LoadError error={error} onRetry={refresh} />}
       {harnesses === null && error === null && (
         <div role="status" className="flex flex-col gap-4">
-          <span className="sr-only">Loading logins</span>
+          <span className="sr-only">Loading agent runners</span>
           <Skeleton className="h-20" />
           <Skeleton className="h-20" />
         </div>

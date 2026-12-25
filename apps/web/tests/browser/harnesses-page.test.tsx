@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
 
+import { SettingsLayout } from '~/layouts/settings.layout';
 import { type ActionResult, succeeded } from '~/lib/action-result';
 import { HarnessesPage } from '~/pages/harnesses.page';
 
@@ -64,5 +65,20 @@ describe('harnesses-page', () => {
 
     expect(part('Codex').element().getBoundingClientRect().right).toBeLessThanOrEqual(390);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+  });
+
+  it('has its link in the settings on one line, as wide as a phone', async () => {
+    await page.viewport(390, 800);
+    await render(
+      <StubContexts>
+        <PageFrame>
+          <SettingsLayout />
+        </PageFrame>
+      </StubContexts>
+    );
+
+    const height = (name: string) => page.getByRole('link', { name }).element().getBoundingClientRect().height;
+    expect(height('Agent runners')).toBe(height('General'));
+    expect(page.getByRole('link', { name: 'Tokens' }).element().getBoundingClientRect().right).toBeLessThanOrEqual(390);
   });
 });

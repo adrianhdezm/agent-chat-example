@@ -448,8 +448,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Only the lists of the sidebar scroll**: what is above them and the settings below stay. Whether the server is reachable is said beside
   the link to the settings, by `components/connection-status.tsx`, and which harnesses have a login; the message box says it too, for
   when the sidebar is closed.
-- **A harness that is not set up is said once and explained in one place**: `components/harness-list.tsx`, which the logins in the settings
-  and the first page share. Everywhere else a link leads there. `helpers/harness.helper.ts` has the words for each status, and
+- **A harness that is not set up is said once and explained in one place**: `components/harness-list.tsx`, which the agent runners in the settings
+  and the first page share. Everywhere else a link leads there. On the screen a harness is an "agent runner", or its own name. `helpers/harness.helper.ts` has the words for each status, and
   `agent-list.selectors.ts` says what follows from it: `lacksSetup` for what cannot run, `isAvailable` for what can be picked, and
   `shownAgents`, which leaves out the built-in agent of a harness that needs a login and keeps the ones somebody made.
 - **A form keeps what was changed, not a copy of what it changes**, with `hooks/use-form.ts`: the rest follows what the server
