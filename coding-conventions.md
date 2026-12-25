@@ -413,6 +413,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
   its id. Rewinding and editing are offered between turns only, and say why when they are not, as the server refuses both while the
   agent works. An edit is sent as a `send` that names the message it takes the place of, so the server rewinds and sends in one
   step, or does neither; nothing changes on the screen until the server says what the thread holds by then.
+- **A turn that did not get done is tried again with the same `send`**, `components/retry-turn.tsx` in the last row: `retryOf` says what to send in
+  place of which message, with what was given to the agent during the turn, as that goes with it. Not one the user stopped. It does not ask
+  first, as it says beside the button what goes.
 - **What can be done with a thread or a project is behind the three dots at the end of its row**, in `components/row-menu.tsx`: rename it, or
   delete it; and for a project, open its page, or start a thread in it, which a button beside the dots does too. They show while the pointer or the focus is on the row, and always on a narrow screen. Each is renamed in its row,
   in `components/row-name-input.tsx`, with no button: Enter saves, and so does leaving the field, while Escape leaves the name as it was.

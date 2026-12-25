@@ -60,6 +60,8 @@ What you type and do not send stays: each thread keeps its own draft, also after
 
 Under each message of yours, while the pointer is on it, is when you sent it and three buttons. **Rewind to here** takes that message and everything after it out of the thread, once you confirm it: the agent goes on from what was said before, as if the rest never was. **Edit** opens the message in a box; saving sends it as your latest message, in place of the one it was and of what followed. **Copy** copies its text. Rewinding and editing wait until the agent has ended its turn. Neither puts back the files the agent changed since.
 
+When a turn fails, or the server stops during it, the end of the thread offers **Retry**: it sends the message that began the turn again, in its place, so what the agent wrote in that turn goes. The files it changed stay as they are.
+
 ### Projects
 
 A project groups threads that belong together. **Projects** in the sidebar shows them all, each with its threads under it, and the plus beside it makes a new one, with a name no other project has. The plus on a project's row starts a thread in it; **New** at the top starts one outside any, listed under **Threads**. A thread stays where it was started. A click on a project folds its threads away or shows them again. While they are folded away, its row says how many there are, with a blinking dot while an agent works in one of them, or a still one once one has finished and you have not looked. The search looks in every project, also in a folded one.
