@@ -7,8 +7,9 @@ import type { ThreadEntry } from '~/state/open-thread/open-thread.reducer';
 
 import { StubContexts } from '../utils/stub-contexts';
 
+const plan = { id: '00000000-0000-4000-8000-0000000000f1', filename: 'plan.txt', contentType: 'text/plain', size: 5 };
 const entries: ThreadEntry[] = [
-  { role: 'user', id: 'm1', content: 'list files' },
+  { role: 'user', id: 'm1', content: 'list files', files: [plan] },
   {
     role: 'turn_ended',
     outcome: 'failed',
@@ -36,7 +37,7 @@ describe('retry-turn', () => {
     await screen.rerender(show(false));
 
     // Assert
-    expect(send).toHaveBeenCalledExactlyOnceWith('list files', 'm1');
+    expect(send).toHaveBeenCalledExactlyOnceWith('list files', { files: [plan], rewindTo: 'm1' });
     await expect.element(page.getByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   });
 });

@@ -132,5 +132,6 @@ describe('thread-pull-requests-provider', () => {
 
     await expect.element(status).toHaveTextContent('ready fine');
     expect(asked()[1]).toBe(`POST ${route}`);
+    expect(requests[1]?.body).toBe(JSON.stringify({ repository: 'api', pullRequestId: null, commit: wanted.commit }));
   });
 });

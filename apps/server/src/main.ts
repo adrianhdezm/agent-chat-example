@@ -39,6 +39,8 @@ import { SkillService } from './skill/skill.service.ts';
 import { GitToolsController } from './thread/git-tools.controller.ts';
 import { PullRequestService } from './thread/pull-request.service.ts';
 import { SetupService } from './thread/setup.service.ts';
+import { ThreadFileController } from './thread/thread-file.controller.ts';
+import { ThreadFileService } from './thread/thread-file.service.ts';
 import { ThreadRepositoryController } from './thread/thread-repository.controller.ts';
 import { ThreadController } from './thread/thread.controller.ts';
 import { ThreadGateway } from './thread/thread.gateway.ts';
@@ -143,6 +145,7 @@ const projectService = new ProjectService(db, {
 const workspaceService = new WorkspaceService(config.workspace);
 const worktreeService = new WorktreeService({ db, gitService, repositoryService, workspaceService, setupService: new SetupService() });
 const pullRequestService = new PullRequestService({ db, gitService, githubService, worktreeService });
+const threadFileService = new ThreadFileService({ db, workspaceService });
 const threadService = new ThreadService({
   db,
   agentService,
@@ -152,6 +155,7 @@ const threadService = new ThreadService({
   harnessService,
   workspaceService,
   worktreeService,
+  fileService: threadFileService,
   notify: (connectionId, event) => {
     connections.notify(connectionId, event);
   }
@@ -186,6 +190,7 @@ projectService.onProjectsChange(() => {
 repositoryService.onRepositoriesChange(() => {
   connections.broadcast({ type: 'projects_changed' });
 });
+threadFileService.removeLeftOvers();
 threadService.start();
 harnessService.start();
 
@@ -203,7 +208,11 @@ const app = createApp({
     new ThreadRepositoryController(threadService, worktreeService, pullRequestService)
   ],
   // The first is at an address of the second's.
-  rawControllers: [new GitToolsController(worktreeService, pullRequestService, mcpRelayService), new McpRelayController(mcpRelayService)],
+  rawControllers: [
+    new GitToolsController(worktreeService, pullRequestService, mcpRelayService),
+    new McpRelayController(mcpRelayService),
+    new ThreadFileController(threadFileService)
+  ],
   healthIndicators: [new DatabaseHealth(db)],
   webRoot: config.webRoot
 });

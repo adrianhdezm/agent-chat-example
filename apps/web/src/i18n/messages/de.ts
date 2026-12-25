@@ -594,6 +594,26 @@ export const de: Messages = {
     refreshError: 'Die Listen konnten nicht aktualisiert werden',
     refreshErrorHint: 'Was sie zeigen, ist möglicherweise veraltet.'
   },
+  files: {
+    all: 'Dateien',
+    attach: 'Dateien anhängen',
+    attachHint: 'Oder füge sie ein, oder zieh sie irgendwo auf die Seite.',
+    toAttach: 'Dateien zum Anhängen',
+    attached: 'Angehängte Dateien',
+    uploading: 'Wird hochgeladen…',
+    tryAgain: '{{name}} noch einmal versuchen',
+    remove: '{{name}} entfernen',
+    download: '{{name}} herunterladen',
+    preview: 'Vorschau von {{name}}',
+    noPreview: 'Für diese Datei gibt es keine Vorschau.',
+    downloadIt: 'Herunterladen',
+    tooLarge: 'Größer als {{size}}',
+    badName: 'Benenne sie um: zu lang oder ein ungewöhnliches Zeichen',
+    tooMany: 'Zu viele Dateien zum Senden. Das Limit liegt bei {{limit, number}}.',
+    leftOut_one: 'Eine Nachricht nimmt {{limit, number}} Dateien auf. {{count, number}} wurde weggelassen.',
+    leftOut_other: 'Eine Nachricht nimmt {{limit, number}} Dateien auf. {{count, number}} wurden weggelassen.',
+    uploadError: 'Konnte nicht hochgeladen werden'
+  },
   messages: {
     label: 'Nachricht',
     all: 'Nachrichten',

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { threadAgentSchema } from './agent.ts';
 import { effortSchema, modelIdSchema } from './model.ts';
 import { skillSchema } from './skill.ts';
+import { threadFileSchema } from './thread-file.ts';
 import { seqSchema, tokenUsageSchema } from './turn.ts';
 
 /** The title of a thread that was given none, until its first message gives it one. The screen says it in the user's language. */
@@ -55,7 +56,10 @@ export const threadMessageSchema = z.object({
   id: z.uuid(),
   threadId: z.uuid(),
   role: z.enum(['user', 'assistant']),
+  /** Empty for a message of the user's that is files alone. */
   content: z.string(),
+  /** The files that go with a message of the user's, in the order they were given. */
+  files: z.array(threadFileSchema),
   seq: seqSchema,
   /** The `send` that said it; null for what the agent said, and for a message said before ids were kept. */
   commandId: z.uuid().nullable(),
@@ -70,8 +74,8 @@ export const threadMessageSchema = z.object({
 });
 export type ThreadMessage = z.infer<typeof threadMessageSchema>;
 
-/** A message of the user's on its way to the agent: what it says, with the `send` that said it. */
-export const sentMessageSchema = z.object({ content: z.string(), commandId: z.uuid() });
+/** A message of the user's on its way to the agent: what it says, the files that go with it, and the `send` that said it. */
+export const sentMessageSchema = z.object({ content: z.string(), files: z.array(threadFileSchema), commandId: z.uuid() });
 export type SentMessage = z.infer<typeof sentMessageSchema>;
 
 /**

@@ -580,6 +580,26 @@ export const en = {
     refreshError: 'Could not refresh the lists',
     refreshErrorHint: 'What they show may be out of date.'
   },
+  files: {
+    all: 'Files',
+    attach: 'Attach files',
+    attachHint: 'Or paste them, or drop them anywhere on the page.',
+    toAttach: 'Files to attach',
+    attached: 'Attached files',
+    uploading: 'Uploading…',
+    tryAgain: 'Try {{name}} again',
+    remove: 'Remove {{name}}',
+    download: 'Download {{name}}',
+    preview: 'Preview {{name}}',
+    noPreview: 'There is no preview of this file.',
+    downloadIt: 'Download',
+    tooLarge: 'Larger than {{size}}',
+    badName: 'Rename it: too long, or an odd character',
+    tooMany: 'Too many files to send. The limit is {{limit, number}}.',
+    leftOut_one: 'A message takes {{limit, number}} files. {{count, number}} was left out.',
+    leftOut_other: 'A message takes {{limit, number}} files. {{count, number}} were left out.',
+    uploadError: 'Could not be uploaded'
+  },
   messages: {
     label: 'Message',
     all: 'Messages',

@@ -1,4 +1,6 @@
-import type { z } from 'zod';
+import { z } from 'zod';
+
+import { type ThreadFile, threadFileSchema } from '@cortex/protocol';
 
 import { type CommentDraft, type LineComment, commentDraftSchema, lineCommentsSchema } from '~/helpers/line-comment.helper';
 import { readStored, store, storedKeys, watchStored } from '~/lib/browser-store';
@@ -6,18 +8,9 @@ import { readStored, store, storedKeys, watchStored } from '~/lib/browser-store'
 const PREFIX = 'cortex.thread.';
 
 const draftKey = (threadId: string): string => `${PREFIX}${threadId}.draft`;
+const draftFilesKey = (threadId: string): string => `${PREFIX}${threadId}.draft-files`;
 const commentsKey = (threadId: string): string => `${PREFIX}${threadId}.comments`;
 const commentDraftKey = (threadId: string): string => `${PREFIX}${threadId}.comment-draft`;
-
-/** What was being written in a thread when it was last left, in this browser; an empty text when nothing was. */
-export function readDraft(threadId: string): string {
-  return readStored(draftKey(threadId)) ?? '';
-}
-
-/** Keeps what is being written in a thread, in this browser alone. A blank draft is none. */
-export function keepDraft(threadId: string, text: string): void {
-  store(draftKey(threadId), text.trim() === '' ? null : text);
-}
 
 /** What is kept under the key, when it is still of the shape it should have. */
 function readParsed<T>(key: string, schema: z.ZodType<T>): T | null {
@@ -31,6 +24,23 @@ function readParsed<T>(key: string, schema: z.ZodType<T>): T | null {
     console.warn('What was kept of a thread could not be read', err);
     return null;
   }
+}
+
+/** What was being written in a thread, and the files that were to go with it, which the server has. */
+export interface KeptDraft {
+  readonly text: string;
+  readonly files: readonly ThreadFile[];
+}
+
+/** What was being written in a thread when it was last left, in this browser; an empty text and no files when nothing was. */
+export function readDraft(threadId: string): KeptDraft {
+  return { text: readStored(draftKey(threadId)) ?? '', files: readParsed(draftFilesKey(threadId), z.array(threadFileSchema)) ?? [] };
+}
+
+/** Keeps what is being written in a thread, in this browser alone. A blank text is none. */
+export function keepDraft(threadId: string, { text, files }: KeptDraft): void {
+  store(draftKey(threadId), text.trim() === '' ? null : text);
+  store(draftFilesKey(threadId), files.length === 0 ? null : JSON.stringify(files));
 }
 
 /** The comments on what a thread changed that were not sent yet, in this browser. */

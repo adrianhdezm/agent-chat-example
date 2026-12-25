@@ -1,4 +1,5 @@
 export * from './thread.ts';
+export * from './thread-file.ts';
 export * from './turn.ts';
 export * from './commands.ts';
 export * from './diff.ts';

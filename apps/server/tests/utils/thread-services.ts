@@ -16,6 +16,7 @@ import { RepositoryService } from '../../src/project/repository.service.ts';
 import { SkillService } from '../../src/skill/skill.service.ts';
 import { PullRequestService } from '../../src/thread/pull-request.service.ts';
 import { SetupService } from '../../src/thread/setup.service.ts';
+import { ThreadFileService } from '../../src/thread/thread-file.service.ts';
 import { ThreadService } from '../../src/thread/thread.service.ts';
 import type { Workspace } from '../../src/thread/workspace.service.ts';
 import { WorktreeService } from '../../src/thread/worktree.service.ts';
@@ -77,7 +78,7 @@ export class TestThread {
     {
       commandId = crypto.randomUUID(),
       ...choice
-    }: { commandId?: string; agentId?: string; model?: ModelId; effort?: Effort; rewindTo?: string } = {}
+    }: { commandId?: string; agentId?: string; model?: ModelId; effort?: Effort; rewindTo?: string; fileIds?: string[] } = {}
   ): void {
     this.#threads.send(this.#threadId, { content, commandId, ...choice });
   }
@@ -95,8 +96,8 @@ export class TestThread {
     this.#threads.sendNow(this.#threadId, sendId);
   }
 
-  unqueue(sendId: string): void {
-    this.#threads.unqueue(this.#threadId, sendId);
+  unqueue(sendId: string, keepsFiles?: boolean): void {
+    this.#threads.unqueue(this.#threadId, sendId, keepsFiles);
   }
 
   stop(): Promise<void> {
@@ -166,6 +167,7 @@ export function startThreadServices({ db }: TestDb, { harnessService, workspaceS
   });
   const worktreeService = new WorktreeService({ db, gitService, repositoryService, workspaceService, setupService: new SetupService() });
   const pullRequestService = new PullRequestService({ db, gitService, githubService, worktreeService });
+  const fileService = new ThreadFileService({ db, workspaceService });
   const threads = new ThreadService({
     db,
     agentService,
@@ -175,6 +177,7 @@ export function startThreadServices({ db }: TestDb, { harnessService, workspaceS
     harnessService,
     workspaceService,
     worktreeService,
+    fileService,
     notify: (connectionId, event) => {
       connections.notify(connectionId, event);
     }
@@ -191,6 +194,7 @@ export function startThreadServices({ db }: TestDb, { harnessService, workspaceS
     repositoryService,
     worktreeService,
     pullRequestService,
+    fileService,
     threads,
     connections,
     close: async () => {

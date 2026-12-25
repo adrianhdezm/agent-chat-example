@@ -18,6 +18,8 @@ import type {
 /** A request the test answers when it wants to, so that it decides what is late. */
 export interface PendingRequest {
   readonly request: string;
+  /** What was sent with it, as it was written. */
+  readonly body: unknown;
   readonly answer: (body?: unknown, status?: number) => void;
 }
 
@@ -171,6 +173,7 @@ export function stubApi(): PendingRequest[] {
     const { promise, resolve } = Promise.withResolvers<Response>();
     requests.push({
       request: `${init?.method ?? 'GET'} ${input instanceof Request ? input.url : input.toString()}`,
+      body: init?.body,
       answer: (body, status = 200) => {
         resolve(body === undefined ? new Response(null, { status: 204 }) : Response.json(body, { status }));
       }

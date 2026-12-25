@@ -4,6 +4,7 @@ import { ThreadAlerts } from '~/components/thread-alerts';
 import { ThreadSidebar } from '~/components/thread-sidebar';
 import { SidebarInset, SidebarProvider } from '~/components/ui/sidebar';
 import { Toaster } from '~/components/ui/toast';
+import { useStrayFileDrop } from '~/hooks/use-stray-file-drop';
 import { AppStateProvider } from '~/state/app-state.provider';
 
 /**
@@ -11,6 +12,7 @@ import { AppStateProvider } from '~/state/app-state.provider';
  * pages, so it stays mounted from one to the next, and only the `Outlet` changes.
  */
 export function MainLayout() {
+  useStrayFileDrop();
   // The sidebar writes this cookie when it is opened or closed, and leaves reading it to the app.
   const isSidebarClosed = document.cookie.includes('sidebar_state=false');
 

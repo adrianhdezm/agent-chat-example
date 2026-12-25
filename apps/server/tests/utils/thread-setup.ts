@@ -4,6 +4,7 @@ import type { ServerEvent } from '@cortex/protocol';
 
 import type { Harness } from '../../src/harness/harness.interface.ts';
 import { HarnessService } from '../../src/harness/harness.service.ts';
+import type { Workspace } from '../../src/thread/workspace.service.ts';
 import { DEFAULT_MODELS, fakeHarness, noMcpAccess } from './fake-harness.ts';
 import { fakeWorkspace } from './fake-workspace.ts';
 import { type TestDb, createTestDb, seedThread } from './test-db.ts';
@@ -27,9 +28,14 @@ export function testDb(): TestDb {
 
 /**
  * A thread on a fake Claude, followed by one client unless `isAlone`, with what it was told. `start` stands in for the harness's,
- * and `title` is the thread's own.
+ * `title` is the thread's own, and `workspace` a real one for a test that needs the disk.
  */
-export function setUp({ start, title, isAlone = false }: { start?: Harness['start']; title?: string; isAlone?: boolean } = {}) {
+export function setUp({
+  start,
+  title,
+  isAlone = false,
+  workspace = fakeWorkspace()
+}: { start?: Harness['start']; title?: string; isAlone?: boolean; workspace?: Workspace } = {}) {
   const daos = testDb();
   const thread = seedThread(daos, title);
   const { agents, harness } = fakeHarness();
@@ -39,7 +45,7 @@ export function setUp({ start, title, isAlone = false }: { start?: Harness['star
     defaultModels: DEFAULT_MODELS
   };
   const harnesses = new HarnessService(daos.db, available, noMcpAccess);
-  const services = startThreadServices(daos, { harnessService: harnesses, workspaceService: fakeWorkspace() });
+  const services = startThreadServices(daos, { harnessService: harnesses, workspaceService: workspace });
   const liveThread = services.open(thread.id);
   const statuses: string[] = [];
   liveThread.onStatusChange(() => {
@@ -61,7 +67,8 @@ export function setUp({ start, title, isAlone = false }: { start?: Harness['star
       expect(liveThread.status).toBe(status);
     });
   const messagesOf = (threadId: string) => daos.threadMessageDao.listByThread({ threadId });
-  return { agents, daos, threadId: thread.id, events, lastEventIs, statusIs, liveThread, messagesOf, statuses };
+  const { fileService } = services;
+  return { agents, daos, fileService, threadId: thread.id, events, lastEventIs, statusIs, liveThread, messagesOf, statuses };
 }
 
 /** What a client that opens the thread now is told. */
