@@ -57,7 +57,7 @@ describe('codex-harness', () => {
 
   /** Says something in a saved thread: what came of it. */
   const resume = async (threadId: string, options: Omit<CodexHarnessOptions, 'codexPath'> = {}) => {
-    const tokensSoFar = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
+    const tokensSoFar = { inputTokens: 0, cachedInputTokens: 0, cacheWriteInputTokens: 0, outputTokens: 0 };
     const session = new CodexHarness(home, { ...options, codexPath: FAKE_CODEX }).start({
       cwd: folder,
       profile,
@@ -120,13 +120,19 @@ describe('codex-harness', () => {
       { type: 'text_delta', text: ' run ls' },
       { type: 'text', text: 'You said: run ls' },
       { type: 'session_resumable', state: { data: { threadId, tokensSoFar: { inputTokens: 100 } } } },
-      { type: 'turn_ended', turn: { outcome: 'completed', inputTokens: 100, cachedInputTokens: 40, outputTokens: 5 } },
+      {
+        type: 'turn_ended',
+        turn: { outcome: 'completed', inputTokens: 100, cachedInputTokens: 40, cacheWriteInputTokens: 0, outputTokens: 5 }
+      },
       { type: 'turn_started' },
       { type: 'text_delta' },
       { type: 'text_delta' },
       { type: 'text', text: 'You said: again' },
       { type: 'session_resumable', state: { data: { threadId, tokensSoFar: { inputTokens: 200 } } } },
-      { type: 'turn_ended', turn: { outcome: 'completed', inputTokens: 100, cachedInputTokens: 40, outputTokens: 5 } }
+      {
+        type: 'turn_ended',
+        turn: { outcome: 'completed', inputTokens: 100, cachedInputTokens: 40, cacheWriteInputTokens: 0, outputTokens: 5 }
+      }
     ]);
   });
 
@@ -282,7 +288,7 @@ describe('codex-harness', () => {
   });
 
   describe('a session that goes back to an earlier time of the thread it continues', () => {
-    const tokens = (inputTokens: number) => ({ inputTokens, cachedInputTokens: 0, outputTokens: 0 });
+    const tokens = (inputTokens: number) => ({ inputTokens, cachedInputTokens: 0, cacheWriteInputTokens: 0, outputTokens: 0 });
     /** Says something in a saved thread that was rewound to what it gave then: what came of it. */
     const rewind = async (before: JsonValue) => {
       const session = new CodexHarness(home, { codexPath: FAKE_CODEX }).start({

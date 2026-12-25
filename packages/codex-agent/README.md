@@ -60,6 +60,10 @@ works in. One that does not end when asked to is killed after five seconds.
 **A gateway needs a key.** Without one Codex would send it the login saved in `CODEX_HOME`, so `query()` throws. `hasCredentials(home,
 { apiKey, gateway })` says beforehand whether there is a key or a login that will do.
 
+**`checkSavedLogin()` tries the login saved in `CODEX_HOME`**, without a turn: it reads how much of the plan is used, and answers
+`accepted`, `refused`, or `unknown` when OpenAI could not be asked. Codex has one error code for all of it, so its words are read:
+after an update, see that `tests/real-codex.test.ts` still passes.
+
 **`permissions` is a profile of Codex's own sandbox.** After an update Codex can ignore a setting without a word, so
 `tests/permissions.test.ts` tries it with the installed one.
 

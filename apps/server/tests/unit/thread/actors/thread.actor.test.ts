@@ -73,7 +73,16 @@ describe('thread.actor', () => {
       { type: 'message_delta', threadId, text: 'No' },
       { type: 'message_delta', threadId, text: 'ne.' },
       { type: 'message_added', threadId, message: { role: 'assistant', content: 'None.' } },
-      { type: 'turn_ended', threadId, outcome: 'completed', durationMs: 1000, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 }
+      {
+        type: 'turn_ended',
+        threadId,
+        outcome: 'completed',
+        durationMs: 1000,
+        inputTokens: 1200,
+        cachedInputTokens: 900,
+        cacheWriteInputTokens: 200,
+        outputTokens: 30
+      }
     ]);
     expect(messagesOf(threadId)).toMatchObject([
       { role: 'user', content: 'list files' },
@@ -103,7 +112,12 @@ describe('thread.actor', () => {
         { outcome: 'stopped', seq: (second?.seq ?? 0) + 1 }
       ]
     });
-    expect(daos.threadDao.get({ id: threadId })).toMatchObject({ inputTokens: 2400, cachedInputTokens: 1800, outputTokens: 60 });
+    expect(daos.threadDao.get({ id: threadId })).toMatchObject({
+      inputTokens: 2400,
+      cachedInputTokens: 1800,
+      cacheWriteInputTokens: 400,
+      outputTokens: 60
+    });
   });
 
   it('tells who opens the thread whether the agent is working', async () => {

@@ -9,13 +9,13 @@ import { refreshList } from '~/lib/refresh-lists';
 import { AgentService } from '~/services/agent.service';
 import { HarnessService } from '~/services/harness.service';
 import { AgentListActionsContext, AgentListContext } from '~/state/agent-list/agent-list.context';
-import { useHarnessChange } from '~/state/agent-list/agent-list.harnesses';
+import { useHarnessActions } from '~/state/agent-list/agent-list.harnesses';
 import { agentListReducer, emptyAgentList } from '~/state/agent-list/agent-list.reducer';
 import { useServerEvent } from '~/state/server-connection/server-connection.context';
 import { useListRefresh } from '~/state/use-list-refresh';
 
-/** The events after which the agents are read again: a server that started again may have other credentials too. */
-const REFRESH_EVENTS: readonly ServerEvent['type'][] = ['connected', 'agents_changed'];
+/** The events after which the agents are read again: a server that started again may have other logins too. */
+const REFRESH_EVENTS: readonly ServerEvent['type'][] = ['connected', 'agents_changed', 'harnesses_changed'];
 
 const agentService = new AgentService();
 const harnessService = new HarnessService();
@@ -68,7 +68,7 @@ export function AgentListProvider({ children }: { readonly children: ReactNode }
     [markChanged]
   );
 
-  const changeHarness = useHarnessChange(dispatch, markChanged);
+  const { changeHarness, checkHarnesses } = useHarnessActions(dispatch, markChanged);
 
   const remove = useCallback(
     async (agentId: string) => {
@@ -86,7 +86,10 @@ export function AgentListProvider({ children }: { readonly children: ReactNode }
     [markChanged]
   );
 
-  const actions = useMemo(() => ({ refresh, save, change, changeHarness, remove }), [refresh, save, change, changeHarness, remove]);
+  const actions = useMemo(
+    () => ({ refresh, save, change, changeHarness, checkHarnesses, remove }),
+    [refresh, save, change, changeHarness, checkHarnesses, remove]
+  );
 
   return (
     <AgentListContext value={state}>

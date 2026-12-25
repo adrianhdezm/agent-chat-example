@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "198b7169-2783-48c5-ae93-de50bd65643a",
-  "prevId": "4e40cb0b-c80e-42da-bd34-0518732466ec",
+  "id": "e5bee0a4-eb09-49e6-8a42-e9e37b1fd269",
+  "prevId": "b5e8f194-d0b3-4167-a3c5-ca00ceace713",
   "tables": {
     "access_tokens": {
       "name": "access_tokens",
@@ -1058,6 +1058,14 @@
           "notNull": true,
           "autoincrement": false
         },
+        "cache_write_input_tokens": {
+          "name": "cache_write_input_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
         "output_tokens": {
           "name": "output_tokens",
           "type": "integer",
@@ -1315,6 +1323,14 @@
         },
         "cached_input_tokens": {
           "name": "cached_input_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "cache_write_input_tokens": {
+          "name": "cache_write_input_tokens",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,

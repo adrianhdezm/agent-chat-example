@@ -82,7 +82,6 @@ const harnessSettings = {
   ]
 };
 const harnessService = HarnessService.fromSettings(db, harnessSettings, (threadId, servers) => mcpRelayService.open(threadId, servers));
-logger.info(`Harnesses: ${harnessService.list().join(', ')}; new threads run on ${harnessService.defaultHarness}`);
 logger.info(`Threads work in ${config.workspace}`);
 logger.info(`Claude keeps its files in ${harnessHome.claude}, Codex in ${harnessHome.codex}`);
 
@@ -166,8 +165,8 @@ agentService.onAgentsChange(() => {
   connections.broadcast({ type: 'agents_changed' });
 });
 harnessService.onHarnessesChange(() => {
-  // The clients read the harnesses with the agents. The threads that name no model are on another now.
-  connections.broadcast({ type: 'agents_changed' });
+  connections.broadcast({ type: 'harnesses_changed' });
+  // Those that name no model can be on another now.
   connections.broadcast({ type: 'threads_changed' });
 });
 skillService.onSkillsChange(() => {
@@ -188,6 +187,7 @@ repositoryService.onRepositoriesChange(() => {
   connections.broadcast({ type: 'projects_changed' });
 });
 threadService.start();
+harnessService.start();
 
 const app = createApp({
   controllers: [
@@ -216,6 +216,7 @@ server.listen(config.port, HOST, () => {
 
 /** Closes the threads and ends the clones, then the servers and the database. */
 async function shutDown(): Promise<void> {
+  harnessService.close();
   await threadService.close();
   await repositoryService.close();
   closeSocketServer(socketServer);

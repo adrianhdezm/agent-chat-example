@@ -5,6 +5,7 @@ import type {
   Agent,
   ChangedFile,
   HarnessId,
+  HarnessStatus,
   Harnesses,
   McpServer,
   Project,
@@ -42,11 +43,17 @@ export const codex = agentOf(2, 'Codex', 'codex');
 
 export const bothHarnesses: Harnesses = {
   harnesses: [
-    { id: 'claude', isAvailable: true, defaultModel: 'claude-opus-5-5' },
-    { id: 'codex', isAvailable: true, defaultModel: 'gpt-6.1-sol' }
+    { id: 'claude', status: 'ready', defaultModel: 'claude-opus-5-5', home: '/cortex/data/claude' },
+    { id: 'codex', status: 'ready', defaultModel: 'gpt-6.1-sol', home: '/cortex/data/codex' }
   ],
   defaultHarness: 'claude'
 };
+
+/** The harnesses with their logins as given. */
+export function harnessesWith(claudeStatus: HarnessStatus, codexStatus: HarnessStatus): Harnesses {
+  const statuses = { claude: claudeStatus, codex: codexStatus };
+  return { ...bothHarnesses, harnesses: bothHarnesses.harnesses.map((harness) => ({ ...harness, status: statuses[harness.id] })) };
+}
 
 /** A skill at its first version, with no files. */
 export function skillOf(digit: number, name: string): Skill {
@@ -119,7 +126,7 @@ export function threadOf(digit: number, title: string): Thread {
     projectId: null,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
-    usage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },
+    usage: { inputTokens: 0, cachedInputTokens: 0, cacheWriteInputTokens: 0, outputTokens: 0 },
     agent: { id: claude.id, name: 'Claude', harness: 'claude' },
     model: 'claude-opus-5-5',
     effort: null,

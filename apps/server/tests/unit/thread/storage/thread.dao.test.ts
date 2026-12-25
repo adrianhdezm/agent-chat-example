@@ -37,6 +37,7 @@ describe('thread.dao', () => {
       activeTurnStartedAt: null,
       inputTokens: 0,
       cachedInputTokens: 0,
+      cacheWriteInputTokens: 0,
       outputTokens: 0,
       lastSeq: 0
     });
@@ -84,6 +85,7 @@ describe('thread.dao', () => {
       durationMs: 1,
       inputTokens: 1,
       cachedInputTokens: 0,
+      cacheWriteInputTokens: 0,
       outputTokens: 1
     });
 
@@ -97,7 +99,14 @@ describe('thread.dao', () => {
   });
 
   describe('rewinding', () => {
-    const turn = { outcome: 'completed', durationMs: 1, inputTokens: 100, cachedInputTokens: 40, outputTokens: 5 } as const;
+    const turn = {
+      outcome: 'completed',
+      durationMs: 1,
+      inputTokens: 100,
+      cachedInputTokens: 40,
+      cacheWriteInputTokens: 20,
+      outputTokens: 5
+    } as const;
     const tool = { toolUseId: 't1', toolName: 'bash', nativeToolName: 'Bash', toolInput: {} };
 
     /** A thread with two questions, each with a tool call, a reply and a turn, and another thread with one message. */
@@ -128,7 +137,12 @@ describe('thread.dao', () => {
       expect(daos.threadMessageDao.listByThread({ threadId }).map(({ content }) => content)).toEqual(['one', 'Reply to one']);
       expect(daos.threadToolCallDao.listByThread({ threadId })).toHaveLength(1);
       expect(daos.threadTurnDao.listByThread({ threadId })).toHaveLength(1);
-      expect(daos.threadDao.get({ id: threadId })).toMatchObject({ inputTokens: 100, cachedInputTokens: 40, outputTokens: 5 });
+      expect(daos.threadDao.get({ id: threadId })).toMatchObject({
+        inputTokens: 100,
+        cachedInputTokens: 40,
+        cacheWriteInputTokens: 20,
+        outputTokens: 5
+      });
       expect(daos.threadMessageDao.listByThread({ threadId: other.id })).toHaveLength(1);
     });
 

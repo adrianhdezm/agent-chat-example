@@ -4,11 +4,12 @@ import { type MouseEvent, type SubmitEvent, useId } from 'react';
 import { MAX_MESSAGE_LENGTH } from '@cortex/protocol';
 
 import { AgentPicker } from '~/components/agent-picker';
-import { EffortPicker } from '~/components/effort-picker';
 import { MessageInput } from '~/components/message-input';
-import { ModelPicker } from '~/components/model-picker';
+import { MissingHarnessNote } from '~/components/missing-harness-note';
+import { RunPicker } from '~/components/run-picker';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupText } from '~/components/ui/input-group';
 import { useDraft } from '~/hooks/use-draft';
+import { useMissingHarness } from '~/hooks/use-missing-harness';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 
 const BUTTON_CLASS = 'rounded-full aria-disabled:pointer-events-none aria-disabled:opacity-50';
@@ -108,7 +109,7 @@ function EditingNote({ id, hasSetAside, canCancel, onCancel }: EditingNoteProps)
 /**
  * The message box: what is typed, what goes with it, and the buttons that send it and stop the agent. A message sent while the agent works waits for its
  * turn, and one the server refuses comes back. One taken out of the queue to be edited is in here until it is sent again, with what
- * was being written set aside. Without a connection only sending has to wait. The draft stays in here, so that typing does not render
+ * was being written set aside. Without a connection, or a login of what the thread runs on, only sending has to wait. The draft stays in here, so that typing does not render
  * the messages again.
  */
 export function MessageComposer() {
@@ -117,11 +118,13 @@ export function MessageComposer() {
   const { draft, hasSetAside, edit, clear } = useDraft(refusedMessages, editedMessage);
   const tooLongId = useId();
   const editingId = useId();
+  const missingId = useId();
   const content = draft.trim();
   // Said here rather than cut off by `maxLength`, which would drop the end of a pasted text without a word.
   const isTooLong = content.length > MAX_MESSAGE_LENGTH;
   const canReach = isConnected && status !== 'opening';
-  const canSend = canReach && content !== '' && !isTooLong;
+  const missing = useMissingHarness();
+  const canSend = canReach && content !== '' && !isTooLong && missing === null;
 
   const handleSubmit = (event: SubmitEvent): void => {
     event.preventDefault();
@@ -141,21 +144,27 @@ export function MessageComposer() {
 
   return (
     <form onSubmit={handleSubmit}>
+      {missing !== null && <MissingHarnessNote id={missingId} harness={missing} />}
       <InputGroup className="rounded-2xl">
         {editedMessage !== null && <EditingNote id={editingId} hasSetAside={hasSetAside} canCancel={canReach} onCancel={cancelEdit} />}
         <MessageInput
           value={draft}
           onChange={edit}
           isInvalid={isTooLong}
-          describedBy={[...(isTooLong ? [tooLongId] : []), ...(editedMessage === null ? [] : [editingId])]}
+          describedBy={[
+            ...(missing === null ? [] : [missingId]),
+            ...(isTooLong ? [tooLongId] : []),
+            ...(editedMessage === null ? [] : [editingId])
+          ]}
           editedId={editedMessage?.commandId}
         />
         <InputGroupAddon align="block-end">
-          {/* On a phone there is no room for both in one line, and cut short they say too little. */}
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
-            <AgentPicker />
-            <ModelPicker />
-            <EffortPicker />
+            {/* In one line, also on a phone: a long name of an agent is cut short, never what it runs with. */}
+            <div className="flex max-w-full min-w-0 items-center gap-1">
+              <AgentPicker />
+              <RunPicker />
+            </div>
             {isTooLong && <TooLongNote id={tooLongId} />}
           </div>
           <ComposerButtons hasDraft={content !== ''} canSend={canSend} />

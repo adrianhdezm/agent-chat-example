@@ -33,6 +33,10 @@
   --color-brain: var(--brain);
   --color-signal: var(--signal);
   --color-spark: var(--spark);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
@@ -104,6 +108,11 @@
   --brain: oklch(0.87 0.065 262);
   --signal: oklch(0.58 0.21 264);
   --spark: oklch(0.74 0.14 240);
+  /* The parts of a chart, given in this order: those side by side are told apart without red or green too, also when one is left out. */
+  --chart-1: #f47230;
+  --chart-2: #257de0;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
   --destructive: oklch(0.577 0.245 27.325);
 
   --sidebar: oklch(0.985 0 0);
@@ -131,6 +140,10 @@
     --brain: oklch(0.48 0.13 264);
     --signal: oklch(0.7 0.15 262);
     --spark: oklch(0.86 0.09 235);
+    --chart-1: #e76624;
+    --chart-2: #338ced;
+    --chart-3: #00a888;
+    --chart-4: #d28e05;
     --destructive: oklch(0.704 0.191 22.216);
 
     --sidebar: oklch(0.205 0 0);

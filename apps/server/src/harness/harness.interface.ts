@@ -1,4 +1,4 @@
-import type { Effort, HarnessId, ModelId, SkillInvoker, ToolInput, Turn } from '@cortex/protocol';
+import type { Effort, HarnessId, HarnessStatus, ModelId, SkillInvoker, ToolInput, Turn } from '@cortex/protocol';
 
 /** A value that comes back the same from JSON. */
 export type JsonValue = string | number | boolean | null | readonly JsonValue[] | { readonly [key: string]: JsonValue };
@@ -99,9 +99,18 @@ export interface AgentProfile {
   readonly mcpServers: readonly AgentMcpServer[];
 }
 
+/** What came of trying the login of a harness. */
+export type LoginCheck = Extract<HarnessStatus, 'ready' | 'unverified' | 'refused'>;
+
 /** An agent runtime, such as Claude through its Agent SDK, that runs the sessions of threads. */
 export interface Harness {
   readonly id: HarnessId;
+  /** The folder it keeps its files in, and its login when that is not a key. */
+  readonly home: string;
+  /** Whether it has a login, good or not. It can get one, or lose it, at any time, and is asked often. */
+  hasCredentials(): boolean;
+  /** Tries the login it has, at no cost. One that cannot be tried before the signal is `unverified`. */
+  checkLogin(signal: AbortSignal): Promise<LoginCheck>;
   /**
    * Starts a session of the agent that `profile` makes, which continues `resumeFrom` when the harness still has it. `cwd` is the only
    * folder it can change, besides the temporary ones.

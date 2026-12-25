@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import type { TokenUsage } from '@cortex/protocol';
+import type { HarnessStatus, TokenUsage } from '@cortex/protocol';
 
 /** The variable a harness's process has the pass of its session in, `McpAccess`: a command line is there for every program to read. */
 export const MCP_PASS_VARIABLE = 'CORTEX_MCP_PASS';
@@ -34,8 +34,26 @@ export const SANDBOX_VARIABLES = {
  */
 export const IDLE_SESSION_MS = 30 * 60_000;
 
+/** How long a login may take to be tried before it counts as one that could not be. */
+export const LOGIN_CHECK_TIMEOUT_MS = 15_000;
+
+/** What the log says of a login once it was tried. */
+export const LOGIN_LOG: Record<HarnessStatus, string> = {
+  checking: 'the login is being tried',
+  ready: 'the login works',
+  unverified: 'the login could not be tried, and may work',
+  refused: 'the login was refused',
+  not_set_up: 'there is no login'
+};
+
+/** How often the server looks whether a harness was logged in or out since. */
+export const LOGIN_WATCH_MS = 2000;
+
+/** How long after a login did not work it is tried again unasked. */
+export const LOGIN_RETRY_MS = 60_000;
+
 /** A turn, or a session, that has used nothing yet. */
-export const NO_TOKENS: TokenUsage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
+export const NO_TOKENS: TokenUsage = { inputTokens: 0, cachedInputTokens: 0, cacheWriteInputTokens: 0, outputTokens: 0 };
 
 /** What the clients are told of an agent whose session did not start, or did not take its message. */
 export const START_FAILED_MESSAGE = 'The agent could not be started';

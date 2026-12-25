@@ -1,4 +1,4 @@
-import type { Effort, ModelId } from '@cortex/protocol';
+import { EFFORT_NAME, type Effort, MODEL_NAME, type ModelId } from '@cortex/protocol';
 
 /** What a turn runs with: its model, and the effort that model works with, which is none for a model that takes none. */
 export interface Run {
@@ -21,7 +21,14 @@ export function runChange(from: Run, to: Run): RunChange | null {
   return change.model === undefined && change.effort === undefined ? null : change;
 }
 
-/** What a thread is switched to, in words, such as `claude-opus-5, high effort`. */
+/** What a thread is switched to, in words, such as `Opus 5, high effort`. */
 export function formatRunChange({ model, effort }: RunChange): string {
-  return [model, effort === undefined ? undefined : `${effort} effort`].filter((part) => part !== undefined).join(', ');
+  return [model && MODEL_NAME[model], effort && `${EFFORT_NAME[effort].toLowerCase()} effort`]
+    .filter((part) => part !== undefined)
+    .join(', ');
+}
+
+/** What a turn runs with, by name, such as `Opus 5 · High`. */
+export function formatRun({ model, effort }: Run): string {
+  return effort === null ? MODEL_NAME[model] : `${MODEL_NAME[model]} · ${EFFORT_NAME[effort]}`;
 }

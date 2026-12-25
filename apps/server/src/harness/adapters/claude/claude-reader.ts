@@ -8,11 +8,11 @@ import type {
 } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 
-import { type TokenUsage, type TurnOutcome, tokenUsageSchema, toolInputSchema } from '@cortex/protocol';
+import { type TokenUsage, type TurnOutcome, toolInputSchema } from '@cortex/protocol';
 
 import { NO_TOKENS } from '../../harness.constants.ts';
 import type { HarnessEvent } from '../../harness.interface.ts';
-import { tokensSince } from '../../helpers/token-usage.helper.ts';
+import { type SavedTokens, savedTokensSchema, tokensSince } from '../../helpers/token-usage.helper.ts';
 import { COMMON_TOOL_NAMES } from './claude.constants.ts';
 
 /**
@@ -22,7 +22,7 @@ import { COMMON_TOOL_NAMES } from './claude.constants.ts';
  */
 export const claudeResumeDataSchema = z.object({
   sessionId: z.uuid(),
-  tokensSoFar: tokenUsageSchema.default(NO_TOKENS),
+  tokensSoFar: savedTokensSchema.default(NO_TOKENS),
   lastMessageId: z.uuid().optional()
 });
 export type ClaudeResumeData = z.infer<typeof claudeResumeDataSchema>;
@@ -33,7 +33,7 @@ export type ClaudeResumeData = z.infer<typeof claudeResumeDataSchema>;
  * tokens that total has too.
  */
 export class ClaudeEventReader {
-  #tokensSoFar: TokenUsage;
+  #tokensSoFar: SavedTokens;
   #sessionId: string | undefined;
   /** The last message of the session's own transcript so far: a subagent's are in another. */
   #lastMessageId: string | undefined;
@@ -88,6 +88,7 @@ export class ClaudeEventReader {
       (sum, usage) => ({
         inputTokens: sum.inputTokens + usage.inputTokens + usage.cacheReadInputTokens + usage.cacheCreationInputTokens,
         cachedInputTokens: sum.cachedInputTokens + usage.cacheReadInputTokens,
+        cacheWriteInputTokens: sum.cacheWriteInputTokens + usage.cacheCreationInputTokens,
         outputTokens: sum.outputTokens + usage.outputTokens
       }),
       NO_TOKENS

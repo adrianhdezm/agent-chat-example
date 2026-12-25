@@ -411,7 +411,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   agent works. An edit is sent as a `send` that names the message it takes the place of, so the server rewinds and sends in one
   step, or does neither; nothing changes on the screen until the server says what the thread holds by then.
 - **What can be done with a thread or a project is behind the three dots at the end of its row**, in `components/row-menu.tsx`: rename it, or
-  delete it; and for a project, start a thread in it, which a button beside the dots does too. They show while the pointer or the focus is on the row, and always on a narrow screen. Each is renamed in its row,
+  delete it; and for a project, open its page, or start a thread in it, which a button beside the dots does too. They show while the pointer or the focus is on the row, and always on a narrow screen. Each is renamed in its row,
   in `components/row-name-input.tsx`, with no button: Enter saves, and so does leaving the field, while Escape leaves the name as it was.
   What an item of a menu opens is not in the menu, which is gone by then: it takes the focus as it appears, and says where the
   focus goes after it, as `ConfirmDestructive` does when it has no button of its own.
@@ -448,8 +448,21 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **The settings are pages in a layout of their own**, `layouts/settings.layout.tsx`, a route within `MainLayout`'s with the links between
   them: `pages/general-settings.page.tsx`, and one for each other part. A new part is a page, a path below `SETTINGS_PATH` and a link in the
   layout. A setting is a `SettingRow`, saved as it is picked, with no button.
+- **A project has a page of its own, in parts**, `layouts/project.layout.tsx`, which finds the project and gives it to each part as the context
+  of its `Outlet`: `pages/project.page.tsx` with what is general, and `pages/project-usage.page.tsx`. A new part is a page, a path below
+  `PROJECT_PATH` and a tab in the layout. **Open project**, in the menu of its row, leads there, as a click on the row folds it.
+- **What a project used is added up by the client**, `usageOf` in `helpers/project-usage.helper.ts`, from the `usage` of each thread in the
+  list: so it follows the threads as they work, and there is no route for it. What a thread no longer has is not in it: a deleted
+  thread, and the turns a rewind took out.
+- **The parts of a chart have the colours `--chart-1` to `--chart-4`, in that order**, in which those side by side are told apart
+  without red or green too, on light and dark, also when one is left out. Each part is also named beside its number, as some are too pale on white to go by the colour alone.
 - **Only the lists of the sidebar scroll**: what is above them and the settings below stay. Whether the server is reachable is said beside
-  the link to the settings, in `components/settings-link.tsx`; the message box says it too, for when the sidebar is closed.
+  the link to the settings, by `components/connection-status.tsx`, and which harnesses have a login; the message box says it too, for
+  when the sidebar is closed.
+- **A harness that is not set up is said once and explained in one place**: `components/harness-list.tsx`, which the agent runners in the settings
+  and the first page share. Everywhere else a link leads there. On the screen a harness is an "agent runner", or its own name. `helpers/harness.helper.ts` has the words for each status, and
+  `agent-list.selectors.ts` says what follows from it: `lacksSetup` for what cannot run, `isAvailable` for what can be picked, and
+  `shownAgents`, which leaves out the built-in agent of a harness that needs a login and keeps the ones somebody made.
 - **A form keeps what was changed, not a copy of what it changes**, with `hooks/use-form.ts`: the rest follows what the server
   says, and `UnsavedChangesGuard` knows when leaving would lose something.
 - **The URL says which thread is open**, as `#/threads/<id>`, and only `state/open-thread/use-routed-thread.ts` reads or changes it. Opening a
@@ -469,9 +482,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **`components/ui/` comes from the shadcn CLI**, in the `base-nova` style, and is the project's code once added. So do
   `hooks/use-mobile.ts`, `hooks/use-highlighted-code.ts` and `lib/highlighter.tsx`; `eslint.config.js` names them, and another
   one is added there.
-- **A select whose items depend on something else has that as its `key`**, as the model select has its harness. Base UI clears the
+- **A select whose items depend on something else has that as its `key`**, as the model select of a form has its harness. Base UI clears the
   value of a select when its items change under it, once they were shown, and calls `onValueChange` with none or with the value
-  it began with: the form would lose the model it was just given, and the picker would pick one by itself.
+  it began with: the form would lose the model it was just given.
 - **`src/typeset.css` is [shadcn/typeset](https://ui.shadcn.com/docs/typeset)**, the styles for rendered markdown, imported by
   `app.css`. It is kept as published: `.typeset-chat` in `app.css` is what fits it to a thread.
 - **Icons come from `lucide-react`**; one that stands alone in a control needs an accessible name on that control. The marks of the
@@ -493,10 +506,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
   | `database/`  | the connection, the migrations, the `Dao` contract, and whether it answers                                  | `HealthIndicator`, of `transport/` |
   | `errors/`    | what a service or a DAO throws to refuse                                                                    | nothing                            |
   | `logger.ts`  | the one logger                                                                                              | nothing                            |
-  | `lib/`       | what knows nothing of this project, as `AsyncQueue`, `sendRequest`, `PendingWork` and `SecretBox`            | nothing                            |
+  | `lib/`       | what knows nothing of this project, as `AsyncQueue`, `sendRequest`, `PendingWork` and `SecretBox`           | nothing                            |
 
   `transport/` knows nothing of the database: how requests come in and how rows are kept change apart. Of each other they import
   only an `.interface.ts`, and `errors/` and the logger, which import nothing, are for everyone. Lint holds all of it.
+
 - **A contract is beside what calls it**, and what implements it imports it as a type: `Controller` and `HealthIndicator` beside
   `createApp`, `Gateway` beside the socket server, `Dao` in `platform/database/`.
 - **Below its ways in, a domain knows nothing of how requests come in.** Only a `.controller.ts`, a `.gateway.ts` and `main.ts` import
@@ -686,6 +700,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A rewind takes everything from a `seq` on out of a thread**, in one transaction, `ThreadDao.rewind`: the messages, the ends of
   turns and the tool calls, and the tokens of those turns from the thread's own, which stay the sum of its turns. `last_seq` stays,
   so no `seq` is given twice.
+- **`input_tokens` is all a model read, and two parts of it are counted besides**: `cached_input_tokens`, read from the cache, and
+  `cache_write_input_tokens`, written to it. What is left is new to the model and in no cache. A turn from before the writes were counted has none.
 - **A turn under way is marked on its thread**, `active_turn_started_at`, until it ends. At start, before it listens, the server
   ends each marked turn as `interrupted`: no agent runs it any longer. A thread is `finished` while its `last_finished_at` is
   after its `last_seen_at`.
@@ -694,7 +710,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 - **`harness/adapters/` is what fits each SDK to `Harness`**, a folder for each. What only one needs is in its folder, and
   what both need is in `harness/`: a constant in `harness.constants.ts`, a pure function in `helpers/`, as `tokensSince`. Only
-  `adapters/harness.factory.ts` builds one, from the settings: it leaves out a harness without credentials.
+  `adapters/harness.factory.ts` builds one, from the settings: every harness, also one without a login, as one can come while the server runs.
 - **Each harness is six files, laid out alike**, each one class or one function: `harness/adapters/<harness>/<harness>-harness.ts` has the
   `<Harness>Harness` class that starts a session, and `<harness>-session.ts` the `<Harness>Session` that turns a query of its SDK into a
   `HarnessSession`. `<harness>-options.ts` says what a session runs with, `<harness>-prompt.ts` how a message is given to its SDK,
@@ -734,8 +750,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
   the model of each harness from there, or as `.env` has them when nothing is picked or what was is no longer there. So neither is fixed while the
   server runs: ask the service each time. A harness is always told its model by name, `AgentProfile.model`, and has no default of its own.
 - **A model is shown by its name, never as "the default".** `GET /api/harnesses` gives the model each harness runs an agent on that
-  names none, also for a harness without credentials, and the client shows that one for such an agent, as the built-in ones. The agent
+  names none, also for a harness that is not set up, and the client shows that one for such an agent, as the built-in ones. The agent
   form starts on it and saves it, so an agent made there names its model.
+- **People read a model and an effort by name, and only the code uses their ids**: `MODEL_NAME` and `EFFORT_NAME`, in `model.ts` too. Whatever
+  goes into `MODELS` gets its name there, and a new family also gets what it is for, `FAMILY_PURPOSE` in the client's
+  `helpers/model.helper.ts`. That file's `offeredModels` takes the first of each family in `MODELS` as its latest, so the newest goes first.
 - **A model works with an effort, one of `EFFORTS`, or takes none**: `MODEL_EFFORT`, beside `MODELS`, has the one each model works
   with unless it is asked for another, read from the installed SDK as a model goes in. `codex debug models --bundled` says Codex's;
   Claude's is what the Agent SDK sends for the model when it is given none. An agent and a thread ask for an effort, or for none,
@@ -759,7 +778,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
   and its effort the same way: those of the last such message before the turn's end, which started the turn or the session the agent
   began it in. What is picked and not sent yet is said at the end of the thread, with an Undo: that one is the client's own, and
   gone once a message takes it to the server. `helpers/run.helper.ts` has what a turn runs with and how two differ.
-- **The server runs the harnesses it has credentials for**, as `harness/adapters/harness.factory.ts` finds them. `HarnessService` says which, and has the machine of a session: nothing outside `harness/` holds a `Harness`. Everything an agent is told,
+- **Which harnesses can run changes while the server runs**: ask `HarnessService.has` each time. It has a `HarnessStatus` for each, from
+  `Harness.hasCredentials`, which only looks, and `Harness.checkLogin`, which asks who made the login and costs nothing. Only a clear no
+  is `refused`; what could not be asked is `unverified`, and runs. A session that fails has its login tried again, by `sessionFor`, and
+  every change is told with `harnesses_changed`.
+- **Nothing outside `harness/` holds a `Harness`**: `HarnessService` has the machine of a session. Everything an agent is told,
   its instructions or the default ones and what its commands cannot reach, is put together in `thread/helpers/agent-profile.helper.ts`, from the
   texts in `thread/thread.constants.ts`.
 - **A thread's session is continued, not replayed**: the harness gives a `ResumeState` as soon as it knows one, the thread machine

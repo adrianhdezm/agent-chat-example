@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import type { HarnessStatus } from '@cortex/protocol';
+
 import { type AgentListState, agentListReducer, emptyAgentList } from '~/state/agent-list/agent-list.reducer';
-import { defaultModelOf, describeAgent, isAvailable } from '~/state/agent-list/agent-list.selectors';
+import { defaultModelOf, describeAgent, isAvailable, shownAgents } from '~/state/agent-list/agent-list.selectors';
 
 const agent = (name: string, isBuiltIn = false) => ({
   id: name.toLowerCase(),
@@ -18,7 +20,7 @@ const agent = (name: string, isBuiltIn = false) => ({
 });
 
 const harnesses = {
-  harnesses: [{ id: 'claude' as const, isAvailable: true, defaultModel: 'claude-opus-5-5' as const }],
+  harnesses: [{ id: 'claude' as const, status: 'ready' as const, defaultModel: 'claude-opus-5-5' as const, home: '/claude' }],
   defaultHarness: 'claude' as const
 };
 const ready: AgentListState = { ...emptyAgentList, status: 'ready', agents: [agent('Claude', true), agent('Writer')], harnesses };
@@ -58,14 +60,29 @@ describe('agent-list', () => {
     expect(isAvailable({ harness: 'claude' }, null)).toBe(false);
   });
 
+  it('shows every agent but the built-in one of a harness that needs a login', () => {
+    const agents = [agent('Claude', true), agent('Writer')];
+    const shownWith = (status: HarnessStatus) => {
+      const [claude] = harnesses.harnesses;
+      return shownAgents(agents, { ...harnesses, harnesses: claude === undefined ? [] : [{ ...claude, status }] }).map(({ name }) => name);
+    };
+
+    for (const status of ['ready', 'checking', 'unverified'] as const) {
+      expect(shownWith(status)).toEqual(['Claude', 'Writer']);
+    }
+    expect(shownWith('not_set_up')).toEqual(['Writer']);
+    expect(shownWith('refused')).toEqual(['Writer']);
+    expect(shownAgents(agents, null)).toEqual(agents);
+  });
+
   it('names the model an agent runs on and its effort: its own, or those of its harness and its model once the server said', () => {
     const fable = { harness: 'claude', model: 'claude-fable-5-2', effort: null } as const;
     const plain = { harness: 'claude', model: null, effort: null } as const;
 
-    expect(describeAgent(fable, harnesses)).toBe('Claude, claude-fable-5-2, medium effort');
-    expect(describeAgent({ ...fable, effort: 'max' }, harnesses)).toBe('Claude, claude-fable-5-2, max effort');
-    expect(describeAgent({ ...fable, model: 'claude-haiku-4-5', effort: 'max' }, harnesses)).toBe('Claude, claude-haiku-4-5');
-    expect(describeAgent(plain, harnesses)).toBe('Claude, claude-opus-5-5, medium effort');
+    expect(describeAgent(fable, harnesses)).toBe('Claude, Fable 5.2, medium effort');
+    expect(describeAgent({ ...fable, effort: 'max' }, harnesses)).toBe('Claude, Fable 5.2, max effort');
+    expect(describeAgent({ ...fable, model: 'claude-haiku-4-5', effort: 'max' }, harnesses)).toBe('Claude, Haiku 4.5');
+    expect(describeAgent(plain, harnesses)).toBe('Claude, Opus 5.5, medium effort');
     expect(describeAgent(plain, null)).toBe('Claude');
     expect(defaultModelOf('codex', harnesses)).toBeUndefined();
   });

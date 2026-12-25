@@ -4,7 +4,7 @@ import type { NewProject, ServerEvent } from '@cortex/protocol';
 
 import { failed, succeeded } from '~/lib/action-result';
 import { showError } from '~/lib/error-toast';
-import { HttpError } from '~/lib/http-error';
+import { reasonOf } from '~/lib/http-error';
 import { refreshList } from '~/lib/refresh-lists';
 import { ProjectService } from '~/services/project.service';
 import { ProjectListActionsContext, ProjectListContext } from '~/state/project-list/project-list.context';
@@ -33,7 +33,7 @@ export function ProjectListProvider({ children }: { readonly children: ReactNode
     }
   });
 
-  // Its form says why it could not, so it shows no toast.
+  // What asks for this or the next says why it could not, so neither shows a toast.
   const create = useCallback(
     async (input: NewProject) => {
       try {
@@ -43,7 +43,7 @@ export function ProjectListProvider({ children }: { readonly children: ReactNode
         return succeeded(project);
       } catch (err) {
         console.error('Could not create the project', err);
-        return failed(err instanceof HttpError && err.status < 500 ? err.message : 'Could not create the project');
+        return failed(reasonOf(err, 'Could not create the project'));
       }
     },
     [markChanged]
@@ -58,10 +58,7 @@ export function ProjectListProvider({ children }: { readonly children: ReactNode
         return succeeded();
       } catch (err) {
         console.error('Could not rename the project', err);
-        // Its field is gone by then, so the toast says why, as for a name another project has.
-        const message = err instanceof HttpError && err.status < 500 ? err.message : 'Could not rename the project';
-        showError(message);
-        return failed(message);
+        return failed(reasonOf(err, 'Could not rename the project'));
       }
     },
     [markChanged]

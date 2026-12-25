@@ -20,7 +20,7 @@ To run the built app from the server alone, use `pnpm build`, then `pnpm start`,
 
 ### Credentials
 
-The server runs each agent it has credentials for, and needs at least one. Set them in `.env`.
+Cortex runs Claude, Codex or both, whichever have a login that works. Without one it starts all the same, and its first page says how to set one up; so does **Agent runners** in the [settings](#settings). Keys go in `.env`, which is read as Cortex starts: start it again after a change. `pnpm dev` does that by itself.
 
 | For                                                     | Set                                                                                                                                                                          |
 | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -32,7 +32,7 @@ The server runs each agent it has credentials for, and needs at least one. Set t
 
 With both a key and a token set for Claude, the token is used. An agent that names no model runs on the one picked in the [settings](#settings), or else the one `CLAUDE_MODEL` or `CODEX_MODEL` names in `.env`, which has to be one of those in [model.ts](packages/protocol/src/model.ts), or else on the one in [claude.constants.ts](apps/server/src/harness/adapters/claude/claude.constants.ts) or [codex.constants.ts](apps/server/src/harness/adapters/codex/codex.constants.ts). A gateway has to offer that model.
 
-With `CODEX_BASE_URL` set and no key, the server leaves Codex out, and says so in its log: the login of a ChatGPT plan is never sent to a gateway.
+With `CODEX_BASE_URL` set and no key, Codex is not set up, and the log says so: the login of a ChatGPT plan is never sent to a gateway.
 
 Codex cannot take a thread from OpenAI to a gateway, or back. After `CODEX_BASE_URL` is set or removed, its earlier threads go on without what was said before, and say so.
 
@@ -45,6 +45,8 @@ mkdir -p data/codex
 CODEX_HOME="$PWD/data/codex" pnpm --filter @cortex/codex-agent exec codex login
 ```
 
+Cortex notices the login within a few seconds, and need not be started again.
+
 This runs the `codex` that `pnpm install` brought, the version the app runs, so Codex need not be installed on the machine. With
 `CODEX_HOME` set in `.env`, log in to that folder instead.
 
@@ -52,7 +54,7 @@ Each thread works in a folder of its own, `data/workspace/<thread id>/`, so that
 
 **Deleting a thread deletes its files.** To keep one, copy it out of the thread's folder; the agent can say where that is.
 
-A new thread is with Claude or Codex, whichever is picked in the [settings](#settings), or else `DEFAULT_HARNESS` names, or else the first of them with credentials. Until its first message, the picker beside the message box can put it with another agent. The model beside it can be changed at any time, to another of the same harness, and so can the effort that model works with: the next message runs with them, and the agent still knows what was said. The thread says where it was switched, and a switch can be taken back until that message is sent. Under each reply, beside what its turn took, is the model that wrote it and the effort it worked with.
+A new thread is with Claude or Codex, whichever is picked in the [settings](#settings), or else `DEFAULT_HARNESS` names, or else the first of them that is set up. Until its first message, the picker in the message box can put it with another agent, each shown with what it runs on. From then on the thread stays with its agent, and that picker is disabled. The menu beside it has the model and the effort, which can be changed at any time, the model to another of the same harness: the latest of each family with what it is for, and the ones before them under **Earlier versions**. Left and right change the effort from anywhere in that menu. The next message runs with what is picked, and the agent still knows what was said. The thread says where it was switched, and a switch can be taken back until that message is sent. Under each reply, beside what its turn took, is the model that wrote it and the effort it worked with.
 
 Under each message of yours, while the pointer is on it, is when you sent it and three buttons. **Rewind to here** takes that message and everything after it out of the thread, once you confirm it: the agent goes on from what was said before, as if the rest never was. **Edit** opens the message in a box; saving sends it as your latest message, in place of the one it was and of what followed. **Copy** copies its text. Rewinding and editing wait until the agent has ended its turn. Neither puts back the files the agent changed since.
 
@@ -60,7 +62,9 @@ Under each message of yours, while the pointer is on it, is when you sent it and
 
 A project groups threads that belong together. **Projects** in the sidebar shows them all, each with its threads under it, and the plus beside it makes a new one, with a name no other project has. The plus on a project's row starts a thread in it; **New** at the top starts one outside any, listed under **Threads**. A thread stays where it was started. A click on a project folds its threads away or shows them again, and the search looks in every project, also in a folded one.
 
-**Repositories**, behind the three dots of a project, connects it to git repositories, one or several. Each is a folder on the computer Cortex runs on:
+**Open project**, behind the three dots of a project, shows its page. **General** has its name and its repositories, and deletes it. **Usage** says how many tokens its threads used, how much of what the models read came from the cache, and which threads used the most. It counts the threads there are: a deleted one, or what was rewound, is no longer in it.
+
+**Repositories**, behind the same dots and on that page, connects it to git repositories, one or several. Each is a folder on the computer Cortex runs on:
 
 - **Local folder** connects one you have already, by its path; **Browse…** has you choose it from the folders on that computer.
 - **GitHub** clones one, by its `owner/name` or its address, into a folder of its own in the one you choose, or in `data/repositories/<owner>/`, which `REPOSITORIES_DIR` in `.env` changes. It is a clone like any other, for you to work in too. When the folder has a clone of it already, that one is connected.
@@ -87,7 +91,7 @@ A thread keeps the repositories it began with, whatever its project is connected
 
 ### Agents
 
-An agent is Claude or Codex with a name, a model, an effort, instructions, skills and [MCP servers](#mcp-servers) of its own. **Agents** in the sidebar shows them all and makes new ones; each has a page of its own, where it is changed and deleted. They are kept in the database. Claude and Codex as they are come built in: they cannot be deleted, and only their skills and MCP servers can be changed. The model is one of a fixed list for each, in [model.ts](packages/protocol/src/model.ts): the three latest versions of each family, or fewer when there are no more. A new agent starts on the model its harness runs with, the one picked in the [settings](#settings) or named in `.env`, and keeps it when that changes; the built-in agents follow it. Every agent is shown with the name of its model. The effort is one of `low`, `medium`, `high`, `xhigh` and `max`, in [model.ts](packages/protocol/src/model.ts) too, with the one each model works with unless asked for another; `claude-haiku-4-5` takes none. A thread keeps its agent as it was at the first message: changing the agent later is for new threads only, but for its MCP servers, which every thread of the agent has as they are now. When an agent is deleted, its threads go on with plain Claude or Codex, which does not remember what was said in them before.
+An agent is Claude or Codex with a name, a model, an effort, instructions, skills and [MCP servers](#mcp-servers) of its own. **Agents** in the sidebar shows them all and makes new ones; each has a page of its own, where it is changed and deleted. They are kept in the database. Claude and Codex as they are come built in: they cannot be deleted, and only their skills and MCP servers can be changed. The model is one of a fixed list for each, in [model.ts](packages/protocol/src/model.ts): the three latest versions of each family, or fewer when there are no more. A new agent starts on the model its harness runs with, the one picked in the [settings](#settings) or named in `.env`, and keeps it when that changes; the built-in agents follow it. Every agent is shown with the name of its model, as Opus 5.6 for `claude-opus-5-6`. The effort is one of Low, Medium, High, Extra high and Max, in [model.ts](packages/protocol/src/model.ts) too, with the one each model works with unless asked for another; Haiku 4.5 takes none. A thread keeps its agent as it was at the first message: changing the agent later is for new threads only, but for its MCP servers, which every thread of the agent has as they are now. When an agent is deleted, its threads go on with plain Claude or Codex, which does not remember what was said in them before.
 
 ### Skills
 
@@ -125,12 +129,21 @@ A token is saved encrypted, with AES-256-GCM, and is never shown again. The key 
 
 ### Settings
 
-**Settings**, at the bottom of the sidebar, says beside it whether the server is reachable, and has two parts: **General**, and [**Tokens**](#tokens). General has what threads run on unless you pick something else, each saved as you pick it:
+**Settings**, at the bottom of the sidebar, says beside it whether the server is reachable, and which of Claude and Codex are set up. It has three parts: **General**, **Agent runners**, and [**Tokens**](#tokens). General has what threads run on unless you pick something else, each saved as you pick it:
 
 - **Agent for new threads**: Claude or Codex, in place of `DEFAULT_HARNESS`.
 - **Default Claude model** and **Default Codex model**, in place of `CLAUDE_MODEL` and `CODEX_MODEL`: for the built-in agents and any other without a model of its own. A thread that was not switched to a model goes on with the new one from its next message.
 
-What is picked there goes before what `.env` says, which holds until then, and again when the agent or the model is no longer there. Credentials and folders are set in `.env` alone.
+What is picked there goes before what `.env` says, which holds until then, and again when the agent or the model is no longer there. Keys and folders are set in `.env` alone.
+
+**Agent runners** shows whether Claude and Codex are set up, and how to connect each: with a key, through a gateway or, for Codex, on a ChatGPT plan. Each is one of these:
+
+- **Connected**: the login was tried, and works.
+- **Login refused**: there is one, and it is not accepted.
+- **Not checked**: there is one, and it could not be tried, as without a network. It can be used, and may work.
+- **Not set up**: there is none.
+
+A login is tried as Cortex starts, when one comes or goes, and after a turn that failed. One that did not work is tried again each minute, and all are with **Check again**. That lists the models of a key or reads what is used of a ChatGPT plan, and costs nothing. Until a login works, or could at least not be ruled out, the built-in agent of its harness is not offered, an agent of yours that runs on it cannot be picked, and its threads take no message.
 
 ## Layout
 
@@ -151,7 +164,8 @@ The instructions every agent has are in [thread.constants.ts](apps/server/src/th
 
 | REST                                                      |                                                                                                                                                                    |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /api/harnesses`                                      | the harnesses an agent can run on, which this server can run, the model of each, and the default                                                                   |
+| `GET /api/harnesses`                                      | the harnesses an agent can run on, how the login of each stands, its model and its folder, and the default                                                         |
+| `POST /api/harnesses/check`                               | try every login again; answered with all of them once each was                                                                                                     |
 | `PATCH /api/harnesses/:id`                                | pick its `defaultModel`, or with `isDefault` that new threads are with it; answered with all of them                                                               |
 | `GET /api/agents`                                         | list the agents a thread can be with, the built-in ones first                                                                                                      |
 | `POST /api/agents`                                        | create an agent, with a `name`, `harness`, `model`, `effort`, `instructions`, `skillIds` and `mcpServerIds`                                                        |
@@ -209,6 +223,7 @@ The instructions every agent has are in [thread.constants.ts](apps/server/src/th
 | server: `turn_ended`            | the turn ended, completed, stopped or failed, with how long it took and the tokens it used                                                                                                                                                                                           |
 | server: `threads_changed`       | to every client: a thread was created or deleted, or its status changed                                                                                                                                                                                                              |
 | server: `agents_changed`        | to every client: an agent was created, changed or deleted                                                                                                                                                                                                                            |
+| server: `harnesses_changed`     | to every client: a login came, went, or works or fails by now, or a default was picked                                                                                                                                                                                               |
 | server: `skills_changed`        | to every client: a skill was created, changed or deleted                                                                                                                                                                                                                             |
 | server: `projects_changed`      | to every client: a project was created, renamed or deleted, or its repositories changed                                                                                                                                                                                              |
 | server: `mcp_servers_changed`   | to every client: an MCP server was added, changed or deleted                                                                                                                                                                                                                         |

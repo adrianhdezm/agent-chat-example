@@ -3,13 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { page, userEvent } from 'vitest/browser';
 
-import { MAX_MESSAGE_LENGTH } from '@cortex/protocol';
+import { type Harnesses, MAX_MESSAGE_LENGTH } from '@cortex/protocol';
 
 import { ThreadPage } from '~/pages/thread.page';
 import { type OpenThreadState, noOpenThread } from '~/state/open-thread/open-thread.reducer';
 
 import { PageFrame } from '../utils/page-frame';
-import { threadOf } from '../utils/stub-api';
+import { harnessesWith, threadOf } from '../utils/stub-api';
 import type { OpenThreadStub } from '../utils/stub-contexts';
 import { StubContexts } from '../utils/stub-contexts';
 
@@ -64,9 +64,54 @@ describe('thread-page', () => {
     );
 
     // Assert
-    await expect.element(page.getByText('Agent: Claude')).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Agent: Claude' })).toBeVisible();
     const box = page.getByRole('textbox', { name: 'Message' }).element().closest('[data-slot=input-group]');
     expect(box && getComputedStyle(box).opacity).toBe('1');
+  });
+
+  it('sends nothing to an agent that is not set up, says why, and keeps the draft', async () => {
+    // Arrange
+    const send = vi.fn();
+    const opened = threadOf(1, 'Plans');
+    const screen = (harnesses: Harnesses) => (
+      <StubContexts threads={{ threads: [opened] }} open={{ ...thread, threadId: opened.id, send }} agents={{ harnesses }}>
+        <PageFrame>
+          <ThreadPage />
+        </PageFrame>
+      </StubContexts>
+    );
+    const { rerender } = await render(screen(harnessesWith('refused', 'ready')));
+    const input = page.getByRole('textbox', { name: 'Message' });
+
+    // Act and assert
+    await input.fill('hello');
+    await userEvent.keyboard('{Enter}');
+    expect(send).not.toHaveBeenCalled();
+    await expect.element(input).toHaveAccessibleDescription(/The login of Claude was refused/);
+    await expect.element(page.getByRole('link', { name: 'Set up Claude' })).toBeVisible();
+
+    await rerender(screen(harnessesWith('ready', 'ready')));
+    await input.click();
+    await userEvent.keyboard('{Enter}');
+    expect(send).toHaveBeenCalledExactlyOnceWith('hello');
+  });
+
+  it('opens on how to set up an agent while there is none, and on the welcome once there is', async () => {
+    const screen = (harnesses: Harnesses) => (
+      <StubContexts agents={{ harnesses }}>
+        <PageFrame>
+          <ThreadPage />
+        </PageFrame>
+      </StubContexts>
+    );
+    const { rerender } = await render(screen(harnessesWith('not_set_up', 'not_set_up')));
+    await expect.element(page.getByRole('region', { name: 'Claude' })).toBeVisible();
+    await expect.element(page.getByRole('region', { name: 'Codex' })).toBeInTheDocument();
+
+    await rerender(screen(harnessesWith('not_set_up', 'ready')));
+
+    await expect.element(page.getByRole('heading', { name: 'Welcome to Cortex' })).toBeVisible();
+    expect(page.getByRole('region', { name: 'Codex' }).elements()).toHaveLength(0);
   });
 
   it('starts a new line with Shift+Enter', async () => {
@@ -343,7 +388,15 @@ describe('thread-page', () => {
       <Screen
         entries={[
           ...thread.entries,
-          { role: 'turn_ended', outcome: 'stopped', durationMs: 4200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 }
+          {
+            role: 'turn_ended',
+            outcome: 'stopped',
+            durationMs: 4200,
+            inputTokens: 1200,
+            cachedInputTokens: 900,
+            cacheWriteInputTokens: 200,
+            outputTokens: 30
+          }
         ]}
       />
     );
@@ -360,7 +413,15 @@ describe('thread-page', () => {
         entries={[
           ...thread.entries,
           answer,
-          { role: 'turn_ended', outcome: 'completed', durationMs: 4200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 }
+          {
+            role: 'turn_ended',
+            outcome: 'completed',
+            durationMs: 4200,
+            inputTokens: 1200,
+            cachedInputTokens: 900,
+            cacheWriteInputTokens: 200,
+            outputTokens: 30
+          }
         ]}
       />
     );
@@ -371,7 +432,7 @@ describe('thread-page', () => {
   });
 
   it('shows the tokens of the whole thread under its title, once it has any', async () => {
-    const usage = { inputTokens: 52_700, cachedInputTokens: 9_700, outputTokens: 161 };
+    const usage = { inputTokens: 52_700, cachedInputTokens: 9_700, cacheWriteInputTokens: 0, outputTokens: 161 };
     const withUsage = (used: typeof usage) => (
       <StubContexts threads={{ threads: [{ ...threadOf(1, 'Plans'), usage: used }] }} open={{ threadId: threadOf(1, '').id }}>
         <PageFrame>
@@ -379,7 +440,7 @@ describe('thread-page', () => {
         </PageFrame>
       </StubContexts>
     );
-    const screen = await render(withUsage({ inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 }));
+    const screen = await render(withUsage({ inputTokens: 0, cachedInputTokens: 0, cacheWriteInputTokens: 0, outputTokens: 0 }));
     await expect.element(page.getByRole('heading', { name: 'Plans' })).toBeVisible();
     expect(page.getByText('Total:', { exact: false }).query()).toBeNull();
 

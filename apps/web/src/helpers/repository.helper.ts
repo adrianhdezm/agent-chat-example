@@ -1,5 +1,9 @@
 import { type NewRepository, type Repository, githubNameOf } from '@cortex/protocol';
 
+/** What a project's repositories are for, said wherever they are listed. */
+export const ABOUT_REPOSITORIES =
+  'Each new thread gets a worktree of all of them, at the latest of the branch shown. Disconnecting one leaves its folder as it is.';
+
 /** What the form that connects a repository holds. */
 export interface RepositoryFieldValues {
   readonly from: NewRepository['from'];

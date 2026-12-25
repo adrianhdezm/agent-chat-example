@@ -37,6 +37,7 @@ describe('app', () => {
   it.each([
     ['a page it does not have', '#/settings/theme', 'Page not found', { link: 'Go to the start', to: 'Welcome to Cortex' }],
     ['a thread no id can be of', '#/threads/plans', 'Thread not found', { link: 'Go to the start', to: 'Welcome to Cortex' }],
+    ['a project there is not', '#/projects/nobody', 'Project not found', { link: 'Go to the start', to: 'Welcome to Cortex' }],
     ['an agent there is not', '#/agents/nobody', 'Agent not found', { link: 'See all agents', to: 'Agents' }],
     ['a skill there is not', '#/skills/nobody', 'Skill not found', { link: 'See all skills', to: 'Skills' }],
     ['an MCP server there is not', '#/mcp-servers/nobody', 'MCP server not found', { link: 'See all MCP servers', to: 'MCP servers' }]
@@ -55,6 +56,7 @@ describe('app', () => {
     };
     await answer('/api/agents', [claude]);
     await answer('/api/harnesses', bothHarnesses);
+    await answer('/api/projects', []);
     await answer('/api/skills', []);
     await answer('/api/mcp-servers', []);
     await answer('/api/access-tokens', []);

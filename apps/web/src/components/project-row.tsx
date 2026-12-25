@@ -1,5 +1,6 @@
-import { ChevronRightIcon, FolderGit2Icon, FolderIcon, PlusIcon } from 'lucide-react';
+import { ChevronRightIcon, FolderGit2Icon, FolderIcon, FolderOpenIcon, PlusIcon } from 'lucide-react';
 import { useReducer, useRef } from 'react';
+import { Link } from 'react-router';
 
 import { MAX_PROJECT_NAME_LENGTH, type Project } from '@cortex/protocol';
 
@@ -8,9 +9,11 @@ import { RowMenu } from '~/components/row-menu';
 import { RowNameInput } from '~/components/row-name-input';
 import { CollapsibleTrigger } from '~/components/ui/collapsible';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
-import { SidebarMenuAction, SidebarMenuButton } from '~/components/ui/sidebar';
+import { SidebarMenuAction, SidebarMenuButton, useSidebar } from '~/components/ui/sidebar';
 import { describeLoss } from '~/helpers/project.helper';
 import { useRowRename } from '~/hooks/use-row-rename';
+import { showError } from '~/lib/error-toast';
+import { pathOfProject } from '~/paths';
 import { useProjectListActions } from '~/state/project-list/project-list.context';
 
 interface ProjectRowProps {
@@ -23,9 +26,27 @@ interface ProjectRowProps {
   readonly onDelete: () => void;
 }
 
+/** The project's name as it is changed in its row. The field closes also when it cannot be, so a toast says why. */
+function ProjectNameInput({ project, onClose }: { readonly project: Project; readonly onClose: () => void }) {
+  const { rename } = useProjectListActions();
+
+  const handleRename = async (name: string): Promise<void> => {
+    const result = await rename(project.id, name);
+    if (!result.ok) {
+      showError(result.message);
+    }
+  };
+
+  return (
+    <RowNameInput name={project.name} maxLength={MAX_PROJECT_NAME_LENGTH} onRename={handleRename} onClose={onClose}>
+      <FolderIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+    </RowNameInput>
+  );
+}
+
 /** The row of a project, in a `Collapsible`: it folds the threads away or shows them, starts one in it, and has a menu for the rest. */
 export function ProjectRow({ project, threadCount, onCreate, onDelete }: ProjectRowProps) {
-  const { rename } = useProjectListActions();
+  const { setOpenMobile } = useSidebar();
   const [isRepositoriesOpen, openRepositories] = useReducer((_isOpen: boolean, next: boolean) => next, false);
   const rowRef = useRef<HTMLDivElement>(null);
   const { isRenaming, startRename, endRename, attachRow } = useRowRename(rowRef);
@@ -34,14 +55,7 @@ export function ProjectRow({ project, threadCount, onCreate, onDelete }: Project
     // The group is this row and not the project's whole item: the buttons of each thread in it would show with those of the project.
     <div ref={rowRef} className="group/menu-item relative">
       {isRenaming ? (
-        <RowNameInput
-          name={project.name}
-          maxLength={MAX_PROJECT_NAME_LENGTH}
-          onRename={(name) => rename(project.id, name)}
-          onClose={endRename}
-        >
-          <FolderIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-        </RowNameInput>
+        <ProjectNameInput project={project} onClose={endRename} />
       ) : (
         <>
           <CollapsibleTrigger
@@ -65,6 +79,15 @@ export function ProjectRow({ project, threadCount, onCreate, onDelete }: Project
         onRename={startRename}
         onDelete={onDelete}
       >
+        <DropdownMenuItem
+          render={<Link to={pathOfProject(project.id)} />}
+          onClick={() => {
+            setOpenMobile(false);
+          }}
+        >
+          <FolderOpenIcon />
+          Open project
+        </DropdownMenuItem>
         <DropdownMenuItem onClick={onCreate}>
           <PlusIcon />
           New thread

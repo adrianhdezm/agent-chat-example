@@ -25,6 +25,7 @@ const turnEnded = (threadId: string): ServerEvent => ({
   durationMs: 1,
   inputTokens: 0,
   cachedInputTokens: 0,
+  cacheWriteInputTokens: 0,
   outputTokens: 0,
   seq: 1
 });

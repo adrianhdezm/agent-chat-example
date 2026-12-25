@@ -5,6 +5,7 @@ import { page, userEvent } from 'vitest/browser';
 
 import { ThreadSidebar } from '~/components/thread-sidebar';
 import { SidebarProvider, SidebarTrigger } from '~/components/ui/sidebar';
+import { Toaster } from '~/components/ui/toast';
 import { failed, succeeded } from '~/lib/action-result';
 import { emptyProjectList, projectListReducer } from '~/state/project-list/project-list.reducer';
 
@@ -169,6 +170,20 @@ describe('project-list', () => {
 
     expect(rename.mock.calls).toEqual([[webshop.id, 'Shop']]);
     await expect.element(row('Webshop')).toHaveFocus();
+  });
+
+  it('says in a toast why a project could not be renamed in its row', async () => {
+    const rename = vi.fn(() => Promise.resolve(failed('There is already a project named Shop')));
+    await render(
+      <Screen projects={{ rename }}>
+        <Toaster />
+      </Screen>
+    );
+
+    await pickForRow('Webshop', 'Rename');
+    await userEvent.keyboard('Shop{Enter}');
+
+    await expect.element(page.getByText('There is already a project named Shop').first()).toBeVisible();
   });
 
   it.each([

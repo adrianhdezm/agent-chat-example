@@ -4,6 +4,7 @@ import type { ClientRequest } from './generated/ClientRequest.ts';
 import type { InitializeResponse } from './generated/InitializeResponse.ts';
 import type { ServerNotification } from './generated/ServerNotification.ts';
 import type { ServerRequest } from './generated/ServerRequest.ts';
+import type { GetAccountRateLimitsResponse } from './generated/v2/GetAccountRateLimitsResponse.ts';
 import type { LoginAccountResponse } from './generated/v2/LoginAccountResponse.ts';
 import type { SkillsExtraRootsSetResponse } from './generated/v2/SkillsExtraRootsSetResponse.ts';
 import type { SkillsListResponse } from './generated/v2/SkillsListResponse.ts';
@@ -21,6 +22,7 @@ import type { TurnSteerResponse } from './generated/v2/TurnSteerResponse.ts';
 export interface Responses {
   initialize: InitializeResponse;
   'account/login/start': LoginAccountResponse;
+  'account/rateLimits/read': GetAccountRateLimitsResponse;
   'skills/extraRoots/set': SkillsExtraRootsSetResponse;
   'skills/list': SkillsListResponse;
   'thread/start': ThreadStartResponse;

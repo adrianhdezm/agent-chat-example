@@ -218,10 +218,13 @@ function finishTool(entries: readonly ThreadEntry[], toolUseId: string, isError:
  * The end of a turn, with the model that ran it and its effort: those of the last message of the user's before it, which started the turn or the
  * session the agent began it in.
  */
-function turnEndOf(before: readonly ThreadEntry[], { outcome, durationMs, inputTokens, cachedInputTokens, outputTokens }: Turn): TurnEnd {
+function turnEndOf(
+  before: readonly ThreadEntry[],
+  { outcome, durationMs, inputTokens, cachedInputTokens, cacheWriteInputTokens, outputTokens }: Turn
+): TurnEnd {
   const run = lastRun(before);
   const ranWith = run === undefined ? {} : { model: run.model, ...(run.effort === null ? {} : { effort: run.effort }) };
-  return { role: 'turn_ended', outcome, durationMs, inputTokens, cachedInputTokens, outputTokens, ...ranWith };
+  return { role: 'turn_ended', outcome, durationMs, inputTokens, cachedInputTokens, cacheWriteInputTokens, outputTokens, ...ranWith };
 }
 
 /** What was said so far, with the tool calls and the ends of turns among it, in the order the server kept them, and the reply still being written. */

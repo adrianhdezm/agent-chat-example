@@ -5,6 +5,7 @@ import type {
   Harness,
   HarnessEvent,
   HarnessSession,
+  LoginCheck,
   McpAccess,
   OpenMcpAccess,
   ResumeState
@@ -71,15 +72,31 @@ export class FakeHarnessSession implements HarnessSession {
   }
 }
 
-/** A harness without its runtime, Claude's unless told, and the sessions it started, in order. */
+/** How the login of a fake harness is: a test can change it, as someone who logs in or out does. */
+export interface FakeLogin {
+  hasCredentials: boolean;
+  check: LoginCheck;
+  /** How often it was tried. */
+  checks: number;
+}
+
+/** A harness without its runtime, Claude's unless told, the sessions it started, in order, and its login, which works. */
 export function fakeHarness(
   id: HarnessId = 'claude',
   agents: FakeHarnessSession[] = []
-): { agents: FakeHarnessSession[]; harness: Harness } {
+): { agents: FakeHarnessSession[]; harness: Harness; login: FakeLogin } {
+  const login: FakeLogin = { hasCredentials: true, check: 'ready', checks: 0 };
   return {
     agents,
+    login,
     harness: {
       id,
+      home: `/data/${id}`,
+      hasCredentials: () => login.hasCredentials,
+      checkLogin: () => {
+        login.checks += 1;
+        return Promise.resolve(login.check);
+      },
       start: (options) => {
         const agent = new FakeHarnessSession(id, options);
         agents.push(agent);
@@ -100,11 +117,12 @@ export const noMcpAccess: OpenMcpAccess = (_threadId, servers) => ({
 export function fakeHarnesses(
   db: DbClient,
   openMcpAccess: OpenMcpAccess = noMcpAccess
-): { agents: FakeHarnessSession[]; harnesses: HarnessService } {
-  const { agents, harness: claude } = fakeHarness('claude');
-  const { harness: codex } = fakeHarness('codex', agents);
+): { agents: FakeHarnessSession[]; harnesses: HarnessService; logins: Record<HarnessId, FakeLogin> } {
+  const { agents, harness: claude, login: claudeLogin } = fakeHarness('claude');
+  const { harness: codex, login: codexLogin } = fakeHarness('codex', agents);
   return {
     agents,
+    logins: { claude: claudeLogin, codex: codexLogin },
     harnesses: new HarnessService(
       db,
       {
@@ -130,5 +148,8 @@ export function sessionResumable(sessionId: string, lastMessageId?: string): Har
 
 /** The last event of a turn that took a second, read 1200 tokens, 900 of them cached, and wrote 30. */
 export function turnEnded(outcome: TurnOutcome = 'completed'): HarnessEvent {
-  return { type: 'turn_ended', turn: { outcome, durationMs: 1000, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 } };
+  return {
+    type: 'turn_ended',
+    turn: { outcome, durationMs: 1000, inputTokens: 1200, cachedInputTokens: 900, cacheWriteInputTokens: 200, outputTokens: 30 }
+  };
 }

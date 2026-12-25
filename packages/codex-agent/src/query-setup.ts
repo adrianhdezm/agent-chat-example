@@ -8,14 +8,18 @@ import { permissionOverrides } from './permissions.ts';
 import type { QueryInput, QueryOptions, QueryStartedEvent } from './query-options.ts';
 import { resumeFailureOf } from './resume-failure.ts';
 
-const CLIENT_INFO = { name: 'cortex_codex_agent', title: null, version: '0.0.0' };
+/** Who this client is, as it tells the app server. */
+export const CLIENT_INFO = { name: 'cortex_codex_agent', title: null, version: '0.0.0' };
 
 function inheritedEnvironment(): Record<string, string> {
   return Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined));
 }
 
+/** What of a query's options says how its process runs. */
+export type ProcessOptions = Pick<QueryOptions, 'cwd' | 'env' | 'config' | 'codexPath' | 'gateway' | 'permissions' | 'apiKey'>;
+
 /** How to run the app server for these options. */
-export function processFor(options: QueryOptions): AppServerProcess {
+export function processFor(options: ProcessOptions): AppServerProcess {
   const { executablePath, pathDirs } = options.codexPath === undefined ? findCodex() : { executablePath: options.codexPath, pathDirs: [] };
   const env = { ...(options.env ?? inheritedEnvironment()) };
   if (pathDirs.length > 0) {

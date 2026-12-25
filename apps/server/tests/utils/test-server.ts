@@ -1,6 +1,8 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
+import type { HarnessId } from '@cortex/protocol';
+
 import { AccessTokenController } from '../../src/access-token/access-token.controller.ts';
 import { AgentController } from '../../src/agent/agent.controller.ts';
 import { HarnessController } from '../../src/harness/harness.controller.ts';
@@ -21,7 +23,7 @@ import { ThreadRepositoryController } from '../../src/thread/thread-repository.c
 import { ThreadController } from '../../src/thread/thread.controller.ts';
 import { ThreadGateway } from '../../src/thread/thread.gateway.ts';
 import { WorkspaceService } from '../../src/thread/workspace.service.ts';
-import { type FakeHarnessSession, fakeHarnesses } from './fake-harness.ts';
+import { type FakeHarnessSession, type FakeLogin, fakeHarnesses } from './fake-harness.ts';
 import { fakeWorkspace } from './fake-workspace.ts';
 import { type TestDb, createTestDb } from './test-db.ts';
 import type { TestRepositories } from './test-repositories.ts';
@@ -32,6 +34,7 @@ export interface TestServer {
   readonly wsUrl: string;
   readonly daos: TestDb;
   readonly agents: FakeHarnessSession[];
+  readonly logins: Record<HarnessId, FakeLogin>;
   readonly services: Omit<ReturnType<typeof startThreadServices>, 'close'>;
   /** The folders of threads that were removed, when there are no repositories. */
   readonly removedFolders: string[];
@@ -41,7 +44,7 @@ export interface TestServer {
 /** The real app and WebSocket server on an ephemeral port, with a database in memory and fake agents. */
 export async function startTestServer(repositories?: TestRepositories): Promise<TestServer> {
   const daos = createTestDb();
-  const { agents, harnesses } = fakeHarnesses(daos.db, (threadId, servers) => mcpRelayService.open(threadId, servers));
+  const { agents, harnesses, logins } = fakeHarnesses(daos.db, (threadId, servers) => mcpRelayService.open(threadId, servers));
   const removedFolders: string[] = [];
   // Worktrees need real folders.
   const workspaceService = repositories ? new WorkspaceService(repositories.agentFolders[0] ?? '') : fakeWorkspace(removedFolders);
@@ -76,7 +79,7 @@ export async function startTestServer(repositories?: TestRepositories): Promise<
     connections.broadcast({ type: 'agents_changed' });
   });
   harnesses.onHarnessesChange(() => {
-    connections.broadcast({ type: 'agents_changed' });
+    connections.broadcast({ type: 'harnesses_changed' });
     connections.broadcast({ type: 'threads_changed' });
   });
   skillService.onSkillsChange(() => {
@@ -95,6 +98,8 @@ export async function startTestServer(repositories?: TestRepositories): Promise<
   repositoryService.onRepositoriesChange(() => {
     connections.broadcast({ type: 'projects_changed' });
   });
+  // As `main.ts` has it start, but for the watch: a test says when a login is tried again.
+  await harnesses.check();
   const app = createApp({
     controllers: [
       new HarnessController(harnesses),
@@ -123,6 +128,7 @@ export async function startTestServer(repositories?: TestRepositories): Promise<
     wsUrl: `ws://${host}/ws`,
     daos,
     agents,
+    logins,
     services,
     removedFolders,
     close: async () => {
