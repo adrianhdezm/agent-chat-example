@@ -48,10 +48,20 @@ describe('agent-picker', () => {
     await expect.poll(shown).toBe('Reviewer');
   });
 
-  it('only says the agent once something has been said', async () => {
+  it('says what each agent runs on, its own or that of its harness', async () => {
+    const own = { ...reviewer, model: 'gpt-6.3-astra', effort: 'xhigh' } as const;
+    await render(<Screen agents={{ agents: [claude, own] }} />);
+
+    await picker().click();
+
+    await expect.element(page.getByRole('option', { name: 'Claude' })).toHaveAccessibleDescription('Opus 5.5 · Medium');
+    await expect.element(page.getByRole('option', { name: 'Reviewer' })).toHaveAccessibleDescription('GPT-6.3 Astra · Extra high');
+  });
+
+  it('shows the thread’s agent disabled once something has been said', async () => {
     await render(<Screen open={{ entries: [{ role: 'user', content: 'hi' }] }} />);
 
-    await expect.element(page.getByText('Agent: Claude')).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Agent: Claude' })).toBeDisabled();
     expect(picker().elements()).toHaveLength(0);
   });
 
@@ -61,8 +71,9 @@ describe('agent-picker', () => {
 
     await picker().click();
 
-    for (const name of ['Codex Not set up', 'Reviewer Not set up']) {
+    for (const name of ['Codex', 'Reviewer']) {
       await expect.element(page.getByRole('option', { name })).toHaveAttribute('aria-disabled', 'true');
+      await expect.element(page.getByRole('option', { name })).toHaveAccessibleDescription('Not set up');
     }
   });
 

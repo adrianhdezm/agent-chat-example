@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-import { HARNESS_NAME, type Harnesses, MODELS, modelIdSchema } from '@cortex/protocol';
+import { HARNESS_NAME, type Harnesses, MODELS, MODEL_NAME, modelIdSchema } from '@cortex/protocol';
 
 import { SettingRow } from '~/components/setting-row';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '~/components/ui/select';
@@ -28,13 +28,13 @@ export function DefaultModelField({ harness: { id: harness, defaultModel } }: { 
         }}
       >
         <SelectTrigger id={id} aria-describedby={`${id}-description`} className="w-full sm:w-52">
-          <SelectValue>{defaultModel}</SelectValue>
+          <SelectValue>{MODEL_NAME[defaultModel]}</SelectValue>
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
           <SelectGroup>
             {MODELS[harness].map((model) => (
               <SelectItem key={model} value={model}>
-                {model}
+                {MODEL_NAME[model]}
               </SelectItem>
             ))}
           </SelectGroup>
