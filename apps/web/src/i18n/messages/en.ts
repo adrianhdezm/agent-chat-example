@@ -4,6 +4,7 @@
  */
 export const en = {
   common: {
+    about: 'About',
     actions: 'Actions',
     agent: 'Agent',
     agents: 'Agents',
@@ -368,6 +369,20 @@ export const en = {
     defaultModelHint:
       'For {{name}} and any agent without a model of its own. Open threads take it from their next message, unless you picked a model there.',
     saveError: 'Could not save the setting'
+  },
+  about: {
+    hint: 'Cortex is open source, and so is nearly everything it is built with.',
+    licenses: 'Open source licenses',
+    licensesHint_one: 'Cortex uses {{count, number}} package. Open it to read its license.',
+    licensesHint_other: 'Cortex uses {{count, number}} packages. Open one to read its license.',
+    ownLicense: 'License of Cortex',
+    search: 'Search packages or licenses',
+    noneFound: 'No package or license matches.',
+    ownTerms: 'Own terms',
+    noText: 'This package comes without a copy of its license. Its page says more.',
+    open: 'Open the page of {{name}}',
+    loading: 'Loading licenses',
+    loadError: 'Could not load the licenses'
   },
   notifications: {
     label: 'Notifications',

@@ -3,6 +3,7 @@ import type { Messages } from '~/i18n/messages/messages';
 /** What the app says, in Spanish. It speaks to the user as `tú`. */
 export const es: Messages = {
   common: {
+    about: 'Acerca de',
     actions: 'Acciones',
     agent: 'Agente',
     agents: 'Agentes',
@@ -370,6 +371,20 @@ export const es: Messages = {
     defaultModelHint:
       'Para {{name}} y cualquier agente sin modelo propio. Los hilos abiertos lo usan desde su próximo mensaje, salvo que hayas elegido un modelo en ellos.',
     saveError: 'No se pudo guardar el ajuste'
+  },
+  about: {
+    hint: 'Cortex es de código abierto, como casi todo lo que usa.',
+    licenses: 'Licencias de código abierto',
+    licensesHint_one: 'Cortex usa {{count, number}} paquete. Ábrelo para leer su licencia.',
+    licensesHint_other: 'Cortex usa {{count, number}} paquetes. Abre uno para leer su licencia.',
+    ownLicense: 'Licencia de Cortex',
+    search: 'Buscar paquetes o licencias',
+    noneFound: 'Ningún paquete ni licencia coincide.',
+    ownTerms: 'Términos propios',
+    noText: 'Este paquete no incluye una copia de su licencia. En su página hay más información.',
+    open: 'Abrir la página de {{name}}',
+    loading: 'Cargando licencias',
+    loadError: 'No se pudieron cargar las licencias'
   },
   notifications: {
     label: 'Notificaciones',

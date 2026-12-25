@@ -25,6 +25,7 @@ export const MCP_SERVER_PATH = '/mcp-servers/:serverId';
 export const SETTINGS_PATH = '/settings';
 export const HARNESSES_PATH = '/settings/agent-runners';
 export const ACCESS_TOKENS_PATH = '/settings/tokens';
+export const ABOUT_PATH = '/settings/about';
 
 /** The thread the URL names; null when it names none, or what it names is no id of one. */
 export function readThreadId(param: string | undefined): string | null {

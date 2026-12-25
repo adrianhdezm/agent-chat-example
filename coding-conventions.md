@@ -487,6 +487,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **The settings are pages in a layout of their own**, `layouts/settings.layout.tsx`, a route within `MainLayout`'s with the links between
   them: `pages/general-settings.page.tsx`, and one for each other part. A new part is a page, a path below `SETTINGS_PATH` and a link in the
   layout. A setting is a `SettingRow`, saved as it is picked, with no button.
+- **The licenses of what Cortex uses are read, never written down**: `vite/licenses-plugin.ts` asks pnpm which packages the two apps run and
+  puts their texts in `/licenses.json`, beside the built client, which `pages/about.page.tsx` shows. So a new dependency is in it by itself. What is
+  not a dependency but has code in the client, as the components of shadcn, is named in `COPIED_FROM` in `vite/read-licenses.ts`.
 - **A project has a page of its own, in parts**, `layouts/project.layout.tsx`, which finds the project and gives it to each part as the context
   of its `Outlet`: `pages/project.page.tsx` with what is general, and `pages/project-usage.page.tsx`. A new part is a page, a path below
   `PROJECT_PATH` and a tab in the layout. **Open project**, in the menu of its row, leads there, as a click on the row folds it.

@@ -3,6 +3,7 @@ import type { Messages } from '~/i18n/messages/messages';
 /** What the app says, in German. It speaks to the user as `du`. */
 export const de: Messages = {
   common: {
+    about: 'Info',
     actions: 'Aktionen',
     agent: 'Agent',
     agents: 'Agenten',
@@ -373,6 +374,20 @@ export const de: Messages = {
     defaultModelHint:
       'Für {{name}} und jeden Agenten ohne eigenes Modell. Offene Threads übernehmen es ab ihrer nächsten Nachricht, sofern du dort kein Modell ausgewählt hast.',
     saveError: 'Die Einstellung konnte nicht gespeichert werden'
+  },
+  about: {
+    hint: 'Cortex ist Open Source, wie fast alles, was es verwendet.',
+    licenses: 'Open-Source-Lizenzen',
+    licensesHint_one: 'Cortex verwendet {{count, number}} Paket. Öffne es, um seine Lizenz zu lesen.',
+    licensesHint_other: 'Cortex verwendet {{count, number}} Pakete. Öffne eines, um seine Lizenz zu lesen.',
+    ownLicense: 'Lizenz von Cortex',
+    search: 'Pakete oder Lizenzen suchen',
+    noneFound: 'Kein Paket und keine Lizenz passt dazu.',
+    ownTerms: 'Eigene Bedingungen',
+    noText: 'Dieses Paket enthält keine Kopie seiner Lizenz. Mehr steht auf seiner Seite.',
+    open: 'Seite von {{name}} öffnen',
+    loading: 'Lizenzen werden geladen',
+    loadError: 'Die Lizenzen konnten nicht geladen werden'
   },
   notifications: {
     label: 'Benachrichtigungen',
