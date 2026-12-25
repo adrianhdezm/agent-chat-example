@@ -19,7 +19,7 @@ const TABS = [
 
 function ProjectTabs({ projectId }: { readonly projectId: string }) {
   return (
-    <nav aria-label="Project" className="flex justify-center gap-1">
+    <nav aria-label="Project" className="flex gap-1 self-center rounded-full bg-muted p-1">
       {TABS.map(({ pathOf, name }) => (
         <NavLink
           key={name}
@@ -27,8 +27,8 @@ function ProjectTabs({ projectId }: { readonly projectId: string }) {
           end
           className={({ isActive }) =>
             cn(
-              'rounded-full px-4 py-1.5 text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
-              isActive ? 'bg-muted font-medium' : 'text-muted-foreground'
+              'min-w-24 rounded-full px-4 py-1.5 text-center text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+              isActive ? 'bg-background font-medium shadow-sm ring-1 ring-foreground/10' : 'text-muted-foreground hover:text-foreground'
             )
           }
         >
