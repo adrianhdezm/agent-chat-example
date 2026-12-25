@@ -1,4 +1,4 @@
-import { ChevronDownIcon } from 'lucide-react';
+import { ChevronDownIcon, FolderGit2Icon } from 'lucide-react';
 
 import { Hint } from '~/components/hint';
 import { Button, buttonVariants } from '~/components/ui/button';
@@ -66,6 +66,7 @@ export function OpenInVsCodeButton() {
             key={id}
             render={
               <a href={vsCodeUrlOf(folder)}>
+                <FolderGit2Icon className="text-muted-foreground" />
                 <span className="truncate">{name}</span>
               </a>
             }
