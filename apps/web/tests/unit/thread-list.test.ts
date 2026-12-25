@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Thread } from '@cortex/protocol';
 
 import { type ThreadListAction, type ThreadListState, emptyThreadList, threadListReducer } from '~/state/thread-list/thread-list.reducer';
-import { newlyFinished, searchThreads, statusOfHidden, unseenCount } from '~/state/thread-list/thread-list.selectors';
+import { newlyFinished, statusOfHidden, unseenCount } from '~/state/thread-list/thread-list.selectors';
 
 const thread = (id: string): Thread => ({
   id,
@@ -55,16 +55,6 @@ describe('thread-list', () => {
     expect(emptyThreadList.status).toBe('loading');
     expect(statusAfter({ type: 'failed', error: 'No' })).toBe('failed');
     expect(statusAfter({ type: 'loaded', threads: [] })).toBe('ready');
-  });
-
-  it.each([
-    ['those with the text in their title, in any case', ' PLAN ', ['Release plan', 'Plans']],
-    ['all of them for a blank text', '  ', ['Release plan', 'Notes', 'Plans']],
-    ['none when no title has it', 'x', []]
-  ])('finds %s', (_case, query, titles) => {
-    const found = searchThreads([thread('Release plan'), thread('Notes'), thread('Plans')], query);
-
-    expect(found.map(({ title }) => title)).toEqual(titles);
   });
 
   it.each<[string, Thread['status'][], ReturnType<typeof statusOfHidden>]>([

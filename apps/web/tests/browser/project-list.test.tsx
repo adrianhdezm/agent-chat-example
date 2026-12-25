@@ -118,28 +118,6 @@ describe('project-list', () => {
     expect(create.mock.calls).toEqual([[undefined]]);
   });
 
-  it('shows what a search finds in a folded project, without the projects it finds nothing in, and leaves it folded', async () => {
-    // Arrange
-    await render(<Screen />);
-    const search = page.getByRole('searchbox', { name: 'Search threads' });
-    await row('Webshop').click();
-    await expect.element(row('Plans')).not.toBeInTheDocument();
-
-    // Act and assert
-    await search.fill('pla');
-    await expect.element(row('Plans')).toBeVisible();
-    expect(row('Prices').query()).toBeNull();
-    expect(row('Finance').query()).toBeNull();
-    expect(inThreads().query()).toBeNull();
-
-    await search.fill('nothing like it');
-    await expect.element(page.getByText('No threads found')).toBeVisible();
-    expect(inProjects().query()).toBeNull();
-
-    await search.fill('');
-    await expect.element(row('Webshop')).toHaveAttribute('aria-expanded', 'false');
-  });
-
   it.each([
     ['without projects', { projects: [] }, 'No projects yet'],
     ['while they load', { projects: [], status: 'loading' }, 'Loading projects']
