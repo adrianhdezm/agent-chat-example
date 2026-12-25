@@ -1,6 +1,6 @@
 # Coding Conventions
 
-How Cortex is built and how to change it: an agent chat app (React, Express, WebSocket, Claude Agent SDK) monorepo project, following the
+How Cortex is built and how to change it: an Agent Development Environment (React, Express, WebSocket, Claude Agent SDK) monorepo project, following the
 `consult-stack-knowledge` docs it was built from. It is the working guide for everyone who changes the code, people and agents
 alike. The code follows every rule here; a change that breaks one changes this file in the same commit.
 
