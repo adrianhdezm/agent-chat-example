@@ -2,14 +2,7 @@ import { ChevronDownIcon } from 'lucide-react';
 
 import { Hint } from '~/components/hint';
 import { Button, buttonVariants } from '~/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger
-} from '~/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '~/components/ui/dropdown-menu';
 import { TooltipTrigger } from '~/components/ui/tooltip';
 import { VsCodeIcon } from '~/components/vs-code-icon';
 import { vsCodeUrlOf } from '~/helpers/repository.helper';
@@ -67,23 +60,17 @@ export function OpenInVsCodeButton() {
           <ChevronDownIcon className="text-muted-foreground" />
         </DropdownMenuTrigger>
       </Hint>
-      <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-1rem)]">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{NAME}</DropdownMenuLabel>
-          {repositories.map(({ id, name, folder }) => (
-            <DropdownMenuItem
-              key={id}
-              render={
-                <a href={vsCodeUrlOf(folder)}>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate">{name}</span>
-                    <span className="block truncate text-xs text-muted-foreground">{folder}</span>
-                  </span>
-                </a>
-              }
-            />
-          ))}
-        </DropdownMenuGroup>
+      <DropdownMenuContent align="end" className="w-auto max-w-64">
+        {repositories.map(({ id, name, folder }) => (
+          <DropdownMenuItem
+            key={id}
+            render={
+              <a href={vsCodeUrlOf(folder)}>
+                <span className="truncate">{name}</span>
+              </a>
+            }
+          />
+        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   );

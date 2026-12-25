@@ -47,7 +47,7 @@ describe('open-in-vs-code-button', () => {
     // Assert
     await expect.element(page.getByRole('menuitem')).toHaveLength(2);
     await expect
-      .element(page.getByRole('menuitem', { name: /^web/ }))
+      .element(page.getByRole('menuitem', { name: 'web' }))
       .toHaveAttribute('href', 'vscode://file/home/me/code/web/?windowId=_blank');
   });
 
