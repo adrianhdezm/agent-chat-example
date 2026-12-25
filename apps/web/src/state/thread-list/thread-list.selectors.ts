@@ -10,3 +10,11 @@ export function searchThreads(threads: readonly Thread[], query: string): readon
 export function threadsIn(threads: readonly Thread[], projectId: string | null): readonly Thread[] {
   return threads.filter((thread) => thread.projectId === projectId);
 }
+
+/**
+ * What the threads that are folded away are at together, as far as anyone would want to look: whether an agent works in one, or else
+ * has finished unseen. None when all of them wait for the user.
+ */
+export function statusOfHidden(threads: readonly Thread[]): 'working' | 'finished' | null {
+  return (['working', 'finished'] as const).find((wanted) => threads.some(({ status }) => status === wanted)) ?? null;
+}

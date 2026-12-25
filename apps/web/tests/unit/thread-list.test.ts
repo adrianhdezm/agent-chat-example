@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Thread } from '@cortex/protocol';
 
 import { type ThreadListAction, type ThreadListState, emptyThreadList, threadListReducer } from '~/state/thread-list/thread-list.reducer';
-import { searchThreads } from '~/state/thread-list/thread-list.selectors';
+import { searchThreads, statusOfHidden } from '~/state/thread-list/thread-list.selectors';
 
 const thread = (id: string): Thread => ({
   id,
@@ -65,5 +65,14 @@ describe('thread-list', () => {
     const found = searchThreads([thread('Release plan'), thread('Notes'), thread('Plans')], query);
 
     expect(found.map(({ title }) => title)).toEqual(titles);
+  });
+
+  it.each<[string, Thread['status'][], ReturnType<typeof statusOfHidden>]>([
+    ['one whose agent works before one that has finished', ['waiting', 'finished', 'working'], 'working'],
+    ['one that has finished unseen', ['waiting', 'finished'], 'finished'],
+    ['nothing of those that wait', ['waiting'], null],
+    ['nothing of none', [], null]
+  ])('says of the threads that are folded away %s', (_case, statuses, expected) => {
+    expect(statusOfHidden(statuses.map((status) => ({ ...thread('a'), status })))).toBe(expected);
   });
 });

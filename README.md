@@ -62,7 +62,7 @@ Under each message of yours, while the pointer is on it, is when you sent it and
 
 ### Projects
 
-A project groups threads that belong together. **Projects** in the sidebar shows them all, each with its threads under it, and the plus beside it makes a new one, with a name no other project has. The plus on a project's row starts a thread in it; **New** at the top starts one outside any, listed under **Threads**. A thread stays where it was started. A click on a project folds its threads away or shows them again, and the search looks in every project, also in a folded one.
+A project groups threads that belong together. **Projects** in the sidebar shows them all, each with its threads under it, and the plus beside it makes a new one, with a name no other project has. The plus on a project's row starts a thread in it; **New** at the top starts one outside any, listed under **Threads**. A thread stays where it was started. A click on a project folds its threads away or shows them again. While they are folded away, its row says how many there are, with a blinking dot while an agent works in one of them, or a still one once one has finished and you have not looked. The search looks in every project, also in a folded one.
 
 **Open project**, behind the three dots of a project, shows its page. **General** has its name and its repositories, and deletes it. **Usage** says how many tokens its threads used, how much of what the models read came from the cache, and which threads used the most. It counts the threads there are: a deleted one, or what was rewound, is no longer in it.
 

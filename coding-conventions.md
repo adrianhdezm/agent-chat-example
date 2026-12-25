@@ -422,7 +422,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `components/thread-list.tsx`. A thread whose project the client does not have yet, or no longer, is shown in neither: the lists are read apart,
   and it would jump from one place to the other. Only when the projects could not be loaded are all threads under Threads. Which
   projects are folded is in the `project-list` slice, as a phone unmounts the sidebar each time it closes, and is forgotten with the
-  page. A search shows what it found in a folded project too, and leaves it folded.
+  page. The row of a folded one says for its threads what their own would: `statusOfHidden`, where work goes before what has finished, and nothing
+  is said of threads that only wait. A search shows what it found in a folded project too, and leaves it folded.
 - **What the open thread changed is the `thread-changes` slice**, read as a thread of a project is opened, after each `turn_ended` and as it is
   shown. `components/changes-panel.tsx` shows it beside the messages, or in a `Sheet` where there is no room. The lines are drawn by
   [`@pierre/diffs`](https://diffs.com), at an exact version, in `components/file-diff.tsx` alone, which is imported lazily, as it is big. It

@@ -66,6 +66,32 @@ describe('project-list', () => {
     await expect.element(row('Plans')).toBeVisible();
   });
 
+  it('says on the row of a folded project how many threads it has, and what goes on in them while it is connected', async () => {
+    // Arrange
+    const show = (isConnected: boolean) => (
+      <Screen
+        threads={{ threads: [{ ...plans, status: 'finished' }, { ...prices, status: 'working' }, taxes, notes] }}
+        open={{ isConnected }}
+      />
+    );
+    const dots = () => [...row('Webshop').element().querySelectorAll('[data-status]')].map((dot) => dot.getAttribute('data-status'));
+    const screen = await render(show(true));
+    expect(dots()).toEqual([]);
+
+    // Act and assert
+    await row('Webshop').click();
+    await expect.element(row('Webshop')).toHaveAccessibleDescription('2 threads: an agent is working');
+    await expect.element(row('Webshop').getByText('2')).toBeVisible();
+    expect(dots()).toEqual(['working']);
+
+    await screen.rerender(show(false));
+    await expect.element(row('Webshop')).toHaveAccessibleDescription('2 threads');
+    expect(dots()).toEqual([]);
+
+    await row('Webshop').click();
+    await expect.element(row('Webshop')).not.toHaveAccessibleDescription();
+  });
+
   it('starts a thread in a project, opens it, and unfolds the project', async () => {
     // Arrange
     const create = vi.fn(() => Promise.resolve(succeeded(plans)));

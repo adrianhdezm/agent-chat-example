@@ -29,6 +29,7 @@ export function ProjectListItem({ project, shown, isSearching, onCreate }: Proje
   const { close } = useOpenThreadActions();
   const itemRef = useRef<HTMLLIElement>(null);
   const own = threadsIn(threads, project.id);
+  const isShown = isSearching || !foldedIds.includes(project.id);
 
   const handleDelete = async (): Promise<void> => {
     // Found while the row is still there.
@@ -52,10 +53,11 @@ export function ProjectListItem({ project, shown, isSearching, onCreate }: Proje
   };
 
   return (
-    <Collapsible render={<li ref={itemRef} />} open={isSearching || !foldedIds.includes(project.id)} onOpenChange={handleOpenChange}>
+    <Collapsible render={<li ref={itemRef} />} open={isShown} onOpenChange={handleOpenChange}>
       <ProjectRow
         project={project}
         threadCount={status === 'ready' ? own.length : null}
+        hidden={isShown ? [] : own}
         onCreate={onCreate}
         onDelete={() => void handleDelete()}
       />
