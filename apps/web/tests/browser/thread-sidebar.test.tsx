@@ -8,8 +8,9 @@ import { ThreadSidebar } from '~/components/thread-sidebar';
 import { SidebarProvider, SidebarTrigger } from '~/components/ui/sidebar';
 import { type ActionResult, failed, succeeded } from '~/lib/action-result';
 
+import { renderRoutes } from '../utils/render-routes';
 import { pickForRow } from '../utils/row-menu';
-import { claude } from '../utils/stub-api';
+import { claude, harnessesWith } from '../utils/stub-api';
 import { StubContexts } from '../utils/stub-contexts';
 
 const thread = (id: string, title: string): Thread => ({
@@ -57,6 +58,28 @@ describe('thread-sidebar', () => {
     );
 
     await expect.element(page.getByText(text)).toBeInTheDocument();
+  });
+
+  it('creates no thread while there is nothing to run it on, and leads to the start, which says so', async () => {
+    const create = vi.fn(() => Promise.resolve(failed('Could not create a thread')));
+    window.history.replaceState(null, '', '#/agents');
+    await renderRoutes([
+      {
+        path: '*',
+        element: (
+          <StubContexts threads={{ create }} agents={{ harnesses: harnessesWith('not_set_up', 'refused') }}>
+            <SidebarProvider>
+              <ThreadSidebar />
+            </SidebarProvider>
+          </StubContexts>
+        )
+      }
+    ]);
+
+    await page.getByRole('button', { name: 'New Thread' }).click();
+
+    await expect.poll(() => window.location.hash).toBe('#/');
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('creates a thread from the keyboard', async () => {
@@ -382,7 +405,7 @@ describe('thread-sidebar', () => {
     );
 
     const screen = await render(show(true));
-    await expect.element(page.getByRole('status')).toHaveTextContent('Connected');
+    await expect.element(page.getByRole('status')).toHaveTextContent('Claude: Connected. Codex: Connected.');
     await screen.rerender(show(false));
 
     await expect.element(page.getByRole('status')).toHaveTextContent('Disconnected');

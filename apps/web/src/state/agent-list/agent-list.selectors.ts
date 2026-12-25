@@ -1,4 +1,13 @@
-import { type Agent, HARNESS_NAME, type HarnessId, type Harnesses, type ModelId, effortOn } from '@cortex/protocol';
+import {
+  type Agent,
+  HARNESS_NAME,
+  type HarnessId,
+  type HarnessStatus,
+  type Harnesses,
+  type ModelId,
+  effortOn,
+  needsSetup
+} from '@cortex/protocol';
 
 import { type Run, formatRunChange } from '~/helpers/run.helper';
 
@@ -25,7 +34,29 @@ export function describeAgent(agent: Pick<Agent, 'harness' | 'model' | 'effort'>
     : `${name}, ${formatRunChange({ model: run.model, ...(run.effort === null ? {} : { effort: run.effort }) })}`;
 }
 
-/** Whether the server can run the agent: it has the credentials of its harness. */
+/** How the login of a harness stands; none before the server said. */
+export function statusOf(harness: HarnessId, harnesses: Harnesses | null): HarnessStatus | undefined {
+  return harnesses?.harnesses.find(({ id }) => id === harness)?.status;
+}
+
+/** Whether a thread can be put with the agent: the login of its harness works, or could not be checked and may. */
 export function isAvailable({ harness }: Pick<Agent, 'harness'>, harnesses: Harnesses | null): boolean {
-  return harnesses?.harnesses.some(({ id, isAvailable: isSetUp }) => id === harness && isSetUp) === true;
+  const status = statusOf(harness, harnesses);
+  return status === 'ready' || status === 'unverified';
+}
+
+/** Whether nothing can run on the harness until it is logged in, as far as the server said. */
+export function lacksSetup(harness: HarnessId, harnesses: Harnesses | null): boolean {
+  const status = statusOf(harness, harnesses);
+  return status !== undefined && needsSetup(status);
+}
+
+/** The agents to show: a built-in one is its harness, and is there only once that is set up. One someone made stays, as it is theirs. */
+export function shownAgents(agents: readonly Agent[], harnesses: Harnesses | null): readonly Agent[] {
+  return agents.filter(({ harness, isBuiltIn }) => !isBuiltIn || !lacksSetup(harness, harnesses));
+}
+
+/** Whether there is nothing a thread could run on. */
+export function isNothingSetUp(harnesses: Harnesses | null): boolean {
+  return harnesses?.harnesses.every(({ status }) => needsSetup(status)) === true;
 }

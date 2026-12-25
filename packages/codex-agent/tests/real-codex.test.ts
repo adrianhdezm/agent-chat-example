@@ -2,7 +2,10 @@
 // of each reason a thread cannot be resumed, or resumed at a turn, that a thread is held to its model provider only when the resume
 // names one, when a turn can be stopped or takes a message, and where it finds skills.
 import { execFileSync } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { type Server, createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -10,7 +13,15 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AppServer } from '../src/app-server.ts';
 import { AsyncQueue } from '../src/async-queue.ts';
 import { gatewayConfig } from '../src/gateway.ts';
-import { type CodexConfigObject, type CodexEvent, type QueryOptions, findCodex, query, toConfigOverrides } from '../src/index.ts';
+import {
+  type CodexConfigObject,
+  type CodexEvent,
+  type QueryOptions,
+  checkSavedLogin,
+  findCodex,
+  query,
+  toConfigOverrides
+} from '../src/index.ts';
 
 /** Nothing answers at its address. */
 const gateway = { baseUrl: 'http://127.0.0.1:9/v1', name: 'Gateway' };
@@ -219,6 +230,70 @@ describe('the Codex @openai/codex installed', { timeout: 30_000 }, () => {
     });
 
     expect(answers).toEqual([{}, {}]);
+  });
+
+  // The words `checkSavedLogin` reads: a login that is no good and a lost connection have the same code.
+  describe('of a saved login', () => {
+    const DAY_S = 24 * 60 * 60;
+    let openai: Server | undefined;
+    afterEach(() => {
+      openai?.close();
+      openai?.closeAllConnections();
+      openai = undefined;
+    });
+
+    const encoded = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+
+    /** What `codex login` keeps for a ChatGPT plan. */
+    function saveLogin(): void {
+      const plan = { chatgpt_plan_type: 'plus', chatgpt_account_id: 'an-account', chatgpt_user_id: 'a-user' };
+      const claims = { exp: Math.floor(Date.now() / 1000) + DAY_S, email: 'me@example.com', 'https://api.openai.com/auth': plan };
+      const token = `${encoded({ alg: 'none' })}.${encoded(claims)}.x`;
+      const tokens = { id_token: token, access_token: token, refresh_token: 'refresh', account_id: 'an-account' };
+      const login = { auth_mode: 'chatgpt', OPENAI_API_KEY: null, tokens, last_refresh: new Date().toISOString() };
+      writeFileSync(path.join(home, 'auth.json'), JSON.stringify(login));
+    }
+
+    /** What the check says of it, with an OpenAI that answers everything with one status, or none that answers. */
+    async function check(status?: number): Promise<string> {
+      let url = 'http://127.0.0.1:9';
+      if (status !== undefined) {
+        const answer = { plan_type: 'plus', user_id: 'a-user', account_id: 'an-account', email: 'me@example.com', rate_limit: null };
+        openai = createServer((_req, res) => {
+          res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(status === 200 ? answer : {}));
+        }).listen(0, '127.0.0.1');
+        await once(openai, 'listening');
+        url = `http://127.0.0.1:${String((openai.address() as AddressInfo).port)}`;
+      }
+      return checkSavedLogin({
+        cwd: home,
+        env: { ...env(), CODEX_REFRESH_TOKEN_URL_OVERRIDE: `${url}/oauth/token` },
+        config: { chatgpt_base_url: url, features: { apps: false, plugins: false } }
+      });
+    }
+
+    it.each([
+      ['accepted', 200],
+      ['refused', 401],
+      ['unknown', 500],
+      ['unknown', undefined]
+    ])('says it is %s when OpenAI answers %s', async (expected, status) => {
+      saveLogin();
+
+      expect(await check(status)).toBe(expected);
+    });
+
+    it('says one it cannot read is refused', async () => {
+      writeFileSync(path.join(home, 'auth.json'), 'not a login');
+
+      expect(await check()).toBe('refused');
+    });
+
+    it('ends early when told to', async () => {
+      saveLogin();
+
+      expect(await checkSavedLogin({ cwd: home, env: env() }, AbortSignal.abort())).toBe('unknown');
+    });
   });
 
   it('says a thread’s provider is no longer configured', async () => {

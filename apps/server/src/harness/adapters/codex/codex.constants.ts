@@ -1,10 +1,17 @@
-import type { CodexConfigObject, ResumeFailure, Turn } from '@cortex/codex-agent';
+import type { CodexConfigObject, ResumeFailure, SavedLogin, Turn } from '@cortex/codex-agent';
 import type { ModelId, TurnOutcome } from '@cortex/protocol';
 
 import { CREDENTIAL_VARIABLES } from '../../harness.constants.ts';
+import type { LoginCheck } from '../../harness.interface.ts';
 
 /** The model of an agent that names none, when `.env` does not either. */
 export const DEFAULT_MODEL: ModelId<'codex'> = 'gpt-6.1-sol';
+
+/** Where Codex takes its key, when `.env` names no gateway. */
+export const OPENAI_URL = 'https://api.openai.com/v1';
+
+/** What Codex says of a login it has saved, as a harness says it. */
+export const LOGIN_CHECK: Record<SavedLogin, LoginCheck> = { accepted: 'ready', refused: 'refused', unknown: 'unverified' };
 
 /**
  * Why a thread cannot be resumed and goes on in a new one: Codex no longer has it, or the turn it was rewound to, it is from before

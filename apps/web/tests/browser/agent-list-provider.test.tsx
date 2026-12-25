@@ -5,8 +5,9 @@ import { page } from 'vitest/browser';
 
 import { useAgentList, useAgentListActions } from '~/state/agent-list/agent-list.context';
 import { AgentListProvider } from '~/state/agent-list/agent-list.provider';
+import { statusOf } from '~/state/agent-list/agent-list.selectors';
 
-import { agentOf, bothHarnesses, claude, stubApi } from '../utils/stub-api';
+import { agentOf, bothHarnesses, claude, harnessesWith, stubApi } from '../utils/stub-api';
 import { OfflineConnection } from '../utils/stub-contexts';
 
 const writer = agentOf(3, 'Writer');
@@ -23,13 +24,15 @@ const onSaved = vi.fn();
 
 function Screen() {
   const { agents, harnesses } = useAgentList();
-  const { refresh, save, change, changeHarness } = useAgentListActions();
+  const { refresh, save, change, changeHarness, checkHarnesses } = useAgentListActions();
   return (
     <>
       <button onClick={() => void refresh()}>Refresh</button>
       <button onClick={() => void save(input).then(onSaved)}>Save</button>
       <button onClick={() => void change(writer.id, { skillIds: [], mcpServerIds: [] }).then(onSaved)}>Change</button>
       <button onClick={() => void changeHarness('codex', { isDefault: true })}>Default</button>
+      <button onClick={() => void checkHarnesses()}>Check</button>
+      <p>Codex: {statusOf('codex', harnesses)}</p>
       <p>New threads: {harnesses?.defaultHarness}</p>
       <output>{agents.map(({ name }) => name).join(', ')}</output>
     </>
@@ -91,6 +94,17 @@ describe('agent-list-provider', () => {
 
     await expect.element(page.getByText('New threads: codex')).toBeVisible();
     expect(requests[0]?.request).toBe('PATCH /api/harnesses/codex');
+  });
+
+  it('shows how the logins stand once the server has tried them again', async () => {
+    const requests = stubApi();
+    await render(<Screen />, { wrapper: Providers });
+
+    await click('Check');
+    requests[0]?.answer(harnessesWith('ready', 'refused'));
+
+    await expect.element(page.getByText('Codex: refused')).toBeVisible();
+    expect(requests[0]?.request).toBe('POST /api/harnesses/check');
   });
 
   it.each([

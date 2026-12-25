@@ -49,7 +49,9 @@ export function readConfig(): Config {
     githubLogins: githubLoginFolders(),
     cortexHome: resolveFolder(ROOT, setEnv('CORTEX_HOME') ?? '~/.cortex'),
     claude: {
-      hasCredentials: (setEnv('ANTHROPIC_API_KEY') ?? setEnv('ANTHROPIC_AUTH_TOKEN')) !== undefined,
+      apiKey: setEnv('ANTHROPIC_API_KEY'),
+      authToken: setEnv('ANTHROPIC_AUTH_TOKEN'),
+      baseUrl: setEnv('ANTHROPIC_BASE_URL'),
       defaultModel: modelEnv('CLAUDE_MODEL', 'claude')
     },
     codex: {

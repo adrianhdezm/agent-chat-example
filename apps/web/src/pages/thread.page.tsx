@@ -2,6 +2,7 @@ import { CircleAlertIcon } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { ChangesPanel } from '~/components/changes-panel';
+import { FirstSetup } from '~/components/first-setup';
 import { MessageComposer } from '~/components/message-composer';
 import { MessageList } from '~/components/message-list';
 import { Notice, NoticePage } from '~/components/notice';
@@ -9,9 +10,15 @@ import { ThreadNotFoundPicture, WelcomePicture } from '~/components/pictures';
 import { ThreadHeader } from '~/components/thread-header';
 import { Alert, AlertDescription } from '~/components/ui/alert';
 import { buttonVariants } from '~/components/ui/button';
+import { useAgentList } from '~/state/agent-list/agent-list.context';
+import { isNothingSetUp } from '~/state/agent-list/agent-list.selectors';
 import { useOpenThread } from '~/state/open-thread/open-thread.context';
 
 function Welcome() {
+  const { harnesses } = useAgentList();
+  if (harnesses !== null && isNothingSetUp(harnesses)) {
+    return <FirstSetup harnesses={harnesses} />;
+  }
   return <Notice picture={<WelcomePicture />} title="Welcome to Cortex" description="Select a thread or create a new one to get started" />;
 }
 

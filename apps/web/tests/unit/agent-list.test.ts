@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import type { HarnessStatus } from '@cortex/protocol';
+
 import { type AgentListState, agentListReducer, emptyAgentList } from '~/state/agent-list/agent-list.reducer';
-import { defaultModelOf, describeAgent, isAvailable } from '~/state/agent-list/agent-list.selectors';
+import { defaultModelOf, describeAgent, isAvailable, shownAgents } from '~/state/agent-list/agent-list.selectors';
 
 const agent = (name: string, isBuiltIn = false) => ({
   id: name.toLowerCase(),
@@ -18,7 +20,7 @@ const agent = (name: string, isBuiltIn = false) => ({
 });
 
 const harnesses = {
-  harnesses: [{ id: 'claude' as const, isAvailable: true, defaultModel: 'claude-opus-5-5' as const }],
+  harnesses: [{ id: 'claude' as const, status: 'ready' as const, defaultModel: 'claude-opus-5-5' as const, home: '/claude' }],
   defaultHarness: 'claude' as const
 };
 const ready: AgentListState = { ...emptyAgentList, status: 'ready', agents: [agent('Claude', true), agent('Writer')], harnesses };
@@ -56,6 +58,21 @@ describe('agent-list', () => {
     expect(isAvailable({ harness: 'claude' }, harnesses)).toBe(true);
     expect(isAvailable({ harness: 'codex' }, harnesses)).toBe(false);
     expect(isAvailable({ harness: 'claude' }, null)).toBe(false);
+  });
+
+  it('shows every agent but the built-in one of a harness that needs a login', () => {
+    const agents = [agent('Claude', true), agent('Writer')];
+    const shownWith = (status: HarnessStatus) => {
+      const [claude] = harnesses.harnesses;
+      return shownAgents(agents, { ...harnesses, harnesses: claude === undefined ? [] : [{ ...claude, status }] }).map(({ name }) => name);
+    };
+
+    for (const status of ['ready', 'checking', 'unverified'] as const) {
+      expect(shownWith(status)).toEqual(['Claude', 'Writer']);
+    }
+    expect(shownWith('not_set_up')).toEqual(['Writer']);
+    expect(shownWith('refused')).toEqual(['Writer']);
+    expect(shownAgents(agents, null)).toEqual(agents);
   });
 
   it('names the model an agent runs on and its effort: its own, or those of its harness and its model once the server said', () => {

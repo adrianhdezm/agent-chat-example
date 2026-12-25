@@ -14,6 +14,11 @@ export class HarnessService {
     return this.#http.get('/api/harnesses', harnessesSchema);
   }
 
+  /** Has the server try every login again, and gives how each stands by then. */
+  check(): Promise<Harnesses> {
+    return this.#http.post('/api/harnesses/check', harnessesSchema);
+  }
+
   /** Changes a default, and gives every harness: one that becomes the default takes the place of another. */
   update(harnessId: HarnessId, changes: HarnessChanges): Promise<Harnesses> {
     return this.#http.patch(`/api/harnesses/${harnessId}`, harnessesSchema, changes);

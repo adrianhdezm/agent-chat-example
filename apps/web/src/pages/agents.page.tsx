@@ -1,14 +1,21 @@
+import { Link } from 'react-router';
+
+import { HARNESS_NAME, needsSetup } from '@cortex/protocol';
+
 import { AgentCard } from '~/components/agent-card';
 import { LoadError } from '~/components/load-error';
 import { NewAgentDialog } from '~/components/new-agent-dialog';
 import { PageHeader } from '~/components/page-header';
 import { Skeleton } from '~/components/ui/skeleton';
+import { HARNESSES_PATH } from '~/paths';
 import { useAgentList, useAgentListActions } from '~/state/agent-list/agent-list.context';
+import { shownAgents } from '~/state/agent-list/agent-list.selectors';
 
 /** The agents a thread can be with, as cards, and where a new one is made. */
 export function AgentsPage() {
-  const { status, agents, error } = useAgentList();
+  const { status, agents, harnesses, error } = useAgentList();
   const { refresh } = useAgentListActions();
+  const missing = (harnesses?.harnesses ?? []).filter(({ status: login }) => needsSetup(login)).map(({ id }) => HARNESS_NAME[id]);
   return (
     <>
       <PageHeader>
@@ -17,7 +24,18 @@ export function AgentsPage() {
       </PageHeader>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 sm:p-6">
-          <p className="text-sm text-muted-foreground">You can pick any of these for a new thread.</p>
+          <p className="text-sm text-muted-foreground">
+            You can pick any of these for a new thread.
+            {missing.length > 0 && (
+              <>
+                {' '}
+                {missing.join(' and ')} {missing.length === 1 ? 'is' : 'are'} not set up.{' '}
+                <Link to={HARNESSES_PATH} className="underline underline-offset-4 hover:text-foreground">
+                  Set up {missing.join(' or ')}
+                </Link>
+              </>
+            )}
+          </p>
           {error !== null && <LoadError error={error} onRetry={refresh} />}
           {status === 'loading' && (
             <div role="status" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -27,7 +45,7 @@ export function AgentsPage() {
             </div>
           )}
           <ul aria-label="Agents" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {agents.map((agent) => (
+            {shownAgents(agents, harnesses).map((agent) => (
               <li key={agent.id} className="min-w-0">
                 <AgentCard agent={agent} />
               </li>

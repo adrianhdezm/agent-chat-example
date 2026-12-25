@@ -4,8 +4,9 @@ import path from 'node:path';
 import type { CodexConfigObject, QueryOptions } from '@cortex/codex-agent';
 import { effortOn } from '@cortex/protocol';
 
-import { CREDENTIAL_VARIABLES, MCP_PASS_VARIABLE, SANDBOX_VARIABLES } from '../../harness.constants.ts';
+import { MCP_PASS_VARIABLE, SANDBOX_VARIABLES } from '../../harness.constants.ts';
 import type { AgentProfile, McpAccess } from '../../harness.interface.ts';
+import { codexEnvironment } from './codex-environment.ts';
 import { CONFIG, START_NEW_IF_RESUME_FAILS } from './codex.constants.ts';
 
 /** What Codex logs in with and where, and the `codex` to run in place of the one `@openai/codex` installed, as tests do. */
@@ -44,11 +45,6 @@ export function codexOptionsIn(
     name,
     { url, bearer_token_env_var: MCP_PASS_VARIABLE, default_tools_approval_mode: 'approve' }
   ]);
-  // The variables of the server without its keys: Codex is given its own as an option.
-  const keys: readonly string[] = CREDENTIAL_VARIABLES;
-  const environment = Object.fromEntries(
-    Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined && !keys.includes(entry[0]))
-  );
   return {
     cwd,
     model,
@@ -66,7 +62,7 @@ export function codexOptionsIn(
       ...(asked === null ? {} : { model_reasoning_effort: asked }),
       ...(servers === undefined ? {} : { mcp_servers: Object.fromEntries(servers) })
     },
-    env: { ...environment, ...SANDBOX_VARIABLES, ...(mcp === undefined ? {} : { [MCP_PASS_VARIABLE]: mcp.pass }), CODEX_HOME: home },
+    env: { ...codexEnvironment(home), ...SANDBOX_VARIABLES, ...(mcp === undefined ? {} : { [MCP_PASS_VARIABLE]: mcp.pass }) },
     codexPath
   };
 }
