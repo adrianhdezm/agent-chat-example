@@ -25,7 +25,11 @@ const ACCESS: Record<HarnessId, Access> = {
   },
   codex: {
     key: { variable: 'OPENAI_API_KEY', maker: 'OpenAI Platform', url: 'https://platform.openai.com/api-keys' },
-    gateway: { api: 'OpenAI Responses API', address: 'usually with /v1 at its end', variables: ['CODEX_BASE_URL', 'OPENAI_API_KEY'] }
+    gateway: {
+      api: 'OpenAI Responses API',
+      address: 'usually with /v1 at its end',
+      variables: ['CODEX_BASE_URL', 'OPENAI_API_KEY', 'CODEX_GATEWAY_NAME']
+    }
   }
 };
 
@@ -73,6 +77,7 @@ function SetupSteps({ harness: { id, home } }: { readonly harness: Harness }) {
       <SetupStep title="Through a gateway" code={gateway.variables.map((variable) => `${variable}=`).join('\n')}>
         For one that speaks the {gateway.api}. Put its address, {gateway.address}, and the key it gave you in the same <code>.env</code>{' '}
         file, and start Cortex again.
+        {id === 'codex' && ' The name is optional: it is what Codex calls the gateway, as in its errors.'}
       </SetupStep>
     </div>
   );

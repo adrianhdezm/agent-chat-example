@@ -48,7 +48,7 @@ describe('harnesses-page', () => {
   it('says how to use each through a gateway, also when it is connected another way', async () => {
     await show({ harnesses: harnessesWith('ready', 'not_set_up') });
 
-    await expect.element(part('Codex').getByText(/CODEX_BASE_URL=\s+OPENAI_API_KEY=/)).toBeVisible();
+    await expect.element(part('Codex').getByText(/CODEX_BASE_URL=\s+OPENAI_API_KEY=\s+CODEX_GATEWAY_NAME=/)).toBeVisible();
     await part('Claude').getByRole('button', { name: 'Connect another way' }).click();
 
     await expect.element(part('Claude').getByText(/ANTHROPIC_BASE_URL=\s+ANTHROPIC_AUTH_TOKEN=/)).toBeVisible();
