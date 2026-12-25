@@ -365,7 +365,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 ### The web client
 
 - **`src/` has a folder for each role**, with the router at its root: `router.tsx` the routes, `paths.ts` their paths, `layouts/` what is around the pages, `pages/` the
-  pages, `components/` the pieces they are built from, `state/` the state they share, `services/` the requests to the server, `hooks/` the hooks, `helpers/` and `lib/` the plain functions. Layouts and pages
+  pages, `components/` the pieces they are built from, `state/` the state they share, `services/` the requests to the server, `hooks/` the hooks, `i18n/` the texts and their languages, `helpers/` and `lib/` the plain functions. Layouts and pages
   sit side by side in their folders, as `layouts/<name>.layout.tsx` and `pages/<name>.page.tsx`, with no folder each.
 - **Only the router imports layouts and pages, and it imports nothing else of the app**: `router.tsx` reaches `layouts/`, `pages/` and
   `paths.ts` alone. No page draws its own layout, and nothing in `state/` imports a component. `eslint.config.js` holds each of these.
@@ -376,7 +376,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `<slice>.context.ts` the contexts and the hooks that read them; `<slice>.provider.tsx` the `useReducer`, the effects and the requests.
   A hook the provider is built from is part of its slice and named for what it does in it, as `open-thread.routing.ts`.
   `AppStateProvider` holds every slice, in the order they depend on each other. Beside the slices
-  there is only what they are built with, `create-state-context.ts` and `use-list-refresh.ts`: a plain function goes in `helpers/` or `lib/`, also when only state uses it.
+  there is only what they are built with, `create-state-context.ts`, `use-list-refresh.ts` and `refresh-lists.ts`: a plain function goes in `helpers/` or `lib/`, also when only state uses it.
 - **A slice gives what it holds and what changes it in two contexts**, `useThreadList()` and `useThreadListActions()`, so that a
   component that only acts is not drawn again when the state changes. The actions are kept with `useCallback` and `useMemo`, and
   change only with what they depend on. What changes often, as the open thread does with each piece of a reply, also gives the
@@ -391,16 +391,27 @@ Boundaries, enforced in the package's `eslint.config.js`:
   says why the server refused. `eslint.config.js` holds this. The WebSocket is not a service: it is `hooks/use-server-socket.ts`.
 - **`helpers/` is for what knows the app, `lib/` for what does not.** A helper is a plain function about a thread, an agent or another
   thing of the protocol: what a form reads, what an address stands for, how a tool call is put in words. It is named as the server's,
-  `<name>.helper.ts`, and knows no React, state or server. What is in `lib/` could be taken to another app as it is, such as the HTTP
+  `<name>.helper.ts`, and knows no React, state or server, but may ask for a text. What is in `lib/` could be taken to another app as it is, such as the HTTP
   client. The types of the app are in `packages/protocol`, and one that only the client has stays beside the functions that make
   it: there is no `models/`.
+- **What people read is in `i18n/messages/`, in English, Spanish and German**, and is asked for by its key, as `t('threads.empty')`, with
+  i18next. English is the source, and the types follow it: a text that Spanish or German lacks, a key there is not and a value a text
+  is not given are all type errors, and a unit test compares what is put in each. A new text goes into all three in the same commit, in the
+  part of the app it is about, or in `common` when several say the same. Only `components/ui/` uses the part `ui`, and lint finds what is
+  written in a component instead. The names of products, models and tools, and what goes to the console, are in no language.
+- **A text is a whole sentence, never put together from parts**, as the words go in another order elsewhere. What it is about goes in as
+  a value, a number as `count` picks the form for one or for more, and a link or code within it is a tag that `Trans` fills. What the user wrote goes
+  into `Trans` as a component, and never as a value, which would be read for tags. Numbers, dates and lists of names go through `i18n/format.ts`.
+- **`t` is called as something is drawn, and never as a module loads**, when it would keep the language of that moment: a constant holds the
+  key, and lint refuses the rest. No hook is needed, as `components/language-root.tsx` draws the whole app anew when the language changes.
+- **Spanish says *tú* and German *du***, both in short plain sentences as the English. What the server says, as why it refused something, is in English.
 - **What depends on the state when an answer arrives is decided in the reducer**: a component only knows the state from before its
   request. `status` tells loading from empty, and a late answer to an older request is dropped.
 - **State one component uses stays in it**, in a `useReducer` of its own, or in the hook it uses, with the reducer in the same file
   as in `hooks/use-form.ts`. The message draft does: in a context, each
   keystroke would render the messages again.
 - **What the browser keeps from one visit to the next goes through `lib/browser-store.ts`**, under a key that starts with `cortex.` and that one
-  helper owns: what is written in a thread and not sent, in `helpers/thread-store.helper.ts`, and whether to notify, in `helpers/notification.helper.ts`. A browser can refuse to keep anything, so nothing may depend on
+  helper owns: what is written in a thread and not sent, in `helpers/thread-store.helper.ts`, whether to notify, in `helpers/notification.helper.ts`, and the language, in `i18n/language.ts`. A browser can refuse to keep anything, so nothing may depend on
   it, and what belongs to a thread goes when a list of the threads comes without that one. What the server should know is not kept there.
 - **The messages only scroll through their `MessageScroller`**, or it puts the last question back at the top: use
   `hooks/use-reveal.ts`, not `scrollIntoView`. Its `autoScroll` follows a reply to the end until the reader scrolls up; what
@@ -474,7 +485,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   the link to the settings, by `components/connection-status.tsx`, and which harnesses have a login; the message box says it too, for
   when the sidebar is closed.
 - **A harness that is not set up is said once and explained in one place**: `components/harness-list.tsx`, which the agent runners in the settings
-  and the first page share. Everywhere else a link leads there. On the screen a harness is an "agent runner", or its own name. `helpers/harness.helper.ts` has the words for each status, and
+  and the first page share. Everywhere else a link leads there. On the screen a harness is an "agent runner", or its own name. `harness.status` in the messages has the words for each status, and
   `agent-list.selectors.ts` says what follows from it: `lacksSetup` for what cannot run, `isAvailable` for what can be picked, and
   `shownAgents`, which leaves out the built-in agent of a harness that needs a login and keeps the ones somebody made.
 - **A form keeps what was changed, not a copy of what it changes**, with `hooks/use-form.ts`: the rest follows what the server
@@ -486,7 +497,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   matter to it, and says what to ask for after a reconnect. No slice reacts to the events of another.
 - **Every action of a slice says how it ended**, as an `ActionResult` from `lib/action-result.ts`: with what it gives, or with why
   it failed. The provider shows a toast when it fails, unless what failed is said in place: a list that cannot be read says so where
-  it would be, and a form says why it was refused. Lists that could not be read again share the one toast of `lib/refresh-lists.ts`.
+  it would be, and a form says why it was refused. Lists that could not be read again share the one toast of `state/refresh-lists.ts`.
 - **The lists read themselves alike**, with `use-list-refresh.ts`: the latest answer wins, and one read while this client changed
   the list is read again. `agent-list` also holds the harnesses, as an agent is shown and made with what it can run on.
 - **Component tests stub the contexts** with `tests/utils/stub-contexts.tsx`, so they need no server; a list provider's own test
@@ -495,7 +506,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   what it talks to: `stub-api.ts` for the requests, `fake-socket.ts` for the WebSocket.
 - **`components/ui/` comes from the shadcn CLI**, in the `base-nova` style, and is the project's code once added. So do
   `hooks/use-mobile.ts`, `hooks/use-highlighted-code.ts` and `lib/highlighter.tsx`; `eslint.config.js` names them, and another
-  one is added there.
+  one is added there. What one of them says itself, as Close, is asked for with `t` once it is
+  added.
 - **A select whose items depend on something else has that as its `key`**, as the model select of a form has its harness. Base UI clears the
   value of a select when its items change under it, once they were shown, and calls `onValueChange` with none or with the value
   it began with: the form would lose the model it was just given.
@@ -762,9 +774,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A model is shown by its name, never as "the default".** `GET /api/harnesses` gives the model each harness runs an agent on that
   names none, also for a harness that is not set up, and the client shows that one for such an agent, as the built-in ones. The agent
   form starts on it and saves it, so an agent made there names its model.
-- **People read a model and an effort by name, and only the code uses their ids**: `MODEL_NAME` and `EFFORT_NAME`, in `model.ts` too. Whatever
-  goes into `MODELS` gets its name there, and a new family also gets what it is for, `FAMILY_PURPOSE` in the client's
-  `helpers/model.helper.ts`. That file's `offeredModels` takes the first of each family in `MODELS` as its latest, so the newest goes first.
+- **People read a model and an effort by name, and only the code uses their ids**: `MODEL_NAME`, in `model.ts` too, and `run.effort` in the
+  client's messages. Whatever goes into `MODELS` gets its name there, and a new family also goes into `FAMILIES` in the client's
+  `helpers/model.helper.ts`, with what it is for as `run.familyPurpose`. That file's `offeredModels` takes the first of each family in `MODELS` as its latest, so the newest goes first.
 - **A model works with an effort, one of `EFFORTS`, or takes none**: `MODEL_EFFORT`, beside `MODELS`, has the one each model works
   with unless it is asked for another, read from the installed SDK as a model goes in. `codex debug models --bundled` says Codex's;
   Claude's is what the Agent SDK sends for the model when it is given none. An agent and a thread ask for an effort, or for none,

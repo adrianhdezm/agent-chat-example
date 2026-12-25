@@ -3,6 +3,8 @@ import { useEffect, useRef } from 'react';
 
 import type { ThreadSkill } from '@cortex/protocol';
 
+import { t } from '~/i18n/i18n';
+
 interface SkillMenuProps {
   /** Named by the message box, which says which option is marked: `<id>-<index>`. */
   readonly id: string;
@@ -38,7 +40,7 @@ export function SkillMenu({ id, skills, markedIndex, onPick }: SkillMenuProps) {
       ref={listRef}
       id={id}
       role="listbox"
-      aria-label="Skills"
+      aria-label={t('common.skills')}
       className="absolute bottom-full left-0 z-10 mb-2 max-h-60 w-full max-w-md overflow-y-auto rounded-xl bg-popover p-1 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10"
     >
       {skills.map(({ name, description }, index) => (

@@ -11,11 +11,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from '~/components/ui/alert-dialog';
+import { t } from '~/i18n/i18n';
 
 interface UnsavedChangesGuardProps {
   readonly isChanged: boolean;
-  /** What was changed, as "agent". */
-  readonly what: string;
+  /** What was changed. */
+  readonly what: 'agent' | 'mcpServer' | 'project' | 'skill';
 }
 
 /** Asks before the page is left with changes that are not saved. For the tab itself, the browser asks. */
@@ -43,13 +44,13 @@ export function UnsavedChangesGuard({ isChanged, what }: UnsavedChangesGuardProp
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
-          <AlertDialogDescription>Your changes to this {what} will be lost.</AlertDialogDescription>
+          <AlertDialogTitle>{t('unsaved.title')}</AlertDialogTitle>
+          <AlertDialogDescription>{t(`unsaved.${what}`)}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Stay</AlertDialogCancel>
+          <AlertDialogCancel>{t('unsaved.stay')}</AlertDialogCancel>
           <AlertDialogAction variant="destructive" onClick={() => blocker.proceed?.()}>
-            Leave
+            {t('unsaved.leave')}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

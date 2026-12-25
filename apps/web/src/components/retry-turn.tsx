@@ -2,6 +2,7 @@ import { RotateCwIcon } from 'lucide-react';
 
 import { Button } from '~/components/ui/button';
 import { useMissingHarness } from '~/hooks/use-missing-harness';
+import { t } from '~/i18n/i18n';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 import { retryOf } from '~/state/open-thread/open-thread.selectors';
 
@@ -17,7 +18,7 @@ export function RetryTurn() {
   return (
     <div className="mt-6 flex items-center gap-3 text-sm text-muted-foreground">
       <RotateCwIcon aria-hidden="true" className="size-4 shrink-0" />
-      <p className="min-w-0">Sends your message again, in place of this turn. Files that changed stay as they are.</p>
+      <p className="min-w-0">{t('messages.retryHint')}</p>
       <Button
         type="button"
         variant="outline"
@@ -27,7 +28,7 @@ export function RetryTurn() {
           send(retry.content, retry.messageId);
         }}
       >
-        Retry
+        {t('common.retry')}
       </Button>
     </div>
   );

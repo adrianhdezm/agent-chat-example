@@ -7,6 +7,7 @@ import { InputGroupTextarea } from '~/components/ui/input-group';
 import { useRecall } from '~/hooks/use-recall';
 import { useSkillMenu } from '~/hooks/use-skill-menu';
 import { useThreadSkills } from '~/hooks/use-thread-skills';
+import { t } from '~/i18n/i18n';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 
 interface MessageInputProps {
@@ -62,8 +63,8 @@ export function MessageInput({ value, onChange, isRecalled, onRecall, isInvalid,
     }
   }, [editedId]);
 
-  const ready = skills.length === 0 ? 'Type a message...' : 'Type a message, or / for a skill...';
-  const placeholder = isConnected ? ready : 'Connecting...';
+  const ready = skills.length === 0 ? t('messages.placeholder') : t('messages.placeholderWithSkills');
+  const placeholder = isConnected ? ready : t('messages.connecting');
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     // While an input method is composing, Enter picks a word and Escape drops it.
@@ -86,7 +87,7 @@ export function MessageInput({ value, onChange, isRecalled, onRecall, isInvalid,
       <InputGroupTextarea
         ref={inputRef}
         name="message"
-        aria-label="Message"
+        aria-label={t('messages.label')}
         aria-invalid={isInvalid}
         aria-describedby={describedBy.length === 0 ? undefined : describedBy.join(' ')}
         autoComplete="off"

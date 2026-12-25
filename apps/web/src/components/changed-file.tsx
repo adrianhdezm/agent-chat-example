@@ -8,10 +8,9 @@ import { Badge } from '~/components/ui/badge';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible';
 import { Skeleton } from '~/components/ui/skeleton';
 import { withoutLines } from '~/helpers/diff.helper';
+import { t } from '~/i18n/i18n';
 
 const FileDiff = lazy(() => import('~/components/file-diff'));
-
-const CHANGES = { added: 'New', modified: null, renamed: 'Renamed', deleted: 'Deleted' } as const;
 
 interface ChangedFileProps {
   /** The name of the repository it is in. */
@@ -23,7 +22,7 @@ interface ChangedFileProps {
 /** A file that a thread changed: where it is and how much changed, and under it the lines, which can be folded away. */
 export function ChangedFile({ repository, file, isOpenAtFirst }: ChangedFileProps) {
   const { path, previousPath, change, additions, deletions, hunks } = file;
-  const label = CHANGES[change];
+  const label = change === 'modified' ? null : t(`changes.${change}`);
 
   return (
     <Collapsible defaultOpen={isOpenAtFirst} render={<li />} className="overflow-hidden rounded-lg border">

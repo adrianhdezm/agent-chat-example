@@ -2,6 +2,7 @@ import { type Dispatch, useCallback, useMemo } from 'react';
 
 import type { Harnesses } from '@cortex/protocol';
 
+import { t } from '~/i18n/i18n';
 import { type ActionResult, failed, succeeded } from '~/lib/action-result';
 import { showError } from '~/lib/error-toast';
 import { reasonOf } from '~/lib/http-error';
@@ -37,8 +38,8 @@ export function useHarnessActions(
   );
   return useMemo(
     () => ({
-      changeHarness: (harnessId, changes) => ask(() => harnessService.update(harnessId, changes), 'Could not save the setting'),
-      checkHarnesses: () => ask(() => harnessService.check(), 'Could not check the agent runners')
+      changeHarness: (harnessId, changes) => ask(() => harnessService.update(harnessId, changes), t('settings.saveError')),
+      checkHarnesses: () => ask(() => harnessService.check(), t('harness.checkError'))
     }),
     [ask]
   );

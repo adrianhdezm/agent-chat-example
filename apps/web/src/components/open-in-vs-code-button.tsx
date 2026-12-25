@@ -6,12 +6,11 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { TooltipTrigger } from '~/components/ui/tooltip';
 import { VsCodeIcon } from '~/components/vs-code-icon';
 import { vsCodeUrlOf } from '~/helpers/repository.helper';
+import { t } from '~/i18n/i18n';
 import { cn } from '~/lib/utils';
 import { useOpenThreadSummary } from '~/state/open-thread/open-thread.context';
 import { useProjectList } from '~/state/project-list/project-list.context';
 import { useThreadList } from '~/state/thread-list/thread-list.context';
-
-const NAME = 'Open in VS Code';
 
 /** Not where touch is the main pointer, as on phones and tablets: VS Code does not run there. */
 const LOOK = 'pointer-coarse:hidden';
@@ -29,18 +28,19 @@ export function OpenInVsCodeButton() {
   // The folder of one that is not cloned may not be there.
   const repositories = connected.filter(({ status }) => status === 'ready');
   const [first] = repositories;
+  const name = t('repositories.openInVsCode');
 
   if (!first) {
     return null;
   }
   if (repositories.length === 1) {
     return (
-      <Hint title={NAME} description={first.folder}>
+      <Hint title={name} description={first.folder}>
         <TooltipTrigger
           render={
             <a
               href={vsCodeUrlOf(first.folder)}
-              aria-label={NAME}
+              aria-label={name}
               className={cn(buttonVariants({ variant: 'outline', size: 'icon-sm' }), LOOK)}
             >
               <VsCodeIcon />
@@ -52,22 +52,22 @@ export function OpenInVsCodeButton() {
   }
   return (
     <DropdownMenu>
-      <Hint title={NAME}>
+      <Hint title={name}>
         <DropdownMenuTrigger
-          render={<TooltipTrigger render={<Button type="button" variant="outline" size="sm" aria-label={NAME} className={LOOK} />} />}
+          render={<TooltipTrigger render={<Button type="button" variant="outline" size="sm" aria-label={name} className={LOOK} />} />}
         >
           <VsCodeIcon />
           <ChevronDownIcon className="text-muted-foreground" />
         </DropdownMenuTrigger>
       </Hint>
       <DropdownMenuContent align="end" className="w-auto max-w-64">
-        {repositories.map(({ id, name, folder }) => (
+        {repositories.map(({ id, name: repository, folder }) => (
           <DropdownMenuItem
             key={id}
             render={
               <a href={vsCodeUrlOf(folder)}>
                 <FolderGit2Icon className="text-muted-foreground" />
-                <span className="truncate">{name}</span>
+                <span className="truncate">{repository}</span>
               </a>
             }
           />

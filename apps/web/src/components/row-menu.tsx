@@ -4,6 +4,7 @@ import { type ReactNode, useReducer, useRef } from 'react';
 import { ConfirmDestructive } from '~/components/confirm-destructive';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '~/components/ui/dropdown-menu';
 import { SidebarMenuAction } from '~/components/ui/sidebar';
+import { t } from '~/i18n/i18n';
 import { cn } from '~/lib/utils';
 
 function isDeleteAskedReducer(_isAsked: boolean, next: boolean): boolean {
@@ -43,7 +44,7 @@ export function RowMenu({ name, question, loss, isHidden, onRename, onDelete, ch
               ref={dotsRef}
               type="button"
               showOnHover
-              aria-label={`Actions for ${name}`}
+              aria-label={t('common.actionsFor', { name })}
               className={cn(isHidden && 'hidden')}
             />
           }
@@ -54,7 +55,7 @@ export function RowMenu({ name, question, loss, isHidden, onRename, onDelete, ch
           {children}
           <DropdownMenuItem onClick={onRename}>
             <PencilIcon />
-            Rename
+            {t('common.rename')}
           </DropdownMenuItem>
           <DropdownMenuItem
             variant="destructive"
@@ -63,7 +64,7 @@ export function RowMenu({ name, question, loss, isHidden, onRename, onDelete, ch
             }}
           >
             <Trash2Icon />
-            Delete
+            {t('common.delete')}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

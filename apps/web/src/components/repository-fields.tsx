@@ -4,6 +4,7 @@ import { FolderDialog } from '~/components/folder-dialog';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { type RepositoryFieldValues, isWholePath } from '~/helpers/repository.helper';
+import { t } from '~/i18n/i18n';
 
 interface RepositoryFieldsProps {
   readonly fields: RepositoryFieldValues;
@@ -11,28 +12,20 @@ interface RepositoryFieldsProps {
 }
 
 const SOURCES = [
-  { value: 'github', name: 'GitHub' },
-  { value: 'folder', name: 'Local folder' }
+  { value: 'github', name: 'repositories.fromGithub' },
+  { value: 'folder', name: 'repositories.fromFolder' }
 ] as const satisfies readonly { readonly value: RepositoryFieldValues['from']; readonly name: string }[];
 
-const TEXTS = {
-  githubName: { label: 'Repository', placeholder: 'owner/name', hint: 'Uses the GitHub CLI login of the computer Cortex runs on.' },
-  parentFolder: {
-    label: 'Clone into',
-    placeholder: '~/code',
-    hint: 'It gets a folder of its own in there. Leave this empty for Cortex’s own data folder.'
-  },
-  setupCommand: {
-    label: 'Setup command',
-    placeholder: 'pnpm install',
-    hint: 'Optional. Runs in each new worktree before the agent starts, as in your terminal: with your network and your files.'
-  },
-  folder: { label: 'Folder', placeholder: '~/code/api', hint: 'Its files, its branches and what you have not committed stay as they are.' }
+const PLACEHOLDER = {
+  githubName: 'owner/name',
+  parentFolder: '~/code',
+  setupCommand: 'pnpm install',
+  folder: '~/code/api'
 } as const;
 
-function TextField({ field, fields, onEdit }: RepositoryFieldsProps & { readonly field: keyof typeof TEXTS }) {
+function TextField({ field, fields, onEdit }: RepositoryFieldsProps & { readonly field: keyof typeof PLACEHOLDER }) {
   const id = useId();
-  const { label, placeholder, hint } = TEXTS[field];
+  const label = t(`repositories.fields.${field}.label`);
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
@@ -43,7 +36,7 @@ function TextField({ field, fields, onEdit }: RepositoryFieldsProps & { readonly
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
-          placeholder={placeholder}
+          placeholder={PLACEHOLDER[field]}
           aria-describedby={`${id}-hint`}
           value={fields[field]}
           onChange={(event) => {
@@ -61,7 +54,7 @@ function TextField({ field, fields, onEdit }: RepositoryFieldsProps & { readonly
         )}
       </div>
       <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-        {hint}
+        {t(`repositories.fields.${field}.hint`)}
       </p>
     </div>
   );
@@ -73,7 +66,7 @@ export function RepositoryFields({ fields, onEdit }: RepositoryFieldsProps) {
   return (
     <>
       <fieldset className="flex flex-wrap gap-x-4 gap-y-2">
-        <legend className="mb-2 text-sm font-medium">Where it is</legend>
+        <legend className="mb-2 text-sm font-medium">{t('repositories.where')}</legend>
         {SOURCES.map(({ value, name }) => (
           <label key={value} className="flex cursor-pointer items-center gap-2">
             <input
@@ -86,7 +79,7 @@ export function RepositoryFields({ fields, onEdit }: RepositoryFieldsProps) {
               }}
               className="size-4 accent-primary"
             />
-            {name}
+            {t(name)}
           </label>
         ))}
       </fieldset>

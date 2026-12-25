@@ -18,6 +18,7 @@ import { UnsavedChangesGuard } from '~/components/unsaved-changes-guard';
 import { fieldsOfVersion } from '~/helpers/skill-form.helper';
 import { describeSkill } from '~/helpers/skill.helper';
 import { useSkillForm } from '~/hooks/use-skill-form';
+import { t } from '~/i18n/i18n';
 import { SKILLS_PATH } from '~/paths';
 import { useSkillList, useSkillListActions } from '~/state/skill-list/skill-list.context';
 
@@ -63,17 +64,17 @@ function DeleteSection({ skill }: { readonly skill: Skill }) {
     >
       <div className="text-sm">
         <h2 id={titleId} className="font-medium">
-          Delete this skill
+          {t('skills.deleteTitle')}
         </h2>
-        <p className="text-muted-foreground">Every version of it goes with it, and the agents that have it lose it.</p>
+        <p className="text-muted-foreground">{t('skills.deleteHint')}</p>
       </div>
       <ConfirmDestructive
         trigger={<Button variant="destructive" className="self-start sm:self-auto" />}
-        title={`Delete ${skill.name}?`}
-        description="The skill and every version of it are deleted for good, and the agents that have it lose it. Threads that have begun keep what it said."
+        title={t('common.deleteNameQuestion', { name: skill.name })}
+        description={t('skills.deleteLoss')}
         onConfirm={() => void remove(skill.id)}
       >
-        <Trash2Icon /> Delete skill
+        <Trash2Icon /> {t('skills.deleteAction')}
       </ConfirmDestructive>
     </section>
   );
@@ -110,9 +111,9 @@ export function SkillPage() {
     return skillId === shownId ? (
       <Navigate to={SKILLS_PATH} replace />
     ) : (
-      <NoticePage picture={<SkillNotFoundPicture />} title="Skill not found" description="It may have been deleted, or the link is wrong.">
+      <NoticePage picture={<SkillNotFoundPicture />} title={t('skills.notFound')} description={t('common.maybeDeleted')}>
         <Link to={SKILLS_PATH} className={buttonVariants()}>
-          See all skills
+          {t('skills.seeAll')}
         </Link>
       </NoticePage>
     );
@@ -120,9 +121,9 @@ export function SkillPage() {
   return (
     <>
       <PageHeader>
-        <nav aria-label="Breadcrumb" className="min-w-0 flex-1 truncate text-sm">
+        <nav aria-label={t('common.breadcrumb')} className="min-w-0 flex-1 truncate text-sm">
           <Link to={SKILLS_PATH} className="text-muted-foreground hover:text-foreground">
-            Skills
+            {t('common.skills')}
           </Link>
           {skill && <span aria-current="page"> / {skill.name}</span>}
         </nav>
@@ -131,7 +132,7 @@ export function SkillPage() {
         {skill && <SkillDetails key={skill.id} skill={skill} />}
         {!skill && status === 'loading' && (
           <div role="status" className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4 sm:p-6">
-            <span className="sr-only">Loading the skill</span>
+            <span className="sr-only">{t('skills.loadingOne')}</span>
             <Skeleton className="h-10 w-48" />
             <Skeleton className="h-64" />
           </div>

@@ -3,6 +3,7 @@ import { type KeyboardEvent, type SubmitEvent, useEffect, useRef } from 'react';
 import { Button } from '~/components/ui/button';
 import { Textarea } from '~/components/ui/textarea';
 import { type CommentDraft, describeLines } from '~/helpers/line-comment.helper';
+import { t } from '~/i18n/i18n';
 import { useLineComments, useLineCommentsActions } from '~/state/line-comments/line-comments.context';
 
 interface LineCommentFormProps {
@@ -61,9 +62,9 @@ export function LineCommentForm({ draft, onClose }: LineCommentFormProps) {
       <Textarea
         ref={inputRef}
         name="line-comment"
-        aria-label={`Comment on ${place}`}
+        aria-label={t('comments.on', { place })}
         autoComplete="off"
-        placeholder={`Comment on ${place}...`}
+        placeholder={t('comments.placeholder', { place })}
         value={draft.text}
         onChange={(event) => {
           editDraft(event.target.value);
@@ -73,11 +74,11 @@ export function LineCommentForm({ draft, onClose }: LineCommentFormProps) {
       />
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" size="sm" onClick={cancel}>
-          Cancel
+          {t('common.cancel')}
         </Button>
         {/* `disabled:` does not match a button that can still be focused. */}
         <Button type="submit" size="sm" disabled={isBlank} focusableWhenDisabled className="aria-disabled:opacity-50">
-          Comment
+          {t('comments.add')}
         </Button>
       </div>
     </form>

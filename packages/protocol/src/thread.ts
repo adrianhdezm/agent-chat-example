@@ -5,6 +5,9 @@ import { effortSchema, modelIdSchema } from './model.ts';
 import { skillSchema } from './skill.ts';
 import { seqSchema, tokenUsageSchema } from './turn.ts';
 
+/** The title of a thread that was given none, until its first message gives it one. The screen says it in the user's language. */
+export const DEFAULT_TITLE = 'New Thread';
+
 /** The most characters a thread's title may have, once trimmed. */
 export const MAX_TITLE_LENGTH = 200;
 

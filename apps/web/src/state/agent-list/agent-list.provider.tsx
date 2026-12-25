@@ -2,15 +2,16 @@ import { type ReactNode, useCallback, useMemo, useReducer } from 'react';
 
 import type { AgentChanges, NewAgent, ServerEvent } from '@cortex/protocol';
 
+import { t } from '~/i18n/i18n';
 import { failed, succeeded } from '~/lib/action-result';
 import { showError } from '~/lib/error-toast';
 import { HttpError } from '~/lib/http-error';
-import { refreshList } from '~/lib/refresh-lists';
 import { AgentService } from '~/services/agent.service';
 import { HarnessService } from '~/services/harness.service';
 import { AgentListActionsContext, AgentListContext } from '~/state/agent-list/agent-list.context';
 import { useHarnessActions } from '~/state/agent-list/agent-list.harnesses';
 import { agentListReducer, emptyAgentList } from '~/state/agent-list/agent-list.reducer';
+import { refreshList } from '~/state/refresh-lists';
 import { useServerEvent } from '~/state/server-connection/server-connection.context';
 import { useListRefresh } from '~/state/use-list-refresh';
 
@@ -28,7 +29,7 @@ async function loadAgents() {
 /** Holds the agents and the requests that change them, and reads them again when the server says they changed. */
 export function AgentListProvider({ children }: { readonly children: ReactNode }) {
   const [state, dispatch] = useReducer(agentListReducer, emptyAgentList);
-  const { refresh, markChanged } = useListRefresh(loadAgents, dispatch, 'Could not load the agents');
+  const { refresh, markChanged } = useListRefresh(loadAgents, dispatch, t('agents.loadError'));
 
   useServerEvent((event) => {
     if (REFRESH_EVENTS.includes(event.type)) {
@@ -46,7 +47,7 @@ export function AgentListProvider({ children }: { readonly children: ReactNode }
         return succeeded(agent);
       } catch (err) {
         console.error('Could not save the agent', err);
-        return failed(err instanceof HttpError && err.status < 500 ? err.message : 'Could not save the agent');
+        return failed(err instanceof HttpError && err.status < 500 ? err.message : t('agents.saveError'));
       }
     },
     [markChanged]
@@ -62,7 +63,7 @@ export function AgentListProvider({ children }: { readonly children: ReactNode }
         return succeeded(agent);
       } catch (err) {
         console.error('Could not change the agent', err);
-        return failed(err instanceof HttpError && err.status < 500 ? err.message : 'Could not save the agent');
+        return failed(err instanceof HttpError && err.status < 500 ? err.message : t('agents.saveError'));
       }
     },
     [markChanged]
@@ -79,8 +80,8 @@ export function AgentListProvider({ children }: { readonly children: ReactNode }
         return succeeded();
       } catch (err) {
         console.error('Could not delete the agent', err);
-        showError('Could not delete the agent');
-        return failed('Could not delete the agent');
+        showError(t('agents.deleteError'));
+        return failed(t('agents.deleteError'));
       }
     },
     [markChanged]

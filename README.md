@@ -140,6 +140,7 @@ A token is saved encrypted, with AES-256-GCM, and is never shown again. The key 
 - **Agent for new threads**: Claude or Codex, in place of `DEFAULT_HARNESS`.
 - **Default Claude model** and **Default Codex model**, in place of `CLAUDE_MODEL` and `CODEX_MODEL`: for the built-in agents and any other without a model of its own. A thread that was not switched to a model goes on with the new one from its next message.
 
+- **Language**: English, Spanish or German, or the one the browser asks for, which it is until you pick another. It is kept in each browser. Agents answer in the language you write to them in, and what the server itself says, as why it refused something, is in English.
 - **Notifications**: this browser tells you when an agent finishes while the page is out of sight, as in a tab behind another. A click on one opens the thread. They are off until you turn them on, in each browser, which asks you to allow them first.
 
 What is picked there for agents and models goes before what `.env` says, which holds until then, and again when the agent or the model is no longer there. Keys and folders are set in `.env` alone.

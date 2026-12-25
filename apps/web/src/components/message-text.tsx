@@ -2,6 +2,7 @@ import { Markdown } from '~/components/markdown';
 import { CodeBlockCopyButton } from '~/components/ui/code-block';
 import { Message, MessageContent, MessageFooter } from '~/components/ui/message';
 import { UserMessage } from '~/components/user-message';
+import { t } from '~/i18n/i18n';
 import type { SpokenMessage } from '~/state/open-thread/open-thread.reducer';
 
 interface MessageTextProps {
@@ -31,7 +32,7 @@ export function MessageText({ message, agentName, isTurnOver, turnStats }: Messa
         <Markdown text={message.content} />
         {isTurnOver && (
           <MessageFooter className="-ml-1.5 gap-2 px-0">
-            <CodeBlockCopyButton value={message.content} aria-label="Copy message" />
+            <CodeBlockCopyButton value={message.content} aria-label={t('common.copyMessage')} />
             {turnStats !== undefined && <span className="font-normal tabular-nums">{turnStats}</span>}
           </MessageFooter>
         )}

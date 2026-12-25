@@ -3,7 +3,9 @@ import { useEffect, useEffectEvent, useRef } from 'react';
 import type { Thread } from '@cortex/protocol';
 
 import { notify } from '~/helpers/notification.helper';
+import { titleOf } from '~/helpers/thread-title.helper';
 import { usePageInSight } from '~/hooks/use-page-in-sight';
+import { t } from '~/i18n/i18n';
 import { useOpenThreadActions, useOpenThreadSummary } from '~/state/open-thread/open-thread.context';
 import { useThreadList } from '~/state/thread-list/thread-list.context';
 import { newlyFinished, unseenCount } from '~/state/thread-list/thread-list.selectors';
@@ -39,13 +41,13 @@ export function ThreadAlerts() {
     if (isInSight) {
       return;
     }
-    for (const { id, title } of finished) {
+    for (const thread of finished) {
       notify({
-        title,
-        body: 'The agent has finished.',
-        tag: id,
+        title: titleOf(thread),
+        body: t('notifications.finished'),
+        tag: thread.id,
         onClick: () => {
-          openNow(id);
+          openNow(thread.id);
         }
       });
     }

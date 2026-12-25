@@ -9,6 +9,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '~/components/u
 import { Sheet, SheetContent, SheetTitle } from '~/components/ui/sheet';
 import { Skeleton } from '~/components/ui/skeleton';
 import { useMediaQuery } from '~/hooks/use-media-query';
+import { t } from '~/i18n/i18n';
 import { useThreadChanges, useThreadChangesActions } from '~/state/thread-changes/thread-changes.context';
 
 /** The changes, over the comments on them. */
@@ -20,13 +21,13 @@ function Changes({ onSent }: { readonly onSent: () => void }) {
   return (
     <>
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-3">
-        {status === 'failed' && <LoadError error="Could not read the changes" onRetry={refresh} />}
-        {status === 'loading' && <Skeleton aria-label="Reading the changes" className="h-24 shrink-0" />}
+        {status === 'failed' && <LoadError error={t('changes.loadError')} onRetry={refresh} />}
+        {status === 'loading' && <Skeleton aria-label={t('changes.loading')} className="h-24 shrink-0" />}
         {status === 'ready' && changed.length === 0 && (
           <Empty>
             <EmptyHeader>
-              <EmptyTitle>No changes</EmptyTitle>
-              <EmptyDescription>What the agent changes in the repositories of this thread shows up here after each turn.</EmptyDescription>
+              <EmptyTitle>{t('changes.empty')}</EmptyTitle>
+              <EmptyDescription>{t('changes.emptyHint')}</EmptyDescription>
             </EmptyHeader>
           </Empty>
         )}
@@ -51,10 +52,10 @@ function SidePanel({ onClose }: { readonly onClose: () => void }) {
   }, []);
 
   return (
-    <aside aria-label="Changes" className="flex w-1/2 max-w-3xl shrink-0 flex-col border-l">
+    <aside aria-label={t('changes.title')} className="flex w-1/2 max-w-3xl shrink-0 flex-col border-l">
       <div className="flex h-12 shrink-0 items-center justify-between border-b px-3">
-        <h2 className="text-sm font-medium">Changes</h2>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label="Close the changes" onClick={onClose}>
+        <h2 className="text-sm font-medium">{t('changes.title')}</h2>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={t('changes.close')} onClick={onClose}>
           <XIcon />
         </Button>
       </div>
@@ -81,7 +82,7 @@ export function ChangesPanel() {
         }}
       >
         <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-none">
-          <SheetTitle className="flex h-12 shrink-0 items-center border-b px-3 text-sm">Changes</SheetTitle>
+          <SheetTitle className="flex h-12 shrink-0 items-center border-b px-3 text-sm">{t('changes.title')}</SheetTitle>
           {/* The reply is under it. */}
           <Changes onSent={hide} />
         </SheetContent>

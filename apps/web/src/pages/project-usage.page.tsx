@@ -8,15 +8,17 @@ import { Skeleton } from '~/components/ui/skeleton';
 import { UsageBreakdown } from '~/components/usage-breakdown';
 import { type ProjectUsage, formatShare, usageOf } from '~/helpers/project-usage.helper';
 import { formatTokenCount } from '~/helpers/turn.helper';
+import { formatNumber } from '~/i18n/format';
+import { t } from '~/i18n/i18n';
 import { pathOfThread } from '~/paths';
 import { useThreadList, useThreadListActions } from '~/state/thread-list/thread-list.context';
 import { threadsIn } from '~/state/thread-list/thread-list.selectors';
 
 function Summary({ usage: { threadCount, totalTokens, cacheHit } }: { readonly usage: ProjectUsage }) {
   const rows = [
-    { name: 'Threads', value: String(threadCount) },
-    { name: 'Total tokens', value: formatTokenCount(totalTokens) },
-    { name: 'Cache hit', value: cacheHit === null ? '–' : formatShare(cacheHit) }
+    { name: t('common.threads'), value: formatNumber(threadCount) },
+    { name: t('usage.totalTokens'), value: formatTokenCount(totalTokens) },
+    { name: t('usage.cacheHit'), value: cacheHit === null ? '–' : formatShare(cacheHit) }
   ];
   return (
     <dl className="divide-y rounded-xl border px-4 text-sm">
@@ -35,7 +37,7 @@ function TopThreads({ threads }: { readonly threads: ProjectUsage['topThreads'] 
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-2">
       <h2 id={titleId} className="px-4 text-sm text-muted-foreground">
-        Top threads
+        {t('usage.topThreads')}
       </h2>
       <ol className="divide-y rounded-xl border px-4 text-sm">
         {threads.map(({ id, title, tokens, share }) => (
@@ -65,7 +67,7 @@ export function ProjectUsagePage() {
   if (status === 'loading') {
     return (
       <div role="status" className="flex flex-col gap-6">
-        <span className="sr-only">Loading the usage</span>
+        <span className="sr-only">{t('usage.loading')}</span>
         <Skeleton className="h-32" />
         <Skeleton className="h-44" />
       </div>
@@ -76,14 +78,12 @@ export function ProjectUsagePage() {
     <>
       <Summary usage={usage} />
       {usage.totalTokens === 0 ? (
-        <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
-          No tokens used yet. They are counted as each turn of an agent ends.
-        </p>
+        <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">{t('usage.empty')}</p>
       ) : (
         <>
           <section aria-labelledby={breakdownId} className="flex flex-col gap-2">
             <h2 id={breakdownId} className="px-4 text-sm text-muted-foreground">
-              Breakdown
+              {t('usage.breakdown')}
             </h2>
             <UsageBreakdown parts={usage.parts} />
           </section>

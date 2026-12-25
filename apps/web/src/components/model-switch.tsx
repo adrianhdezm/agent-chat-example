@@ -2,6 +2,7 @@ import { cn } from 'cn';
 
 import { Button } from '~/components/ui/button';
 import { type RunChange, formatRunChange } from '~/helpers/run.helper';
+import { t } from '~/i18n/i18n';
 
 interface ModelSwitchProps {
   /** What the thread is switched to: the model, the effort, or both. */
@@ -19,7 +20,7 @@ export function ModelSwitch({ change, onUndo, className }: ModelSwitchProps) {
   return (
     <div className={cn('flex items-center gap-3 text-sm text-muted-foreground', className)}>
       <span aria-hidden className="wavy-rule min-w-4 flex-1" />
-      <span className="truncate">Switched to {formatRunChange(change)}</span>
+      <span className="truncate">{t('run.switchedTo', { run: formatRunChange(change) })}</span>
       {onUndo && (
         <Button
           type="button"
@@ -28,7 +29,7 @@ export function ModelSwitch({ change, onUndo, className }: ModelSwitchProps) {
           onClick={onUndo}
           className="h-auto p-0 text-muted-foreground underline hover:text-foreground"
         >
-          Undo
+          {t('run.undo')}
         </Button>
       )}
       <span aria-hidden className="wavy-rule min-w-4 flex-1" />

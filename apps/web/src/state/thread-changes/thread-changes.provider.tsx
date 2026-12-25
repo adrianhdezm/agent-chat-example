@@ -1,5 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 
+import { t } from '~/i18n/i18n';
 import { type ActionResult, failed, succeeded } from '~/lib/action-result';
 import { ThreadService } from '~/services/thread.service';
 import { useOpenThreadSummary } from '~/state/open-thread/open-thread.context';
@@ -38,7 +39,7 @@ export function ThreadChangesProvider({ children }: { readonly children: ReactNo
       if (id === lastRef.current) {
         dispatch({ type: 'failed', threadId });
       }
-      return failed('Could not read the changes');
+      return failed(t('changes.loadError'));
     }
   }, [threadId]);
 

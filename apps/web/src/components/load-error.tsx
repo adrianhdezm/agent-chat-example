@@ -2,6 +2,7 @@ import { useReducer } from 'react';
 
 import { Alert, AlertAction, AlertDescription } from '~/components/ui/alert';
 import { Button } from '~/components/ui/button';
+import { t } from '~/i18n/i18n';
 
 interface LoadErrorProps {
   readonly error: string;
@@ -33,7 +34,7 @@ export function LoadError({ error, onRetry, className }: LoadErrorProps) {
           className="aria-disabled:opacity-50"
           onClick={() => void retry()}
         >
-          Retry
+          {t('common.retry')}
         </Button>
       </AlertAction>
     </Alert>

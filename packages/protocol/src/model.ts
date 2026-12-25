@@ -77,9 +77,6 @@ export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 export const effortSchema = z.enum(EFFORTS);
 export type Effort = z.infer<typeof effortSchema>;
 
-/** What each effort is called on the screen. */
-export const EFFORT_NAME: Record<Effort, string> = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' };
-
 /**
  * The effort each model works with when it is asked for none, as its harness has it; null for a model that takes none. Kept with
  * `MODELS`, and read from the installed SDK as a model goes in there: `codex debug models --bundled` says Codex's, and Claude's is

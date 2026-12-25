@@ -27,6 +27,7 @@ import {
 } from '~/components/ui/trace';
 import { toolCounts, toolInputText, toolLabel, toolSummary } from '~/helpers/tool-call.helper';
 import { useReveal } from '~/hooks/use-reveal';
+import { t } from '~/i18n/i18n';
 import type { ToolUse } from '~/state/open-thread/open-thread.reducer';
 
 /** By a tool's common name, or by Claude's own for `WebFetch` and `Skill`, which have none. */
@@ -77,7 +78,7 @@ function ToolSection({ icon: Icon, name, summary, step, status, children }: Tool
           </TraceIcon>
           <TraceTitle>
             <span className="font-medium">{name}</span> {summary}
-            {status === 'error' && <span className="sr-only"> (failed)</span>}
+            {status === 'error' && <span className="sr-only"> {t('tools.failed')}</span>}
           </TraceTitle>
           {step !== undefined && <TraceDescription>{step}</TraceDescription>}
         </TraceLine>
@@ -123,10 +124,10 @@ function lineStatus(toolUses: readonly ToolUse[], isRunning: boolean): ToolSecti
 /** What the line of several tool calls says beside them: the step the agent is on, or how many failed once it is done. */
 function groupStep(toolUses: readonly ToolUse[], isRunning: boolean): string | undefined {
   if (isRunning) {
-    return `step ${String(toolUses.length)}`;
+    return t('tools.step', { number: toolUses.length });
   }
   const failed = toolUses.filter(({ status }) => status === 'failed').length;
-  return failed > 0 ? `${String(failed)} failed` : undefined;
+  return failed > 0 ? t('tools.failedCount', { count: failed }) : undefined;
 }
 
 /**
@@ -146,7 +147,7 @@ export function ToolUses({ toolUses, isRunning }: ToolUsesProps) {
     <Trace>
       <ToolSection
         icon={showsLatest ? (TOOL_ICON[latest.toolName] ?? WrenchIcon) : WrenchIcon}
-        name={showsLatest ? toolLabel(latest.toolName) : `${String(toolUses.length)} tool calls`}
+        name={showsLatest ? toolLabel(latest.toolName) : t('tools.calls', { count: toolUses.length })}
         summary={showsLatest ? toolSummary(latest.toolName, latest.toolInput) : toolCounts(toolUses.map(({ toolName }) => toolName))}
         step={isSingle ? undefined : groupStep(toolUses, isRunning)}
         status={lineStatus(toolUses, isRunning)}

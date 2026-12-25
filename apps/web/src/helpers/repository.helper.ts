@@ -1,8 +1,6 @@
-import { type NewRepository, type Repository, githubNameOf } from '@cortex/protocol';
+import { type NewRepository, githubNameOf } from '@cortex/protocol';
 
-/** What a project's repositories are for, said wherever they are listed. */
-export const ABOUT_REPOSITORIES =
-  'Each new thread gets a worktree of all of them, at the latest of the branch shown. Disconnecting one leaves its folder as it is.';
+import { t } from '~/i18n/i18n';
 
 /** What the form that connects a repository holds. */
 export interface RepositoryFieldValues {
@@ -35,23 +33,16 @@ export function toNewRepository({ from, githubName, parentFolder, folder, setupC
   const [parent, own] = [parentFolder.trim(), folder.trim()];
   const setup = setupCommand.trim() === '' ? {} : { setupCommand: setupCommand.trim() };
   if (from === 'folder') {
-    return isWholePath(own) ? { from, folder: own, ...setup } : 'Give the whole path of the folder, such as ~/code/api';
+    return isWholePath(own) ? { from, folder: own, ...setup } : t('repositories.folderError');
   }
   const name = githubNameOf(githubName);
   if (name === null) {
-    return 'Give a repository on GitHub, such as owner/name';
+    return t('repositories.nameError');
   }
   if (parent === '') {
     return { from, name, ...setup };
   }
-  return isWholePath(parent)
-    ? { from, name, parentFolder: parent, ...setup }
-    : 'Give the whole path of the folder to clone into, such as ~/code';
-}
-
-/** The names of the repositories in words, as "api and web". */
-export function listNames(repositories: readonly Pick<Repository, 'name'>[]): string {
-  return new Intl.ListFormat('en').format(repositories.map(({ name }) => name));
+  return isWholePath(parent) ? { from, name, parentFolder: parent, ...setup } : t('repositories.parentError');
 }
 
 /**

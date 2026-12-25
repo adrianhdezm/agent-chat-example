@@ -6,6 +6,7 @@ import { ProjectRow } from '~/components/project-row';
 import { ThreadListItem } from '~/components/thread-list-item';
 import { Collapsible, CollapsibleContent } from '~/components/ui/collapsible';
 import { SidebarMenu } from '~/components/ui/sidebar';
+import { t } from '~/i18n/i18n';
 import { useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 import { useProjectList, useProjectListActions } from '~/state/project-list/project-list.context';
 import { useThreadList } from '~/state/thread-list/thread-list.context';
@@ -58,7 +59,7 @@ export function ProjectListItem({ project, onCreate }: ProjectListItemProps) {
       />
       <CollapsibleContent>
         {own.length === 0 && status === 'ready' ? (
-          <p className="py-1 pl-8 text-sm text-muted-foreground">No threads yet</p>
+          <p className="py-1 pl-8 text-sm text-muted-foreground">{t('threads.empty')}</p>
         ) : (
           <SidebarMenu className="gap-0.5 pt-0.5 pl-6">
             {own.map((thread) => (

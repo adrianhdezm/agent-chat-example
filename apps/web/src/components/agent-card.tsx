@@ -5,6 +5,7 @@ import type { Agent } from '@cortex/protocol';
 import { HarnessIcon } from '~/components/harness-icon';
 import { Badge } from '~/components/ui/badge';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
+import { t } from '~/i18n/i18n';
 import { pathOfAgent } from '~/paths';
 import { useAgentList } from '~/state/agent-list/agent-list.context';
 import { describeAgent, lacksSetup } from '~/state/agent-list/agent-list.selectors';
@@ -34,20 +35,20 @@ export function AgentCard({ agent }: { readonly agent: Agent }) {
         <CardDescription>{describeAgent(agent, harnesses)}</CardDescription>
         {(agent.isBuiltIn || !isSetUp) && (
           <CardAction>
-            <Badge variant={isSetUp ? 'secondary' : 'outline'}>{isSetUp ? 'Built in' : 'Not set up'}</Badge>
+            <Badge variant={isSetUp ? 'secondary' : 'outline'}>{isSetUp ? t('agents.builtIn') : t('common.notSetUp')}</Badge>
           </CardAction>
         )}
       </CardHeader>
       <CardContent className="flex flex-col gap-2">
-        <p className="line-clamp-3 wrap-anywhere text-muted-foreground">{agent.instructions || 'No instructions of its own.'}</p>
+        <p className="line-clamp-3 wrap-anywhere text-muted-foreground">{agent.instructions || t('agents.noInstructions')}</p>
         {skillNames.length > 0 && (
           <p className="truncate text-muted-foreground">
-            Skills: <span className="font-mono">{skillNames.join(', ')}</span>
+            {t('agents.skillsLabel')} <span className="font-mono">{skillNames.join(', ')}</span>
           </p>
         )}
         {serverNames.length > 0 && (
           <p className="truncate text-muted-foreground">
-            MCP servers: <span className="font-mono">{serverNames.join(', ')}</span>
+            {t('agents.mcpServersLabel')} <span className="font-mono">{serverNames.join(', ')}</span>
           </p>
         )}
       </CardContent>
