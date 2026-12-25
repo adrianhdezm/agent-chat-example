@@ -14,12 +14,14 @@ const FileDiff = lazy(() => import('~/components/file-diff'));
 const CHANGES = { added: 'New', modified: null, renamed: 'Renamed', deleted: 'Deleted' } as const;
 
 interface ChangedFileProps {
+  /** The name of the repository it is in. */
+  readonly repository: string;
   readonly file: ChangedFileModel;
   readonly isOpenAtFirst: boolean;
 }
 
 /** A file that a thread changed: where it is and how much changed, and under it the lines, which can be folded away. */
-export function ChangedFile({ file, isOpenAtFirst }: ChangedFileProps) {
+export function ChangedFile({ repository, file, isOpenAtFirst }: ChangedFileProps) {
   const { path, previousPath, change, additions, deletions, hunks } = file;
   const label = CHANGES[change];
 
@@ -39,7 +41,7 @@ export function ChangedFile({ file, isOpenAtFirst }: ChangedFileProps) {
           <p className="px-3 py-2 text-sm text-muted-foreground">{withoutLines(file)}</p>
         ) : (
           <Suspense fallback={<Skeleton className="m-3 h-16" />}>
-            <FileDiff file={file} hunks={hunks} />
+            <FileDiff repository={repository} file={file} hunks={hunks} />
           </Suspense>
         )}
       </CollapsibleContent>

@@ -26,7 +26,7 @@ const sendOf = (content: string) => `send-${content}`;
 
 /** A message is sent from the message box, with nothing picked for it. */
 const sending = (content: string, commandId = sendOf(content)) =>
-  ({ type: 'sent', content, files: [], commandId, model: null, effort: null, isReplacement: false }) as const;
+  ({ type: 'sent', content, files: [], commandId, model: null, effort: null, isAside: false }) as const;
 
 function stored(role: ThreadMessage['role'], content: string, seq = 1): ThreadMessage {
   const commandId = role === 'user' ? sendOf(content) : null;

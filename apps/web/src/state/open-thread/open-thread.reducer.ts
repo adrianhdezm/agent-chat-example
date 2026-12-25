@@ -105,8 +105,8 @@ export type OpenThreadAction =
       readonly commandId: string;
       readonly model: ModelId | null;
       readonly effort: Effort | null;
-      /** Whether it takes the place of a message in the thread, and so is not the one the message box had taken out of the queue. */
-      readonly isReplacement: boolean;
+      /** Whether it was written elsewhere than in the message box, and so is not the one that had taken out of the queue. */
+      readonly isAside: boolean;
     }
   | { readonly type: 'stop_requested' }
   /** A message that waits was asked out of the queue, to be edited: `commandId` is the id of its `send`. */
@@ -405,14 +405,14 @@ function receive(current: OpenThreadState, event: ServerEvent): OpenThreadState 
 /** A message is on its way to the server. One sent while the agent works waits: the agent is still on its turn. */
 function sendMessage(state: OpenThreadState, action: Extract<OpenThreadAction, { type: 'sent' }>): OpenThreadState {
   // Refused, one that was to take the place of another comes back without its files: they are still with that one.
-  const files = action.isReplacement ? [] : [...action.files];
+  const files = action.isAside ? [] : [...action.files];
   return {
     ...state,
     sentMessages: [...state.sentMessages, { content: action.content, files, commandId: action.commandId }],
     sentModel: action.model,
     sentEffort: action.effort,
     // What the message box had taken out of the queue is said again with it, as it is by now.
-    editedMessage: action.isReplacement ? state.editedMessage : null,
+    editedMessage: action.isAside ? state.editedMessage : null,
     status: state.status === 'idle' ? 'sending' : state.status
   };
 }

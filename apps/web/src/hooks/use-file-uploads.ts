@@ -26,18 +26,9 @@ interface FileUploads {
   readonly deleteUnsent: (sent: readonly ThreadFile[]) => void;
 }
 
-interface InBox extends Pick<ReturnType<typeof useDraft>, 'files' | 'filesSetAside'> {
-  /** Those under way, by the keys of their files. */
-  readonly uploads: RefObject<Map<string, AbortController>>;
-}
-
-/** Ends the uploads as the message box goes away, and takes what was in it out of the thread. */
-function useCleanUp(threadId: string | null, { uploads, files, filesSetAside }: InBox): void {
-  const inBox = useRef<readonly DraftFile[]>([]);
-
-  useEffect(() => {
-    inBox.current = [...files, ...filesSetAside];
-  }, [files, filesSetAside]);
+/** Those under way, by the keys of their files, which are given up as the message box goes away. */
+function useUploads(): RefObject<Map<string, AbortController>> {
+  const uploads = useRef(new Map<string, AbortController>());
 
   useEffect(() => {
     const underWay = uploads.current;
@@ -45,32 +36,24 @@ function useCleanUp(threadId: string | null, { uploads, files, filesSetAside }: 
       for (const upload of underWay.values()) {
         upload.abort();
       }
-      const uploaded = inBox.current.flatMap((file) => file.uploaded ?? []);
-      for (const file of uploaded) {
-        if (threadId !== null) {
-          deleteFile(threadId, file);
-        }
-      }
     };
-  }, [threadId, uploads]);
+  }, []);
+
+  return uploads;
 }
 
 /**
  * Uploads the files of the message box as they are added, each on its own, so that one that fails leaves the others alone and all is
- * there by the time the message is sent. What is in the box as it goes away, as another thread is opened, is deleted with it.
+ * there by the time the message is sent. One that is still on its way as the box goes away, as another thread is opened, is given up.
  */
 export function useFileUploads(
-  threadId: string | null,
-  { files, filesSetAside, changeFiles }: Pick<ReturnType<typeof useDraft>, 'files' | 'filesSetAside' | 'changeFiles'>,
+  threadId: string,
+  { files, changeFiles }: Pick<ReturnType<typeof useDraft>, 'files' | 'changeFiles'>,
   editedFiles: readonly ThreadFile[]
 ): FileUploads {
-  const uploads = useRef(new Map<string, AbortController>());
-  useCleanUp(threadId, { uploads, files, filesSetAside });
+  const uploads = useUploads();
 
   const upload = async (key: string, source: File): Promise<void> => {
-    if (threadId === null) {
-      return;
-    }
     const controller = new AbortController();
     uploads.current.set(key, controller);
     try {
@@ -112,7 +95,7 @@ export function useFileUploads(
   const remove = ({ key, uploaded }: DraftFile): void => {
     uploads.current.get(key)?.abort();
     changeFiles({ type: 'file_removed', key });
-    if (threadId !== null && uploaded !== null && !editedFiles.some(({ id }) => id === uploaded.id)) {
+    if (uploaded !== null && !editedFiles.some(({ id }) => id === uploaded.id)) {
       deleteFile(threadId, uploaded);
     }
   };
@@ -124,9 +107,7 @@ export function useFileUploads(
     const known = new Map([...editedFiles, ...files.flatMap(({ uploaded }) => uploaded ?? [])].map((file) => [file.id, file]));
     const unsent = [...known.values()].filter(({ id }) => !sent.some((file) => file.id === id));
     for (const file of unsent) {
-      if (threadId !== null) {
-        deleteFile(threadId, file);
-      }
+      deleteFile(threadId, file);
     }
   };
 

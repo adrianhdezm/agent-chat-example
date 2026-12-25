@@ -92,7 +92,7 @@ describe('open-thread, its model and effort', () => {
       commandId: 'send-two',
       model: 'claude-haiku-5-5',
       effort: null,
-      isReplacement: false
+      isAside: false
     });
     const started = receive(sent, said(user('two', 2, 'claude-haiku-5-5')));
 
@@ -118,7 +118,7 @@ describe('open-thread, its model and effort', () => {
       commandId: 'send-two',
       model: 'claude-haiku-5-5',
       effort: null,
-      isReplacement: false
+      isAside: false
     });
 
     // Act

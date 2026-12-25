@@ -136,11 +136,13 @@ function pastedFiles({ files, types }: DataTransfer): readonly File[] {
  * The message box: what is typed, the files and the choices that go with it, and the buttons that send it and stop the agent. A
  * message sent while the agent works waits for its turn, and one the server refuses comes back. One taken out of the queue to be
  * edited is in here until it is sent again, with what was being written set aside. Without a connection, or a login of what the
- * thread runs on, only sending has to wait. The draft stays in here, so that typing does not render the messages again.
+ * thread runs on, only sending has to wait. The draft stays in here, so that typing does not render the messages again, and the browser
+ * keeps it for when the thread is opened again: it is mounted anew for each thread.
  */
-export function MessageComposer() {
-  const { threadId, status, isConnected, editedMessage } = useOpenThread();
-  const { draft, files, hasSetAside, isEmpty, isTooLong, hasTooManyFiles, isReady, edit, ...change } = useMessageDraft();
+export function MessageComposer({ threadId }: { readonly threadId: string }) {
+  const { status, isConnected, editedMessage } = useOpenThread();
+  const { draft, files, hasSetAside, isEmpty, isTooLong, hasTooManyFiles, isReady, isRecalled, edit, recall, ...change } =
+    useMessageDraft(threadId);
   const isDropping = useFileDrop(change.addFiles);
   const id = useId();
   const [limitId, editingId, missingId] = [`${id}-limit`, `${id}-editing`, `${id}-missing`];
@@ -176,12 +178,12 @@ export function MessageComposer() {
       {missing !== null && <MissingHarnessNote id={missingId} harness={missing} />}
       <InputGroup className="rounded-2xl">
         {editedMessage !== null && <EditingNote id={editingId} hasSetAside={hasSetAside} canCancel={canReach} onCancel={cancelEdit} />}
-        {threadId !== null && files.length > 0 && (
-          <DraftFiles threadId={threadId} files={files} onRetry={change.retryFile} onRemove={change.removeFile} />
-        )}
+        {files.length > 0 && <DraftFiles threadId={threadId} files={files} onRetry={change.retryFile} onRemove={change.removeFile} />}
         <MessageInput
           value={draft}
           onChange={edit}
+          isRecalled={isRecalled}
+          onRecall={recall}
           isInvalid={isTooLong}
           describedBy={[
             ...(missing === null ? [] : [missingId]),

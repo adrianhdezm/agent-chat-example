@@ -7,11 +7,11 @@ import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-th
 const NO_FILES: readonly ThreadFile[] = [];
 
 /** What is in the message box, whether it can be sent as it is, and what sends it. What is around it, as the connection, is not its to know. */
-export function useMessageDraft() {
-  const { threadId, refusedMessages, editedMessage } = useOpenThread();
+export function useMessageDraft(threadId: string) {
+  const { refusedMessages, editedMessage } = useOpenThread();
   const { send } = useOpenThreadActions();
-  const written = useDraft(refusedMessages, editedMessage);
-  const { draft, files, hasSetAside, edit, clear } = written;
+  const written = useDraft(threadId, refusedMessages, editedMessage);
+  const { draft, files, hasSetAside, isRecalled, edit, recall, clear } = written;
   const { add, retry, remove, deleteUnsent } = useFileUploads(threadId, written, editedMessage?.files ?? NO_FILES);
 
   const content = draft.trim();
@@ -37,7 +37,9 @@ export function useMessageDraft() {
     isTooLong,
     hasTooManyFiles,
     isReady,
+    isRecalled,
     edit,
+    recall,
     addFiles: add,
     retryFile: retry,
     removeFile: remove,

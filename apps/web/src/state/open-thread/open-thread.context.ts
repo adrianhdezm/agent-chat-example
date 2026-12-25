@@ -28,6 +28,8 @@ export interface OpenThreadActions {
   readonly close: (threadId: string) => void;
   /** Sends a message, with files the thread has by then. */
   readonly send: (content: string, options?: SendOptions) => void;
+  /** Sends a message that was written elsewhere than in the message box, which keeps what it has. */
+  readonly sendAside: (content: string) => void;
   /** Asks the agent to end its turn where it is. */
   readonly stop: () => void;
   /** Takes the message of the user's with that id, and everything after it, out of the thread. */

@@ -30,6 +30,10 @@ test.describe('files', () => {
         expect(app.filesWith(plums)).toEqual([]);
       }).toPass();
       await box.fill('read the files');
+      // The draft is kept with its files, also over a reload.
+      await page.reload();
+      await expect(attached.getByRole('listitem')).toHaveCount(3);
+      await expect(box).toHaveValue('read the files');
       await box.press('Enter');
 
       // Assert

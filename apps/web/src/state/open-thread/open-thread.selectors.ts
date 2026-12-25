@@ -1,4 +1,4 @@
-import { type ModelId, type Thread, effortOn } from '@cortex/protocol';
+import { MAX_MESSAGE_FILES, MAX_MESSAGE_LENGTH, type ModelId, type Thread, type ThreadFile, effortOn } from '@cortex/protocol';
 
 import { type Run, type RunChange, runChange } from '~/helpers/run.helper';
 import type { OpenThreadState, ThreadEntry, ToolUse } from '~/state/open-thread/open-thread.reducer';
@@ -6,6 +6,54 @@ import type { OpenThreadState, ThreadEntry, ToolUse } from '~/state/open-thread/
 /** Whether anything has been said in the thread, which fixes its agent. */
 export function hasMessages({ entries }: Pick<OpenThreadState, 'entries'>): boolean {
   return entries.some(({ role }) => role === 'user' || role === 'assistant');
+}
+
+/** What the user has said in the thread, the oldest first. The same said again and again is there once, and a message of files alone is not. */
+export function sentMessagesOf(entries: readonly ThreadEntry[]): readonly string[] {
+  const said = entries.flatMap((entry) => (entry.role === 'user' && entry.content !== '' ? [entry.content] : []));
+  return said.filter((content, index) => content !== said[index - 1]);
+}
+
+/** What would ask the agent again for what it did not get done, and the message whose place it takes. */
+export interface Retry {
+  readonly content: string;
+  readonly files: readonly ThreadFile[];
+  readonly messageId: string;
+}
+
+/** Whether the last turn did not get done, though nobody stopped it: it failed, was cut short, or never began. */
+function isUndone({ entries, error }: Pick<OpenThreadState, 'entries' | 'error'>): boolean {
+  const last = entries.at(-1);
+  if (last?.role === 'turn_ended') {
+    return last.outcome === 'failed' || last.outcome === 'interrupted';
+  }
+  // An agent that dies or cannot start ends no turn: it leaves an error, and after a reload the message nobody answered.
+  return last !== undefined && (error !== null || last.role === 'user');
+}
+
+/**
+ * What to send to have the agent try its last turn again: the message that started it, with those given to the agent meanwhile, as they
+ * are taken out of the thread with it, and the files of all of them. None unless the thread is between turns and the last one did not
+ * get done, or for more than goes with one message.
+ */
+export function retryOf({ entries, status, error }: Pick<OpenThreadState, 'entries' | 'status' | 'error'>): Retry | null {
+  if (status !== 'idle' || !isUndone({ entries, error })) {
+    return null;
+  }
+  const before = entries.slice(0, -1).findLastIndex(({ role }) => role === 'turn_ended');
+  const undone = entries.slice(before + 1);
+  // Only a message that starts a turn has the model it runs on, and a turn that never ended can be before this one.
+  const started = undone.findLastIndex((entry) => entry.role === 'user' && typeof entry.model === 'string');
+  const start = started === -1 ? undone.findIndex(({ role }) => role === 'user') : started;
+  const first = undone[start];
+  if (first?.role !== 'user' || first.id === undefined) {
+    return null;
+  }
+  const again = undone.slice(start);
+  const content = sentMessagesOf(again).join('\n\n');
+  const files = again.flatMap((entry) => (entry.role === 'user' ? (entry.files ?? []) : []));
+  const isTooMuch = content.length > MAX_MESSAGE_LENGTH || files.length > MAX_MESSAGE_FILES;
+  return isTooMuch ? null : { content, files, messageId: first.id };
 }
 
 /** Whether a model is picked that the thread is not on: the next message then has it take the skills of its agent again. */

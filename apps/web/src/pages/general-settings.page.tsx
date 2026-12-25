@@ -5,12 +5,13 @@ import { needsSetup } from '@cortex/protocol';
 import { DefaultHarnessField } from '~/components/default-harness-field';
 import { DefaultModelField } from '~/components/default-model-field';
 import { LoadError } from '~/components/load-error';
+import { NotificationsField } from '~/components/notifications-field';
 import { Skeleton } from '~/components/ui/skeleton';
 import { HARNESSES_PATH } from '~/paths';
 import { useAgentList, useAgentListActions } from '~/state/agent-list/agent-list.context';
 import { isNothingSetUp } from '~/state/agent-list/agent-list.selectors';
 
-/** The part of the settings with what holds for the whole app: what threads start with. Each is saved as it is picked. */
+/** The part of the settings with what holds for the whole app: what threads start with, and whether this browser tells of an agent that finished. Each is saved as it is picked. */
 export function GeneralSettingsPage() {
   const { harnesses, error } = useAgentList();
   const { refresh } = useAgentListActions();
@@ -48,6 +49,9 @@ export function GeneralSettingsPage() {
             ))}
         </div>
       )}
+      <div className="rounded-xl border">
+        <NotificationsField />
+      </div>
     </>
   );
 }

@@ -89,7 +89,8 @@ it. A fact says what happened and cannot be refused.
 | `ThreadService` | registry  | `thread_created`, `thread_updated`   | fact    | `threadId`                                                            |
 | `ThreadService` | registry  | `thread_deleted`, `thread_rewound`   | fact    | `threadId`                                                            |
 | `ThreadService` | registry  | `agent_replaced`                     | fact    | `threadIds`, all the threads of the agent                             |
-| `ThreadService` | registry  | `subscribe`, `unsubscribe`           | command | `threadId`, `connectionId`                                            |
+| `ThreadService` | registry  | `subscribe`, `look`                  | command | `threadId`, `connectionId`, `isLooking`                               |
+| `ThreadService` | registry  | `unsubscribe`                        | command | `threadId`, `connectionId`                                            |
 | `ThreadService` | registry  | `send`                               | command | `threadId`, `content`, `files`, `commandId`                           |
 | `ThreadService` | registry  | `stop`                               | command | `threadId`                                                            |
 | `ThreadService` | registry  | `send_now`, `unqueue`                | command | `threadId`, `sendId` of a message waiting; `keepsFiles` for `unqueue` |

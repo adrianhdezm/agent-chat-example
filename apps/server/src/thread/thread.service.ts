@@ -30,7 +30,7 @@ import { type ThreadRegistry, createRegistryMachine } from './actors/thread-regi
 import { createThreadMachine } from './actors/thread.actor.ts';
 import { type RewindTarget, rewindTargetIn } from './helpers/rewind-target.helper.ts';
 import { type SavedSession, currentState, toSavedSession } from './helpers/saved-session.helper.ts';
-import { type ThreadChoice, chooseFor, effortFor, modelFor, refuseOther } from './helpers/thread-choice.helper.ts';
+import { type Sent, type ThreadChoice, chooseFor, effortFor, modelFor, refuseOther } from './helpers/thread-choice.helper.ts';
 import { type ThreadHistory, historyOf } from './helpers/thread-history.helper.ts';
 import { threadStatus } from './helpers/thread-status.helper.ts';
 import { titleFrom } from './helpers/thread-title.helper.ts';
@@ -63,10 +63,6 @@ export interface ThreadServiceOptions {
 
 type Event<T extends ServerEvent['type']> = Extract<ServerEvent, { type: T }>;
 type ToolStarted = Omit<Event<'tool_started'>, 'type' | 'threadId' | 'seq'>;
-
-/** What a `send` gives: the message with its files, what it chooses, and the message of the user's it takes the place of, when it does. */
-type Sent = Omit<SentMessage, 'files'> &
-  ThreadChoice & { readonly fileIds?: readonly string[] | undefined; readonly rewindTo?: string | undefined };
 
 /**
  * The threads, saved and live: the only way to read, change or drive one, for the controller, the gateway and the thread machines alike.
@@ -144,10 +140,16 @@ export class ThreadService {
     this.#registry.on('threads_changed', listener);
   }
 
-  /** Has the client follow the thread: it is sent the thread as it is, also when it follows it already, then every new event. */
-  subscribe(threadId: string, connectionId: string): void {
+  /** Has the client follow the thread: it is sent the thread as it is, also when it follows it already, then every new event. What the agent finished is seen by it, unless its page is out of sight. */
+  subscribe(threadId: string, connectionId: string, isLooking = true): void {
     this.requireThread(threadId);
-    this.#registry.send({ type: 'subscribe', threadId, connectionId });
+    this.#registry.send({ type: 'subscribe', threadId, connectionId, isLooking });
+  }
+
+  /** Says whether the page of a client that follows the thread is in sight by now: what the agent finishes is seen only by one that is. */
+  look(threadId: string, connectionId: string, isLooking: boolean): void {
+    this.requireThread(threadId);
+    this.#registry.send({ type: 'look', threadId, connectionId, isLooking });
   }
 
   unsubscribe(threadId: string, connectionId: string): void {
@@ -428,7 +430,7 @@ export class ThreadService {
     return { type: 'turn_started', threadId };
   }
 
-  /** Marks the turn over, and seen when someone follows the thread now. */
+  /** Marks the turn over, and seen when someone looks at the thread now. */
   finishWork(threadId: string, isSeen: boolean): void {
     const now = new Date();
     this.#daos.threadDao.update({ id: threadId, lastFinishedAt: now, activeTurnStartedAt: null, ...(isSeen ? { lastSeenAt: now } : {}) });

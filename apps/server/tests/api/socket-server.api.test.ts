@@ -155,6 +155,35 @@ describe('socket-server', () => {
     });
   });
 
+  it('has a turn that ends while nobody looks wait to be seen, until a client looks', async () => {
+    // Arrange
+    const { id: threadId } = seedThread(server.daos);
+    const client = await TestClient.connect(server.wsUrl);
+    const status = async () => threadSchema.array().parse(await (await fetch(`${server.baseUrl}/api/threads`)).json())[0]?.status;
+    const finishTurn = async (count: number) => {
+      client.send({ type: 'send', threadId, content: 'hi' });
+      await vi.waitFor(() => {
+        expect(server.agents[0]?.sent).toHaveLength(count);
+      });
+      server.agents[0]?.emit(turnEnded());
+      await vi.waitFor(() => {
+        expect(client.ofType('turn_ended')).toHaveLength(count);
+      });
+    };
+
+    // Act and assert
+    client.send({ type: 'subscribe', threadId, isLooking: false });
+    await finishTurn(1);
+    expect(await status()).toBe('finished');
+
+    client.send({ type: 'look', threadId, isLooking: true });
+    await vi.waitFor(async () => {
+      expect(await status()).toBe('waiting');
+    });
+    await finishTurn(2);
+    expect(await status()).toBe('waiting');
+  });
+
   it('stops the agent when its thread is deleted mid-turn, and tells the clients on it', async () => {
     // Arrange
     const { id: threadId } = seedThread(server.daos);

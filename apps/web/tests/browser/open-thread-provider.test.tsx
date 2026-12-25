@@ -13,6 +13,7 @@ import { ServerConnectionProvider } from '~/state/server-connection/server-conne
 import { ThreadListProvider } from '~/state/thread-list/thread-list.provider';
 
 import { type FakeSocket, stubSocket } from '../utils/fake-socket';
+import { putInSight } from '../utils/page-sight';
 import { renderRoutes } from '../utils/render-routes';
 import { type PendingRequest, bothHarnesses, claude, codex, stubApi, threadOf } from '../utils/stub-api';
 
@@ -208,6 +209,36 @@ describe('open-thread-provider', () => {
       { type: 'update_skills', threadId }
     ]);
     expect(new Set(socket.commands.map(({ commandId }) => commandId)).size).toBe(6);
+  });
+
+  it('tells the server when the page goes out of sight and is back, also as it follows the thread again', async () => {
+    const socket = await socketAt(0);
+    socket.accept();
+    await openThread(socket);
+
+    putInSight(false);
+    await expect.poll(() => socket.sent.at(-1)).toEqual({ type: 'look', threadId, isLooking: false });
+    putInSight(true);
+    await expect.poll(() => socket.sent.at(-1)).toEqual({ type: 'look', threadId, isLooking: true });
+    putInSight(false);
+    await expect.poll(() => socket.sent.at(-1)).toEqual({ type: 'look', threadId, isLooking: false });
+    socket.dropUntilRetry();
+    const next = await socketAt(1);
+    next.accept();
+
+    await expect.poll(() => next.sent).toEqual([{ type: 'subscribe', threadId, isLooking: false }]);
+  });
+
+  it('says that nobody looks at the thread any more once another page is opened, before the browser tab is left', async () => {
+    const socket = await socketAt(0);
+    socket.accept();
+    await openThread(socket);
+
+    window.location.hash = '#/settings';
+    await expect.poll(() => socket.sent.at(-1)).toEqual({ type: 'look', threadId, isLooking: false });
+    window.history.back();
+
+    await expect.poll(() => socket.sent.at(-1)).toEqual({ type: 'subscribe', threadId });
   });
 
   it('asks the server to send a message that waits now, or to take it out, and edits one only once the server says it is out', async () => {

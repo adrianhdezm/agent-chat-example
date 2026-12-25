@@ -24,6 +24,9 @@ export class ThreadGateway implements Gateway {
       case 'subscribe':
         this.#subscribe(command, connectionId);
         break;
+      case 'look':
+        this.#look(command, connectionId);
+        break;
       case 'send':
         this.#send(command, connectionId);
         break;
@@ -54,11 +57,16 @@ export class ThreadGateway implements Gateway {
   }
 
   /** Follows the thread, leaving the one before, unless it is gone: then the client stays with the one it follows. */
-  #subscribe({ threadId }: Command<'subscribe'>, connectionId: string): void {
+  #subscribe({ threadId, isLooking }: Command<'subscribe'>, connectionId: string): void {
     this.#threadService.requireThread(threadId);
     this.handleDisconnect(connectionId);
     this.#following.set(connectionId, threadId);
-    this.#threadService.subscribe(threadId, connectionId);
+    this.#threadService.subscribe(threadId, connectionId, isLooking);
+  }
+
+  #look({ threadId, isLooking }: Command<'look'>, connectionId: string): void {
+    this.#requireFollowed(threadId, connectionId);
+    this.#threadService.look(threadId, connectionId, isLooking);
   }
 
   #send({ threadId, content, fileIds, commandId, agentId, model, effort, rewindTo }: Command<'send'>, connectionId: string): void {

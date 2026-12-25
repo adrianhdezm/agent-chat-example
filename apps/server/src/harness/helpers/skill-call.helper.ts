@@ -14,12 +14,14 @@ const SLASH_NAME = /(?<=^|\s)\/([a-z0-9]+(?:-[a-z0-9]+)*)([.,;:!?)]*)(?=\s|$)/g;
 
 /**
  * The skills a message calls, in the order it does: each `/name` that is a word of its own and names a skill the agent has. Any
- * other word with a `/`, as a path or a file, is what it was typed as.
+ * other word with a `/`, as a path or a file, is what it was typed as. So is one on a line that quotes, which starts with a `>`: the
+ * lines of a file that a comment is of come that way.
  */
 export function skillCalls(content: string, names: readonly string[]): SkillCall[] {
   return [...content.matchAll(SLASH_NAME)].flatMap((match) => {
     const [, name = '', marks = ''] = match;
     const end = match.index + name.length + 1;
-    return names.includes(name) ? [{ name, start: match.index, end, after: end + marks.length }] : [];
+    const isQuoted = content.startsWith('>', content.lastIndexOf('\n', match.index) + 1);
+    return names.includes(name) && !isQuoted ? [{ name, start: match.index, end, after: end + marks.length }] : [];
   });
 }

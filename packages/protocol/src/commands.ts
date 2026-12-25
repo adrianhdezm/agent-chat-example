@@ -10,6 +10,8 @@ export const MAX_MESSAGE_LENGTH = 100_000;
  * What the client asks for over the WebSocket. Each command has an id the client makes, which the server gives back with what answers
  * it: a `command_rejected`, and for a `send` the `message_queued` and the `message_added` of its message.
  *
+ * A `look` says that the page of a client went out of sight, or is back: what the agent finishes is only seen by a client that looks.
+ *
  * A `rewind` takes a message of the user's and everything after it out of the thread, for the agent too: it goes on from what was
  * said before. The files it changed since stay as they are. Only between turns: while the agent works it is refused.
  *
@@ -24,7 +26,14 @@ export const MAX_MESSAGE_LENGTH = 100_000;
  * has started by then, as its `message_added` said.
  */
 export const clientCommandSchema = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('subscribe'), commandId: z.uuid(), threadId: z.uuid() }),
+  z.strictObject({
+    type: z.literal('subscribe'),
+    commandId: z.uuid(),
+    threadId: z.uuid(),
+    /** False when the client's page is out of sight as it opens the thread, which then is not seen; it is otherwise. */
+    isLooking: z.boolean().optional()
+  }),
+  z.strictObject({ type: z.literal('look'), commandId: z.uuid(), threadId: z.uuid(), isLooking: z.boolean() }),
   z
     .strictObject({
       type: z.literal('send'),

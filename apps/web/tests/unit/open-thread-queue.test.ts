@@ -89,7 +89,7 @@ describe('open-thread, its messages that wait', () => {
   it.each([
     ['a message that takes the place of one in the thread', true, { content: 'two', files: [], commandId: sendOf('two') }],
     ['the message box', false, null]
-  ])('has the edited one until it is sent again: after a send from %s', (_from, isReplacement, editedMessage) => {
+  ])('has the edited one until it is sent again: after a send from %s', (_from, isAside, editedMessage) => {
     const editing: OpenThreadState = { ...open, editedMessage: { content: 'two', files: [], commandId: sendOf('two') } };
 
     const state = openThreadReducer(editing, {
@@ -99,7 +99,7 @@ describe('open-thread, its messages that wait', () => {
       commandId: 'send-x',
       model: null,
       effort: null,
-      isReplacement
+      isAside
     });
 
     expect(state.editedMessage).toEqual(editedMessage);

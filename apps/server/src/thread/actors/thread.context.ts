@@ -47,13 +47,17 @@ export interface ThreadContext extends ThreadInput {
   readonly partialReply: string;
   /** The ids of the connections that follow the thread, each told every event. */
   readonly subscribers: readonly string[];
+  /** Those of them whose page is in sight: only they see what the agent finishes. */
+  readonly watchers: readonly string[];
 }
 
 /** What a thread's state says of it, whichever state that is: `working` while its agent is on a turn. */
 export type ThreadTag = 'working';
 
 export type ThreadEvent =
-  | { readonly type: 'subscribe'; readonly connectionId: string }
+  | { readonly type: 'subscribe'; readonly connectionId: string; readonly isLooking: boolean }
+  /** The page of a client that follows the thread went out of sight, or is back. */
+  | { readonly type: 'look'; readonly connectionId: string; readonly isLooking: boolean }
   | { readonly type: 'unsubscribe'; readonly connectionId: string }
   | ({ readonly type: 'send' } & SentMessage)
   | { readonly type: 'stop' }

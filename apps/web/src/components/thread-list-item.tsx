@@ -1,21 +1,16 @@
 import { useRef } from 'react';
 
-import { MAX_TITLE_LENGTH, type Thread, type ThreadStatus } from '@cortex/protocol';
+import { MAX_TITLE_LENGTH, type Thread } from '@cortex/protocol';
 
 import { RowMenu } from '~/components/row-menu';
 import { RowNameInput } from '~/components/row-name-input';
 import { ThreadStatusDot } from '~/components/thread-status-dot';
 import { SidebarMenuButton, SidebarMenuItem, useSidebar } from '~/components/ui/sidebar';
+import { STATUS_TEXT } from '~/helpers/thread-status.helper';
 import { useRowRename } from '~/hooks/use-row-rename';
 import { cn } from '~/lib/utils';
 import { useOpenThreadActions, useOpenThreadSummary } from '~/state/open-thread/open-thread.context';
 import { useThreadListActions } from '~/state/thread-list/thread-list.context';
-
-const STATUS_TEXT: Record<ThreadStatus, string> = {
-  working: 'The agent is working',
-  finished: 'Finished since you last looked',
-  waiting: 'Waiting for you'
-};
 
 /** A thread in the sidebar: the row that opens it, and a menu, shown while the pointer or the focus is on it, to rename or delete it. */
 export function ThreadListItem({ thread }: { readonly thread: Thread }) {

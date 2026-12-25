@@ -34,6 +34,7 @@ describe('commands', () => {
     ['a command id that is not a UUID', { type: 'stop', commandId: '1', threadId }],
     ['a message that waits named by no UUID', { type: 'send_now', commandId, threadId, sendId: '1' }],
     ['no message to take out of the queue', { type: 'unqueue', commandId, threadId }],
+    ['a page that does not say whether it is in sight', { type: 'look', commandId, threadId }],
     ['an unknown type', { type: 'shout', commandId, threadId }],
     ['an unknown field', { type: 'subscribe', commandId, threadId, admin: true }]
   ])('rejects %s', (_case, command) => {

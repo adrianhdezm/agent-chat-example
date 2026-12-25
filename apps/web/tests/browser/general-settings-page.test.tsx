@@ -1,10 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
 
 import { succeeded } from '~/lib/action-result';
 import { GeneralSettingsPage } from '~/pages/general-settings.page';
 
+import { stubNotification } from '../utils/fake-notification';
 import { PageFrame } from '../utils/page-frame';
 import { harnessesWith } from '../utils/stub-api';
 import { type AgentListStub, StubContexts } from '../utils/stub-contexts';
@@ -22,6 +23,36 @@ const setting = (name: string) => page.getByRole('combobox', { name });
 const option = (name: string | RegExp) => page.getByRole('option', { name });
 
 describe('general-settings-page', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('turns notifications on once the browser allows them, keeps that, and turns them off', async () => {
+    stubNotification('default');
+    const toggle = page.getByRole('switch', { name: 'Notifications' });
+    const screen = await show();
+    await expect.element(toggle).not.toBeChecked();
+
+    await toggle.click();
+    await expect.element(toggle).toBeChecked();
+    await screen.unmount();
+    await show();
+    await expect.element(toggle).toBeChecked();
+    await toggle.click();
+
+    await expect.element(toggle).not.toBeChecked();
+  });
+
+  it('says how to allow notifications when the browser blocks them', async () => {
+    stubNotification('default', 'denied');
+    await show();
+
+    await page.getByRole('switch', { name: 'Notifications' }).click();
+
+    await expect.element(page.getByText(/^This browser blocks notifications/)).toBeVisible();
+    await expect.element(page.getByRole('switch', { name: 'Notifications' })).toBeDisabled();
+  });
+
   it.each([
     { name: 'Agent for new threads', current: 'Claude', picked: 'Codex', saved: ['codex', { isDefault: true }] },
     { name: 'Default Codex model', current: 'GPT-6.1 Sol', picked: 'GPT-6 Luna', saved: ['codex', { defaultModel: 'gpt-6-luna' }] }

@@ -247,15 +247,28 @@ describe('thread-files', () => {
     expect(made('POST')).toHaveLength(1);
   });
 
-  it('takes out of the thread what was not sent when another is opened', async () => {
-    const screen = await render(<Screen key="a" />);
-    await pick(fileOf('plan.txt'));
+  it('has the files that were not sent back when the thread is opened again, but none that was still on its way', async () => {
+    // Arrange
+    const send = vi.fn();
+    const screen = await render(<Screen send={send} />);
+    await pick(fileOf('plan.txt'), fileOf('photo.png', 'image/png'));
     await upload(plan);
-    await expect.element(page.getByRole('link', { name: 'Download plan.txt' })).toBeVisible();
+    const planLink = page.getByRole('link', { name: 'Download plan.txt' });
+    await expect.element(planLink).toBeVisible();
 
-    await screen.rerender(<Screen key="b" threadId="b" />);
+    // Act and assert
+    await screen.rerender(<Screen send={send} threadId="b" />);
+    await expect.element(attached).not.toBeInTheDocument();
+    await screen.rerender(<Screen send={send} />);
+    await expect.element(planLink).toBeVisible();
+    expect(attached.getByRole('listitem').elements()).toHaveLength(1);
+    await sendButton.click();
+    expect(send).toHaveBeenCalledExactlyOnceWith('', { files: [plan] });
+    expect(made('DELETE')).toEqual([]);
 
-    await expect.poll(() => made('DELETE')).toEqual([`DELETE /api/threads/a/files/${plan.id}`]);
+    await screen.unmount();
+    await render(<Screen />);
+    await expect.element(attached).not.toBeInTheDocument();
   });
 
   it('gives back the files of a message the server refuses', async () => {

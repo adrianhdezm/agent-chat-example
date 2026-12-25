@@ -182,19 +182,19 @@ describe('app', () => {
     await expect.element(page.getByRole('heading', { name: 'Plans' })).toBeVisible();
   });
 
-  it('keeps the layout from one page to the next, with what was typed in it', async () => {
+  it('keeps the layout from one page to the next', async () => {
     stubApi();
     await renderRoutes(routes);
-    const search = page.getByRole('searchbox', { name: 'Search threads' });
-    await search.fill('plans');
+    const search = page.getByRole('button', { name: 'Search' });
+    const before = search.element();
 
     await page.getByRole('link', { name: 'Agents' }).click();
     await expect.element(page.getByRole('heading', { name: 'Agents' })).toBeVisible();
     window.history.back();
     await expect.element(page.getByRole('heading', { name: 'Welcome to Cortex' })).toBeVisible();
 
-    // Mounted again, the sidebar would have lost it.
-    await expect.element(search).toHaveValue('plans');
+    // Mounted again, the sidebar would have another.
+    expect(search.element()).toBe(before);
   });
 
   it('leaves the thread opened while another was being deleted', async () => {
