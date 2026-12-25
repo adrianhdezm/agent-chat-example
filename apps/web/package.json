@@ -36,6 +36,7 @@
     "@pierre/diffs": "1.7.3",
     "@shadcn/react": "^0.3.1",
     "class-variance-authority": "^0.7.1",
+    "cmdk": "^1.1.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.91.0",
     "react": "^19.3.1",
