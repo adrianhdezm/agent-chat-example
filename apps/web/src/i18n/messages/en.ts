@@ -373,8 +373,9 @@ export const en = {
   about: {
     hint: 'Cortex is open source, and so is nearly everything it is built with.',
     licenses: 'Open source licenses',
-    licensesHint_one: 'Cortex uses {{count, number}} package. Open it to read its license.',
-    licensesHint_other: 'Cortex uses {{count, number}} packages. Open one to read its license.',
+    licensesHint: 'The packages Cortex uses. Open one to read its license.',
+    others_one: '{{count, number}} package that these use',
+    others_other: '{{count, number}} packages that these use',
     ownLicense: 'License of Cortex',
     search: 'Search packages or licenses',
     noneFound: 'No package or license matches.',

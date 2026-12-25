@@ -375,8 +375,9 @@ export const es: Messages = {
   about: {
     hint: 'Cortex es de código abierto, como casi todo lo que usa.',
     licenses: 'Licencias de código abierto',
-    licensesHint_one: 'Cortex usa {{count, number}} paquete. Ábrelo para leer su licencia.',
-    licensesHint_other: 'Cortex usa {{count, number}} paquetes. Abre uno para leer su licencia.',
+    licensesHint: 'Los paquetes que usa Cortex. Abre uno para leer su licencia.',
+    others_one: '{{count, number}} paquete que usan estos',
+    others_other: '{{count, number}} paquetes que usan estos',
     ownLicense: 'Licencia de Cortex',
     search: 'Buscar paquetes o licencias',
     noneFound: 'Ningún paquete ni licencia coincide.',

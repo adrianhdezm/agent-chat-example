@@ -21,12 +21,25 @@ describe('read-licenses', () => {
   });
 
   it('leaves out what only builds or checks Cortex, and its own packages', () => {
-    expect(packages.filter(({ name }) => /^(vite|eslint|vitest|@cortex\/.*)$/.test(name))).toEqual([]);
+    expect(packages.filter(({ name }) => /^(vite|eslint|vitest|@cortex\/.*|@types\/.*)$/.test(name))).toEqual([]);
   });
 
   it('gives the text a package comes with, and its terms where it names no license', () => {
     expect(named('react')?.text).toMatch(/Permission is hereby granted/);
     expect(named('@anthropic-ai/claude-agent-sdk')).toMatchObject({ license: null, text: expect.stringMatching(/Anthropic/) as string });
+  });
+
+  it('has a text for every package, as a copy of Cortex has to come with it', () => {
+    expect(packages.filter(({ text }) => text === null).map(({ name }) => name)).toEqual([]);
+  });
+
+  it.each([
+    ['react', true],
+    ['@openai/codex', true],
+    ['tailwindcss', true],
+    ['scheduler', false]
+  ])('knows whether Cortex names %s itself: %s', (name, isDirect) => {
+    expect(named(name)?.isDirect).toBe(isDirect);
   });
 
   it('has each version once, by name', () => {

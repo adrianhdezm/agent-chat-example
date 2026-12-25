@@ -378,8 +378,9 @@ export const de: Messages = {
   about: {
     hint: 'Cortex ist Open Source, wie fast alles, was es verwendet.',
     licenses: 'Open-Source-Lizenzen',
-    licensesHint_one: 'Cortex verwendet {{count, number}} Paket. Öffne es, um seine Lizenz zu lesen.',
-    licensesHint_other: 'Cortex verwendet {{count, number}} Pakete. Öffne eines, um seine Lizenz zu lesen.',
+    licensesHint: 'Die Pakete, die Cortex verwendet. Öffne eines, um seine Lizenz zu lesen.',
+    others_one: '{{count, number}} Paket, das diese verwenden',
+    others_other: '{{count, number}} Pakete, die diese verwenden',
     ownLicense: 'Lizenz von Cortex',
     search: 'Pakete oder Lizenzen suchen',
     noneFound: 'Kein Paket und keine Lizenz passt dazu.',

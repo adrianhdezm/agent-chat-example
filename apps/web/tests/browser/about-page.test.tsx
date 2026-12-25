@@ -12,9 +12,9 @@ import { type PendingRequest, stubApi } from '../utils/stub-api';
 const licenses: Licenses = {
   cortex: 'MIT License of Cortex',
   packages: [
-    { name: 'claude-sdk', version: '0.3.0', license: null, text: 'All rights reserved.' },
-    { name: 'react', version: '19.3.1', license: 'MIT', text: 'Copyright of React' },
-    { name: 'tslib', version: '2.9.1', license: '0BSD', text: null }
+    { name: 'claude-sdk', version: '0.3.0', license: null, text: 'All rights reserved.', isDirect: true },
+    { name: 'react', version: '19.3.1', license: 'MIT', text: 'Copyright of React', isDirect: true },
+    { name: 'tslib', version: '2.9.1', license: '0BSD', text: null, isDirect: false }
   ]
 };
 
@@ -50,7 +50,7 @@ describe('about-page', () => {
     await expect.element(page.getByRole('status')).toHaveTextContent('Loading licenses');
     await answer(licenses);
 
-    await expect.element(packages).toHaveLength(3);
+    await expect.element(packages).toHaveLength(2);
     await row(/^Cortex/).click();
     await row(/^react/).click();
 
@@ -63,6 +63,7 @@ describe('about-page', () => {
     await answer(licenses);
 
     await expect.element(row(/^claude-sdk/)).toMatchTextContent(/Own terms/);
+    await row(/^1 package that these use/).click();
     await row(/^tslib/).click();
 
     await expect.element(page.getByText(/^This package comes without a copy/)).toBeVisible();
@@ -76,6 +77,8 @@ describe('about-page', () => {
     await search.fill('mit');
     await expect.element(packages).toHaveLength(1);
     await expect.element(packages).toMatchTextContent(/react/);
+    await search.fill('0bsd');
+    await expect.element(packages).toMatchTextContent(/tslib/);
     await search.fill('nothing');
 
     await expect.element(page.getByText('No package or license matches.')).toBeVisible();
@@ -90,6 +93,6 @@ describe('about-page', () => {
     await expect.poll(() => requests.length).toBe(2);
     await answer(licenses);
 
-    await expect.element(packages).toHaveLength(3);
+    await expect.element(packages).toHaveLength(2);
   });
 });

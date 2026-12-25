@@ -7,7 +7,9 @@ export const packageLicenseSchema = z.strictObject({
   /** What the package says it is under, as `MIT`. Null for one with terms of its own, which are then in `text`. */
   license: z.string().nullable(),
   /** The license and the notices the package comes with. Null when it comes with none. */
-  text: z.string().nullable()
+  text: z.string().nullable(),
+  /** Whether Cortex names it itself, and not only a package it uses. */
+  isDirect: z.boolean()
 });
 export type PackageLicense = z.infer<typeof packageLicenseSchema>;
 
