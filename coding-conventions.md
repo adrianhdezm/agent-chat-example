@@ -400,7 +400,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   as in `hooks/use-form.ts`. The message draft does: in a context, each
   keystroke would render the messages again.
 - **What the browser keeps from one visit to the next goes through `lib/browser-store.ts`**, under a key that starts with `cortex.` and that one
-  helper owns: the draft of each thread, in `helpers/draft.helper.ts`. A browser can refuse to keep anything, so nothing may depend on
+  helper owns: the draft of each thread, in `helpers/draft.helper.ts`, and whether to notify, in `helpers/notification.helper.ts`. A browser can refuse to keep anything, so nothing may depend on
   it, and what belongs to a thread goes when a list of the threads comes without that one. What the server should know is not kept there.
 - **The messages only scroll through their `MessageScroller`**, or it puts the last question back at the top: use
   `hooks/use-reveal.ts`, not `scrollIntoView`. Its `autoScroll` follows a reply to the end until the reader scrolls up; what
@@ -449,6 +449,10 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **What deletes or archives goes through `ConfirmDestructive`**, which asks first, behind a red button, wherever that is. Rewinding
   a thread does: it takes messages out for good. Saving an edited message does not ask again: the box it is edited in says what
   saving does, beside the button. Nor does removing a message that waits: it was never said.
+- **What the agent finishes is seen by a page that is in sight**, `hooks/use-page-in-sight.ts`: the client says as it follows a thread whether it is, and with a
+  `look` when that changes, so that the server marks a thread in a tab in the background as `finished`. `components/thread-alerts.tsx` tells of those
+  outside the page: how many in the title of the tab, and each as it finishes, with a notification, while the page is out of sight. Whether to notify is up to each browser, as its permission is, in
+  `helpers/notification.helper.ts`.
 - **The settings are pages in a layout of their own**, `layouts/settings.layout.tsx`, a route within `MainLayout`'s with the links between
   them: `pages/general-settings.page.tsx`, and one for each other part. A new part is a page, a path below `SETTINGS_PATH` and a link in the
   layout. A setting is a `SettingRow`, saved as it is picked, with no button.
@@ -700,7 +704,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `cache_write_input_tokens`, written to it. What is left is new to the model and in no cache. A turn from before the writes were counted has none.
 - **A turn under way is marked on its thread**, `active_turn_started_at`, until it ends. At start, before it listens, the server
   ends each marked turn as `interrupted`: no agent runs it any longer. A thread is `finished` while its `last_finished_at` is
-  after its `last_seen_at`.
+  after its `last_seen_at`. It is seen by a client that follows it and looks, one of the `watchers` of its machine: a page that is out of sight
+  follows it and sees nothing.
 
 ### The agent
 

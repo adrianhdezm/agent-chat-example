@@ -29,6 +29,9 @@ import {
 interface Follower {
   readonly connectionId: string;
 }
+interface Looking extends Follower {
+  readonly isLooking: boolean;
+}
 interface Written {
   readonly text: string;
 }
@@ -84,7 +87,14 @@ export function createThreadMachine({ threads, harnesses, workspace, worktrees, 
         subscribers: ({ context }, { connectionId }: Follower) => [...context.subscribers.filter((id) => id !== connectionId), connectionId]
       }),
       removeSubscriber: assign({
-        subscribers: ({ context }, { connectionId }: Follower) => context.subscribers.filter((id) => id !== connectionId)
+        subscribers: ({ context }, { connectionId }: Follower) => context.subscribers.filter((id) => id !== connectionId),
+        watchers: ({ context }, { connectionId }: Follower) => context.watchers.filter((id) => id !== connectionId)
+      }),
+      setLooking: assign({
+        watchers: ({ context }, { connectionId, isLooking }: Looking) => [
+          ...context.watchers.filter((id) => id !== connectionId),
+          ...(isLooking ? [connectionId] : [])
+        ]
       }),
       /** The thread as it is, to the one who comes. Whether the agent works is the thread's state, as a subscribe changes none. */
       notifySnapshot: ({ context, self }, { connectionId }: Follower) => {
@@ -94,9 +104,9 @@ export function createThreadMachine({ threads, harnesses, workspace, worktrees, 
       notifyRewound: ({ context }) => {
         notifySubscribers(notify, context, snapshotOf(threads, context, false));
       },
-      /** What the agent finished is seen once someone opens the thread. */
-      markSeen: enqueueActions(({ context: { threadId, parent }, enqueue }) => {
-        if (threads.markSeen(threadId)) {
+      /** What the agent finished is seen once someone looks at the thread: as they open it, or come back to it. */
+      markSeen: enqueueActions(({ context: { threadId, parent }, enqueue }, { isLooking }: Looking) => {
+        if (isLooking && threads.markSeen(threadId)) {
           enqueue.sendTo(parent, { type: 'status_changed', threadId });
         }
       }),
@@ -228,9 +238,9 @@ export function createThreadMachine({ threads, harnesses, workspace, worktrees, 
       saveTurnResult: ({ context }, { turn }: TurnEnded) => {
         notifySubscribers(notify, context, threads.endTurn(context.threadId, turn));
       },
-      /** Ends the turn, seen by whoever follows the thread now. */
+      /** Ends the turn, seen by whoever looks at the thread now. */
       finishWork: ({ context }) => {
-        threads.finishWork(context.threadId, context.subscribers.length > 0);
+        threads.finishWork(context.threadId, context.watchers.length > 0);
       },
       /** The agent failed, could not be started, refused to stop, or did not stop in time: the message says which. */
       notifyFailure: ({ context }, { message }: Said) => {
@@ -349,15 +359,23 @@ export function createThreadMachine({ threads, harnesses, workspace, worktrees, 
       queue: [],
       toolsUnderWay: [],
       partialReply: '',
-      subscribers: []
+      subscribers: [],
+      watchers: []
     }),
     initial: 'idle',
     on: {
       subscribe: {
         actions: [
           { type: 'addSubscriber', params: ({ event }) => event },
+          { type: 'setLooking', params: ({ event }) => event },
           { type: 'notifySnapshot', params: ({ event }) => event },
-          'markSeen'
+          { type: 'markSeen', params: ({ event }) => event }
+        ]
+      },
+      look: {
+        actions: [
+          { type: 'setLooking', params: ({ event }) => event },
+          { type: 'markSeen', params: ({ event }) => event }
         ]
       },
       unsubscribe: { actions: [{ type: 'removeSubscriber', params: ({ event }) => event }, 'checkIdle'] },

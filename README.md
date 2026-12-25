@@ -62,6 +62,8 @@ Under each message of yours, while the pointer is on it, is when you sent it and
 
 When a turn fails, or the server stops during it, the end of the thread offers **Retry**: it sends the message that began the turn again, in its place, so what the agent wrote in that turn goes. The files it changed stay as they are.
 
+The dot of a thread in the sidebar says what it is at: it blinks while the agent works, and is still once the agent has finished and you have not looked since. A thread you left open in a tab that is out of sight counts as not looked at. The title of the tab says how many there are, as **(2) Cortex**, and [notifications](#settings) can tell you as it happens.
+
 ### Projects
 
 A project groups threads that belong together. **Projects** in the sidebar shows them all, each with its threads under it, and the plus beside it makes a new one, with a name no other project has. The plus on a project's row starts a thread in it; **New** at the top starts one outside any, listed under **Threads**. A thread stays where it was started. A click on a project folds its threads away or shows them again. While they are folded away, its row says how many there are, with a blinking dot while an agent works in one of them, or a still one once one has finished and you have not looked. The search looks in every project, also in a folded one.
@@ -132,7 +134,9 @@ A token is saved encrypted, with AES-256-GCM, and is never shown again. The key 
 - **Agent for new threads**: Claude or Codex, in place of `DEFAULT_HARNESS`.
 - **Default Claude model** and **Default Codex model**, in place of `CLAUDE_MODEL` and `CODEX_MODEL`: for the built-in agents and any other without a model of its own. A thread that was not switched to a model goes on with the new one from its next message.
 
-What is picked there goes before what `.env` says, which holds until then, and again when the agent or the model is no longer there. Keys and folders are set in `.env` alone.
+- **Notifications**: this browser tells you when an agent finishes while the page is out of sight, as in a tab behind another. A click on one opens the thread. They are off until you turn them on, in each browser, which asks you to allow them first.
+
+What is picked there for agents and models goes before what `.env` says, which holds until then, and again when the agent or the model is no longer there. Keys and folders are set in `.env` alone.
 
 **Agent runners** shows whether Claude and Codex are set up, and how to connect each: with a key, through a gateway or, for Codex, on a ChatGPT plan. Each is one of these:
 
@@ -201,6 +205,7 @@ The instructions every agent has are in [thread.constants.ts](apps/server/src/th
 | WebSocket, at `/ws`             |                                                                                                                                                                                                                                                                                      |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | client: `subscribe`             | follow a thread, leaving the one before; answered with `subscribed`. Every command has a `commandId`, which the answers give back                                                                                                                                                    |
+| client: `look`                  | say that the page went out of sight, or is back, with `isLooking`: what the agent finishes is seen only by a client that looks. A `subscribe` can say so too                                                                                                                         |
 | client: `send`                  | send a message to the agent of the thread the client follows; the first can name the agent the thread is with, and any the model of its harness it goes on with, and the effort. With `rewindTo`, in place of an earlier message of the user's, which the thread is rewound to first |
 | client: `stop`                  | end the turn the agent of the followed thread is on                                                                                                                                                                                                                                  |
 | client: `update_skills`         | have the followed thread take the skills of its agent again, as they are by now; between turns only                                                                                                                                                                                  |

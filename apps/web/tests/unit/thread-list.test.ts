@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Thread } from '@cortex/protocol';
 
 import { type ThreadListAction, type ThreadListState, emptyThreadList, threadListReducer } from '~/state/thread-list/thread-list.reducer';
-import { searchThreads, statusOfHidden } from '~/state/thread-list/thread-list.selectors';
+import { newlyFinished, searchThreads, statusOfHidden, unseenCount } from '~/state/thread-list/thread-list.selectors';
 
 const thread = (id: string): Thread => ({
   id,
@@ -74,5 +74,14 @@ describe('thread-list', () => {
     ['nothing of none', [], null]
   ])('says of the threads that are folded away %s', (_case, statuses, expected) => {
     expect(statusOfHidden(statuses.map((status) => ({ ...thread('a'), status })))).toBe(expected);
+  });
+
+  it('tells which threads have finished since the list before, of those that were in it', () => {
+    const at = (id: string, status: Thread['status']): Thread => ({ ...thread(id), status });
+    const before = [at('a', 'working'), at('b', 'finished'), at('c', 'waiting'), at('d', 'working')];
+    const after = [at('a', 'finished'), at('b', 'finished'), at('c', 'finished'), at('d', 'waiting'), at('e', 'finished')];
+
+    expect(newlyFinished(before, after).map(({ id }) => id)).toEqual(['a', 'c']);
+    expect(unseenCount(after)).toBe(4);
   });
 });

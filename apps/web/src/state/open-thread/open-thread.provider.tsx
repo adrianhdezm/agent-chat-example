@@ -1,8 +1,9 @@
-import { type ReactNode, useCallback, useEffect, useMemo, useReducer } from 'react';
+import { type ReactNode, useCallback, useMemo, useReducer } from 'react';
 
 import { useBetweenTurnsActions } from '~/state/open-thread/open-thread.between-turns';
 import { useThreadChoice } from '~/state/open-thread/open-thread.choice';
 import { OpenThreadActionsContext, OpenThreadContext, OpenThreadSummaryContext } from '~/state/open-thread/open-thread.context';
+import { useFollowing } from '~/state/open-thread/open-thread.following';
 import { useQueueActions } from '~/state/open-thread/open-thread.queue';
 import { noOpenThread, openThreadReducer } from '~/state/open-thread/open-thread.reducer';
 import { useRoutedThread } from '~/state/open-thread/open-thread.routing';
@@ -24,12 +25,7 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
 
   const { open, close } = useRoutedThread(dispatch, goneThreadId);
 
-  // Also after a reconnect: the `subscribed` it is answered with has what was missed.
-  useEffect(() => {
-    if (isConnected && threadId !== null) {
-      sendCommand({ type: 'subscribe', commandId: crypto.randomUUID(), threadId });
-    }
-  }, [isConnected, threadId, sendCommand]);
+  useFollowing(threadId);
 
   const send = useCallback(
     (content: string, rewindTo?: string) => {

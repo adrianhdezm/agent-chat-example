@@ -6,6 +6,17 @@ export function searchThreads(threads: readonly Thread[], query: string): readon
   return text === '' ? threads : threads.filter(({ title }) => title.toLowerCase().includes(text));
 }
 
+/** How many threads have an agent that finished while nobody looked. */
+export function unseenCount(threads: readonly Thread[]): number {
+  return threads.filter(({ status }) => status === 'finished').length;
+}
+
+/** The threads whose agent finished unseen since the list was `before`. One that was not in it says nothing: the list may be the first. */
+export function newlyFinished(before: readonly Thread[], threads: readonly Thread[]): readonly Thread[] {
+  const statuses = new Map(before.map(({ id, status }) => [id, status]));
+  return threads.filter(({ id, status }) => status === 'finished' && statuses.has(id) && statuses.get(id) !== 'finished');
+}
+
 /** The threads of a project; with null, those outside any. */
 export function threadsIn(threads: readonly Thread[], projectId: string | null): readonly Thread[] {
   return threads.filter((thread) => thread.projectId === projectId);
