@@ -8,10 +8,9 @@ import type { Controller } from '../platform/transport/http/controller.interface
 import type { PullRequestService } from './pull-request.service.ts';
 import type { ThreadService } from './thread.service.ts';
 
-const threadParamsSchema = z.strictObject({ id: z.uuid() });
-const paramsSchema = threadParamsSchema.extend({ pullRequestId: z.uuid() });
+const paramsSchema = z.strictObject({ id: z.uuid() });
 
-/** The routes of what a thread did in its repositories: what it changed, and the pull requests its agent proposes, which are listed with that. */
+/** The routes of what a thread did in its repositories: what it changed, and the pull requests of that. */
 export class ThreadRepositoryController implements Controller {
   readonly #threadService: ThreadService;
   readonly #pullRequestService: PullRequestService;
@@ -23,12 +22,11 @@ export class ThreadRepositoryController implements Controller {
 
   addRoutes(app: Express): void {
     app.get('/api/threads/:id/diff', this.#diffThread);
-    app.post('/api/threads/:id/pull-requests/:pullRequestId/push', this.#pushPullRequest);
-    app.delete('/api/threads/:id/pull-requests/:pullRequestId', this.#dismissPullRequest);
+    app.post('/api/threads/:id/pull-requests', this.#pushPullRequest);
   }
 
   readonly #diffThread: RequestHandler = async (req, res) => {
-    const params = threadParamsSchema.safeParse(req.params);
+    const params = paramsSchema.safeParse(req.params);
     if (!params.success) {
       throw createError(400, 'Invalid thread id', { expose: true, cause: z.flattenError(params.error) });
     }
@@ -40,22 +38,13 @@ export class ThreadRepositoryController implements Controller {
   readonly #pushPullRequest: RequestHandler = async (req, res) => {
     const params = paramsSchema.safeParse(req.params);
     if (!params.success) {
-      throw createError(400, 'Invalid pull request id', { expose: true, cause: z.flattenError(params.error) });
+      throw createError(400, 'Invalid thread id', { expose: true, cause: z.flattenError(params.error) });
     }
     const body = pushPullRequestSchema.safeParse(req.body);
     if (!body.success) {
-      throw createError(400, 'Invalid commit', { expose: true, cause: z.flattenError(body.error) });
+      throw createError(400, 'Invalid pull request', { expose: true, cause: z.flattenError(body.error) });
     }
-    await this.#pullRequestService.push(params.data.id, params.data.pullRequestId, body.data.commit);
-    res.status(204).end();
-  };
-
-  readonly #dismissPullRequest: RequestHandler = async (req, res) => {
-    const params = paramsSchema.safeParse(req.params);
-    if (!params.success) {
-      throw createError(400, 'Invalid pull request id', { expose: true, cause: z.flattenError(params.error) });
-    }
-    await this.#pullRequestService.dismiss(params.data.id, params.data.pullRequestId);
+    await this.#pullRequestService.push(params.data.id, body.data);
     res.status(204).end();
   };
 }

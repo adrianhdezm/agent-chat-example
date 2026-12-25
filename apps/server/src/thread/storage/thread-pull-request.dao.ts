@@ -21,11 +21,6 @@ export class ThreadPullRequestDao {
     return this.#db.select().from(threadPullRequest).where(ofWorktree).get() ?? null;
   }
 
-  find({ threadId, id }: Pick<ThreadPullRequestModel, 'threadId' | 'id'>): ThreadPullRequestModel | null {
-    const ofThread = and(eq(threadPullRequest.threadId, threadId), eq(threadPullRequest.id, id));
-    return this.#db.select().from(threadPullRequest).where(ofThread).get() ?? null;
-  }
-
   /** Saves one in place of that the worktree had. */
   replace(input: CreateThreadPullRequestInput): ThreadPullRequestModel {
     const { threadId, name } = input;
@@ -39,9 +34,5 @@ export class ThreadPullRequestDao {
 
   update({ id, ...changes }: UpdateThreadPullRequestInput): void {
     this.#db.update(threadPullRequest).set(changes).where(eq(threadPullRequest.id, id)).run();
-  }
-
-  delete({ id }: Pick<ThreadPullRequestModel, 'id'>): void {
-    this.#db.delete(threadPullRequest).where(eq(threadPullRequest.id, id)).run();
   }
 }

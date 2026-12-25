@@ -24,6 +24,7 @@ import {
   FILES_SENT,
   GIT_MISSING_MESSAGE,
   LOG_COMMAND,
+  MESSAGES_COMMAND,
   NEW_FILES_COMMAND,
   TOO_LONG_MESSAGE,
   UNATTENDED_VARIABLES,
@@ -233,6 +234,12 @@ export class GitService {
   async countCommits(root: string, from: string | null, to: string): Promise<number> {
     const written = await this.#git(root, ['rev-list', '--count', '--first-parent', `${from ?? 'HEAD'}..${to}`]);
     return Number(written);
+  }
+
+  /** What the commits up to one say, from another on, the first one first. */
+  async messagesOf(root: string, from: string | null, to: string): Promise<string[]> {
+    const written = await this.#git(root, [...MESSAGES_COMMAND, `${from ?? 'HEAD'}..${to}`]);
+    return written.split('\0').filter((message) => message !== '');
   }
 
   /**

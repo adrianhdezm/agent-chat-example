@@ -635,11 +635,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
   The commit is made with the plumbing, `update-index`, `write-tree`, `commit-tree` and `update-ref`, by the same rules as `changesIn`:
   `git add` and `git commit` would look into a repository within the folder. It is made in `index.lock`, which keeps any other git out, and that
   becomes the index at the end, so one that fails changes nothing. It is refused on any branch but the thread's. No hook runs and nothing is signed.
-- **An agent proposes a pull request, and only a request of the user's pushes or opens one**, `PullRequestService`: the tool of `GIT_TOOLS` saves the
-  proposal and changes nothing outside this computer. The click names the proposal and the last commit that was shown, and is refused when either is
-  not the latest by now, so nothing leaves that the user has not seen. A push is of that commit to the thread's branch, never forced. The proposal comes
-  with `GET /api/threads/:id/diff`, so clients read it after each turn. Before one is opened GitHub is asked for an open one of the branch, for a server
-  that stopped in between.
+- **Only a request of the user's pushes or opens a pull request**, `PullRequestService`. An agent can propose what it says: the tool of `GIT_TOOLS` saves
+  that and changes nothing outside this computer. Without a proposal it says what the commits do, `pullRequestText`. The click names the proposal, or none,
+  and the last commit that was shown, and is refused when either is not the latest by now, so nothing leaves that the user has not seen. A push is of that commit to the thread's branch,
+  never forced. The pull request there could be comes with `GET /api/threads/:id/diff`, read without asking the network, so clients have it after each turn. Before
+  one is opened GitHub is asked for an open one of the branch, for a server that stopped in between.
 - **A fetch takes nothing from the user's settings that would have it write more**, as `remote.origin.fetch` can: with `--refmap=` only the
   branch it names is written, and no submodule is fetched.
 - **A thread has begun once an agent has started in it**, `threads.has_begun`, and not once it has messages: a first message whose repositories

@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 
-import type { PullRequest } from '@cortex/protocol';
-
+import type { RepositoryPullRequest } from '~/helpers/diff.helper';
 import { type ActionResult, failed, succeeded } from '~/lib/action-result';
 import { showError } from '~/lib/error-toast';
 import { reasonOf } from '~/lib/http-error';
@@ -12,9 +11,7 @@ const threadService = new ThreadService();
 /** What the user does with the pull requests of the open thread. */
 export interface PullRequestActions {
   /** Pushes one as it was shown, and opens it when it is not open yet. A toast says why it cannot be. */
-  readonly pushPullRequest: (pullRequest: PullRequest) => Promise<ActionResult>;
-  /** Drops one that is only proposed. */
-  readonly dismissPullRequest: (pullRequestId: string) => Promise<ActionResult>;
+  readonly pushPullRequest: (pullRequest: RepositoryPullRequest) => Promise<ActionResult>;
 }
 
 /** The part of `ThreadChangesProvider` that is about pull requests. */
@@ -38,9 +35,8 @@ export function usePullRequestActions(threadId: string | null, refresh: () => Pr
       }
     };
     return {
-      pushPullRequest: ({ id, commit }) =>
-        change((openId) => threadService.pushPullRequest(openId, id, commit), 'Could not push the pull request'),
-      dismissPullRequest: (id) => change((openId) => threadService.dismissPullRequest(openId, id), 'Could not dismiss the pull request')
+      pushPullRequest: ({ repository, proposalId, commit }) =>
+        change((openId) => threadService.pushPullRequest(openId, { repository, proposalId, commit }), 'Could not push the pull request')
     };
   }, [threadId, refresh]);
 }

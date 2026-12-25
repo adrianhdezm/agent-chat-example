@@ -51,14 +51,13 @@ describe('thread-repository API', () => {
     const [diff] = repositoryDiffSchema.array().parse(await response.json());
     return diff?.pullRequest ?? null;
   };
-  /** Clicks: `last` is the commit that was shown. */
-  const push = (id: string, last: string) =>
-    fetch(`${server.baseUrl}/api/threads/${threadId}/pull-requests/${id}/push`, {
+  /** Clicks: `last` is the commit that was shown, and `proposalId` the proposal. */
+  const push = (proposalId: string | null, last: string, repository = 'api') =>
+    fetch(`${server.baseUrl}/api/threads/${threadId}/pull-requests`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ commit: last })
+      body: JSON.stringify({ repository, proposalId, commit: last })
     });
-  const dismiss = (id: string) => fetch(`${server.baseUrl}/api/threads/${threadId}/pull-requests/${id}`, { method: 'DELETE' });
   const pushed = () =>
     git(remote, 'for-each-ref', '--format=%(refname:short) %(objectname)')
       .split('\n')
@@ -71,11 +70,9 @@ describe('thread-repository API', () => {
     const { id } = await propose();
 
     expect(await shown()).toEqual({
-      id,
+      proposalId: id,
       title: 'Change the readme',
-      body: 'As it was **wrong**.',
       githubName: 'acme/api',
-      base: 'main',
       opened: null,
       commit: last,
       unpushedCount: 1
@@ -128,24 +125,41 @@ describe('thread-repository API', () => {
     const replaced = await push(before.id, second);
 
     expect([stale.status, replaced.status]).toEqual([409, 409]);
-    expect(await stale.json()).toMatchObject({ message: 'There are new commits by now. Look at them, then try again.' });
-    expect(await replaced.json()).toMatchObject({ message: expect.stringContaining('proposed anew') as unknown });
+    expect(await stale.json()).toMatchObject({ message: 'The pull request has changed by now. Look at it, then try again.' });
+    expect(await replaced.json()).toMatchObject({ message: 'The pull request has changed by now. Look at it, then try again.' });
     expect(pushed()).toEqual([]);
   });
 
-  it('forgets one that is dismissed, and refuses that once it is open', async () => {
+  it('needs no proposal: it is then of what the commits say', async () => {
+    // Arrange
+    await startThread(repositories.clonedFromGithub('acme/api'));
+    expect(await shown()).toBeNull();
+    await commit('one');
+    const last = await commit('two');
+    expect(await shown()).toMatchObject({ proposalId: null, title: 'one', githubName: 'acme/api', opened: null, unpushedCount: 2 });
+
+    // Act
+    const response = await push(null, last);
+
+    // Assert
+    expect(response.status).toBe(204);
+    expect(pushed()).toEqual([`${branch} ${last}`]);
+    const asked: unknown = JSON.parse(readFileSync(path.join(repositories.root, 'asked.json'), 'utf8'));
+    expect(asked).toEqual({ title: 'one', body: '- one\n- two', base: 'main', head: branch });
+    const now = await shown();
+    expect(now).toMatchObject({ opened: { number: 7 }, unpushedCount: 0 });
+    expect(now?.proposalId).not.toBeNull();
+  });
+
+  it('does not take the text of the commits once the agent proposed another', async () => {
     await startThread(repositories.clonedFromGithub('acme/api'));
     const last = await commit('one');
-    const dismissed = await propose();
+    await propose();
 
-    const gone = await dismiss(dismissed.id);
+    const response = await push(null, last);
 
-    expect(gone.status).toBe(204);
-    expect(await shown()).toBeNull();
-    const { id } = await propose();
-    await push(id, last);
-    const refused = await dismiss(id);
-    expect(refused.status).toBe(409);
+    expect(response.status).toBe(409);
+    expect(pushed()).toEqual([]);
   });
 
   it('says why GitHub or the remote refuses, and can be tried again', async () => {
@@ -187,12 +201,12 @@ describe('thread-repository API', () => {
     await expect(propose()).rejects.toThrow('may not push to acme/api');
     git(path.join(repositories.root, 'code/api'), 'remote', 'set-url', 'origin', remote);
     await expect(propose()).rejects.toThrow('api is not from GitHub');
+    expect(await shown()).toBeNull();
   });
 
   it.each([
-    ['a commit that is none', () => push(crypto.randomUUID(), '--force'), 400],
-    ['a pull request there is not', () => push(crypto.randomUUID(), 'a'.repeat(40)), 409],
-    ['an id that is none', () => dismiss('x'), 400]
+    ['a commit that is none', () => push(null, '--force'), 400],
+    ['a repository the thread has not', () => push(null, 'a'.repeat(40)), 409]
   ])('refuses %s', async (_what, ask, status) => {
     threadId = crypto.randomUUID();
     const response = await ask();

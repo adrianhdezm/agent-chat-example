@@ -1,4 +1,4 @@
-import { type PullRequest, type RepositoryDiff, githubNameOf } from '@cortex/protocol';
+import { type PullRequest, type PushPullRequest, type RepositoryDiff, githubNameOf } from '@cortex/protocol';
 
 import type { DbClient } from '../platform/database/client.ts';
 import { AppError } from '../platform/errors/app.error.ts';
@@ -7,8 +7,10 @@ import { KeyedQueue } from '../platform/lib/keyed-queue.ts';
 import { logger } from '../platform/logger.ts';
 import type { GitService } from '../project/git.service.ts';
 import type { GithubService } from '../project/github.service.ts';
+import { pullRequestText } from './helpers/pull-request-text.helper.ts';
 import { ThreadPullRequestDao } from './storage/thread-pull-request.dao.ts';
 import type { ThreadPullRequestModel } from './storage/thread-pull-request.schema.ts';
+import type { ThreadWorktreeModel } from './storage/thread-worktree.schema.ts';
 import type { WorktreeService } from './worktree.service.ts';
 
 export interface PullRequestServiceOptions {
@@ -25,9 +27,12 @@ export interface PullRequestProposal {
   readonly body: string;
 }
 
+/** Where a pull request goes. */
+type PullRequestTarget = Pick<ThreadPullRequestModel, 'githubName' | 'base'>;
+
 /**
- * The pull requests of the threads: an agent proposes one, which changes nothing outside this computer, and only the user has it pushed and
- * opened. They say up to which commit, so nothing they were not shown leaves the computer.
+ * The pull requests of the threads. An agent can say what one is to say, which changes nothing outside this computer, and only the user has it
+ * pushed and opened, with a proposal or without. They say up to which commit, so nothing they were not shown leaves the computer.
  */
 export class PullRequestService {
   readonly #pullRequestDao: ThreadPullRequestDao;
@@ -51,34 +56,20 @@ export class PullRequestService {
   }
 
   /**
-   * Keeps what an agent proposes, for the user to look at, in place of what it proposed before. Throws `ConflictError`, which tells the
-   * agent why, when it could not be opened anyway.
+   * Keeps what an agent proposes a pull request is to say, in place of what it proposed before. Throws `ConflictError`, which tells the agent
+   * why, when it could not be opened anyway.
    */
   propose(threadId: string, { repository, title, body }: PullRequestProposal): Promise<ThreadPullRequestModel> {
     return this.#forThread.run(threadId, async () => {
-      const { repositoryFolder, branch, startCommit } = this.#worktreeService.get(threadId, repository);
-      const address = await this.#gitService.remoteUrl(repositoryFolder);
-      const wanted = address?.includes('github.com') === true ? githubNameOf(address) : null;
-      if (wanted === null) {
-        throw new ConflictError(`${repository} is not from GitHub, and only there can a pull request be opened`);
-      }
-      const commit = await this.#gitService.lastCommit(repositoryFolder, branch);
-      const count = await this.#gitService.countCommits(repositoryFolder, startCommit, commit);
-      if (count === 0) {
-        throw new ConflictError(`Nothing is committed in ${repository} yet`);
-      }
-      const { name: githubName, canPush } = await this.#githubService.find(wanted);
-      if (!canPush) {
-        throw new ConflictError(`The GitHub login of the user may not push to ${githubName}`);
-      }
-      const open = await this.#githubService.findPullRequest(githubName, branch);
+      const worktree = this.#worktreeService.get(threadId, repository);
+      const target = await this.#targetOf(worktree);
+      const open = await this.#githubService.findPullRequest(target.githubName, worktree.branch);
       if (open && this.#pullRequestDao.get({ threadId, name: repository })?.number === open.number) {
         throw new ConflictError(
           `Pull request #${String(open.number)} of it is open already: ${open.url}. The user has a button to push new commits to it`
         );
       }
-      const base = await this.#gitService.startingBranch(repositoryFolder);
-      return this.#pullRequestDao.replace({ threadId, name: repository, title, body, githubName, base });
+      return this.#pullRequestDao.replace({ threadId, name: repository, title, body, ...target });
     });
   }
 
@@ -86,52 +77,77 @@ export class PullRequestService {
    * Pushes the thread's branch up to the commit the user was shown, and opens the pull request when it is not open yet. Throws
    * `ConflictError`, which says why, when it cannot, and when the proposal or the commit is not the latest by now.
    */
-  push(threadId: string, id: string, commit: string): Promise<void> {
+  push(threadId: string, { repository, proposalId, commit }: PushPullRequest): Promise<void> {
     return this.#forThread.run(threadId, async () => {
-      const { name, title, body, githubName, base, number } = this.#require(threadId, id);
-      const { repositoryFolder, branch } = this.#worktreeService.get(threadId, name);
+      const worktree = this.#worktreeService.get(threadId, repository);
+      const { repositoryFolder, branch } = worktree;
+      const saved = this.#pullRequestDao.get({ threadId, name: repository });
       const last = await this.#gitService.lastCommit(repositoryFolder, branch);
-      if (last !== commit) {
-        throw new ConflictError('There are new commits by now. Look at them, then try again.');
+      if (last !== commit || (saved?.id ?? null) !== proposalId) {
+        throw new ConflictError('The pull request has changed by now. Look at it, then try again.');
       }
+      const { title, body, githubName, base } = saved ?? (await this.#fromCommits(worktree, commit));
       // Also one that was opened when the server stopped before it could save that.
       const open = await this.#githubService.findPullRequest(githubName, branch);
-      if (number !== null && open?.number !== number) {
-        throw new ConflictError(`Pull request #${String(number)} is no longer open. Ask the agent for a new one.`);
+      if (saved && saved.number !== null && open?.number !== saved.number) {
+        throw new ConflictError(`Pull request #${String(saved.number)} is no longer open. Ask the agent for a new one.`);
       }
       await this.#gitService.push(repositoryFolder, { branch, commit });
-      this.#pullRequestDao.update({ id, pushedCommit: commit });
-      const opened = open ?? (await this.#githubService.openPullRequest(githubName, { branch, base, title, body }));
-      this.#pullRequestDao.update({ id, number: opened.number, url: opened.url });
-      logger.info({ threadId, githubName, number: opened.number }, 'pull request pushed');
+      const { number, url } = open ?? (await this.#githubService.openPullRequest(githubName, { branch, base, title, body }));
+      const { id } = saved ?? this.#pullRequestDao.replace({ threadId, name: repository, title, body, githubName, base });
+      this.#pullRequestDao.update({ id, number, url, pushedCommit: commit });
+      logger.info({ threadId, githubName, number }, 'pull request pushed');
     });
   }
 
-  /** Forgets what an agent proposed. One that is open stays so on GitHub, and is refused. */
-  dismiss(threadId: string, id: string): Promise<void> {
-    return this.#forThread.run(threadId, async () => {
-      const { number } = this.#require(threadId, id);
-      if (number !== null) {
-        throw new ConflictError(`Pull request #${String(number)} is open already. Close it on GitHub.`);
-      }
-      this.#pullRequestDao.delete({ id });
-      await Promise.resolve();
-    });
+  /** The pull request of a worktree up to a commit when its agent proposed nothing. */
+  async #fromCommits(worktree: ThreadWorktreeModel, commit: string): Promise<PullRequestTarget & Omit<PullRequestProposal, 'repository'>> {
+    const target = await this.#targetOf(worktree);
+    const messages = await this.#gitService.messagesOf(worktree.repositoryFolder, worktree.startCommit, commit);
+    return { ...pullRequestText(messages), ...target };
   }
 
-  /** What a thread has for one of its worktrees, or `null` when it has none, or when its branch cannot be read. */
-  async #find(threadId: string, repository: string): Promise<PullRequest | null> {
-    const saved = this.#pullRequestDao.get({ threadId, name: repository });
-    if (!saved) {
-      return null;
+  /** Where a pull request of a worktree would go. Throws `ConflictError`, which says why, when there can be none. */
+  async #targetOf({ name, repositoryFolder, branch, startCommit }: ThreadWorktreeModel): Promise<PullRequestTarget> {
+    const wanted = await this.#githubNameOf(repositoryFolder);
+    if (wanted === null) {
+      throw new ConflictError(`${name} is not from GitHub, and only there can a pull request be opened`);
     }
-    const { id, title, body, githubName, base, number, url, pushedCommit } = saved;
+    const count = await this.#gitService.countCommits(repositoryFolder, startCommit, `refs/heads/${branch}`);
+    if (count === 0) {
+      throw new ConflictError(`Nothing is committed in ${name} yet`);
+    }
+    const { name: githubName, canPush } = await this.#githubService.find(wanted);
+    if (!canPush) {
+      throw new ConflictError(`Your GitHub login may not push to ${githubName}`);
+    }
+    return { githubName, base: await this.#gitService.startingBranch(repositoryFolder) };
+  }
+
+  /** What a repository is called on GitHub, by its remote, or `null` when it is not from there. */
+  async #githubNameOf(repositoryFolder: string): Promise<string | null> {
+    const address = await this.#gitService.remoteUrl(repositoryFolder);
+    return address?.includes('github.com') === true ? githubNameOf(address) : null;
+  }
+
+  /** The pull request of one of a thread's worktrees, or `null` when there can be none, or its branch cannot be read. */
+  async #find(threadId: string, repository: string): Promise<PullRequest | null> {
     try {
       const { repositoryFolder, branch, startCommit } = this.#worktreeService.get(threadId, repository);
+      const saved = this.#pullRequestDao.get({ threadId, name: repository });
       const commit = await this.#gitService.lastCommit(repositoryFolder, branch);
-      const unpushedCount = await this.#gitService.countCommits(repositoryFolder, pushedCommit ?? startCommit, commit);
-      const opened = number === null || url === null ? null : { number, url };
-      return { id, title, body, githubName, base, opened, commit, unpushedCount };
+      const unpushedCount = await this.#gitService.countCommits(repositoryFolder, saved?.pushedCommit ?? startCommit, commit);
+      if (saved) {
+        const { id: proposalId, title, githubName, number, url } = saved;
+        const opened = number === null || url === null ? null : { number, url };
+        return { proposalId, title, githubName, opened, commit, unpushedCount };
+      }
+      const githubName = unpushedCount === 0 ? null : await this.#githubNameOf(repositoryFolder);
+      if (githubName === null) {
+        return null;
+      }
+      const messages = await this.#gitService.messagesOf(repositoryFolder, startCommit, commit);
+      return { proposalId: null, title: pullRequestText(messages).title, githubName, opened: null, commit, unpushedCount };
     } catch (err) {
       if (!(err instanceof AppError)) {
         throw err;
@@ -139,13 +155,5 @@ export class PullRequestService {
       logger.warn({ err, threadId, repository }, 'pull request not read');
       return null;
     }
-  }
-
-  #require(threadId: string, id: string): ThreadPullRequestModel {
-    const saved = this.#pullRequestDao.find({ threadId, id });
-    if (!saved) {
-      throw new ConflictError('This pull request was proposed anew, or dismissed. Look at it again.');
-    }
-    return saved;
   }
 }

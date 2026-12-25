@@ -68,6 +68,9 @@ export const LOG_COMMAND = [
   '--format=tformat:%H%x00%s'
 ];
 
+/** Writes what commits say, the first one first. */
+export const MESSAGES_COMMAND = ['log', '-z', '--reverse', '--first-parent', '--no-show-signature', '--no-color', '--format=tformat:%B'];
+
 /** What git has beside the index of a worktree while something is under way in it that ends in a commit of its own. */
 export const UNFINISHED_WORK = ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'rebase-merge', 'rebase-apply'];
 

@@ -126,7 +126,7 @@ describe('git-tools API', () => {
     });
 
     const text =
-      'Proposed for main of acme/api. Nothing is pushed or opened yet: the user does that with the button that is in the thread now.';
+      'Proposed for main of acme/api. Nothing is pushed or opened yet: the user does that with the button Create PR at the top of the thread.';
     expect(await answer.json()).toMatchObject({ result: { isError: false, content: [{ text }] } });
   });
 

@@ -1,4 +1,4 @@
-import type { ChangedFile, RepositoryDiff } from '@cortex/protocol';
+import type { ChangedFile, PullRequest, RepositoryDiff } from '@cortex/protocol';
 
 /** How many lines of diffs are drawn before anyone asks: more take a while. */
 const LINES_OPEN_AT_FIRST = 1500;
@@ -47,4 +47,14 @@ export function withoutLines({ additions, deletions, size, change }: ChangedFile
     return 'Too long to show here';
   }
   return change === 'added' || change === 'deleted' ? 'Empty file' : 'No lines changed';
+}
+
+/** A pull request with the name of its repository. */
+export interface RepositoryPullRequest extends PullRequest {
+  readonly repository: string;
+}
+
+/** Those of a thread, by repository. */
+export function pullRequestsOf(diffs: readonly RepositoryDiff[]): RepositoryPullRequest[] {
+  return diffs.flatMap(({ name, pullRequest }) => (pullRequest === null ? [] : [{ ...pullRequest, repository: name }]));
 }

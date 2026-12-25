@@ -30,11 +30,10 @@ const turnEnded = (threadId: string): ServerEvent => ({
 });
 
 const pullRequest = {
-  id: '00000000-0000-4000-8000-000000000009',
+  repository: 'api',
+  proposalId: null,
   title: 'A title',
-  body: '',
   githubName: 'acme/api',
-  base: 'main',
   opened: null,
   commit: 'a'.repeat(40),
   unpushedCount: 1
@@ -154,6 +153,6 @@ describe('thread-changes-provider', () => {
     requests[2]?.answer(of('newest'));
 
     await expect.element(status).toHaveTextContent('ready: newest hidden');
-    expect(asked()[1]).toBe(`POST /api/threads/${one.id}/pull-requests/${pullRequest.id}/push`);
+    expect(asked()[1]).toBe(`POST /api/threads/${one.id}/pull-requests`);
   });
 });

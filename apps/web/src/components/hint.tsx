@@ -10,7 +10,7 @@ interface HintProps {
   readonly children: ReactElement;
 }
 
-/** What a button that shows only an icon does, said beside it while the pointer or the focus is on it. */
+/** What a button does that its own text does not say, said beside it while the pointer or the focus is on it. */
 export function Hint({ title, description, children }: HintProps) {
   return (
     <Tooltip>

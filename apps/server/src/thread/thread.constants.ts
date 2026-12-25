@@ -48,7 +48,7 @@ export const BRANCH_PREFIX = 'cortex/';
 export const REPOSITORIES_TEXT = `Each was at the latest of its main branch when this thread began. Before you work in one, read the AGENTS.md or CLAUDE.md at its top, if it has one.
 Your commands can read its history, as with git log, git diff and git blame. The sandbox stops them from fetching, committing and changing branches. This is a limit, not a rule: when the user asks you to try one of these, run it and show what it says.
 When the user asks for a commit, make it with the commit tool of cortex_git, and only then: otherwise leave your work as changes to the files. It is on the branch this thread has. Write its message as the ones in the history are written.
-When the user asks for a pull request, commit what belongs in it first, then propose it with the propose_pull_request tool of cortex_git. Follow the pull request template of the repository, if it has one. Nothing is pushed or opened until the user has clicked on it, so say that it waits for them.`;
+When the user asks for a pull request, commit what belongs in it first, then propose it with the propose_pull_request tool of cortex_git. Follow the pull request template of the repository, if it has one. Nothing is pushed or opened until the user clicks Create PR, at the top of this thread, so say that, and in short what it will say.`;
 
 /** How long the command that sets a worktree up may take. */
 export const SETUP_TIMEOUT_MS = 30 * 60_000;
@@ -86,4 +86,4 @@ export const COMMIT_TOOL_TEXT =
 
 /** What an agent is told of its tool to propose a pull request with. */
 export const PULL_REQUEST_TOOL_TEXT =
-  'Proposes a pull request on GitHub with the commits this thread has made in one of your git repositories. Only when the user asks for one. The user is shown the title and the description, and pushes and opens it with a button: this tool does neither. Commit first. Proposing again replaces a proposal that is not open yet.';
+  'Proposes a pull request on GitHub with the commits this thread has made in one of your git repositories. Only when the user asks for one. The user pushes and opens it with the button Create PR at the top of the thread: this tool does neither. Commit first. Proposing again replaces a proposal that is not open yet.';

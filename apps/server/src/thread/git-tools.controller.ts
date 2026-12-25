@@ -152,6 +152,6 @@ export class GitToolsController implements Controller {
 
   async #propose(threadId: string, proposal: z.infer<typeof pullRequestSchema>): Promise<string> {
     const { githubName, base } = await this.#pullRequestService.propose(threadId, proposal);
-    return `Proposed for ${base} of ${githubName}. Nothing is pushed or opened yet: the user does that with the button that is in the thread now.`;
+    return `Proposed for ${base} of ${githubName}. Nothing is pushed or opened yet: the user does that with the button Create PR at the top of the thread.`;
   }
 }

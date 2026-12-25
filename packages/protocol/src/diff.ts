@@ -47,7 +47,7 @@ export const repositoryDiffSchema = z.object({
   commits: commitSchema.array(),
   /** How many files have something that is in no commit yet. */
   uncommittedCount: z.int().nonnegative(),
-  /** The pull request of it, proposed or open; null for none. */
+  /** The pull request there could be of the commits, or that is open; null when nothing is committed, or it is not from GitHub. */
   pullRequest: pullRequestSchema.nullable(),
   /** Why it could not be read; null when it was. */
   error: z.string().nullable()

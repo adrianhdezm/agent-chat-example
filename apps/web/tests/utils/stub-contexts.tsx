@@ -132,7 +132,6 @@ const stubThreadChanges: ThreadChangesStub = {
   ...noThreadChanges,
   refresh: () => Promise.resolve(succeeded()),
   pushPullRequest: () => Promise.resolve(succeeded()),
-  dismissPullRequest: () => Promise.resolve(succeeded()),
   show: () => undefined,
   hide: () => undefined
 };

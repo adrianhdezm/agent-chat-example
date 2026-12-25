@@ -100,14 +100,20 @@ esac
       expect(git(folder, 'branch', '--list', 'cortex/*')).not.toBe('');
 
       // A pull request waits for the user.
-      await say(page, 'call: cortex_git propose_pull_request {"repository":"api","title":"Change the readme","body":"It was **wrong**."}');
-      const card = page.getByRole('region', { name: 'Pull request: Change the readme' });
-      await expect(card).toContainText('1 commit into main of acme/api');
+      await say(page, 'call: cortex_git propose_pull_request {"repository":"api","title":"Correct the readme","body":"It was **wrong**."}');
       expect(git(github, 'branch', '--list', '--format=%(refname:short)')).toBe('main');
-      await card.getByRole('button', { name: 'Push and open' }).click();
-      await expect(card.getByRole('link', { name: '#7 on GitHub' })).toBeVisible();
+      // The button was there with the commit. It has the title once the thread read what the agent proposed.
+      await page.getByRole('button', { name: 'Create PR' }).hover();
+      await expect(page.getByText('Pushes 1 commit to acme/api').locator('..')).toContainText('Correct the readme');
+      await page.getByRole('button', { name: 'Create PR' }).click();
+      await expect(page.getByRole('link', { name: '#7 on GitHub' })).toBeVisible();
       expect(git(github, 'rev-parse', branch)).toBe(git(folder, 'rev-parse', branch));
-      expect(JSON.parse(readFileSync(path.join(github, 'asked.json'), 'utf8'))).toMatchObject({ head: branch, base: 'main' });
+      expect(JSON.parse(readFileSync(path.join(github, 'asked.json'), 'utf8'))).toMatchObject({
+        title: 'Correct the readme',
+        body: 'It was **wrong**.',
+        head: branch,
+        base: 'main'
+      });
 
       // Gone with the project, but for the repository.
       await page.getByRole('button', { name: project, exact: true }).hover();
