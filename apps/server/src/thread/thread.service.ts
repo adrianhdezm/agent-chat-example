@@ -16,6 +16,7 @@ import {
 } from '@cortex/protocol';
 
 import type { AgentService } from '../agent/agent.service.ts';
+import { NO_TOKENS } from '../harness/harness.constants.ts';
 import type { AgentMcpServer, JsonValue, ResumeState } from '../harness/harness.interface.ts';
 import type { HarnessService } from '../harness/harness.service.ts';
 import type { McpServerService } from '../mcp-server/mcp-server.service.ts';
@@ -553,7 +554,7 @@ export class ThreadService {
   #endInterruptedTurns(): void {
     const { threadDao, threadTurnDao } = this.#daos;
     for (const { id } of threadDao.listWithActiveTurn()) {
-      threadTurnDao.create({ threadId: id, outcome: 'interrupted', durationMs: 0, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 });
+      threadTurnDao.create({ threadId: id, outcome: 'interrupted', durationMs: 0, ...NO_TOKENS });
       threadDao.update({ id, lastFinishedAt: new Date() });
     }
   }

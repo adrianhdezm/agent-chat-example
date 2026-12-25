@@ -22,7 +22,10 @@ import { COMMON_TOOL_NAMES } from './claude.constants.ts';
  */
 export const claudeResumeDataSchema = z.object({
   sessionId: z.uuid(),
-  tokensSoFar: tokenUsageSchema.default(NO_TOKENS),
+  // One saved before the cache writes were counted has none: they are then all part of the next turn's, so that the thread's are right.
+  tokensSoFar: tokenUsageSchema
+    .extend({ cacheWriteInputTokens: tokenUsageSchema.shape.cacheWriteInputTokens.default(0) })
+    .default(NO_TOKENS),
   lastMessageId: z.uuid().optional()
 });
 export type ClaudeResumeData = z.infer<typeof claudeResumeDataSchema>;
@@ -88,6 +91,7 @@ export class ClaudeEventReader {
       (sum, usage) => ({
         inputTokens: sum.inputTokens + usage.inputTokens + usage.cacheReadInputTokens + usage.cacheCreationInputTokens,
         cachedInputTokens: sum.cachedInputTokens + usage.cacheReadInputTokens,
+        cacheWriteInputTokens: sum.cacheWriteInputTokens + usage.cacheCreationInputTokens,
         outputTokens: sum.outputTokens + usage.outputTokens
       }),
       NO_TOKENS

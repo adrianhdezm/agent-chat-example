@@ -32,14 +32,14 @@ export interface ThreadDetails {
 
 /** A thread as the clients get it, with the model of its next turn: see `toTurnModel`. */
 export function toThread(thread: ThreadModel, { status, harnessModel, skills }: ThreadDetails): Thread {
-  const { id, title, projectId, createdAt, updatedAt, inputTokens, cachedInputTokens, outputTokens } = thread;
+  const { id, title, projectId, createdAt, updatedAt, inputTokens, cachedInputTokens, cacheWriteInputTokens, outputTokens } = thread;
   return {
     id,
     title,
     projectId,
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString(),
-    usage: { inputTokens, cachedInputTokens, outputTokens },
+    usage: { inputTokens, cachedInputTokens, cacheWriteInputTokens, outputTokens },
     agent: toThreadAgent(thread),
     model: toTurnModel(thread, harnessModel),
     effort: effortSchema.safeParse(thread.effort).data ?? null,

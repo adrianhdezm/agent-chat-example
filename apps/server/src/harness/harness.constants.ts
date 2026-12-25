@@ -35,7 +35,7 @@ export const SANDBOX_VARIABLES = {
 export const IDLE_SESSION_MS = 30 * 60_000;
 
 /** A turn, or a session, that has used nothing yet. */
-export const NO_TOKENS: TokenUsage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
+export const NO_TOKENS: TokenUsage = { inputTokens: 0, cachedInputTokens: 0, cacheWriteInputTokens: 0, outputTokens: 0 };
 
 /** What the clients are told of an agent whose session did not start, or did not take its message. */
 export const START_FAILED_MESSAGE = 'The agent could not be started';

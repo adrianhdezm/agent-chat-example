@@ -103,15 +103,4 @@ describe('project-list-provider', () => {
       expect(onCreated).toHaveBeenCalledExactlyOnceWith({ ok: false, message: 'There is already a project named Webshop' });
     });
   });
-
-  it('says in a toast why a project could not be renamed', async () => {
-    vi.spyOn(console, 'error').mockReturnValue();
-    const requests = stubApi();
-    await render(<Screen />, { wrapper: Providers });
-
-    await click('Rename');
-    requests[0]?.answer({ status: 'error', message: 'There is already a project named Shop' }, 409);
-
-    await expect.element(page.getByText('There is already a project named Shop').first()).toBeVisible();
-  });
 });

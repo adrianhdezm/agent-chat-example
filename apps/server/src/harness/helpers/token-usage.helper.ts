@@ -8,11 +8,13 @@ export function tokensSince(before: TokenUsage, total: TokenUsage): TokenUsage {
   const hasRestarted =
     total.inputTokens < before.inputTokens ||
     total.cachedInputTokens < before.cachedInputTokens ||
+    total.cacheWriteInputTokens < before.cacheWriteInputTokens ||
     total.outputTokens < before.outputTokens;
   const start = hasRestarted ? NO_TOKENS : before;
   return {
     inputTokens: total.inputTokens - start.inputTokens,
     cachedInputTokens: total.cachedInputTokens - start.cachedInputTokens,
+    cacheWriteInputTokens: total.cacheWriteInputTokens - start.cacheWriteInputTokens,
     outputTokens: total.outputTokens - start.outputTokens
   };
 }

@@ -84,6 +84,7 @@ describe('socket-server', () => {
             durationMs: 1000,
             inputTokens: 1200,
             cachedInputTokens: 900,
+            cacheWriteInputTokens: 200,
             outputTokens: 30,
             seq: 4
           }

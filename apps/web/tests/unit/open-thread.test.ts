@@ -14,6 +14,9 @@ import { groupToolUses } from '~/state/open-thread/open-thread.selectors';
 const message: SpokenMessage = { role: 'assistant', content: 'hi' };
 const open: OpenThreadState = { ...noOpenThread, threadId: 'a' };
 
+/** What a turn used. */
+const tokens = { inputTokens: 1200, cachedInputTokens: 900, cacheWriteInputTokens: 200, outputTokens: 30 } as const;
+
 function receive(state: OpenThreadState, ...events: ServerEvent[]): OpenThreadState {
   return events.reduce((current, event) => openThreadReducer(current, { type: 'received', event }), state);
 }
@@ -56,9 +59,7 @@ function turnEnded(outcome: 'completed' | 'stopped' | 'failed'): ServerEvent {
     threadId: 'a',
     outcome,
     durationMs: 1200,
-    inputTokens: 1200,
-    cachedInputTokens: 900,
-    outputTokens: 30,
+    ...tokens,
     seq: 1
   };
 }
@@ -142,7 +143,7 @@ describe('open-thread', () => {
       entries: [
         message,
         { role: 'assistant', content: 'As far as I' },
-        { role: 'turn_ended', outcome: 'stopped', durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 }
+        { role: 'turn_ended', outcome: 'stopped', durationMs: 1200, ...tokens }
       ],
       status: 'idle',
       error: null
@@ -209,7 +210,7 @@ describe('open-thread', () => {
 
   it('shows each turn that ended where the server kept it, before a reply still being written', () => {
     // Arrange
-    const turn = { outcome: 'completed', durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 } as const;
+    const turn = { outcome: 'completed', durationMs: 1200, ...tokens } as const;
     const messages = [stored('user', 'one', 1), stored('assistant', 'Done.', 2), stored('user', 'two', 5)];
     const [question, reply, next] = messages;
 
@@ -241,7 +242,7 @@ describe('open-thread', () => {
 
   it('puts each saved tool call back where the server kept it, among the messages and the ends of turns', () => {
     // Arrange
-    const turn = { outcome: 'completed', durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 } as const;
+    const turn = { outcome: 'completed', durationMs: 1200, ...tokens } as const;
     const call = { toolInput: {}, nativeToolName: 'x', status: 'done' } as const;
 
     // Act
@@ -343,7 +344,7 @@ describe('open-thread', () => {
 
     expect(state.entries).toEqual([
       { role: 'assistant', content: 'As far as I' },
-      { role: 'turn_ended', outcome: 'stopped', durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 }
+      { role: 'turn_ended', outcome: 'stopped', durationMs: 1200, ...tokens }
     ]);
   });
 

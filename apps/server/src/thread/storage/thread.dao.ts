@@ -107,12 +107,13 @@ export class ThreadDao implements Dao<ThreadModel, CreateThreadInput, UpdateThre
       tx.delete(threadToolCall)
         .where(and(eq(threadToolCall.threadId, id), gte(threadToolCall.seq, seq)))
         .run();
-      const taken = (tokens: 'inputTokens' | 'cachedInputTokens' | 'outputTokens'): number =>
+      const taken = (tokens: 'inputTokens' | 'cachedInputTokens' | 'cacheWriteInputTokens' | 'outputTokens'): number =>
         turns.reduce((sum, turn) => sum + turn[tokens], 0);
       tx.update(thread)
         .set({
           inputTokens: sql`${thread.inputTokens} - ${taken('inputTokens')}`,
           cachedInputTokens: sql`${thread.cachedInputTokens} - ${taken('cachedInputTokens')}`,
+          cacheWriteInputTokens: sql`${thread.cacheWriteInputTokens} - ${taken('cacheWriteInputTokens')}`,
           outputTokens: sql`${thread.outputTokens} - ${taken('outputTokens')}`
         })
         .where(eq(thread.id, id))

@@ -17,7 +17,8 @@ import { OUTCOME } from './codex.constants.ts';
  */
 export const codexResumeDataSchema = z.object({
   threadId: z.string().min(1),
-  tokensSoFar: tokenUsageSchema,
+  // One saved before the cache writes were counted has none: they are then all part of the next turn's, so that the thread's are right.
+  tokensSoFar: tokenUsageSchema.extend({ cacheWriteInputTokens: tokenUsageSchema.shape.cacheWriteInputTokens.default(0) }),
   lastTurnId: z.string().min(1).optional(),
   skillsNote: z.string().min(1).optional()
 });
@@ -65,9 +66,9 @@ export class CodexEventReader {
       case 'item/completed':
         return this.#endedTurns.has(event.params.turnId) ? [] : this.#items.completed(event.params.item);
       case 'thread/tokenUsage/updated': {
-        // The tokens of the thread so far; the input counts the cached part too, as ours does.
-        const { inputTokens, cachedInputTokens, outputTokens } = event.params.tokenUsage.total;
-        this.#latestTotal = { inputTokens, cachedInputTokens, outputTokens };
+        // The tokens of the thread so far; the input counts the parts read from the cache and written to it too, as ours does.
+        const { inputTokens, cachedInputTokens, cacheWriteInputTokens, outputTokens } = event.params.tokenUsage.total;
+        this.#latestTotal = { inputTokens, cachedInputTokens, cacheWriteInputTokens, outputTokens };
         return [];
       }
       case 'turn/completed':

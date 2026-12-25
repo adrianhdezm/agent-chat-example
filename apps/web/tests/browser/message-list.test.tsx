@@ -319,7 +319,15 @@ describe('message-list', () => {
     ['how it ended and what it took', 'stopped', 'Stopped', '1.2s · 1.2K tokens in (900 cached), 30 out'],
     ['that the server stopped during it, as nothing else is known', 'interrupted', 'Interrupted', 'The server stopped during this turn']
   ] as const)('shows at the end of a turn %s', async (_case, outcome, title, description) => {
-    const turnEnd = { role: 'turn_ended', outcome, durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 } as const;
+    const turnEnd = {
+      role: 'turn_ended',
+      outcome,
+      durationMs: 1200,
+      inputTokens: 1200,
+      cachedInputTokens: 900,
+      cacheWriteInputTokens: 200,
+      outputTokens: 30
+    } as const;
 
     await render(<Screen thread={{ ...noOpenThread, threadId: 'a', entries: [{ role: 'user', content: 'hi' }, turnEnd] }} />);
 
@@ -333,7 +341,14 @@ describe('message-list', () => {
   ] as const)(
     'names the model that wrote a reply in the footer of its turn, %s, before what the turn took',
     async (_case, model, effort, footer) => {
-      const turnEnd = { outcome: 'completed', durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 } as const;
+      const turnEnd = {
+        outcome: 'completed',
+        durationMs: 1200,
+        inputTokens: 1200,
+        cachedInputTokens: 900,
+        cacheWriteInputTokens: 200,
+        outputTokens: 30
+      } as const;
       const entries: OpenThreadState['entries'] = [
         { role: 'user', content: 'hi', model },
         { role: 'assistant', content: 'Hello' },

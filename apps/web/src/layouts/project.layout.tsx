@@ -1,0 +1,105 @@
+import { FolderIcon } from 'lucide-react';
+import { useReducer } from 'react';
+import { Link, NavLink, Navigate, Outlet, useParams } from 'react-router';
+
+import { LoadError } from '~/components/load-error';
+import { NoticePage } from '~/components/notice';
+import { PageHeader } from '~/components/page-header';
+import { ProjectNotFoundPicture } from '~/components/pictures';
+import { buttonVariants } from '~/components/ui/button';
+import { Skeleton } from '~/components/ui/skeleton';
+import { cn } from '~/lib/utils';
+import { pathOfProject, pathOfProjectUsage } from '~/paths';
+import { useProjectList, useProjectListActions } from '~/state/project-list/project-list.context';
+
+const TABS = [
+  { pathOf: pathOfProject, name: 'General' },
+  { pathOf: pathOfProjectUsage, name: 'Usage' }
+];
+
+function ProjectTabs({ projectId }: { readonly projectId: string }) {
+  return (
+    <nav aria-label="Project" className="flex justify-center gap-1">
+      {TABS.map(({ pathOf, name }) => (
+        <NavLink
+          key={name}
+          to={pathOf(projectId)}
+          end
+          className={({ isActive }) =>
+            cn(
+              'rounded-full px-4 py-1.5 text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
+              isActive ? 'bg-muted font-medium' : 'text-muted-foreground'
+            )
+          }
+        >
+          {name}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
+/**
+ * What every part of a project has around it: its name, and the links to the parts. Each part is given the project, as the context of
+ * the `Outlet`, and is drawn only while there is one. One that is deleted while it is open leads to the start.
+ */
+export function ProjectLayout() {
+  const { projectId } = useParams();
+  const { status, projects, error } = useProjectList();
+  const { refresh } = useProjectListActions();
+  const project = projects.find(({ id }) => id === projectId);
+  // Tells a project that was here until now from one that never was.
+  const [shownId, setShownId] = useReducer((_shownId: string | null, next: string) => next, null);
+  if (project && project.id !== shownId) {
+    setShownId(project.id);
+  }
+  if (!project && status === 'ready') {
+    return projectId === shownId ? (
+      <Navigate to="/" replace />
+    ) : (
+      <NoticePage
+        picture={<ProjectNotFoundPicture />}
+        title="Project not found"
+        description="It may have been deleted, or the link is wrong."
+      >
+        <Link to="/" className={buttonVariants()}>
+          Go to the start
+        </Link>
+      </NoticePage>
+    );
+  }
+  return (
+    <>
+      <PageHeader>
+        <p className="flex-1 truncate text-sm font-medium">Project</p>
+      </PageHeader>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-4 sm:p-6">
+          {project && (
+            <>
+              <div className="flex flex-col items-center gap-3 pt-2">
+                <span className="flex size-16 items-center justify-center rounded-full bg-muted">
+                  <FolderIcon aria-hidden="true" className="size-7 text-muted-foreground" />
+                </span>
+                <h1 className="max-w-full text-center text-lg font-medium wrap-anywhere">{project.name}</h1>
+              </div>
+              <ProjectTabs projectId={project.id} />
+              {/* Another project is another page: nothing typed for the one is left for the other. */}
+              <div key={project.id} className="flex min-w-0 flex-col gap-6">
+                <Outlet context={project} />
+              </div>
+            </>
+          )}
+          {!project && status === 'loading' && (
+            <div role="status" className="flex flex-col gap-4">
+              <span className="sr-only">Loading the project</span>
+              <Skeleton className="mx-auto size-16 rounded-full" />
+              <Skeleton className="h-64" />
+            </div>
+          )}
+          {!project && error !== null && <LoadError error={error} onRetry={refresh} />}
+        </div>
+      </div>
+    </>
+  );
+}
