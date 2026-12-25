@@ -7,6 +7,7 @@ import { AccessTokenDialog } from '~/components/access-token-dialog';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '~/components/ui/select';
+import { t } from '~/i18n/i18n';
 import { useAccessTokenList } from '~/state/access-token-list/access-token-list.context';
 
 interface McpServerHeaderRowProps {
@@ -39,28 +40,28 @@ function TokenSelect({ header, number, onEdit }: Omit<McpServerHeaderRowProps, '
           }
         }}
       >
-        <SelectTrigger aria-label={`Token of header ${number}`} className="w-full min-w-0">
+        <SelectTrigger aria-label={t('mcp.tokenOfHeader', { number })} className="w-full min-w-0">
           <SelectValue>
             {header.tokenId === null ? (
-              <span className="text-muted-foreground">No token</span>
+              <span className="text-muted-foreground">{t('mcp.noToken')}</span>
             ) : (
               <>
                 <KeyRoundIcon />
-                <span className="truncate font-mono">{picked?.name ?? 'Token'}</span>
+                <span className="truncate font-mono">{picked?.name ?? t('tokens.value')}</span>
               </>
             )}
           </SelectValue>
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
           <SelectGroup>
-            <SelectItem value={NO_TOKEN}>No token</SelectItem>
+            <SelectItem value={NO_TOKEN}>{t('mcp.noToken')}</SelectItem>
             {tokens.map(({ id, name }) => (
               <SelectItem key={id} value={id} className="font-mono">
                 <KeyRoundIcon /> {name}
               </SelectItem>
             ))}
             <SelectItem value={NEW_TOKEN}>
-              <PlusIcon /> New token
+              <PlusIcon /> {t('tokens.new')}
             </SelectItem>
           </SelectGroup>
         </SelectContent>
@@ -83,7 +84,7 @@ export function McpServerHeaderRow({ header, number, onEdit, onRemove }: McpServ
       <div className="col-span-2 flex gap-2">
         <Input
           name={`header-${number}-name`}
-          aria-label={`Name of header ${number}`}
+          aria-label={t('mcp.nameOfHeader', { number })}
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
@@ -94,17 +95,17 @@ export function McpServerHeaderRow({ header, number, onEdit, onRemove }: McpServ
           }}
           className="font-mono"
         />
-        <Button type="button" variant="outline" size="icon" aria-label={`Remove header ${number}`} onClick={onRemove}>
+        <Button type="button" variant="outline" size="icon" aria-label={t('mcp.removeHeader', { number })} onClick={onRemove}>
           <Trash2Icon />
         </Button>
       </div>
       <Input
         name={`header-${number}-text`}
-        aria-label={`Text of header ${number}`}
+        aria-label={t('mcp.textOfHeader', { number })}
         autoComplete="off"
         autoCapitalize="none"
         spellCheck={false}
-        placeholder="Text"
+        placeholder={t('mcp.text')}
         value={header.text}
         onChange={(event) => {
           onEdit({ text: event.target.value });

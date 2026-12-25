@@ -14,6 +14,7 @@ import { SidebarMenuAction, SidebarMenuButton, useSidebar } from '~/components/u
 import { describeLoss } from '~/helpers/project.helper';
 import { describeHidden } from '~/helpers/thread-status.helper';
 import { useRowRename } from '~/hooks/use-row-rename';
+import { t } from '~/i18n/i18n';
 import { showError } from '~/lib/error-toast';
 import { pathOfProject } from '~/paths';
 import { useOpenThreadSummary } from '~/state/open-thread/open-thread.context';
@@ -110,14 +111,20 @@ export function ProjectRow({ project, threadCount, hidden, onCreate, onDelete }:
       ) : (
         <>
           <ProjectTrigger ref={attachRow} name={project.name} hidden={hidden} />
-          <SidebarMenuAction type="button" showOnHover aria-label={`New thread in ${project.name}`} className="right-7" onClick={onCreate}>
+          <SidebarMenuAction
+            type="button"
+            showOnHover
+            aria-label={t('common.newThreadIn', { name: project.name })}
+            className="right-7"
+            onClick={onCreate}
+          >
             <PlusIcon />
           </SidebarMenuAction>
         </>
       )}
       <RowMenu
         name={project.name}
-        question="Delete this project?"
+        question={t('projects.deleteQuestion')}
         loss={describeLoss(project, threadCount)}
         isHidden={isRenaming}
         onRename={startRename}
@@ -130,11 +137,11 @@ export function ProjectRow({ project, threadCount, hidden, onCreate, onDelete }:
           }}
         >
           <FolderOpenIcon />
-          Open project
+          {t('projects.open')}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={onCreate}>
           <PlusIcon />
-          New thread
+          {t('common.newThread')}
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() => {
@@ -142,7 +149,7 @@ export function ProjectRow({ project, threadCount, hidden, onCreate, onDelete }:
           }}
         >
           <FolderGit2Icon />
-          Repositories
+          {t('common.repositories')}
         </DropdownMenuItem>
       </RowMenu>
       <RepositoriesDialog

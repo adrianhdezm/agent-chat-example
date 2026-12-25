@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from '~/components/ui/alert';
 import { Button } from '~/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '~/components/ui/dialog';
 import { useMcpServerForm } from '~/hooks/use-mcp-server-form';
+import { t } from '~/i18n/i18n';
 
 function NewMcpServerForm({ onDone }: { readonly onDone: () => void }) {
   const { fields, status, error, edit, submit } = useMcpServerForm();
@@ -32,9 +33,9 @@ function NewMcpServerForm({ onDone }: { readonly onDone: () => void }) {
         </Alert>
       )}
       <div className="flex justify-end gap-2">
-        <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
+        <DialogClose render={<Button type="button" variant="outline" />}>{t('common.cancel')}</DialogClose>
         <Button type="submit" disabled={status === 'saving'} focusableWhenDisabled className="aria-disabled:opacity-50">
-          Create
+          {t('common.create')}
         </Button>
       </div>
     </form>
@@ -47,12 +48,12 @@ export function NewMcpServerDialog() {
   return (
     <Dialog open={isOpen} onOpenChange={setOpen} disablePointerDismissal>
       <DialogTrigger render={<Button size="sm" />}>
-        <PlusIcon /> New MCP server
+        <PlusIcon /> {t('mcp.new')}
       </DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)] sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>New MCP server</DialogTitle>
-          <DialogDescription>A server that gives agents tools, over HTTP.</DialogDescription>
+          <DialogTitle>{t('mcp.new')}</DialogTitle>
+          <DialogDescription>{t('mcp.newHint')}</DialogDescription>
         </DialogHeader>
         <NewMcpServerForm
           onDone={() => {

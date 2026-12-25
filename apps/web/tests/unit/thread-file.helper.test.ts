@@ -5,7 +5,7 @@ import { fileKind, formatFileSize, isPicture } from '~/helpers/thread-file.helpe
 describe('thread-file.helper', () => {
   it.each([
     [0, '0 B'],
-    [1023, '1023 B'],
+    [1023, '1,023 B'],
     [1024, '1 kB'],
     [4300, '4.2 kB'],
     [50_000, '49 kB'],

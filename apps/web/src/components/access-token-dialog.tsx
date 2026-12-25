@@ -8,6 +8,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, Di
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { useAccessTokenForm } from '~/hooks/use-access-token-form';
+import { t } from '~/i18n/i18n';
 
 interface AccessTokenFormProps {
   /** The token that is changed; none while one is made. */
@@ -29,7 +30,7 @@ function AccessTokenForm({ token, onSaved }: AccessTokenFormProps) {
   return (
     <form onSubmit={handleSubmit} className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${id}-name`}>Name</Label>
+        <Label htmlFor={`${id}-name`}>{t('common.name')}</Label>
         <Input
           id={`${id}-name`}
           name="name"
@@ -45,11 +46,11 @@ function AccessTokenForm({ token, onSaved }: AccessTokenFormProps) {
           className="font-mono"
         />
         <p id={`${id}-name-hint`} className="text-sm text-muted-foreground">
-          Lowercase letters, digits and hyphens.
+          {t('common.nameHint')}
         </p>
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${id}-value`}>{token ? 'New token' : 'Token'}</Label>
+        <Label htmlFor={`${id}-value`}>{token ? t('tokens.new') : t('tokens.value')}</Label>
         <Input
           id={`${id}-value`}
           name="value"
@@ -65,9 +66,7 @@ function AccessTokenForm({ token, onSaved }: AccessTokenFormProps) {
           className="font-mono"
         />
         <p id={`${id}-value-hint`} className="text-sm text-muted-foreground">
-          {token?.isReadable === true
-            ? 'Leave it empty to keep the saved one.'
-            : 'The token or key alone. It is saved encrypted, and never shown again.'}
+          {token?.isReadable === true ? t('tokens.keepHint') : t('tokens.valueHint')}
         </p>
       </div>
       {error !== null && (
@@ -76,9 +75,9 @@ function AccessTokenForm({ token, onSaved }: AccessTokenFormProps) {
         </Alert>
       )}
       <div className="flex justify-end gap-2">
-        <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
+        <DialogClose render={<Button type="button" variant="outline" />}>{t('common.cancel')}</DialogClose>
         <Button type="submit" disabled={status === 'saving'} focusableWhenDisabled className="aria-disabled:opacity-50">
-          {token ? 'Save' : 'Create'}
+          {token ? t('common.save') : t('common.create')}
         </Button>
       </div>
     </form>
@@ -96,10 +95,8 @@ export function AccessTokenDialog({ token, onSaved, isOpen, onOpenChange }: Acce
     <Dialog open={isOpen} onOpenChange={onOpenChange} disablePointerDismissal>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{token ? `Change ${token.name}` : 'New token'}</DialogTitle>
-          <DialogDescription>
-            {token ? 'Every header that includes it goes on with the new one.' : 'A key or token for headers and addresses to include.'}
-          </DialogDescription>
+          <DialogTitle>{token ? t('tokens.change', { name: token.name }) : t('tokens.new')}</DialogTitle>
+          <DialogDescription>{token ? t('tokens.changeHint') : t('tokens.newHint')}</DialogDescription>
         </DialogHeader>
         <AccessTokenForm
           token={token}

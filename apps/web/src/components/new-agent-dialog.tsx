@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from '~/components/ui/alert';
 import { Button } from '~/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '~/components/ui/dialog';
 import { useAgentForm } from '~/hooks/use-agent-form';
+import { t } from '~/i18n/i18n';
 
 function NewAgentForm({ onDone }: { readonly onDone: () => void }) {
   const { fields, status, error, edit, submit } = useAgentForm();
@@ -33,9 +34,9 @@ function NewAgentForm({ onDone }: { readonly onDone: () => void }) {
         </Alert>
       )}
       <div className="flex justify-end gap-2">
-        <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
+        <DialogClose render={<Button type="button" variant="outline" />}>{t('common.cancel')}</DialogClose>
         <Button type="submit" disabled={status === 'saving'} focusableWhenDisabled className="aria-disabled:opacity-50">
-          Create
+          {t('common.create')}
         </Button>
       </div>
     </form>
@@ -48,12 +49,12 @@ export function NewAgentDialog() {
   return (
     <Dialog open={isOpen} onOpenChange={setOpen} disablePointerDismissal>
       <DialogTrigger render={<Button size="sm" />}>
-        <PlusIcon /> New agent
+        <PlusIcon /> {t('agents.new')}
       </DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)] sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>New agent</DialogTitle>
-          <DialogDescription>Leave the instructions empty to use those of the built-in agents.</DialogDescription>
+          <DialogTitle>{t('agents.new')}</DialogTitle>
+          <DialogDescription>{t('agents.newHint')}</DialogDescription>
         </DialogHeader>
         <NewAgentForm
           onDone={() => {

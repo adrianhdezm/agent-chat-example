@@ -9,6 +9,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, Di
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { useForm } from '~/hooks/use-form';
+import { t } from '~/i18n/i18n';
 import { useProjectListActions } from '~/state/project-list/project-list.context';
 
 interface SetupCommandProps {
@@ -39,7 +40,7 @@ function SetupCommandForm({ projectId, repository, onDone }: SetupCommandProps &
   return (
     <form onSubmit={handleSubmit} className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={id}>Command</Label>
+        <Label htmlFor={id}>{t('repositories.setup.command')}</Label>
         <Input
           id={id}
           name="setupCommand"
@@ -54,7 +55,7 @@ function SetupCommandForm({ projectId, repository, onDone }: SetupCommandProps &
           }}
         />
         <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-          Leave this empty to run nothing. Join several with &amp;&amp;.
+          {t('repositories.setup.commandHint')}
         </p>
       </div>
       {error !== null && (
@@ -63,9 +64,9 @@ function SetupCommandForm({ projectId, repository, onDone }: SetupCommandProps &
         </Alert>
       )}
       <div className="flex justify-end gap-2">
-        <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
+        <DialogClose render={<Button type="button" variant="outline" />}>{t('common.cancel')}</DialogClose>
         <Button type="submit" disabled={status === 'saving'} focusableWhenDisabled className="aria-disabled:opacity-50">
-          Save
+          {t('common.save')}
         </Button>
       </div>
     </form>
@@ -84,20 +85,22 @@ export function SetupCommandDialog({ projectId, repository }: SetupCommandProps)
             type="button"
             size="xs"
             variant="ghost"
-            aria-label={setupCommand === null ? `Add a setup command to ${name}` : `Change the setup command of ${name}, ${setupCommand}`}
+            aria-label={
+              setupCommand === null
+                ? t('repositories.setup.addTo', { name })
+                : t('repositories.setup.change', { name, command: setupCommand })
+            }
             className="mt-0.5 -ml-2 max-w-full justify-start font-normal text-muted-foreground"
           />
         }
       >
         <TerminalIcon />
-        <span className={setupCommand === null ? '' : 'truncate font-mono'}>{setupCommand ?? 'Add a setup command'}</span>
+        <span className={setupCommand === null ? '' : 'truncate font-mono'}>{setupCommand ?? t('repositories.setup.add')}</span>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="pr-8 leading-tight wrap-anywhere">Setup command of {name}</DialogTitle>
-          <DialogDescription>
-            Runs in each new worktree before the agent starts, as in your terminal: with your network and your files.
-          </DialogDescription>
+          <DialogTitle className="pr-8 leading-tight wrap-anywhere">{t('repositories.setup.of', { name })}</DialogTitle>
+          <DialogDescription>{t('repositories.setup.hint')}</DialogDescription>
         </DialogHeader>
         <SetupCommandForm
           projectId={projectId}

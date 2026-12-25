@@ -4,6 +4,7 @@ import { type ChangeEvent, useRef } from 'react';
 import { Hint } from '~/components/hint';
 import { InputGroupButton } from '~/components/ui/input-group';
 import { TooltipTrigger } from '~/components/ui/tooltip';
+import { t } from '~/i18n/i18n';
 
 /** Opens the system's picker for one file or several, to go with the message. On a phone that offers its photos and its camera too. */
 export function AttachButton({ onPick }: { readonly onPick: (files: readonly File[]) => void }) {
@@ -17,13 +18,13 @@ export function AttachButton({ onPick }: { readonly onPick: (files: readonly Fil
 
   return (
     <>
-      <input ref={inputRef} type="file" name="files" aria-label="Files to attach" multiple hidden onChange={handleChange} />
-      <Hint title="Attach files" description="Or paste them, or drop them anywhere on the page.">
+      <input ref={inputRef} type="file" name="files" aria-label={t('files.toAttach')} multiple hidden onChange={handleChange} />
+      <Hint title={t('files.attach')} description={t('files.attachHint')}>
         <TooltipTrigger
           render={
             <InputGroupButton
               size="icon-sm"
-              aria-label="Attach files"
+              aria-label={t('files.attach')}
               onClick={() => {
                 inputRef.current?.click();
               }}

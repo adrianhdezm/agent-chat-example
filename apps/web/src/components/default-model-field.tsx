@@ -4,6 +4,7 @@ import { HARNESS_NAME, type Harnesses, MODELS, MODEL_NAME, modelIdSchema } from 
 
 import { SettingRow } from '~/components/setting-row';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '~/components/ui/select';
+import { t } from '~/i18n/i18n';
 import { useAgentListActions } from '~/state/agent-list/agent-list.context';
 
 /** The model a harness runs what names none on: its built-in agent, and the threads with it that were not switched to another. */
@@ -12,11 +13,7 @@ export function DefaultModelField({ harness: { id: harness, defaultModel } }: { 
   const id = useId();
   const name = HARNESS_NAME[harness];
   return (
-    <SettingRow
-      id={id}
-      label={`Default ${name} model`}
-      description={`For ${name} and any agent without a model of its own. Open threads take it from their next message, unless you picked a model there.`}
-    >
+    <SettingRow id={id} label={t('settings.defaultModel', { name })} description={t('settings.defaultModelHint', { name })}>
       <Select
         name={`default-model-${harness}`}
         value={defaultModel}

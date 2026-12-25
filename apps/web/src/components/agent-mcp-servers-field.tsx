@@ -1,5 +1,6 @@
 import { PickList } from '~/components/pick-list';
 import { withTokenNames } from '~/helpers/access-token.helper';
+import { t } from '~/i18n/i18n';
 import { useAccessTokenList } from '~/state/access-token-list/access-token-list.context';
 import { useMcpServerList } from '~/state/mcp-server-list/mcp-server-list.context';
 
@@ -15,16 +16,11 @@ export function AgentMcpServersField({ mcpServerIds, onEdit }: AgentMcpServersFi
   const { tokens } = useAccessTokenList();
   return (
     <fieldset className="flex min-w-0 flex-col gap-2">
-      <legend className="text-sm font-medium">MCP servers</legend>
-      <p className="text-sm text-muted-foreground">
-        Where the agent gets more tools from, which it uses without asking. All its threads have the servers it has now: a server you add is
-        there from the next turn, and one you take away is gone at once.
-      </p>
-      {status === 'loading' && <p className="text-sm text-muted-foreground">Loading the MCP servers…</p>}
-      {status === 'failed' && <p className="text-sm text-muted-foreground">The MCP servers could not be loaded.</p>}
-      {status === 'ready' && servers.length === 0 && (
-        <p className="text-sm text-muted-foreground">There are none yet. Add one under MCP servers, in the sidebar.</p>
-      )}
+      <legend className="text-sm font-medium">{t('common.mcpServers')}</legend>
+      <p className="text-sm text-muted-foreground">{t('agents.serversHint')}</p>
+      {status === 'loading' && <p className="text-sm text-muted-foreground">{t('agents.serversLoading')}</p>}
+      {status === 'failed' && <p className="text-sm text-muted-foreground">{t('agents.serversFailed')}</p>}
+      {status === 'ready' && servers.length === 0 && <p className="text-sm text-muted-foreground">{t('agents.serversEmpty')}</p>}
       {servers.length > 0 && (
         <PickList
           name="mcpServers"

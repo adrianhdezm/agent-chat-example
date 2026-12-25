@@ -1,22 +1,24 @@
 import type { Effort, ModelId, TokenUsage, Turn } from '@cortex/protocol';
 
 import { formatRun } from '~/helpers/run.helper';
-
-const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+import { formatNumber } from '~/i18n/format';
+import { t } from '~/i18n/i18n';
 
 /** A number of tokens in short, as `52.7K`. */
 export function formatTokenCount(tokens: number): string {
-  return COMPACT.format(tokens);
+  return formatNumber(tokens, { notation: 'compact', maximumFractionDigits: 1 });
 }
 
 /** How long a turn took: to the tenth of a second under ten seconds, then to the second. */
 function formatDuration(durationMs: number): string {
   const seconds = durationMs / 1000;
   if (seconds < 10) {
-    return `${seconds.toFixed(1)}s`;
+    return t('usage.seconds', { seconds: formatNumber(seconds, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
   }
   const whole = Math.round(seconds);
-  return whole < 60 ? `${String(whole)}s` : `${String(Math.floor(whole / 60))}m ${String(whole % 60)}s`;
+  return whole < 60
+    ? t('usage.seconds', { seconds: String(whole) })
+    : t('usage.minutes', { minutes: String(Math.floor(whole / 60)), seconds: String(whole % 60) });
 }
 
 /** The tokens the model read and wrote. Null for none at all: a gateway may not count them, and a refused request uses none. */
@@ -24,8 +26,10 @@ export function formatTokens({ inputTokens, cachedInputTokens, outputTokens }: T
   if (inputTokens === 0 && outputTokens === 0) {
     return null;
   }
-  const cached = cachedInputTokens === 0 ? '' : ` (${COMPACT.format(cachedInputTokens)} cached)`;
-  return `${COMPACT.format(inputTokens)} tokens in${cached}, ${COMPACT.format(outputTokens)} out`;
+  const [input, output] = [formatTokenCount(inputTokens), formatTokenCount(outputTokens)];
+  return cachedInputTokens === 0
+    ? t('usage.tokens', { input, output })
+    : t('usage.tokensCached', { input, cached: formatTokenCount(cachedInputTokens), output });
 }
 
 /** A turn as its footer sums it up: what it took, and the model that ran it with its effort, when they are known. */

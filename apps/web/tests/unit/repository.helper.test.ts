@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { emptyRepositoryFields, listNames, toNewRepository, vsCodeUrlOf } from '~/helpers/repository.helper';
+import { emptyRepositoryFields, toNewRepository, vsCodeUrlOf } from '~/helpers/repository.helper';
 
 describe('repository.helper', () => {
   it.each([
@@ -31,10 +31,6 @@ describe('repository.helper', () => {
     ['part of a path', { from: 'folder', folder: 'code/api' }, 'the whole path of the folder']
   ] as const)('says what is wrong with %s', (_case, fields, expected) => {
     expect(toNewRepository({ ...emptyRepositoryFields, ...fields })).toContain(expected);
-  });
-
-  it('lists names in words', () => {
-    expect(listNames([{ name: 'api' }, { name: 'web' }])).toBe('api and web');
   });
 
   it.each([

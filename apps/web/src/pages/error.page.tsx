@@ -3,6 +3,7 @@ import { Link, useRouteError } from 'react-router';
 import { Notice, NoticePage } from '~/components/notice';
 import { ErrorPicture } from '~/components/pictures';
 import { Button, buttonVariants } from '~/components/ui/button';
+import { t } from '~/i18n/i18n';
 import { cn } from '~/lib/utils';
 
 interface ErrorPageProps {
@@ -17,10 +18,10 @@ export function ErrorPage({ hasSidebar }: ErrorPageProps) {
   const notice = (
     <Frame
       picture={<ErrorPicture />}
-      title="Something went wrong"
+      title={t('errors.title')}
       description={
         <>
-          This page could not be shown. Your threads are safe on the server, and loading the page again often helps.
+          {t('errors.hint')}
           <code className="mt-3 block rounded-md bg-muted px-2 py-1 text-xs">{error instanceof Error ? error.message : String(error)}</code>
         </>
       }
@@ -30,10 +31,10 @@ export function ErrorPage({ hasSidebar }: ErrorPageProps) {
           window.location.reload();
         }}
       >
-        Load again
+        {t('errors.reload')}
       </Button>
       <Link to="/" className={cn(buttonVariants({ variant: 'outline' }))}>
-        Go to the start
+        {t('common.goToStart')}
       </Link>
     </Frame>
   );

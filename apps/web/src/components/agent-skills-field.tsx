@@ -1,4 +1,5 @@
 import { PickList } from '~/components/pick-list';
+import { t } from '~/i18n/i18n';
 import { useSkillList } from '~/state/skill-list/skill-list.context';
 
 interface AgentSkillsFieldProps {
@@ -12,16 +13,11 @@ export function AgentSkillsField({ skillIds, onEdit }: AgentSkillsFieldProps) {
   const { status, skills } = useSkillList();
   return (
     <fieldset className="flex min-w-0 flex-col gap-2">
-      <legend className="text-sm font-medium">Skills</legend>
-      <p className="text-sm text-muted-foreground">
-        What the agent takes up when a task calls for it. A thread has them as they are when it begins, and takes them again when it is
-        asked to with Update skills, or switched to another model.
-      </p>
-      {status === 'loading' && <p className="text-sm text-muted-foreground">Loading the skills…</p>}
-      {status === 'failed' && <p className="text-sm text-muted-foreground">The skills could not be loaded.</p>}
-      {status === 'ready' && skills.length === 0 && (
-        <p className="text-sm text-muted-foreground">There are none yet. Make one under Skills, in the sidebar.</p>
-      )}
+      <legend className="text-sm font-medium">{t('common.skills')}</legend>
+      <p className="text-sm text-muted-foreground">{t('agents.skillsHint')}</p>
+      {status === 'loading' && <p className="text-sm text-muted-foreground">{t('agents.skillsLoading')}</p>}
+      {status === 'failed' && <p className="text-sm text-muted-foreground">{t('agents.skillsFailed')}</p>}
+      {status === 'ready' && skills.length === 0 && <p className="text-sm text-muted-foreground">{t('agents.skillsEmpty')}</p>}
       {skills.length > 0 && <PickList name="skills" items={skills} pickedIds={skillIds} onPick={onEdit} />}
     </fieldset>
   );

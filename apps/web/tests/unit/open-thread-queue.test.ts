@@ -104,4 +104,20 @@ describe('open-thread, its messages that wait', () => {
 
     expect(state.editedMessage).toEqual(editedMessage);
   });
+
+  it.each<OpenThreadState['status']>(['working', 'idle'])(
+    'keeps them in a thread that is %s, which it stays, as one more is refused',
+    (status) => {
+      const refusal: ServerEvent = { type: 'command_rejected', threadId: 'a', commandId: sendOf('x'), reason: 'No' };
+      const sent = openThreadReducer(
+        { ...working, status },
+        { type: 'sent', content: 'x', files: [], commandId: sendOf('x'), model: null, effort: null, isAside: false }
+      );
+
+      const state = receive(sent, refusal);
+
+      expect(state).toMatchObject({ status, entries: [], queuedMessages: working.queuedMessages, error: 'No' });
+      expect(state.refusedMessages).toHaveLength(1);
+    }
+  );
 });

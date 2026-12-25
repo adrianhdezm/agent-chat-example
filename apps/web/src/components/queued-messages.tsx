@@ -9,6 +9,7 @@ import { Bubble, BubbleContent } from '~/components/ui/bubble';
 import { Button } from '~/components/ui/button';
 import { Message, MessageContent, MessageFooter } from '~/components/ui/message';
 import { TooltipTrigger } from '~/components/ui/tooltip';
+import { t } from '~/i18n/i18n';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 
 interface QueueButtonProps {
@@ -46,8 +47,6 @@ function QueueButton({ name, description, isDisabled, onClick, children }: Queue
   );
 }
 
-const OFFLINE = 'Not while the server cannot be reached.';
-
 /**
  * A message that waits, in a bubble like the one it will be said in, with a dashed border as it is not said yet. Under it: whether
  * it only waits or goes next, and what can be done with it. Sending it now gives it to the agent in the turn under way, editing
@@ -62,23 +61,21 @@ function QueuedMessageItem({ message }: { readonly message: QueuedMessage }) {
 
   const whySendNow = (): string => {
     if (!isConnected) {
-      return OFFLINE;
+      return t('common.offline');
     }
-    return isNext
-      ? 'Asked for: the agent reads it with the next tool it uses, or at the start of the next turn.'
-      : 'The agent reads it in this turn, once the tool it is using is done, instead of after the turn.';
+    return isNext ? t('messages.queue.isNextHint') : t('messages.queue.sendNowHint');
   };
   const whyEdit = (): string => {
     if (!isConnected) {
-      return OFFLINE;
+      return t('common.offline');
     }
-    return isEditing ? 'Send the message you are editing first, or cancel that.' : 'Takes it out of the queue and into the message box.';
+    return isEditing ? t('messages.queue.isEditingHint') : t('messages.queue.editHint');
   };
 
   return (
     <Message role="listitem" align="end">
       <MessageContent className="gap-1">
-        <span className="sr-only">You, queued: </span>
+        <span className="sr-only">{t('messages.youQueued')} </span>
         {files.length > 0 && <MessageFiles files={files} />}
         {content !== '' && (
           // The border's colour is set as the variant sets its own, which a class on the content would not replace.
@@ -89,9 +86,9 @@ function QueuedMessageItem({ message }: { readonly message: QueuedMessage }) {
           </Bubble>
         )}
         <MessageFooter className="gap-0.5 px-0">
-          <span className="mr-1.5 font-normal">{isNext ? 'Up next' : 'Queued'}</span>
+          <span className="mr-1.5 font-normal">{isNext ? t('messages.queue.next') : t('messages.queue.queued')}</span>
           <QueueButton
-            name="Send now"
+            name={t('messages.queue.sendNow')}
             description={whySendNow()}
             isDisabled={!isConnected || isNext}
             onClick={() => {
@@ -101,7 +98,7 @@ function QueuedMessageItem({ message }: { readonly message: QueuedMessage }) {
             <ArrowUpIcon />
           </QueueButton>
           <QueueButton
-            name="Edit queued message"
+            name={t('messages.queue.edit')}
             description={whyEdit()}
             isDisabled={!isConnected || isEditing}
             onClick={() => {
@@ -111,8 +108,8 @@ function QueuedMessageItem({ message }: { readonly message: QueuedMessage }) {
             <PencilIcon />
           </QueueButton>
           <QueueButton
-            name="Remove queued message"
-            description={isConnected ? 'Takes it out of the queue. The agent never gets it.' : OFFLINE}
+            name={t('messages.queue.remove')}
+            description={isConnected ? t('messages.queue.removeHint') : t('common.offline')}
             isDisabled={!isConnected}
             onClick={() => {
               unqueue(commandId);
@@ -137,7 +134,7 @@ export function QueuedMessages({ className }: { readonly className?: string | un
   }
 
   return (
-    <div role="list" aria-label="Queued messages" className={className}>
+    <div role="list" aria-label={t('messages.queue.label')} className={className}>
       {queuedMessages.map((message) => (
         <QueuedMessageItem key={message.commandId} message={message} />
       ))}

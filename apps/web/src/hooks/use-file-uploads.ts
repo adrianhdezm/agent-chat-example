@@ -4,6 +4,7 @@ import { MAX_FILE_BYTES, MAX_MESSAGE_FILES, type ThreadFile, fileNameSchema } fr
 
 import { formatFileSize } from '~/helpers/thread-file.helper';
 import type { DraftFile, useDraft } from '~/hooks/use-draft';
+import { t } from '~/i18n/i18n';
 import { showError } from '~/lib/error-toast';
 import { reasonOf } from '~/lib/http-error';
 import { ThreadFileService } from '~/services/thread-file.service';
@@ -31,9 +32,16 @@ interface FileUploads {
 /** Why the server would not take a file, now or if it is tried again. */
 function refusalOf({ name, size }: File): string | null {
   if (size > MAX_FILE_BYTES) {
-    return `Larger than ${formatFileSize(MAX_FILE_BYTES)}`;
+    return t('files.tooLarge', { size: formatFileSize(MAX_FILE_BYTES) });
   }
-  return fileNameSchema.safeParse(name).success ? null : 'Rename it: too long, or an odd character';
+  return fileNameSchema.safeParse(name).success ? null : t('files.badName');
+}
+
+/** A file as it is put in the box: on its way, or refused. */
+function toDraftFile(source: File): DraftFile {
+  const { name, size } = source;
+  const error = refusalOf(source);
+  return { key: crypto.randomUUID(), name, size, uploaded: null, error, source: error === null ? source : null };
 }
 
 /** Those under way, by the keys of their files, which are given up as the message box goes away. */
@@ -73,7 +81,7 @@ export function useFileUploads(
       // Nobody waits for one that was removed.
       if (!controller.signal.aborted) {
         console.error('Could not upload a file', err);
-        changeFiles({ type: 'file_changed', key, change: { uploaded: null, error: reasonOf(err, 'Could not be uploaded') } });
+        changeFiles({ type: 'file_changed', key, change: { uploaded: null, error: reasonOf(err, t('files.uploadError')) } });
       }
     } finally {
       uploads.current.delete(key);
@@ -83,20 +91,9 @@ export function useFileUploads(
   const add = (sources: readonly File[]): void => {
     const taken = sources.slice(0, Math.max(0, MAX_MESSAGE_FILES - files.length));
     if (taken.length < sources.length) {
-      const left = sources.length - taken.length;
-      showError(`A message takes ${String(MAX_MESSAGE_FILES)} files. ${String(left)} ${left === 1 ? 'was' : 'were'} left out.`);
+      showError(t('files.leftOut', { limit: MAX_MESSAGE_FILES, count: sources.length - taken.length }));
     }
-    const added = taken.map((source) => {
-      const error = refusalOf(source);
-      return {
-        key: crypto.randomUUID(),
-        name: source.name,
-        size: source.size,
-        uploaded: null,
-        error,
-        source: error === null ? source : null
-      };
-    });
+    const added = taken.map(toDraftFile);
     changeFiles({ type: 'files_added', files: added });
     for (const { key, source } of added) {
       if (source !== null) {

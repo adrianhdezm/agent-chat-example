@@ -10,6 +10,7 @@ import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { SidebarGroupAction } from '~/components/ui/sidebar';
 import { useForm } from '~/hooks/use-form';
+import { t } from '~/i18n/i18n';
 import { useProjectListActions } from '~/state/project-list/project-list.context';
 
 const emptyFields = { name: '' };
@@ -19,7 +20,7 @@ function NewProjectForm({ onDone }: { readonly onDone: () => void }) {
   const nameId = useId();
   const { fields, status, error, edit, submit } = useForm(emptyFields, async ({ name }) => {
     if (name.trim() === '') {
-      return 'Give the project a name';
+      return t('projects.nameError');
     }
     const result = await create({ name: name.trim() });
     return result.ok ? undefined : result.message;
@@ -40,7 +41,7 @@ function NewProjectForm({ onDone }: { readonly onDone: () => void }) {
   return (
     <form onSubmit={handleSubmit} className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <Label htmlFor={nameId}>Name</Label>
+        <Label htmlFor={nameId}>{t('common.name')}</Label>
         <Input
           id={nameId}
           name="name"
@@ -58,9 +59,9 @@ function NewProjectForm({ onDone }: { readonly onDone: () => void }) {
         </Alert>
       )}
       <div className="flex justify-end gap-2">
-        <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
+        <DialogClose render={<Button type="button" variant="outline" />}>{t('common.cancel')}</DialogClose>
         <Button type="submit" disabled={status === 'saving'} focusableWhenDisabled className="aria-disabled:opacity-50">
-          Create
+          {t('common.create')}
         </Button>
       </div>
     </form>
@@ -72,13 +73,13 @@ export function NewProjectDialog() {
   const [isOpen, setOpen] = useReducer((_isOpen: boolean, next: boolean) => next, false);
   return (
     <Dialog open={isOpen} onOpenChange={setOpen}>
-      <DialogTrigger render={<SidebarGroupAction type="button" aria-label="New project" />}>
+      <DialogTrigger render={<SidebarGroupAction type="button" aria-label={t('projects.new')} />}>
         <PlusIcon />
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>New project</DialogTitle>
-          <DialogDescription>Groups the threads that belong together.</DialogDescription>
+          <DialogTitle>{t('projects.new')}</DialogTitle>
+          <DialogDescription>{t('projects.newHint')}</DialogDescription>
         </DialogHeader>
         <NewProjectForm
           onDone={() => {

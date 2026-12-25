@@ -5,6 +5,7 @@ import { type HarnessId, MODEL_NAME, type ModelId, isModelOf } from '@cortex/pro
 
 import { DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '~/components/ui/dropdown-menu';
 import { offeredModels } from '~/helpers/model.helper';
+import { t } from '~/i18n/i18n';
 import { cn } from '~/lib/utils';
 
 const ITEM_CLASS = 'rounded-lg pr-9 pl-2.5 data-checked:bg-muted *:data-[slot=dropdown-menu-radio-item-indicator]:right-2.5';
@@ -58,7 +59,7 @@ export function ModelItems({ harness, model, onPick }: ModelItemsProps) {
       }}
     >
       <div id={id} className="px-2.5 pt-1.5 pb-2 text-xs text-muted-foreground">
-        Model
+        {t('agents.model')}
       </div>
       {latest.map((option) => (
         <ModelItem key={option.model} model={option.model} purpose={option.purpose} />
@@ -69,7 +70,7 @@ export function ModelItems({ harness, model, onPick }: ModelItemsProps) {
         onClick={toggle}
         className="justify-between rounded-lg px-2.5 py-1.5 text-muted-foreground pointer-coarse:min-h-11"
       >
-        Earlier versions
+        {t('run.earlierVersions')}
         <ChevronRightIcon className={cn('transition-transform', isUnfolded && 'rotate-90')} />
       </DropdownMenuItem>
       {isUnfolded && earlier.map((option) => <ModelItem key={option} model={option} />)}

@@ -16,8 +16,8 @@ import {
   SelectTrigger,
   SelectValue
 } from '~/components/ui/select';
-import { STATUS_LABEL } from '~/helpers/harness.helper';
 import { formatRun } from '~/helpers/run.helper';
+import { t } from '~/i18n/i18n';
 import { AGENTS_PATH } from '~/paths';
 import { useAgentList } from '~/state/agent-list/agent-list.context';
 import { isAvailable, runOfAgent, shownAgents, statusOf } from '~/state/agent-list/agent-list.selectors';
@@ -49,7 +49,7 @@ function AgentItem({ agent }: { readonly agent: Agent }) {
           {agent.name}
         </span>
         <span id={`${id}-run`} className="truncate text-xs text-muted-foreground">
-          {isSetUp ? run && formatRun(run) : STATUS_LABEL[statusOf(agent.harness, harnesses) ?? 'not_set_up']}
+          {isSetUp ? run && formatRun(run) : t(`harness.status.${statusOf(agent.harness, harnesses) ?? 'not_set_up'}`)}
         </span>
       </span>
     </SelectItem>
@@ -82,7 +82,7 @@ export function AgentPicker() {
         focusableWhenDisabled
         className="-ml-1 max-w-64 min-w-0 rounded-full border-transparent px-2 text-foreground aria-disabled:pointer-events-none aria-disabled:opacity-50"
       >
-        <span className="sr-only">Agent: </span>
+        <span className="sr-only">{t('agents.ofThread')} </span>
         <HarnessIcon harness={thread.agent.harness} />
         <span className="truncate">{thread.agent.name}</span>
         <ChevronDownIcon className="size-4 text-muted-foreground" />
@@ -103,7 +103,7 @@ export function AgentPicker() {
       }}
     >
       <SelectTrigger
-        aria-label="Agent"
+        aria-label={t('common.agent')}
         className="-ml-1 max-w-64 min-w-0 rounded-full border-transparent px-2 font-medium text-foreground hover:bg-muted data-popup-open:bg-muted dark:bg-transparent dark:hover:bg-muted"
       >
         <SelectValue>
@@ -113,14 +113,14 @@ export function AgentPicker() {
       </SelectTrigger>
       <SelectContent side="top" align="start" sideOffset={8} alignItemWithTrigger={false} className="w-80 rounded-xl p-1.5">
         <SelectGroup className="p-0">
-          <SelectLabel className="px-2.5 pt-1.5 pb-2">Agent for this whole thread</SelectLabel>
+          <SelectLabel className="px-2.5 pt-1.5 pb-2">{t('agents.forWholeThread')}</SelectLabel>
           {shownAgents(agents, harnesses).map((agent) => (
             <AgentItem key={agent.id} agent={agent} />
           ))}
         </SelectGroup>
         <SelectSeparator />
         <SelectItem value={MANAGE} className="rounded-lg py-2 pl-2.5">
-          Manage agents…
+          {t('agents.manage')}
         </SelectItem>
       </SelectContent>
     </Select>

@@ -6,6 +6,7 @@ import { FileTile } from '~/components/file-tile';
 import { Button } from '~/components/ui/button';
 import { InputGroupAddon } from '~/components/ui/input-group';
 import type { DraftFile } from '~/hooks/use-draft';
+import { t } from '~/i18n/i18n';
 
 interface DraftFilesProps {
   readonly threadId: string;
@@ -32,7 +33,7 @@ function PendingTile({ file, onRetry }: { readonly file: DraftFile; readonly onR
   if (error === null) {
     return (
       <div role="status" className="h-14 rounded-xl border bg-background">
-        <FileLabel name={name} size={size} icon={<LoaderCircleIcon className="animate-spin" />} note="Uploading…" />
+        <FileLabel name={name} size={size} icon={<LoaderCircleIcon className="animate-spin" />} note={t('files.uploading')} />
       </div>
     );
   }
@@ -53,7 +54,7 @@ function PendingTile({ file, onRetry }: { readonly file: DraftFile; readonly onR
           type="button"
           variant="ghost"
           size="icon-sm"
-          aria-label={`Try ${name} again`}
+          aria-label={t('files.tryAgain', { name })}
           onClick={(event) => {
             moveFocus(event.currentTarget, false);
             onRetry(file);
@@ -89,7 +90,7 @@ export function DraftFiles({ threadId, files, onRetry, onRemove }: DraftFilesPro
       {/* As high as two files, the gap between them and the padding, which is for the buttons that stand out over their corners. */}
       <ul
         ref={listRef}
-        aria-label="Attached files"
+        aria-label={t('files.attached')}
         className="flex max-h-32.5 w-full scroll-fade-y scrollbar-thin flex-wrap gap-2.5 overflow-y-auto pt-2 pr-2"
       >
         {files.map((file) => (
@@ -99,7 +100,7 @@ export function DraftFiles({ threadId, files, onRetry, onRemove }: DraftFilesPro
               type="button"
               variant="outline"
               size="icon-xs"
-              aria-label={`Remove ${file.name}`}
+              aria-label={t('files.remove', { name: file.name })}
               data-remove
               onClick={(event) => {
                 moveFocus(event.currentTarget, true);

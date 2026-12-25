@@ -2,11 +2,12 @@ import { type ReactNode, useCallback, useMemo, useReducer } from 'react';
 
 import type { NewSkill, ServerEvent } from '@cortex/protocol';
 
+import { t } from '~/i18n/i18n';
 import { failed, succeeded } from '~/lib/action-result';
 import { showError } from '~/lib/error-toast';
 import { HttpError } from '~/lib/http-error';
-import { refreshList } from '~/lib/refresh-lists';
 import { SkillService } from '~/services/skill.service';
+import { refreshList } from '~/state/refresh-lists';
 import { useServerEvent } from '~/state/server-connection/server-connection.context';
 import { SkillListActionsContext, SkillListContext } from '~/state/skill-list/skill-list.context';
 import { emptySkillList, skillListReducer } from '~/state/skill-list/skill-list.reducer';
@@ -25,7 +26,7 @@ async function loadSkills() {
 /** Holds the skills and the requests that change them, and reads them again when the server says they changed. */
 export function SkillListProvider({ children }: { readonly children: ReactNode }) {
   const [state, dispatch] = useReducer(skillListReducer, emptySkillList);
-  const { refresh, markChanged } = useListRefresh(loadSkills, dispatch, 'Could not load the skills');
+  const { refresh, markChanged } = useListRefresh(loadSkills, dispatch, t('skills.loadError'));
 
   useServerEvent((event) => {
     if (REFRESH_EVENTS.includes(event.type)) {
@@ -43,7 +44,7 @@ export function SkillListProvider({ children }: { readonly children: ReactNode }
         return succeeded(skill);
       } catch (err) {
         console.error('Could not save the skill', err);
-        return failed(err instanceof HttpError && err.status < 500 ? err.message : 'Could not save the skill');
+        return failed(err instanceof HttpError && err.status < 500 ? err.message : t('skills.saveError'));
       }
     },
     [markChanged]
@@ -58,8 +59,8 @@ export function SkillListProvider({ children }: { readonly children: ReactNode }
         return succeeded();
       } catch (err) {
         console.error('Could not delete the skill', err);
-        showError('Could not delete the skill');
-        return failed('Could not delete the skill');
+        showError(t('skills.deleteError'));
+        return failed(t('skills.deleteError'));
       }
     },
     [markChanged]

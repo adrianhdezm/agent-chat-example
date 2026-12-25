@@ -7,6 +7,8 @@ import {
   newAccessTokenSchema
 } from '@cortex/protocol';
 
+import { t } from '~/i18n/i18n';
+
 /** A token as the form shows it. */
 export interface AccessTokenFieldValues {
   readonly name: string;
@@ -21,9 +23,7 @@ export function fieldsOf(token: AccessToken | undefined): AccessTokenFieldValues
 
 /** Why what the form describes is no token, by the field that is wrong. */
 function errorAt(field: PropertyKey | undefined): string {
-  return field === 'name'
-    ? `Name the token in lowercase letters, digits and single hyphens, as github-work, in up to ${String(MAX_ACCESS_TOKEN_NAME_LENGTH)} characters.`
-    : 'Paste the token alone, without spaces or a word before it, as Bearer. That goes in the header.';
+  return field === 'name' ? t('tokens.nameError', { limit: MAX_ACCESS_TOKEN_NAME_LENGTH }) : t('tokens.valueError');
 }
 
 /** The new token the form describes, or why it is none. */

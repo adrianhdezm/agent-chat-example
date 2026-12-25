@@ -6,6 +6,7 @@ import { Message, MessageContent } from '~/components/ui/message';
 import { UserMessageActions } from '~/components/user-message-actions';
 import { UserMessageEditor } from '~/components/user-message-editor';
 import { useReveal } from '~/hooks/use-reveal';
+import { t } from '~/i18n/i18n';
 import { useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 import type { SpokenMessage } from '~/state/open-thread/open-thread.reducer';
 
@@ -62,7 +63,7 @@ export function UserMessage({ message }: { readonly message: SpokenMessage }) {
   return (
     <Message ref={rowRef} align="end">
       <MessageContent>
-        <span className="sr-only">You: </span>
+        <span className="sr-only">{t('messages.you')} </span>
         {files.length > 0 && <MessageFiles files={files} />}
         {content !== '' && (
           <Bubble align="end" variant="muted">

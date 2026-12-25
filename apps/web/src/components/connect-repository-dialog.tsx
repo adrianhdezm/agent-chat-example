@@ -7,6 +7,7 @@ import { Button } from '~/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '~/components/ui/dialog';
 import { emptyRepositoryFields, toNewRepository } from '~/helpers/repository.helper';
 import { useForm } from '~/hooks/use-form';
+import { t } from '~/i18n/i18n';
 import { showError } from '~/lib/error-toast';
 import { useProjectListActions } from '~/state/project-list/project-list.context';
 
@@ -57,9 +58,9 @@ function ConnectForm({ projectId, onDone }: ConnectFormProps) {
         </Alert>
       )}
       <div className="flex justify-end gap-2">
-        <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
+        <DialogClose render={<Button type="button" variant="outline" />}>{t('common.cancel')}</DialogClose>
         <Button type="submit" disabled={isSaving} focusableWhenDisabled className="aria-disabled:opacity-50">
-          {isSaving ? 'Connecting…' : 'Connect'}
+          {isSaving ? t('repositories.connecting') : t('repositories.connectAction')}
         </Button>
       </div>
     </form>
@@ -73,12 +74,12 @@ export function ConnectRepositoryDialog({ projectId }: { readonly projectId: str
     <Dialog open={isOpen} onOpenChange={setOpen} disablePointerDismissal>
       <DialogTrigger render={<Button type="button" />}>
         <PlusIcon />
-        Connect a repository
+        {t('repositories.connect')}
       </DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto data-nested-dialog-open:opacity-0 sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Connect a repository</DialogTitle>
-          <DialogDescription>From GitHub, or a folder you have already.</DialogDescription>
+          <DialogTitle>{t('repositories.connect')}</DialogTitle>
+          <DialogDescription>{t('repositories.connectHint')}</DialogDescription>
         </DialogHeader>
         <ConnectForm
           projectId={projectId}

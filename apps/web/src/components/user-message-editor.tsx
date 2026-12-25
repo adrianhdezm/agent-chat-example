@@ -5,6 +5,7 @@ import { MAX_MESSAGE_LENGTH, type ThreadFile } from '@cortex/protocol';
 import { MessageFiles } from '~/components/message-files';
 import { Button } from '~/components/ui/button';
 import { Textarea } from '~/components/ui/textarea';
+import { t } from '~/i18n/i18n';
 import { useOpenThread } from '~/state/open-thread/open-thread.context';
 
 interface UserMessageEditorProps {
@@ -21,11 +22,11 @@ interface UserMessageEditorProps {
 function EditorNote({ id, isTooLong }: { readonly id: string; readonly isTooLong: boolean }) {
   return isTooLong ? (
     <p id={id} role="alert" className="mr-auto text-xs text-destructive">
-      Too long to send. The limit is {MAX_MESSAGE_LENGTH.toLocaleString('en')} characters.
+      {t('common.tooLongToSend', { limit: MAX_MESSAGE_LENGTH })}
     </p>
   ) : (
     <p id={id} className="mr-auto text-xs text-muted-foreground">
-      Saving restarts the thread from here: what followed is taken out.
+      {t('messages.editNote')}
     </p>
   );
 }
@@ -79,7 +80,7 @@ export function UserMessageEditor({ content, files, onCancel, onSave }: UserMess
       <Textarea
         ref={inputRef}
         name="edited-message"
-        aria-label="Edit message"
+        aria-label={t('common.editMessage')}
         aria-invalid={isTooLong}
         aria-describedby={noteId}
         autoComplete="off"
@@ -93,11 +94,11 @@ export function UserMessageEditor({ content, files, onCancel, onSave }: UserMess
       <div className="flex flex-wrap items-center justify-end gap-2">
         <EditorNote id={noteId} isTooLong={isTooLong} />
         <Button type="button" variant="outline" size="sm" onClick={onCancel}>
-          Cancel
+          {t('common.cancel')}
         </Button>
         {/* `disabled:` does not match a button that can still be focused. */}
         <Button type="submit" size="sm" disabled={!canSave} focusableWhenDisabled className="aria-disabled:opacity-50">
-          Save
+          {t('common.save')}
         </Button>
       </div>
     </form>

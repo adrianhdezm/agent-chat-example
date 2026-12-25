@@ -1,5 +1,7 @@
 import type { ThreadSkill } from '@cortex/protocol';
 
+import { t } from '~/i18n/i18n';
+
 /** Whether what a thread is told of a skill, and what the skill says, are the same: a change to what it says is another version. */
 function isSameSkill(one: ThreadSkill, other: ThreadSkill): boolean {
   return (
@@ -19,9 +21,9 @@ export function describeSkillChanges(taken: readonly ThreadSkill[], current: rea
   const removed = taken.filter(({ id }) => !current.some((skill) => skill.id === id));
   const updated = current.filter((skill) => taken.some((had) => had.id === skill.id && !isSameSkill(had, skill)));
   const changes = [
-    ...added.map(({ name }) => `${name} added`),
-    ...updated.map(({ name }) => `${name} updated`),
-    ...removed.map(({ name }) => `${name} removed`)
+    ...added.map(({ name }) => t('skills.added', { name })),
+    ...updated.map(({ name }) => t('skills.updated', { name })),
+    ...removed.map(({ name }) => t('skills.removed', { name }))
   ];
   return changes.length === 0 ? null : changes.join(', ');
 }

@@ -2,13 +2,14 @@ import { type ReactNode, useCallback, useMemo, useReducer } from 'react';
 
 import type { McpServer, McpServerChanges, NewMcpServer, ServerEvent } from '@cortex/protocol';
 
+import { t } from '~/i18n/i18n';
 import { type ActionResult, failed, succeeded } from '~/lib/action-result';
 import { showError } from '~/lib/error-toast';
 import { HttpError } from '~/lib/http-error';
-import { refreshList } from '~/lib/refresh-lists';
 import { McpServerService } from '~/services/mcp-server.service';
 import { McpServerListActionsContext, McpServerListContext } from '~/state/mcp-server-list/mcp-server-list.context';
 import { emptyMcpServerList, mcpServerListReducer } from '~/state/mcp-server-list/mcp-server-list.reducer';
+import { refreshList } from '~/state/refresh-lists';
 import { useServerEvent } from '~/state/server-connection/server-connection.context';
 import { useListRefresh } from '~/state/use-list-refresh';
 
@@ -25,7 +26,7 @@ async function loadMcpServers() {
 /** Holds the MCP servers and the requests that change them, and reads them again when the server says they changed. */
 export function McpServerListProvider({ children }: { readonly children: ReactNode }) {
   const [state, dispatch] = useReducer(mcpServerListReducer, emptyMcpServerList);
-  const { refresh, markChanged } = useListRefresh(loadMcpServers, dispatch, 'Could not load the MCP servers');
+  const { refresh, markChanged } = useListRefresh(loadMcpServers, dispatch, t('mcp.loadError'));
 
   useServerEvent((event) => {
     if (REFRESH_EVENTS.includes(event.type)) {
@@ -43,7 +44,7 @@ export function McpServerListProvider({ children }: { readonly children: ReactNo
         return succeeded(server);
       } catch (err) {
         console.error('Could not save the MCP server', err);
-        return failed(err instanceof HttpError && err.status < 500 ? err.message : 'Could not save the MCP server');
+        return failed(err instanceof HttpError && err.status < 500 ? err.message : t('mcp.saveError'));
       }
     },
     [markChanged]
@@ -62,8 +63,8 @@ export function McpServerListProvider({ children }: { readonly children: ReactNo
         return succeeded();
       } catch (err) {
         console.error('Could not delete the MCP server', err);
-        showError('Could not delete the MCP server');
-        return failed('Could not delete the MCP server');
+        showError(t('mcp.deleteError'));
+        return failed(t('mcp.deleteError'));
       }
     },
     [markChanged]

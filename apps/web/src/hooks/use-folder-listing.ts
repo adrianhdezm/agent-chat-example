@@ -2,6 +2,7 @@ import { useCallback, useEffect, useReducer, useRef } from 'react';
 
 import type { FolderListing } from '@cortex/protocol';
 
+import { t } from '~/i18n/i18n';
 import { reasonOf } from '~/lib/http-error';
 import { FolderService } from '~/services/folder.service';
 
@@ -54,7 +55,7 @@ export function useFolderListing(start: string): OpenFolder {
       ended = { type: 'opened', listing: await folderService.list(folder) };
     } catch (err) {
       console.error('Could not look into a folder', err);
-      ended = { type: 'refused', error: reasonOf(err, 'Could not look into the folder') };
+      ended = { type: 'refused', error: reasonOf(err, t('repositories.folders.loadError')) };
     }
     if (id === lastRef.current) {
       dispatch(ended);

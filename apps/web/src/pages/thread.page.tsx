@@ -10,6 +10,7 @@ import { ThreadNotFoundPicture, WelcomePicture } from '~/components/pictures';
 import { ThreadHeader } from '~/components/thread-header';
 import { Alert, AlertDescription } from '~/components/ui/alert';
 import { buttonVariants } from '~/components/ui/button';
+import { t } from '~/i18n/i18n';
 import { useAgentList } from '~/state/agent-list/agent-list.context';
 import { isNothingSetUp } from '~/state/agent-list/agent-list.selectors';
 import { useOpenThread } from '~/state/open-thread/open-thread.context';
@@ -19,7 +20,7 @@ function Welcome() {
   if (harnesses !== null && isNothingSetUp(harnesses)) {
     return <FirstSetup harnesses={harnesses} />;
   }
-  return <Notice picture={<WelcomePicture />} title="Welcome to Cortex" description="Select a thread or create a new one to get started" />;
+  return <Notice picture={<WelcomePicture />} title={t('common.welcome')} description={t('threads.welcomeHint')} />;
 }
 
 export function ThreadPage() {
@@ -27,13 +28,9 @@ export function ThreadPage() {
 
   if (status === 'not_found') {
     return (
-      <NoticePage
-        picture={<ThreadNotFoundPicture />}
-        title="Thread not found"
-        description="It may have been deleted, or the link is wrong. Your other threads are in the sidebar."
-      >
+      <NoticePage picture={<ThreadNotFoundPicture />} title={t('threads.notFound')} description={t('threads.notFoundHint')}>
         <Link to="/" className={buttonVariants()}>
-          Go to the start
+          {t('common.goToStart')}
         </Link>
       </NoticePage>
     );

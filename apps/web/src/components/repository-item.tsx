@@ -5,6 +5,7 @@ import type { Repository } from '@cortex/protocol';
 import { SetupCommandDialog } from '~/components/setup-command-dialog';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
+import { t } from '~/i18n/i18n';
 import { useProjectListActions } from '~/state/project-list/project-list.context';
 
 interface RepositoryItemProps {
@@ -24,14 +25,14 @@ export function RepositoryItem({ projectId, repository }: RepositoryItemProps) {
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="font-medium wrap-anywhere">{githubName ?? name}</span>
           {branch !== null && <span className="text-xs text-muted-foreground">{branch}</span>}
-          {canPush === false && <Badge variant="secondary">Read only</Badge>}
+          {canPush === false && <Badge variant="secondary">{t('repositories.readOnly')}</Badge>}
         </p>
         <p className="text-xs wrap-anywhere text-muted-foreground">{folder}</p>
         <SetupCommandDialog projectId={projectId} repository={repository} />
         {status === 'cloning' && (
           <p role="status" className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
             <LoaderCircleIcon aria-hidden="true" className="size-3 animate-spin" />
-            Cloning…
+            {t('repositories.cloning')}
           </p>
         )}
         {status === 'failed' && (
@@ -43,14 +44,14 @@ export function RepositoryItem({ projectId, repository }: RepositoryItemProps) {
       </div>
       {status === 'failed' && (
         <Button type="button" size="xs" variant="outline" onClick={() => void retryRepository(projectId, id)}>
-          Retry
+          {t('common.retry')}
         </Button>
       )}
       <Button
         type="button"
         size="icon-xs"
         variant="ghost"
-        aria-label={`Disconnect ${name}`}
+        aria-label={t('repositories.disconnect', { name })}
         onClick={() => void disconnectRepository(projectId, id)}
       >
         <XIcon />

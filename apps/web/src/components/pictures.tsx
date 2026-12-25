@@ -1,5 +1,6 @@
 import { type ReactNode, useId } from 'react';
 
+import { t } from '~/i18n/i18n';
 import { cn } from '~/lib/utils';
 
 /** Something there is. */
@@ -75,7 +76,7 @@ function Brain({ transform, folds, splitTo }: BrainProps) {
 /** For the welcome: a brain at ease, with every connection in place. */
 export function WelcomePicture() {
   return (
-    <Picture title="A smiling brain, connected on both sides">
+    <Picture title={t('pictures.welcome')}>
       <path
         d="M108 72L62 48L24 66M100 104L58 112L22 138M62 48L58 112M212 72L258 48L296 66M220 104L262 112L298 138M258 48L262 112"
         className={cn(SIGNAL, 'stroke-5')}
@@ -101,7 +102,7 @@ export function WelcomePicture() {
 /** For a page there is not: a 404, wired to the brain that is its zero. */
 export function PageNotFoundPicture() {
   return (
-    <Picture title="The number 404, drawn as connections to a brain, which is its zero">
+    <Picture title={t('pictures.pageNotFound')}>
       <path d="M72 46L32 118H112M84 88V156M262 46L222 118H296M274 88V156M208 118H222" className={cn(SIGNAL, 'stroke-6')} />
       <Brain transform="translate(160 104)" folds="M11-12C20-15 25-7 20 0C17 6 22 11 29 8M1 15C8 12 13 17 11 24" splitTo={36} />
       <Dots
@@ -124,7 +125,7 @@ export function PageNotFoundPicture() {
 /** For a thread there is not: a neuron draws a speech bubble, and its signal breaks off halfway. */
 export function ThreadNotFoundPicture() {
   return (
-    <Picture title="A neuron whose signal draws a speech bubble and breaks off halfway">
+    <Picture title={t('pictures.threadNotFound')}>
       <path d="M214 36H262C278 36 290 48 290 64V100C290 116 278 128 262 128H218L192 152V128H184" className={ABSENT} />
       <path
         d="M54 88C44 76 46 62 32 52M43 72C34 72 28 76 18 74M48 102C34 104 30 114 14 112M54 118C48 132 34 134 30 150M44 132C50 140 48 150 54 160M72 84C74 70 66 62 72 46"
@@ -186,7 +187,7 @@ function NetworkWithout({ title, children }: PictureProps) {
 /** For a project there is not: the folder is gone. */
 export function ProjectNotFoundPicture() {
   return (
-    <NetworkWithout title="A network around the empty outline of a folder">
+    <NetworkWithout title={t('pictures.projectNotFound')}>
       <path d="M104 56H142L156 74H216V152H104Z" className={cn(ABSENT, 'fill-muted')} />
       <path d="M104 92H216" className={ABSENT} />
     </NetworkWithout>
@@ -196,7 +197,7 @@ export function ProjectNotFoundPicture() {
 /** For an agent there is not: the robot is gone. */
 export function AgentNotFoundPicture() {
   return (
-    <NetworkWithout title="A network around the empty outline of a robot">
+    <NetworkWithout title={t('pictures.agentNotFound')}>
       <rect x="110" y="56" width="100" height="98" rx="26" className={cn(ABSENT, 'fill-muted')} />
       <path d="M160 54V36M143 130H177" className={ABSENT} />
       <circle cx="160" cy="26" r="9" className={ABSENT} />
@@ -209,7 +210,7 @@ export function AgentNotFoundPicture() {
 /** For a skill there is not: the page it was written on is gone. */
 export function SkillNotFoundPicture() {
   return (
-    <NetworkWithout title="A network around the empty outline of a written page">
+    <NetworkWithout title={t('pictures.skillNotFound')}>
       <path d="M118 46H186L206 66V160H118Z" className={cn(ABSENT, 'fill-muted')} />
       <path d="M186 46V66H206M136 92H188M136 114H188M136 136H168" className={ABSENT} />
     </NetworkWithout>
@@ -219,7 +220,7 @@ export function SkillNotFoundPicture() {
 /** For an MCP server there is not: nothing is plugged in where it was. */
 export function McpServerNotFoundPicture() {
   return (
-    <NetworkWithout title="A network around the empty outline of a plug">
+    <NetworkWithout title={t('pictures.mcpServerNotFound')}>
       <path d="M116 78H204V104C204 130 186 144 160 144C134 144 116 130 116 104Z" className={cn(ABSENT, 'fill-muted')} />
       <path d="M140 78V44M180 78V44M160 144V172" className={ABSENT} />
     </NetworkWithout>
@@ -229,7 +230,7 @@ export function McpServerNotFoundPicture() {
 /** For an error: a dizzy brain with a connection torn. */
 export function ErrorPicture() {
   return (
-    <Picture title="A dizzy brain with a torn connection and lightning around it">
+    <Picture title={t('pictures.error')}>
       <path
         d="M108 132C80 168 56 118 22 146M212 132C226 156 240 158 250 148M280 122C290 110 298 124 310 112"
         className={cn(SIGNAL, 'stroke-6')}

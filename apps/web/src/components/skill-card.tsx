@@ -6,6 +6,7 @@ import type { Skill } from '@cortex/protocol';
 import { Badge } from '~/components/ui/badge';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
 import { describeSkill } from '~/helpers/skill.helper';
+import { t } from '~/i18n/i18n';
 import { pathOfSkill } from '~/paths';
 
 /** A skill at a glance. All of it leads to the skill's own page. */
@@ -23,7 +24,7 @@ export function SkillCard({ skill }: { readonly skill: Skill }) {
         <CardDescription>{describeSkill(skill)}</CardDescription>
         {skill.invocableBy !== 'anyone' && (
           <CardAction>
-            <Badge variant="outline">{skill.invocableBy === 'agent' ? 'Agent only' : 'User only'}</Badge>
+            <Badge variant="outline">{skill.invocableBy === 'agent' ? t('skills.agentOnly') : t('skills.userOnly')}</Badge>
           </CardAction>
         )}
       </CardHeader>

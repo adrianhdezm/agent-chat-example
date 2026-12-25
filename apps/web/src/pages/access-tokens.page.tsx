@@ -7,6 +7,7 @@ import { LoadError } from '~/components/load-error';
 import { Button } from '~/components/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '~/components/ui/empty';
 import { Skeleton } from '~/components/ui/skeleton';
+import { t } from '~/i18n/i18n';
 import { useAccessTokenList, useAccessTokenListActions } from '~/state/access-token-list/access-token-list.context';
 
 /** The part of the settings with the tokens there are, where one is made, changed and deleted. */
@@ -18,10 +19,8 @@ export function AccessTokensPage() {
     <>
       <div className="flex items-start gap-4">
         <div className="flex-1">
-          <h2 className="font-medium">Tokens</h2>
-          <p className="text-sm text-muted-foreground">
-            Keys and tokens for the headers and addresses of MCP servers. They are saved encrypted, and never shown again.
-          </p>
+          <h2 className="font-medium">{t('common.tokens')}</h2>
+          <p className="text-sm text-muted-foreground">{t('tokens.pageHint')}</p>
         </div>
         <Button
           size="sm"
@@ -29,14 +28,14 @@ export function AccessTokensPage() {
             setMaking(true);
           }}
         >
-          <PlusIcon /> New token
+          <PlusIcon /> {t('tokens.new')}
         </Button>
         <AccessTokenDialog isOpen={isMaking} onOpenChange={setMaking} onSaved={() => undefined} />
       </div>
       {error !== null && <LoadError error={error} onRetry={refresh} />}
       {status === 'loading' && (
         <div role="status" className="flex flex-col gap-2">
-          <span className="sr-only">Loading tokens</span>
+          <span className="sr-only">{t('tokens.loading')}</span>
           <Skeleton className="h-16" />
           <Skeleton className="h-16" />
         </div>
@@ -47,13 +46,13 @@ export function AccessTokensPage() {
             <EmptyMedia variant="icon">
               <KeyRoundIcon />
             </EmptyMedia>
-            <EmptyTitle>No tokens yet</EmptyTitle>
-            <EmptyDescription>Make the first one with New token.</EmptyDescription>
+            <EmptyTitle>{t('tokens.empty')}</EmptyTitle>
+            <EmptyDescription>{t('tokens.emptyHint')}</EmptyDescription>
           </EmptyHeader>
         </Empty>
       )}
       {tokens.length > 0 && (
-        <ul aria-label="Tokens" className="divide-y rounded-xl border">
+        <ul aria-label={t('common.tokens')} className="divide-y rounded-xl border">
           {tokens.map((token) => (
             <li key={token.id}>
               <AccessTokenRow token={token} />

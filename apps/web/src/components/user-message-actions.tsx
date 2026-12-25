@@ -8,6 +8,7 @@ import { CodeBlockCopyButton } from '~/components/ui/code-block';
 import { MessageFooter } from '~/components/ui/message';
 import { TooltipTrigger } from '~/components/ui/tooltip';
 import { formatSentAt } from '~/helpers/message.helper';
+import { currentLanguage, t } from '~/i18n/i18n';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 
 interface UserMessageActionsProps {
@@ -31,17 +32,21 @@ export function UserMessageActions({ messageId, content, createdAt, editRef, onE
   const { status, isConnected } = useOpenThread();
   const { rewind } = useOpenThreadActions();
   const canChange = isConnected && status === 'idle';
-  const whyNot = isConnected ? 'Not while the agent works: stop it, or wait for it.' : 'Not while the server cannot be reached.';
+  const whyNot = isConnected ? t('messages.whileWorking') : t('common.offline');
 
   return (
     // In the space between two rows, which it takes none of: it is as high as that is.
     <MessageFooter className="absolute top-full right-0 h-6 gap-0.5 px-0 opacity-0 transition-opacity group-focus-within/message:opacity-100 group-hover/message:opacity-100 has-aria-expanded:opacity-100 pointer-coarse:opacity-100">
       {createdAt !== undefined && (
-        <time dateTime={createdAt} title={new Date(createdAt).toLocaleString('en')} className="mr-1.5 font-normal tabular-nums">
+        <time
+          dateTime={createdAt}
+          title={new Date(createdAt).toLocaleString(currentLanguage())}
+          className="mr-1.5 font-normal tabular-nums"
+        >
           {formatSentAt(createdAt, new Date())}
         </time>
       )}
-      <Hint title="Rewind to here" description={canChange ? 'Takes this message and everything after it out of the thread.' : whyNot}>
+      <Hint title={t('messages.rewindToHere')} description={canChange ? t('messages.rewindHint') : whyNot}>
         <ConfirmDestructive
           trigger={
             <TooltipTrigger
@@ -50,7 +55,7 @@ export function UserMessageActions({ messageId, content, createdAt, editRef, onE
                   type="button"
                   variant="ghost"
                   size="icon-xs"
-                  aria-label="Rewind to here"
+                  aria-label={t('messages.rewindToHere')}
                   disabled={!canChange}
                   focusableWhenDisabled
                   className={BUTTON_CLASS}
@@ -58,9 +63,9 @@ export function UserMessageActions({ messageId, content, createdAt, editRef, onE
               }
             />
           }
-          title="Rewind to here?"
-          description="This message and everything after it leave the thread, and the agent goes on from what was said before. The files it changed since stay as they are."
-          action="Rewind"
+          title={t('messages.rewindQuestion')}
+          description={t('messages.rewindLoss')}
+          action={t('messages.rewind')}
           onConfirm={() => {
             rewind(messageId);
           }}
@@ -68,7 +73,7 @@ export function UserMessageActions({ messageId, content, createdAt, editRef, onE
           <RotateCcwIcon />
         </ConfirmDestructive>
       </Hint>
-      <Hint title="Edit" description={canChange ? 'Saving sends this as your latest message and restarts from here.' : whyNot}>
+      <Hint title={t('messages.edit')} description={canChange ? t('messages.editHint') : whyNot}>
         <TooltipTrigger
           render={
             <Button
@@ -76,7 +81,7 @@ export function UserMessageActions({ messageId, content, createdAt, editRef, onE
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label="Edit message"
+              aria-label={t('common.editMessage')}
               disabled={!canChange}
               focusableWhenDisabled
               onClick={onEdit}
@@ -88,8 +93,8 @@ export function UserMessageActions({ messageId, content, createdAt, editRef, onE
         </TooltipTrigger>
       </Hint>
       {content !== '' && (
-        <Hint title="Copy">
-          <TooltipTrigger render={<CodeBlockCopyButton value={content} aria-label="Copy message" />} />
+        <Hint title={t('ui.copy')}>
+          <TooltipTrigger render={<CodeBlockCopyButton value={content} aria-label={t('common.copyMessage')} />} />
         </Hint>
       )}
     </MessageFooter>

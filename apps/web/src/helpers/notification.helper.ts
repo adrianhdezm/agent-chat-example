@@ -1,3 +1,4 @@
+import { t } from '~/i18n/i18n';
 import { readStored, store } from '~/lib/browser-store';
 
 const KEY = 'cortex.notifications';
@@ -55,7 +56,7 @@ export async function turnOnNotifications(): Promise<NotificationSetting> {
   if (permission !== 'granted') {
     return notificationSetting();
   }
-  if (!show({ title: 'Notifications are on', body: 'Cortex tells you here when an agent finishes.', tag: KEY })) {
+  if (!show({ title: t('notifications.on'), body: t('notifications.onHint'), tag: KEY })) {
     return 'unavailable';
   }
   store(KEY, 'on');
