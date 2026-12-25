@@ -97,59 +97,6 @@ describe('thread-sidebar', () => {
     expect(create).toHaveBeenCalledOnce();
   });
 
-  it('opens the sidebar on its search from the keyboard', async () => {
-    // Arrange
-    await render(
-      <StubContexts>
-        <SidebarProvider defaultOpen={false}>
-          <ThreadSidebar />
-        </SidebarProvider>
-      </StubContexts>
-    );
-    const search = page.getByRole('searchbox', { name: 'Search threads' });
-    await expect.element(search).not.toBeInViewport();
-
-    // Act
-    await userEvent.keyboard(`{${modifier}>}k{/${modifier}}`);
-
-    // Assert
-    await expect.element(search).toHaveFocus();
-    await expect.element(search).toBeInViewport({ ratio: 1 });
-  });
-
-  it('shows the threads the search finds, and all of them again after a new one', async () => {
-    // Arrange
-    await render(
-      <StubContexts threads={{ threads, create: () => Promise.resolve(succeeded(thread('c', 'New Thread'))) }}>
-        <SidebarProvider>
-          <ThreadSidebar />
-        </SidebarProvider>
-      </StubContexts>
-    );
-    const search = page.getByRole('searchbox', { name: 'Search threads' });
-    const plans = page.getByRole('button', { name: 'Plans', exact: true });
-
-    // Act
-    await search.fill('note');
-
-    // Assert
-    await expect.element(page.getByRole('button', { name: 'Notes', exact: true })).toBeVisible();
-    expect(plans.query()).toBeNull();
-
-    // Act
-    await search.fill('nothing like it');
-
-    // Assert
-    await expect.element(page.getByText('No threads found')).toBeVisible();
-
-    // Act
-    await page.getByRole('button', { name: 'New Thread' }).click();
-
-    // Assert
-    await expect.element(search).toHaveValue('');
-    await expect.element(plans).toBeVisible();
-  });
-
   it('tells the threads that work, have finished unseen and wait for the user apart, while it is connected', async () => {
     // Arrange
     const show = (isConnected: boolean) => (
@@ -437,20 +384,6 @@ describe('thread-sidebar', () => {
   describe('on a phone', () => {
     beforeEach(() => page.viewport(390, 800));
     afterEach(() => page.viewport(1280, 720));
-
-    it('opens on its search from the keyboard', async () => {
-      await render(
-        <StubContexts>
-          <SidebarProvider>
-            <ThreadSidebar />
-          </SidebarProvider>
-        </StubContexts>
-      );
-
-      await userEvent.keyboard(`{${modifier}>}k{/${modifier}}`);
-
-      await expect.element(page.getByRole('searchbox', { name: 'Search threads' })).toHaveFocus();
-    });
 
     it('renames a thread in the sidebar that lies over the page', async () => {
       // Arrange

@@ -1,7 +1,8 @@
-import { type ReactNode, useCallback, useMemo, useReducer } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useReducer } from 'react';
 
 import type { ServerEvent } from '@cortex/protocol';
 
+import { keepOnlyThreads } from '~/helpers/thread-store.helper';
 import { failed, succeeded } from '~/lib/action-result';
 import { showError } from '~/lib/error-toast';
 import { refreshList } from '~/lib/refresh-lists';
@@ -28,6 +29,13 @@ async function loadThreads() {
 export function ThreadListProvider({ children }: { readonly children: ReactNode }) {
   const [state, dispatch] = useReducer(threadListReducer, emptyThreadList);
   const { refresh, markChanged } = useListRefresh(loadThreads, dispatch, 'Could not load the threads');
+
+  // Every thread there is, so also what tells which are gone. Not each answer, as one that came too late may lack a new thread.
+  useEffect(() => {
+    if (state.status === 'ready') {
+      keepOnlyThreads(state.threads.map(({ id }) => id));
+    }
+  }, [state]);
 
   useServerEvent((event) => {
     if (REFRESH_EVENTS.includes(event.type)) {

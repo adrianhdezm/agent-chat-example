@@ -17,5 +17,23 @@ test.describe('restart', () => {
 
       await expect(main(page)).toContainText(/Answer 1: apples.*Answer 2: pears/s);
     });
+
+    test(`tries a turn of ${agent} again that the server stopped in, in its place`, async ({ app, page }) => {
+      await startThread(page, agent);
+      await say(page, 'apples');
+      await expect(main(page)).toContainText('Answer 1: apples');
+      await say(page, 'Write slowly');
+      await expect(main(page)).toContainText('word3 ');
+
+      await app.stop();
+      await app.start();
+      await expect(main(page)).toContainText('Interrupted');
+      await page.getByRole('button', { name: 'Retry' }).click();
+
+      await expect(main(page)).toContainText(/Answer 1: apples.*Write slowly.*word40/s);
+      await expect(main(page)).not.toContainText('Interrupted');
+      await expect(main(page).getByText('Write slowly')).toHaveCount(1);
+      await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0);
+    });
   }
 });

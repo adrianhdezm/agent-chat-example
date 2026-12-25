@@ -42,7 +42,7 @@ describe('thread-registry.actor', () => {
   it('lets go of a live thread once nobody follows it and it has nothing left to do', async () => {
     // Arrange
     const { agents, registry, threads, liveCount, threadId } = startRegistry();
-    registry.send({ type: 'subscribe', threadId, connectionId });
+    registry.send({ type: 'subscribe', threadId, connectionId, isLooking: true });
     registry.send({ ...hi, threadId });
 
     // Act and assert: a turn under way keeps it.
@@ -63,7 +63,7 @@ describe('thread-registry.actor', () => {
     registry.on('threads_changed', () => {
       changes += 1;
     });
-    registry.send({ type: 'subscribe', threadId, connectionId });
+    registry.send({ type: 'subscribe', threadId, connectionId, isLooking: true });
 
     // Act
     registry.send({ type: 'thread_rewound', threadId });
@@ -76,7 +76,7 @@ describe('thread-registry.actor', () => {
   it('lets go of a live thread that was only looked at', () => {
     const { registry, liveCount, threadId } = startRegistry();
 
-    registry.send({ type: 'subscribe', threadId, connectionId });
+    registry.send({ type: 'subscribe', threadId, connectionId, isLooking: true });
     expect(liveCount()).toBe(1);
     registry.send({ type: 'unsubscribe', threadId, connectionId });
 
@@ -97,7 +97,7 @@ describe('thread-registry.actor', () => {
   it('tells who follows a thread that failed, lets go of it, and goes on', () => {
     // Arrange: a save that fails, which stops the thread's actor.
     const { registry, threads, told, liveCount, threadId } = startRegistry();
-    registry.send({ type: 'subscribe', threadId, connectionId });
+    registry.send({ type: 'subscribe', threadId, connectionId, isLooking: true });
     vi.spyOn(threads, 'startMessage').mockImplementationOnce(() => {
       throw new Error('disk full');
     });

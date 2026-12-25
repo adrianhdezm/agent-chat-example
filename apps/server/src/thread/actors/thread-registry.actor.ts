@@ -121,6 +121,8 @@ export function createRegistryMachine({ threadMachine, notify }: RegistryMachine
               ]
             }
           ],
+          // A client only says so of the thread it follows, which is live for as long as it does.
+          look: { guard: { type: 'isLive', params: ({ event }) => event }, actions: { type: 'forward', params: ({ event }) => event } },
           unsubscribe: {
             guard: { type: 'isLive', params: ({ event }) => event },
             actions: { type: 'forward', params: ({ event }) => event }

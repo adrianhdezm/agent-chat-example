@@ -1,6 +1,7 @@
 import { XIcon } from 'lucide-react';
 import { useEffect } from 'react';
 
+import { LineCommentsBar } from '~/components/line-comments-bar';
 import { LoadError } from '~/components/load-error';
 import { RepositoryChanges } from '~/components/repository-changes';
 import { Button } from '~/components/ui/button';
@@ -10,27 +11,31 @@ import { Skeleton } from '~/components/ui/skeleton';
 import { useMediaQuery } from '~/hooks/use-media-query';
 import { useThreadChanges, useThreadChangesActions } from '~/state/thread-changes/thread-changes.context';
 
-function Changes() {
+/** The changes, over the comments on them. */
+function Changes({ onSent }: { readonly onSent: () => void }) {
   const { status, diffs } = useThreadChanges();
   const { refresh } = useThreadChangesActions();
   const changed = diffs.filter(({ fileCount, commits, error }) => fileCount > 0 || commits.length > 0 || error !== null);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-3">
-      {status === 'failed' && <LoadError error="Could not read the changes" onRetry={refresh} />}
-      {status === 'loading' && <Skeleton aria-label="Reading the changes" className="h-24 shrink-0" />}
-      {status === 'ready' && changed.length === 0 && (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>No changes</EmptyTitle>
-            <EmptyDescription>What the agent changes in the repositories of this thread shows up here after each turn.</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      )}
-      {changed.map((diff) => (
-        <RepositoryChanges key={diff.name} diff={diff} />
-      ))}
-    </div>
+    <>
+      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-3">
+        {status === 'failed' && <LoadError error="Could not read the changes" onRetry={refresh} />}
+        {status === 'loading' && <Skeleton aria-label="Reading the changes" className="h-24 shrink-0" />}
+        {status === 'ready' && changed.length === 0 && (
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>No changes</EmptyTitle>
+              <EmptyDescription>What the agent changes in the repositories of this thread shows up here after each turn.</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        )}
+        {changed.map((diff) => (
+          <RepositoryChanges key={diff.name} diff={diff} />
+        ))}
+      </div>
+      <LineCommentsBar onSent={onSent} />
+    </>
   );
 }
 
@@ -53,7 +58,8 @@ function SidePanel({ onClose }: { readonly onClose: () => void }) {
           <XIcon />
         </Button>
       </div>
-      <Changes />
+      {/* The thread is beside it. */}
+      <Changes onSent={() => undefined} />
     </aside>
   );
 }
@@ -76,7 +82,8 @@ export function ChangesPanel() {
       >
         <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-none">
           <SheetTitle className="flex h-12 shrink-0 items-center border-b px-3 text-sm">Changes</SheetTitle>
-          <Changes />
+          {/* The reply is under it. */}
+          <Changes onSent={hide} />
         </SheetContent>
       </Sheet>
     );

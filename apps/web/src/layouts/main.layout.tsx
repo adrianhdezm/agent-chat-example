@@ -1,12 +1,13 @@
 import { Outlet } from 'react-router';
 
+import { ThreadAlerts } from '~/components/thread-alerts';
 import { ThreadSidebar } from '~/components/thread-sidebar';
 import { SidebarInset, SidebarProvider } from '~/components/ui/sidebar';
 import { Toaster } from '~/components/ui/toast';
 import { AppStateProvider } from '~/state/app-state.provider';
 
 /**
- * What every page has around it: the state the pages share, the sidebar, and the frame a page is drawn in. It is the parent route of the
+ * What every page has around it: the state the pages share, the sidebar, what tells of an agent that finished, and the frame a page is drawn in. It is the parent route of the
  * pages, so it stays mounted from one to the next, and only the `Outlet` changes.
  */
 export function MainLayout() {
@@ -21,6 +22,7 @@ export function MainLayout() {
           <Outlet />
         </SidebarInset>
       </SidebarProvider>
+      <ThreadAlerts />
       <Toaster />
     </AppStateProvider>
   );

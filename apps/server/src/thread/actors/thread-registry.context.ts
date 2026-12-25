@@ -21,7 +21,8 @@ export type RegistryEvent =
   | { readonly type: 'thread_rewound'; readonly threadId: string }
   | { readonly type: 'agent_replaced'; readonly threadIds: readonly string[] }
   | { readonly type: 'mcp_server_failed'; readonly threadId: string; readonly message: string }
-  | { readonly type: 'subscribe'; readonly threadId: string; readonly connectionId: string }
+  | { readonly type: 'subscribe'; readonly threadId: string; readonly connectionId: string; readonly isLooking: boolean }
+  | { readonly type: 'look'; readonly threadId: string; readonly connectionId: string; readonly isLooking: boolean }
   | { readonly type: 'unsubscribe'; readonly threadId: string; readonly connectionId: string }
   | { readonly type: 'send'; readonly threadId: string; readonly content: string; readonly commandId: string }
   | { readonly type: 'stop'; readonly threadId: string }
@@ -36,7 +37,16 @@ export type ForThread = Extract<
   RegistryEvent,
   {
     type:
-      'subscribe' | 'unsubscribe' | 'send' | 'stop' | 'send_now' | 'unqueue' | 'thread_deleted' | 'thread_rewound' | 'mcp_server_failed';
+      | 'subscribe'
+      | 'look'
+      | 'unsubscribe'
+      | 'send'
+      | 'stop'
+      | 'send_now'
+      | 'unqueue'
+      | 'thread_deleted'
+      | 'thread_rewound'
+      | 'mcp_server_failed';
   }
 >;
 
