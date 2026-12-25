@@ -17,7 +17,7 @@ describe('thread.service: the repositories of a thread', () => {
   let project: Project;
   let agents: ReturnType<typeof fakeHarnesses>['agents'];
   const start = () => {
-    const { harnesses, agents: started } = fakeHarnesses();
+    const { harnesses, agents: started } = fakeHarnesses(daos.db);
     agents = started;
     const workspaceService = new WorkspaceService(repositories.agentFolders[0] ?? '');
     return startThreadServices(daos, { harnessService: harnesses, workspaceService, repositories });

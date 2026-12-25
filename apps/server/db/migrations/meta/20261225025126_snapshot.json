@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "6150ee64-ce09-44eb-b4f1-907430eda660",
-  "prevId": "387702aa-92e9-43c9-bb55-91713129e437",
+  "id": "e9058baf-b081-4bdf-a15c-68389a5e890b",
+  "prevId": "4e40cb0b-c80e-42da-bd34-0518732466ec",
   "tables": {
     "access_tokens": {
       "name": "access_tokens",
@@ -150,6 +150,38 @@
           "isUnique": true
         }
       },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "harness_settings": {
+      "name": "harness_settings",
+      "columns": {
+        "harness": {
+          "name": "harness",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "default_model": {
+          "name": "default_model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "is_default": {
+          "name": "is_default",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        }
+      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},

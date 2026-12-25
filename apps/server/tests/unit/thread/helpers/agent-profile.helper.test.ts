@@ -14,11 +14,12 @@ describe('agent-profile.helper', () => {
 
   it.each([
     ['its model', 'claude-opus-5-6', 'claude-opus-5-6'],
-    ['the default, once its model is no longer there', 'claude-x', null]
+    ['the default of its harness, when it names none', null, 'claude-opus-5-5'],
+    ['that default, once its model is no longer there', 'claude-x', 'claude-opus-5-5']
   ])('runs a thread on %s', (_case, model, expected) => {
     const thread = { ...seedThread(daos), model };
 
-    expect(toAgentProfile(thread, { skills: [], mcpServers: [], repositories: [] }).model).toBe(expected);
+    expect(toAgentProfile(thread, { harnessModel: 'claude-opus-5-5', skills: [], mcpServers: [], repositories: [] }).model).toBe(expected);
   });
 
   it('tells an agent of the repositories in its folder, when there are any', () => {
@@ -30,7 +31,9 @@ describe('agent-profile.helper', () => {
         { name: 'api', setupCommand: null },
         { name: 'web', setupCommand: 'pnpm install' }
       ]
-    ].map((repositories) => toAgentProfile(thread, { skills: [], mcpServers: [], repositories }).instructions);
+    ].map(
+      (repositories) => toAgentProfile(thread, { harnessModel: 'claude-opus-5-5', skills: [], mcpServers: [], repositories }).instructions
+    );
 
     expect(without).not.toContain('repositories');
     expect(instructed).toContain('- api/\n- web/, set up already with: pnpm install\n');

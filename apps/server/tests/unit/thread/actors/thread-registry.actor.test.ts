@@ -21,7 +21,7 @@ describe('thread-registry.actor', () => {
 
   /** A registry of the test's own, as `ThreadService` shows nobody its own, and a thread that is saved. */
   function startRegistry() {
-    const { agents, harnesses } = fakeHarnesses();
+    const { agents, harnesses } = fakeHarnesses(daos.db);
     const workspace = fakeWorkspace();
     const { threads, worktreeService } = startThreadServices(daos, { harnessService: harnesses, workspaceService: workspace });
     /** What the clients were told. */

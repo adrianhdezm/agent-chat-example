@@ -22,13 +22,15 @@ const input = {
 const onSaved = vi.fn();
 
 function Screen() {
-  const { agents } = useAgentList();
-  const { refresh, save, change } = useAgentListActions();
+  const { agents, harnesses } = useAgentList();
+  const { refresh, save, change, changeHarness } = useAgentListActions();
   return (
     <>
       <button onClick={() => void refresh()}>Refresh</button>
       <button onClick={() => void save(input).then(onSaved)}>Save</button>
       <button onClick={() => void change(writer.id, { skillIds: [], mcpServerIds: [] }).then(onSaved)}>Change</button>
+      <button onClick={() => void changeHarness('codex', { isDefault: true })}>Default</button>
+      <p>New threads: {harnesses?.defaultHarness}</p>
       <output>{agents.map(({ name }) => name).join(', ')}</output>
     </>
   );
@@ -78,6 +80,17 @@ describe('agent-list-provider', () => {
     await expect.poll(names).toBe('Editor');
     expect(requests[0]?.request).toBe(`PATCH /api/agents/${writer.id}`);
     expect(onSaved).toHaveBeenCalledExactlyOnceWith({ ok: true, value: { ...writer, name: 'Editor' } });
+  });
+
+  it('shows the defaults as the server answers once another is picked', async () => {
+    const requests = stubApi();
+    await render(<Screen />, { wrapper: Providers });
+
+    await click('Default');
+    requests[0]?.answer({ ...bothHarnesses, defaultHarness: 'codex' });
+
+    await expect.element(page.getByText('New threads: codex')).toBeVisible();
+    expect(requests[0]?.request).toBe('PATCH /api/harnesses/codex');
   });
 
   it.each([

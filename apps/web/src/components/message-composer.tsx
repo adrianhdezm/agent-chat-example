@@ -1,4 +1,3 @@
-import { cn } from 'cn';
 import { ArrowUpIcon, PencilIcon, SquareIcon } from 'lucide-react';
 import { type MouseEvent, type SubmitEvent, useId } from 'react';
 
@@ -14,16 +13,16 @@ import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-th
 
 const BUTTON_CLASS = 'rounded-full aria-disabled:pointer-events-none aria-disabled:opacity-50';
 
-interface ComposerButtonProps {
+interface ComposerButtonsProps {
   readonly hasDraft: boolean;
   readonly canSend: boolean;
 }
 
 /**
- * The one button of the message box: Send, and Stop while the agent works and nothing is written. With a draft it is Send also
- * then, which has the message wait for its turn; Escape still stops the agent.
+ * Send, with Stop beside it while the agent works. Without a draft Stop takes the place of Send, which is otherwise always at the
+ * end: a turn that ends under the pointer then leaves nothing there, rather than a Send.
  */
-function ComposerButton({ hasDraft, canSend }: ComposerButtonProps) {
+function ComposerButtons({ hasDraft, canSend }: ComposerButtonsProps) {
   const { status, isConnected } = useOpenThread();
   const { stop } = useOpenThreadActions();
   const isBusy = status === 'sending' || status === 'working' || status === 'stopping';
@@ -40,19 +39,34 @@ function ComposerButton({ hasDraft, canSend }: ComposerButtonProps) {
   };
 
   return (
-    // Focusable, as the group dims as a whole when anything in it has the `disabled` attribute.
-    <InputGroupButton
-      type={isStop ? 'button' : 'submit'}
-      size="icon-sm"
-      variant="default"
-      aria-label={isStop ? 'Stop' : 'Send'}
-      disabled={isStop ? !canStop : !canSend}
-      focusableWhenDisabled
-      onClick={handleClick}
-      className={cn('ml-auto self-end', BUTTON_CLASS)}
-    >
-      {isStop ? <SquareIcon className="size-3 fill-current" /> : <ArrowUpIcon />}
-    </InputGroupButton>
+    <div className="ml-auto flex items-center gap-2 self-end">
+      {isBusy && hasDraft && (
+        <InputGroupButton
+          size="icon-sm"
+          variant="outline"
+          aria-label="Stop"
+          disabled={!canStop}
+          focusableWhenDisabled
+          onClick={stop}
+          className={BUTTON_CLASS}
+        >
+          <SquareIcon className="size-3 fill-current" />
+        </InputGroupButton>
+      )}
+      {/* Focusable, as the group dims as a whole when anything in it has the `disabled` attribute. */}
+      <InputGroupButton
+        type={isStop ? 'button' : 'submit'}
+        size="icon-sm"
+        variant="default"
+        aria-label={isStop ? 'Stop' : 'Send'}
+        disabled={isStop ? !canStop : !canSend}
+        focusableWhenDisabled
+        onClick={handleClick}
+        className={BUTTON_CLASS}
+      >
+        {isStop ? <SquareIcon className="size-3 fill-current" /> : <ArrowUpIcon />}
+      </InputGroupButton>
+    </div>
   );
 }
 
@@ -92,7 +106,7 @@ function EditingNote({ id, hasSetAside, canCancel, onCancel }: EditingNoteProps)
 }
 
 /**
- * The message box: what is typed, what goes with it, and the button that sends it or stops the agent. A message sent while the agent works waits for its
+ * The message box: what is typed, what goes with it, and the buttons that send it and stop the agent. A message sent while the agent works waits for its
  * turn, and one the server refuses comes back. One taken out of the queue to be edited is in here until it is sent again, with what
  * was being written set aside. Without a connection only sending has to wait. The draft stays in here, so that typing does not render
  * the messages again.
@@ -144,7 +158,7 @@ export function MessageComposer() {
             <EffortPicker />
             {isTooLong && <TooLongNote id={tooLongId} />}
           </div>
-          <ComposerButton hasDraft={content !== ''} canSend={canSend} />
+          <ComposerButtons hasDraft={content !== ''} canSend={canSend} />
         </InputGroupAddon>
       </InputGroup>
     </form>

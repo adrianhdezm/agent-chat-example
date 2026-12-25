@@ -1,11 +1,15 @@
 import type { Express, RequestHandler } from 'express';
+import createError from 'http-errors';
+import { z } from 'zod';
 
-import { type Harnesses, harnessIdSchema } from '@cortex/protocol';
+import { harnessChangesSchema, harnessIdSchema } from '@cortex/protocol';
 
 import type { Controller } from '../platform/transport/http/controller.interface.ts';
 import type { HarnessService } from './harness.service.ts';
 
-/** The route that says which harnesses this server can run, and the model of each. */
+const paramsSchema = z.strictObject({ id: harnessIdSchema });
+
+/** The routes of the harnesses: which this server can run, the model of each, and which one new threads are with. */
 export class HarnessController implements Controller {
   readonly #harnessService: HarnessService;
 
@@ -15,15 +19,23 @@ export class HarnessController implements Controller {
 
   addRoutes(app: Express): void {
     app.get('/api/harnesses', this.#listHarnesses);
+    app.patch('/api/harnesses/:id', this.#updateHarness);
   }
 
   readonly #listHarnesses: RequestHandler = async (req, res) => {
-    const harnesses = harnessIdSchema.options.map((id) => ({
-      id,
-      isAvailable: this.#harnessService.has(id),
-      defaultModel: this.#harnessService.defaultModel(id)
-    }));
-    const body: Harnesses = { harnesses, defaultHarness: this.#harnessService.defaultHarness };
-    res.json(body);
+    res.json(this.#harnessService.describe());
+  };
+
+  /** Answers every harness: one that becomes the default takes the place of another. */
+  readonly #updateHarness: RequestHandler = async (req, res) => {
+    const params = paramsSchema.safeParse(req.params);
+    if (!params.success) {
+      throw createError(400, 'Invalid harness id', { expose: true, cause: z.flattenError(params.error) });
+    }
+    const body = harnessChangesSchema.safeParse(req.body);
+    if (!body.success) {
+      throw createError(400, 'Invalid harness', { expose: true, cause: z.flattenError(body.error) });
+    }
+    res.json(this.#harnessService.change(params.data.id, body.data));
   };
 }

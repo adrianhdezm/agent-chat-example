@@ -81,6 +81,7 @@ const stubAgentList: AgentListStub = {
   refresh: () => Promise.resolve(succeeded()),
   save: () => Promise.resolve(failed('Could not save the agent')),
   change: () => Promise.resolve(failed('Could not save the agent')),
+  changeHarness: () => Promise.resolve(succeeded()),
   remove: () => Promise.resolve(succeeded())
 };
 

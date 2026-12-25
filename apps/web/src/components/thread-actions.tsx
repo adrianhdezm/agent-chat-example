@@ -1,11 +1,11 @@
-import { BotIcon, GraduationCapIcon, KeyRoundIcon, PlugIcon, PlusIcon, SearchIcon } from 'lucide-react';
-import type { ReactNode, Ref } from 'react';
-import { Link, useMatch } from 'react-router';
+import { BotIcon, GraduationCapIcon, PlugIcon, PlusIcon, SearchIcon } from 'lucide-react';
+import type { Ref } from 'react';
 
+import { PageLink } from '~/components/page-link';
 import { SidebarInput, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '~/components/ui/sidebar';
 import { type Shortcut, ariaShortcut, shortcutLabel } from '~/hooks/use-shortcut';
 import { cn } from '~/lib/utils';
-import { ACCESS_TOKENS_PATH, AGENTS_PATH, MCP_SERVERS_PATH, SKILLS_PATH } from '~/paths';
+import { AGENTS_PATH, MCP_SERVERS_PATH, SKILLS_PATH } from '~/paths';
 
 export const NEW_THREAD: Shortcut = { key: 'O', withShift: true };
 export const SEARCH_THREADS: Shortcut = { key: 'K', withShift: false };
@@ -25,24 +25,6 @@ function ShortcutHint({ shortcut, className }: { readonly shortcut: Shortcut; re
   );
 }
 
-interface PageLinkProps {
-  readonly path: string;
-  readonly onLeave: () => void;
-  readonly children: ReactNode;
-}
-
-/** A row that leads to a page, and shows when the page or one below it is open. */
-function PageLink({ path, onLeave, children }: PageLinkProps) {
-  const isOpen = useMatch(`${path}/*`) !== null;
-  return (
-    <SidebarMenuItem>
-      <SidebarMenuButton render={<Link to={path} />} isActive={isOpen} aria-current={isOpen ? 'page' : undefined} onClick={onLeave}>
-        {children}
-      </SidebarMenuButton>
-    </SidebarMenuItem>
-  );
-}
-
 interface ThreadActionsProps {
   readonly query: string;
   readonly searchRef: Ref<HTMLInputElement>;
@@ -52,7 +34,7 @@ interface ThreadActionsProps {
   readonly onLeave: () => void;
 }
 
-/** What can be done from the sidebar: start a thread, search them by title, or go to the agents they can be with, the skills, the MCP servers and the tokens. */
+/** What can be done from the sidebar: start a thread, search them by title, or go to the agents they can be with, the skills and the MCP servers. */
 export function ThreadActions({ query, searchRef, onSearch, onCreate, onLeave }: ThreadActionsProps) {
   return (
     <SidebarMenu className="gap-0.5">
@@ -93,10 +75,6 @@ export function ThreadActions({ query, searchRef, onSearch, onCreate, onLeave }:
       <PageLink path={MCP_SERVERS_PATH} onLeave={onLeave}>
         <PlugIcon />
         <span>MCP servers</span>
-      </PageLink>
-      <PageLink path={ACCESS_TOKENS_PATH} onLeave={onLeave}>
-        <KeyRoundIcon />
-        <span>Tokens</span>
       </PageLink>
     </SidebarMenu>
   );

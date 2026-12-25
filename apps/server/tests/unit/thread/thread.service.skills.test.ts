@@ -16,7 +16,7 @@ describe('thread.service: the skills of a thread', () => {
   });
 
   function startServer() {
-    const { agents, harnesses } = fakeHarnesses();
+    const { agents, harnesses } = fakeHarnesses(daos.db);
     return { agents, ...startThreadServices(daos, { harnessService: harnesses, workspaceService: fakeWorkspace() }) };
   }
 

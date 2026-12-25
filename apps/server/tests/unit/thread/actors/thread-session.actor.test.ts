@@ -171,7 +171,7 @@ describe('thread.actor, its session and its agent', () => {
 
       liveThread.send('hi');
 
-      expect(agents[0]?.profile.model).toBeNull();
+      expect(agents[0]?.profile.model).toBe('claude-opus-5-5');
       expect(agents[0]?.profile.instructions.startsWith(`${AGENT_INSTRUCTIONS}\n\nYour commands`)).toBe(true);
     });
 
@@ -231,7 +231,7 @@ describe('thread.actor, its session and its agent', () => {
 
       // Assert
       expect(agents).toHaveLength(2);
-      expect(agents[0]).toMatchObject({ isClosed: true, sent: ['one'], profile: { model: null } });
+      expect(agents[0]).toMatchObject({ isClosed: true, sent: ['one'], profile: { model: 'claude-opus-5-5' } });
       expect(agents[1]).toMatchObject({ resumedFrom: session, sent: ['two', 'three'], profile: { model: 'claude-fable-5-2' } });
       expect(daos.threadDao.get({ id: threadId })?.model).toBe('claude-fable-5-2');
     });
@@ -294,8 +294,12 @@ describe('thread.actor, its session and its agent', () => {
 
       // Assert
       expect(agents).toHaveLength(2);
-      expect(agents[0]).toMatchObject({ isClosed: true, sent: ['one'], profile: { model: null, effort: null } });
-      expect(agents[1]).toMatchObject({ resumedFrom: session, sent: ['two', 'three'], profile: { model: null, effort: 'max' } });
+      expect(agents[0]).toMatchObject({ isClosed: true, sent: ['one'], profile: { model: 'claude-opus-5-5', effort: null } });
+      expect(agents[1]).toMatchObject({
+        resumedFrom: session,
+        sent: ['two', 'three'],
+        profile: { model: 'claude-opus-5-5', effort: 'max' }
+      });
       expect(daos.threadDao.get({ id: threadId })?.effort).toBe('max');
     });
 

@@ -53,7 +53,7 @@ test.describe('mcp servers', () => {
     await page.reload();
     await expect(main(page).getByRole('listitem').filter({ hasText: name })).toContainText('1 header');
     await expect(main(page).getByRole('listitem').filter({ hasText: name })).toContainText(`https://github.example.com/{${tokenName}}/mcp`);
-    await page.goto('/#/tokens');
+    await page.goto('/#/settings/tokens');
     const row = main(page).getByRole('listitem').filter({ hasText: tokenName });
     await expect(row).toContainText(`Used by ${name}`);
     await expect(row).not.toContainText('Enter it again');

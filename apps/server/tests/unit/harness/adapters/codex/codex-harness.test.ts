@@ -9,7 +9,7 @@ import type { CodexHarnessOptions } from '../../../../../src/harness/adapters/co
 import type { AgentProfile, HarnessEvent, HarnessSession, JsonValue } from '../../../../../src/harness/harness.interface.ts';
 import { logger } from '../../../../../src/platform/logger.ts';
 
-const profile: AgentProfile = { model: null, effort: null, instructions: 'Be brief.', skills: [], mcpServers: [] };
+const profile: AgentProfile = { model: 'gpt-6.1-sol', effort: null, instructions: 'Be brief.', skills: [], mcpServers: [] };
 
 const FAKE_CODEX = fileURLToPath(import.meta.resolve('@cortex/codex-agent/fake-codex'));
 
@@ -200,20 +200,6 @@ describe('codex-harness', () => {
     await session.close();
 
     expect(requests('thread/start')[0]?.params).toMatchObject({ model: 'gpt-6.2-sol', developerInstructions: 'Review code.' });
-  });
-
-  it('runs an agent that names no model on the default it is given', async () => {
-    const session = new CodexHarness(home, { codexPath: FAKE_CODEX, defaultModel: 'gpt-6-luna' }).start({
-      cwd: folder,
-      profile
-    });
-    const { turnsEnded } = follow(session);
-
-    session.prompt('hi');
-    await turnsEnded(1);
-    await session.close();
-
-    expect(requests('thread/start')[0]?.params).toMatchObject({ model: 'gpt-6-luna' });
   });
 
   it('logs Codex in with the key it is given, for this process alone', async () => {

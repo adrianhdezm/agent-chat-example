@@ -7,14 +7,16 @@ const tickTo = (file: string) => `for i in $(seq 150); do echo tick >> ${file}; 
 
 test.describe('stop', () => {
   for (const agent of AGENTS) {
-    test(`ends a reply as ${agent} writes it, keeps what it wrote, and goes on`, async ({ page }) => {
+    test(`ends a reply as ${agent} writes it, keeps what it wrote and the draft, and goes on`, async ({ page }) => {
       await startThread(page, agent);
       await say(page, 'Write slowly');
       await expect(main(page)).toContainText('word3 ');
+      const input = page.getByRole('textbox', { name: 'Message' });
+      await input.fill('apples');
 
       await page.getByRole('button', { name: 'Stop' }).click();
       await expect(main(page)).toContainText('Stopped');
-      await say(page, 'apples');
+      await input.press('Enter');
       await expect(main(page)).toContainText(/Answer \d: apples/);
 
       await page.reload();

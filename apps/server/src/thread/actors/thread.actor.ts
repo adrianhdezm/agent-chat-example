@@ -265,6 +265,7 @@ export function createThreadMachine({ threads, harnesses, workspace, worktrees, 
         }
         const skills = threads.skillsOf(threadId);
         const profile = toAgentProfile(thread, {
+          harnessModel: harnesses.defaultModel(thread.harness),
           skills,
           mcpServers: threads.mcpServersOf(threadId),
           repositories: worktrees.listOf(threadId)

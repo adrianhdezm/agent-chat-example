@@ -2,25 +2,21 @@ import { tmpdir } from 'node:os';
 import { describe, expect, it } from 'vitest';
 
 import { claudeOptionsIn } from '../../../../../src/harness/adapters/claude/claude-options.ts';
+import type { AgentProfile } from '../../../../../src/harness/harness.interface.ts';
 
 const cwd = '/app/data/workspace/a';
 const privatePaths = ['/app/.env'];
-const profile = { model: null, effort: null, instructions: 'Be brief.', skills: [], mcpServers: [] };
+const profile: AgentProfile = { model: 'claude-opus-5-5', effort: null, instructions: 'Be brief.', skills: [], mcpServers: [] };
 const options = claudeOptionsIn({ cwd }, { privatePaths }, profile);
 
 describe('claude-options', () => {
-  it.each([
-    ['the one the agent names', 'claude-opus-5-6', 'claude-sonnet-5-6', 'claude-opus-5-6'],
-    ['the default it is given, for an agent that names none', null, 'claude-sonnet-5-6', 'claude-sonnet-5-6'],
-    ['its own, without either', null, undefined, 'claude-opus-5-5']
-  ] as const)('runs on a model: %s', (_case, model, defaultModel, expected) => {
-    expect(claudeOptionsIn({ cwd }, { privatePaths, defaultModel }, { ...profile, model }).model).toBe(expected);
+  it('runs on the model the agent names', () => {
+    expect(claudeOptionsIn({ cwd }, { privatePaths }, { ...profile, model: 'claude-opus-5-6' }).model).toBe('claude-opus-5-6');
   });
 
   it.each([
     ['the one the agent asks for', 'claude-opus-5-6', 'max', 'max'],
     ['the model’s own when the agent asks for none', 'claude-opus-5', null, 'high'],
-    ['that of the default model, for an agent that names no model', null, null, 'medium'],
     ['none for a model that takes none', 'claude-haiku-4-5', 'high', undefined]
   ] as const)('asks its model for an effort: %s', (_case, model, effort, expected) => {
     expect(claudeOptionsIn({ cwd }, { privatePaths }, { ...profile, model, effort }).effort).toBe(expected);

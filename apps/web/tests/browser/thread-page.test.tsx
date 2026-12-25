@@ -123,7 +123,7 @@ describe('thread-page', () => {
     expect(page.getByRole('button', { name: 'Send' }).query()).toBeNull();
   });
 
-  it('offers only to send while the agent works once there is a draft, and to stop again without one', async () => {
+  it('offers to stop beside sending while the agent works once there is a draft, and only to stop again without one', async () => {
     // Arrange
     await render(<Screen status="working" />);
     const input = page.getByRole('textbox', { name: 'Message' });
@@ -137,12 +137,12 @@ describe('thread-page', () => {
     await input.fill('');
 
     // Assert
-    expect(withDraft).toEqual({ send: true, stop: false });
+    expect(withDraft).toEqual({ send: true, stop: true });
     await expect.element(page.getByRole('button', { name: 'Stop' })).toBeVisible();
     expect(page.getByRole('button', { name: 'Send' }).query()).toBeNull();
   });
 
-  it('stops the agent with the button, and with Escape also when there is a draft, which it keeps', async () => {
+  it('stops the agent with the button or Escape, also when there is a draft, which it keeps', async () => {
     // Arrange
     const stop = vi.fn();
     await render(<Screen stop={stop} status="working" />);
@@ -152,16 +152,22 @@ describe('thread-page', () => {
     await page.getByRole('button', { name: 'Stop' }).click();
     await input.fill('next');
     await userEvent.keyboard('{Escape}');
+    await page.getByRole('button', { name: 'Stop' }).click();
 
     // Assert
-    expect(stop).toHaveBeenCalledTimes(2);
+    expect(stop).toHaveBeenCalledTimes(3);
     await expect.element(input).toHaveValue('next');
   });
 
-  it('asks only once', async () => {
+  it('asks only once, also when there is a draft', async () => {
     await render(<Screen status="stopping" />);
+    const stop = page.getByRole('button', { name: 'Stop' });
 
-    await expect.element(page.getByRole('button', { name: 'Stop' })).toBeDisabled();
+    await expect.element(stop).toBeDisabled();
+    await page.getByRole('textbox', { name: 'Message' }).fill('next');
+
+    await expect.element(stop).toBeDisabled();
+    await expect.element(page.getByRole('button', { name: 'Send' })).toBeEnabled();
   });
 
   it('does not stop the agent with the second click of a double one on Send', async () => {
@@ -247,7 +253,7 @@ describe('thread-page', () => {
 
     // Act
     await screen.rerender(<Screen send={send} isConnected={false} />);
-    await expect.element(page.getByRole('status')).toHaveTextContent('Disconnected');
+    await expect.element(input).toHaveAttribute('placeholder', 'Connecting...');
     await userEvent.keyboard(' two{Enter}');
 
     // Assert

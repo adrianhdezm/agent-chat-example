@@ -164,7 +164,7 @@ describe('app', () => {
     }
   });
 
-  it.each(['Agents', 'Skills', 'MCP servers', 'Tokens'])('goes from a thread to the %s and back', async (name) => {
+  it.each(['Agents', 'Skills', 'MCP servers', 'Settings'])('goes from a thread to the %s and back', async (name) => {
     const requests = stubApi();
     await renderRoutes(routes);
     await page.getByRole('button', { name: 'New Thread', exact: true }).click();

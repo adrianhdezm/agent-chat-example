@@ -3,15 +3,14 @@ import { PageHeader } from '~/components/page-header';
 import { PullRequestButton } from '~/components/pull-request-button';
 import { pullRequestsOf } from '~/helpers/diff.helper';
 import { formatTokens } from '~/helpers/turn.helper';
-import { cn } from '~/lib/utils';
 import { useOpenThreadSummary } from '~/state/open-thread/open-thread.context';
 import { useThreadChanges } from '~/state/thread-changes/thread-changes.context';
 import { useThreadList } from '~/state/thread-list/thread-list.context';
 
-/** The bar over the messages: the sidebar's toggle and, with a thread open, its title, its tokens, what it changed, its pull requests and whether the server is reachable. */
+/** The bar over the messages: the sidebar's toggle and, with a thread open, its title, its tokens, what it changed and its pull requests. */
 export function ThreadHeader() {
   const { threads } = useThreadList();
-  const { threadId, isConnected } = useOpenThreadSummary();
+  const { threadId } = useOpenThreadSummary();
   const { diffs } = useThreadChanges();
   const pullRequests = pullRequestsOf(diffs);
   const thread = threads.find(({ id }) => id === threadId);
@@ -29,10 +28,6 @@ export function ThreadHeader() {
           {pullRequests.map((pullRequest) => (
             <PullRequestButton key={pullRequest.repository} pullRequest={pullRequest} isNamed={pullRequests.length > 1} />
           ))}
-          <p role="status" className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-            <span aria-hidden="true" className={cn('size-2 rounded-full', isConnected ? 'bg-success' : 'bg-destructive')} />
-            <span className={cn(isConnected && 'max-sm:sr-only')}>{isConnected ? 'Connected' : 'Disconnected'}</span>
-          </p>
         </>
       )}
     </PageHeader>

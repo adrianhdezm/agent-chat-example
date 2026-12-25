@@ -81,7 +81,7 @@ const harnessSettings = {
     config.cortexHome
   ]
 };
-const harnessService = HarnessService.fromSettings(harnessSettings, (threadId, servers) => mcpRelayService.open(threadId, servers));
+const harnessService = HarnessService.fromSettings(db, harnessSettings, (threadId, servers) => mcpRelayService.open(threadId, servers));
 logger.info(`Harnesses: ${harnessService.list().join(', ')}; new threads run on ${harnessService.defaultHarness}`);
 logger.info(`Threads work in ${config.workspace}`);
 logger.info(`Claude keeps its files in ${harnessHome.claude}, Codex in ${harnessHome.codex}`);
@@ -164,6 +164,11 @@ agentService.onAgentsChange(() => {
   // First: an agent that lost a server loses what it was asking of it.
   mcpRelayService.recheck();
   connections.broadcast({ type: 'agents_changed' });
+});
+harnessService.onHarnessesChange(() => {
+  // The clients read the harnesses with the agents. The threads that name no model are on another now.
+  connections.broadcast({ type: 'agents_changed' });
+  connections.broadcast({ type: 'threads_changed' });
 });
 skillService.onSkillsChange(() => {
   connections.broadcast({ type: 'skills_changed' });

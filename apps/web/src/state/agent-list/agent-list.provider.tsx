@@ -9,6 +9,7 @@ import { refreshList } from '~/lib/refresh-lists';
 import { AgentService } from '~/services/agent.service';
 import { HarnessService } from '~/services/harness.service';
 import { AgentListActionsContext, AgentListContext } from '~/state/agent-list/agent-list.context';
+import { useHarnessChange } from '~/state/agent-list/agent-list.harnesses';
 import { agentListReducer, emptyAgentList } from '~/state/agent-list/agent-list.reducer';
 import { useServerEvent } from '~/state/server-connection/server-connection.context';
 import { useListRefresh } from '~/state/use-list-refresh';
@@ -67,6 +68,8 @@ export function AgentListProvider({ children }: { readonly children: ReactNode }
     [markChanged]
   );
 
+  const changeHarness = useHarnessChange(dispatch, markChanged);
+
   const remove = useCallback(
     async (agentId: string) => {
       try {
@@ -83,7 +86,7 @@ export function AgentListProvider({ children }: { readonly children: ReactNode }
     [markChanged]
   );
 
-  const actions = useMemo(() => ({ refresh, save, change, remove }), [refresh, save, change, remove]);
+  const actions = useMemo(() => ({ refresh, save, change, changeHarness, remove }), [refresh, save, change, changeHarness, remove]);
 
   return (
     <AgentListContext value={state}>

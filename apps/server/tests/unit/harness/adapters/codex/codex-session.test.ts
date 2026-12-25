@@ -9,7 +9,7 @@ import type { AgentProfile, HarnessEvent, ResumeState } from '../../../../../src
 
 const FAKE_CODEX = fileURLToPath(import.meta.resolve('@cortex/codex-agent/fake-codex'));
 
-const profile: AgentProfile = { model: null, effort: null, instructions: 'Be brief.', skills: [], mcpServers: [] };
+const profile: AgentProfile = { model: 'gpt-6.1-sol', effort: null, instructions: 'Be brief.', skills: [], mcpServers: [] };
 const notes = [
   { id: 'id-of-release-notes', version: 1, name: 'release-notes', description: 'Writes release notes.', invocableBy: 'anyone' as const }
 ];
