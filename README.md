@@ -1,6 +1,6 @@
 # Cortex
 
-Cortex is a chat app for working with Claude and Codex on your own computer. It runs one agent per thread, on the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) or on Codex's [app server](https://www.npmjs.com/package/@openai/codex).
+Cortex is an Agent Development Environment for Claude and Codex on your own computer. It runs one agent per thread, on the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) or on Codex's [app server](https://www.npmjs.com/package/@openai/codex).
 
 - Work in several threads at once, each with its own files, model and agent.
 - Connect a project to git repositories: each thread works on a branch of its own, and you review, commit and open pull requests from there.
