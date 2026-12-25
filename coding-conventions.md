@@ -697,6 +697,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **How far a pull request is only GitHub says**, so `GET /api/threads/:id/pull-requests` asks it each time for all that are not merged, and
   saves the answer in `thread_pull_requests.state`, which is what is shown when it cannot be asked. Of a worktree at most one is proposed or open. The commits after
   the last one that is open or merged can be pushed, `getPushedCommit`; those of a closed one can go in another.
+  An agent is never told of a push or a merge, so it is to look with the `pull_requests` tool before it speaks of one, and what a tool answers says only what that call did.
 - **A fetch takes nothing from the user's settings that would have it write more**, as `remote.origin.fetch` can: with `--refmap=` only the
   branch it names is written, and no submodule is fetched.
 - **A thread has begun once an agent has started in it**, `threads.has_begun`, and not once it has messages: a first message whose repositories

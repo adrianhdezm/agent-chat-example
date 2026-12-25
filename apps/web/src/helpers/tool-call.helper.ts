@@ -6,6 +6,7 @@ const INPUT_LENGTH = 50;
 
 /** Cortex's own tools for the repositories of a thread, as both harnesses name them. */
 const COMMIT_TOOL = 'cortex_git: commit';
+const PULL_REQUESTS_TOOL = 'cortex_git: pull_requests';
 const PULL_REQUEST_TOOL = 'cortex_git: propose_pull_request';
 
 /** What the screen calls a tool that has a common name, and no word for it in each language; any other goes by the harness's own. */
@@ -41,6 +42,9 @@ export function toolLabel(toolName: string): string {
   if (toolName === COMMIT_TOOL) {
     return t('tools.commit');
   }
+  if (toolName === PULL_REQUESTS_TOOL) {
+    return t('tools.pullRequests');
+  }
   if (toolName === PULL_REQUEST_TOOL) {
     return t('tools.pullRequest');
   }
@@ -73,7 +77,7 @@ export function toolSummary(toolName: string, toolInput: ToolInput): string {
   const field = SUMMARY_FIELD[toolName];
   const value = field === undefined ? undefined : toolInput[field];
   if (typeof value !== 'string') {
-    return JSON.stringify(toolInput).slice(0, INPUT_LENGTH);
+    return Object.keys(toolInput).length === 0 ? '' : JSON.stringify(toolInput).slice(0, INPUT_LENGTH);
   }
   if (toolName === 'bash') {
     return shortCommand(value);

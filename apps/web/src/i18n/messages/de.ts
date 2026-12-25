@@ -644,6 +644,7 @@ export const de: Messages = {
     files: 'Dateien',
     commit: 'Commit',
     pullRequest: 'Pull Request',
+    pullRequests: 'Pull Requests',
     added: '{{path}} hinzugefügt',
     updated: '{{path}} bearbeitet',
     deleted: '{{path}} gelöscht',

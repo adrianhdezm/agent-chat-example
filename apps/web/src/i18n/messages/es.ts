@@ -641,6 +641,7 @@ export const es: Messages = {
     files: 'Archivos',
     commit: 'Commit',
     pullRequest: 'Pull request',
+    pullRequests: 'Pull requests',
     added: 'se añadió {{path}}',
     updated: 'se editó {{path}}',
     deleted: 'se eliminó {{path}}',

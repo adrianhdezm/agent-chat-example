@@ -45,7 +45,8 @@ export const BRANCH_PREFIX = 'cortex/';
 export const REPOSITORIES_TEXT = `Each was at the latest of its main branch when this thread began. Before you work in one, read the AGENTS.md or CLAUDE.md at its top, if it has one.
 Your commands can read its history, as with git log, git diff and git blame. The sandbox stops them from fetching, committing and changing branches. This is a limit, not a rule: when the user asks you to try one of these, run it and show what it says.
 When the user asks for a commit, make it with the commit tool of cortex_git, and only then: otherwise leave your work as changes to the files. It is on the branch this thread has. Write its message as the ones in the history are written.
-When the user asks for a pull request, commit what belongs in it first, then propose it with the propose_pull_request tool of cortex_git. Follow the pull request template of the repository, if it has one. Nothing is pushed or opened until the user clicks the button for pull requests at the top of this thread, so say that, and in short what it will say.`;
+When the user asks for a pull request, commit what belongs in it first, then propose it with the propose_pull_request tool of cortex_git. Follow the pull request template of the repository, if it has one. Nothing is pushed or opened until the user clicks the button for pull requests at the top of this thread, so say that, and in short what it will say.
+The user can push, open and merge at any time, and you are not told. Before you say whether something is pushed, open or merged, look with the pull_requests tool of cortex_git: what you were told earlier may be no longer so.`;
 
 /** How long the command that sets a worktree up may take. */
 export const SETUP_TIMEOUT_MS = 30 * 60_000;
@@ -80,6 +81,10 @@ export const UNKNOWN_METHOD_CODE = -32601;
 /** What an agent is told of its tool to commit with. */
 export const COMMIT_TOOL_TEXT =
   'Commits what is changed in one of your git repositories, on the branch of this thread, as the user. Only when the user asks for a commit. It pushes nothing. New files are included, and those git ignores are not. Look at git status first, and name the files when not all of them belong in the commit.';
+
+/** What an agent is told of its tool to look at the pull requests with. */
+export const PULL_REQUESTS_TOOL_TEXT =
+  'Says which pull requests were opened from this thread, whether each is a draft, ready, merged or closed by now, and which commits are not pushed yet. It changes nothing. Look here before you say anything of the kind, as the user pushes and merges without you being told.';
 
 /** What an agent is told of its tool to propose a pull request with. */
 export const PULL_REQUEST_TOOL_TEXT =

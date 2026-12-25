@@ -20,7 +20,7 @@ export interface Asked {
 }
 
 const COMMAND = /^(run|leave running): (.+)$/;
-const CALL = /^call: (\S+) (\S+)(?: (\{.+\}))?$/;
+const CALL = /^call: (\S+) (\S+)(?: (\{.*\}))?$/;
 
 /** What a message that says one of these words is answered with. */
 const FACTS: Readonly<Record<string, (asked: Asked) => string>> = {

@@ -630,6 +630,7 @@ export const en = {
     files: 'Files',
     commit: 'Commit',
     pullRequest: 'Pull request',
+    pullRequests: 'Pull requests',
     added: 'added {{path}}',
     updated: 'edited {{path}}',
     deleted: 'deleted {{path}}',

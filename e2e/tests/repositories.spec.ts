@@ -127,6 +127,12 @@ esac
       await page.keyboard.press('Escape');
       await expect(page.getByRole('button', { name: '#7 Merged' })).toBeVisible();
 
+      // The agent can look, as nobody told it.
+      await say(page, 'call: cortex_git pull_requests {}');
+      // One that was refused would say so.
+      await expect(page.getByRole('button', { name: 'Pull requests', exact: true })).toBeVisible();
+      await expect(main(page).getByText('The command is done.')).toHaveCount(4);
+
       // Gone with the project, but for the repository.
       await page.getByRole('button', { name: project, exact: true }).hover();
       await page.getByRole('button', { name: `Actions for ${project}` }).click();

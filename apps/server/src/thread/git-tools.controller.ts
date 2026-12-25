@@ -8,8 +8,16 @@ import { AppError } from '../platform/errors/app.error.ts';
 import { logger } from '../platform/logger.ts';
 import type { Controller } from '../platform/transport/http/controller.interface.ts';
 import { MAX_BODY_BYTES } from '../platform/transport/transport.constants.ts';
+import { pullRequestsText } from './helpers/pull-requests-text.helper.ts';
 import type { PullRequestService } from './pull-request.service.ts';
-import { COMMIT_TOOL_TEXT, GIT_TOOLS, MCP_VERSIONS, PULL_REQUEST_TOOL_TEXT, UNKNOWN_METHOD_CODE } from './thread.constants.ts';
+import {
+  COMMIT_TOOL_TEXT,
+  GIT_TOOLS,
+  MCP_VERSIONS,
+  PULL_REQUESTS_TOOL_TEXT,
+  PULL_REQUEST_TOOL_TEXT,
+  UNKNOWN_METHOD_CODE
+} from './thread.constants.ts';
 import type { WorktreeService } from './worktree.service.ts';
 
 /** A message of the Model Context Protocol, as a client sends one. One without an id wants no answer. */
@@ -47,9 +55,12 @@ const pullRequestSchema = z.strictObject({
   body: z.string().trim().max(60_000).describe('The description, in markdown: what it changes and why')
 });
 
+const nothingSchema = z.strictObject({});
+
 const callSchema = z.discriminatedUnion('name', [
   z.object({ name: z.literal('commit'), arguments: commitSchema }),
-  z.object({ name: z.literal('propose_pull_request'), arguments: pullRequestSchema })
+  z.object({ name: z.literal('propose_pull_request'), arguments: pullRequestSchema }),
+  z.object({ name: z.literal('pull_requests'), arguments: nothingSchema.default({}) })
 ]);
 
 /**
@@ -114,7 +125,8 @@ export class GitToolsController implements Controller {
               name: 'propose_pull_request',
               description: PULL_REQUEST_TOOL_TEXT,
               inputSchema: z.toJSONSchema(pullRequestSchema, { io: 'input' })
-            }
+            },
+            { name: 'pull_requests', description: PULL_REQUESTS_TOOL_TEXT, inputSchema: z.toJSONSchema(nothingSchema, { io: 'input' }) }
           ]
         };
       case 'tools/call':
@@ -131,10 +143,7 @@ export class GitToolsController implements Controller {
       return { content: [{ type: 'text', text: z.prettifyError(call.error) }], isError: true };
     }
     try {
-      const text =
-        call.data.name === 'commit'
-          ? await this.#commit(threadId, call.data.arguments)
-          : await this.#propose(threadId, call.data.arguments);
+      const text = await this.#textOf(threadId, call.data);
       return { content: [{ type: 'text', text }], isError: false };
     } catch (err) {
       if (!(err instanceof AppError)) {
@@ -145,13 +154,27 @@ export class GitToolsController implements Controller {
     }
   }
 
+  /** Does it, and says what came of it. */
+  async #textOf(threadId: string, call: z.infer<typeof callSchema>): Promise<string> {
+    switch (call.name) {
+      case 'commit':
+        return this.#commit(threadId, call.arguments);
+      case 'propose_pull_request':
+        return this.#propose(threadId, call.arguments);
+      case 'pull_requests': {
+        const pullRequests = await this.#pullRequestService.listOf(threadId);
+        return pullRequestsText(pullRequests);
+      }
+    }
+  }
+
   async #commit(threadId: string, { repository, message, files }: z.infer<typeof commitSchema>): Promise<string> {
     const { id, fileCount } = await this.#worktreeService.commit(threadId, { repository, message, files });
-    return `Committed ${String(fileCount)} ${fileCount === 1 ? 'file' : 'files'} in ${repository} as ${id.slice(0, 10)}. Nothing is pushed.`;
+    return `Committed ${String(fileCount)} ${fileCount === 1 ? 'file' : 'files'} in ${repository} as ${id.slice(0, 10)}. This commit is not pushed.`;
   }
 
   async #propose(threadId: string, proposal: z.infer<typeof pullRequestSchema>): Promise<string> {
     const { githubName, base } = await this.#pullRequestService.propose(threadId, proposal);
-    return `Proposed for ${base} of ${githubName}. Nothing is pushed or opened yet: the user does that with the button for pull requests at the top of the thread.`;
+    return `Proposed for ${base} of ${githubName}. The proposal pushes and opens nothing: the user does that with the button for pull requests at the top of the thread.`;
   }
 }
