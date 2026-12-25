@@ -388,7 +388,15 @@ describe('thread-page', () => {
       <Screen
         entries={[
           ...thread.entries,
-          { role: 'turn_ended', outcome: 'stopped', durationMs: 4200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 }
+          {
+            role: 'turn_ended',
+            outcome: 'stopped',
+            durationMs: 4200,
+            inputTokens: 1200,
+            cachedInputTokens: 900,
+            cacheWriteInputTokens: 200,
+            outputTokens: 30
+          }
         ]}
       />
     );
@@ -405,7 +413,15 @@ describe('thread-page', () => {
         entries={[
           ...thread.entries,
           answer,
-          { role: 'turn_ended', outcome: 'completed', durationMs: 4200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 }
+          {
+            role: 'turn_ended',
+            outcome: 'completed',
+            durationMs: 4200,
+            inputTokens: 1200,
+            cachedInputTokens: 900,
+            cacheWriteInputTokens: 200,
+            outputTokens: 30
+          }
         ]}
       />
     );
@@ -416,7 +432,7 @@ describe('thread-page', () => {
   });
 
   it('shows the tokens of the whole thread under its title, once it has any', async () => {
-    const usage = { inputTokens: 52_700, cachedInputTokens: 9_700, outputTokens: 161 };
+    const usage = { inputTokens: 52_700, cachedInputTokens: 9_700, cacheWriteInputTokens: 0, outputTokens: 161 };
     const withUsage = (used: typeof usage) => (
       <StubContexts threads={{ threads: [{ ...threadOf(1, 'Plans'), usage: used }] }} open={{ threadId: threadOf(1, '').id }}>
         <PageFrame>
@@ -424,7 +440,7 @@ describe('thread-page', () => {
         </PageFrame>
       </StubContexts>
     );
-    const screen = await render(withUsage({ inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 }));
+    const screen = await render(withUsage({ inputTokens: 0, cachedInputTokens: 0, cacheWriteInputTokens: 0, outputTokens: 0 }));
     await expect.element(page.getByRole('heading', { name: 'Plans' })).toBeVisible();
     expect(page.getByText('Total:', { exact: false }).query()).toBeNull();
 

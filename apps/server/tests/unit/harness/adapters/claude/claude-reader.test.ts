@@ -1,7 +1,11 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { describe, expect, it } from 'vitest';
 
-import { ClaudeEventReader, type ClaudeResumeData } from '../../../../../src/harness/adapters/claude/claude-reader.ts';
+import {
+  ClaudeEventReader,
+  type ClaudeResumeData,
+  claudeResumeDataSchema
+} from '../../../../../src/harness/adapters/claude/claude-reader.ts';
 import type { HarnessEvent } from '../../../../../src/harness/harness.interface.ts';
 
 /** Reads messages with only the fields the helper uses, in order, with one reader; the SDK's carry many more. */
@@ -15,7 +19,7 @@ function readFrom(resumed: ClaudeResumeData | undefined, ...messages: Record<str
   return messages.flatMap((message) => reader.read(message as unknown as SDKMessage));
 }
 
-const noTokens = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
+const noTokens = { inputTokens: 0, cachedInputTokens: 0, cacheWriteInputTokens: 0, outputTokens: 0 };
 
 function result(fields: Record<string, unknown>): Record<string, unknown> {
   return { type: 'result', subtype: 'success', is_error: false, duration_ms: 1200, modelUsage: {}, ...fields };
@@ -152,17 +156,17 @@ describe('claude-reader', () => {
     );
 
     expect(events).toMatchObject([
-      { turn: { inputTokens: 6602, cachedInputTokens: 5000, outputTokens: 120 } },
-      { turn: { inputTokens: 5102, cachedInputTokens: 5000, outputTokens: 50 } },
-      { turn: { inputTokens: 12, cachedInputTokens: 0, outputTokens: 5 } },
-      { turn: { inputTokens: 40, cachedInputTokens: 40, outputTokens: 0 } },
-      { turn: { inputTokens: 100, cachedInputTokens: 0, outputTokens: 9 } }
+      { turn: { inputTokens: 6602, cachedInputTokens: 5000, cacheWriteInputTokens: 600, outputTokens: 120 } },
+      { turn: { inputTokens: 5102, cachedInputTokens: 5000, cacheWriteInputTokens: 100, outputTokens: 50 } },
+      { turn: { inputTokens: 12, cachedInputTokens: 0, cacheWriteInputTokens: 10, outputTokens: 5 } },
+      { turn: { inputTokens: 40, cachedInputTokens: 40, cacheWriteInputTokens: 0, outputTokens: 0 } },
+      { turn: { inputTokens: 100, cachedInputTokens: 0, cacheWriteInputTokens: 10, outputTokens: 9 } }
     ]);
   });
 
   it('gives a turn of a continued session its own tokens, and the new total to continue from', () => {
     const sessionId = crypto.randomUUID();
-    const tokensSoFar = { inputTokens: 6602, cachedInputTokens: 5000, outputTokens: 120 };
+    const tokensSoFar = { inputTokens: 6602, cachedInputTokens: 5000, cacheWriteInputTokens: 600, outputTokens: 120 };
 
     const events = readFrom(
       { sessionId, tokensSoFar },
@@ -176,13 +180,43 @@ describe('claude-reader', () => {
         type: 'session_resumable',
         state: {
           harness: 'claude',
-          data: { sessionId, tokensSoFar: { inputTokens: 10_704, cachedInputTokens: 10_000, outputTokens: 150 } }
+          data: {
+            sessionId,
+            tokensSoFar: { inputTokens: 10_704, cachedInputTokens: 10_000, cacheWriteInputTokens: 700, outputTokens: 150 }
+          }
         }
       },
       {
         type: 'turn_ended',
-        turn: { outcome: 'completed', durationMs: 1200, inputTokens: 4102, cachedInputTokens: 5000, outputTokens: 30 }
+        turn: {
+          outcome: 'completed',
+          durationMs: 1200,
+          inputTokens: 4102,
+          cachedInputTokens: 5000,
+          cacheWriteInputTokens: 100,
+          outputTokens: 30
+        }
       }
+    ]);
+  });
+
+  it('says no cache writes for the first turn of a session saved before they were counted, and each turn its own from then on', () => {
+    // Arrange
+    const sessionId = crypto.randomUUID();
+    const tokensSoFar = { inputTokens: 6602, cachedInputTokens: 5000, outputTokens: 120 };
+    const saved = claudeResumeDataSchema.parse({ sessionId, tokensSoFar });
+
+    // Act
+    const events = readFrom(
+      saved,
+      result({ modelUsage: { opus: usage(4, 10_000, 700, 150) } }),
+      result({ modelUsage: { opus: usage(6, 15_000, 780, 160) } })
+    );
+
+    // Assert
+    expect(events.filter(({ type }) => type === 'turn_ended')).toMatchObject([
+      { turn: { inputTokens: 4102, cachedInputTokens: 5000, cacheWriteInputTokens: 0, outputTokens: 30 } },
+      { turn: { inputTokens: 5082, cachedInputTokens: 5000, cacheWriteInputTokens: 80, outputTokens: 10 } }
     ]);
   });
 
@@ -190,7 +224,10 @@ describe('claude-reader', () => {
     const events = read(result({ subtype: 'success', is_error: true, terminal_reason: 'api_error' }));
 
     expect(events).toEqual([
-      { type: 'turn_ended', turn: { outcome: 'failed', durationMs: 1200, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 } }
+      {
+        type: 'turn_ended',
+        turn: { outcome: 'failed', durationMs: 1200, inputTokens: 0, cachedInputTokens: 0, cacheWriteInputTokens: 0, outputTokens: 0 }
+      }
     ]);
   });
 

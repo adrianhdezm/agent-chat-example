@@ -11,7 +11,7 @@ function read(resumed: CodexResumeData | undefined, ...events: [string, Record<s
   return events.flatMap(([method, params]) => reader.read({ method, params } as unknown as CodexEvent));
 }
 
-const noTokens = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
+const noTokens = { inputTokens: 0, cachedInputTokens: 0, cacheWriteInputTokens: 0, outputTokens: 0 };
 
 const started = (id: string, resumeError: unknown = null, forkedFromId: string | null = null): [string, Record<string, unknown>] => [
   'query/started',
@@ -22,9 +22,14 @@ const turnCompleted = (status = 'completed', error: unknown = null): [string, Re
   'turn/completed',
   { turn: { id: 'turn-1', status, error } }
 ];
-const tokens = (inputTokens: number, cachedInputTokens: number, outputTokens: number): [string, Record<string, unknown>] => [
+const tokens = (
+  inputTokens: number,
+  cachedInputTokens: number,
+  outputTokens: number,
+  cacheWriteInputTokens = 0
+): [string, Record<string, unknown>] => [
   'thread/tokenUsage/updated',
-  { tokenUsage: { total: { inputTokens, cachedInputTokens, outputTokens } } }
+  { tokenUsage: { total: { inputTokens, cachedInputTokens, cacheWriteInputTokens, outputTokens } } }
 ];
 const itemStarted = (item: Record<string, unknown>): [string, Record<string, unknown>] => ['item/started', { item }];
 const itemCompleted = (item: Record<string, unknown>): [string, Record<string, unknown>] => ['item/completed', { item }];
@@ -43,7 +48,7 @@ describe('codex-reader', () => {
 
   it('says the session was reset when a new thread started as the one to resume could not be, and counts its tokens from zero', () => {
     const events = read(
-      { threadId: 'gone', tokensSoFar: { inputTokens: 1000, cachedInputTokens: 800, outputTokens: 20 } },
+      { threadId: 'gone', tokensSoFar: { inputTokens: 1000, cachedInputTokens: 800, cacheWriteInputTokens: 0, outputTokens: 20 } },
       started('t2', new Error('no rollout found for thread id gone')),
       turnStarted,
       tokens(1200, 900, 30),
@@ -55,13 +60,17 @@ describe('codex-reader', () => {
       { type: 'session_resumable', state: { harness: 'codex', data: { threadId: 't2', tokensSoFar: noTokens } } },
       { type: 'turn_started' },
       { type: 'session_resumable' },
-      { type: 'turn_ended', turn: { inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 } }
+      { type: 'turn_ended', turn: { inputTokens: 1200, cachedInputTokens: 900, cacheWriteInputTokens: 0, outputTokens: 30 } }
     ]);
   });
 
   it('goes on in a fork of the thread it resumed, from the turn and with the tokens that one had by then', () => {
     const events = read(
-      { threadId: 't1', tokensSoFar: { inputTokens: 1000, cachedInputTokens: 800, outputTokens: 20 }, lastTurnId: 'turn-0' },
+      {
+        threadId: 't1',
+        tokensSoFar: { inputTokens: 1000, cachedInputTokens: 800, cacheWriteInputTokens: 0, outputTokens: 20 },
+        lastTurnId: 'turn-0'
+      },
       started('t2', null, 't1'),
       turnStarted,
       tokens(1200, 900, 30),
@@ -72,18 +81,18 @@ describe('codex-reader', () => {
       { type: 'session_resumable', state: { data: { threadId: 't2', tokensSoFar: { inputTokens: 1000 }, lastTurnId: 'turn-0' } } },
       { type: 'turn_started' },
       { type: 'session_resumable', state: { data: { threadId: 't2', tokensSoFar: { inputTokens: 1200 }, lastTurnId: 'turn-1' } } },
-      { type: 'turn_ended', turn: { inputTokens: 200, cachedInputTokens: 100, outputTokens: 10 } }
+      { type: 'turn_ended', turn: { inputTokens: 200, cachedInputTokens: 100, cacheWriteInputTokens: 0, outputTokens: 10 } }
     ]);
   });
 
   it('gives a turn of a resumed thread its own tokens, and the new total to continue from', () => {
     const events = read(
-      { threadId: 't1', tokensSoFar: { inputTokens: 1000, cachedInputTokens: 800, outputTokens: 20 } },
+      { threadId: 't1', tokensSoFar: { inputTokens: 1000, cachedInputTokens: 800, cacheWriteInputTokens: 50, outputTokens: 20 } },
       started('t1'),
       // Codex says what the thread had so far as it resumes it.
-      tokens(1000, 800, 20),
+      tokens(1000, 800, 20, 50),
       turnStarted,
-      tokens(1200, 900, 30),
+      tokens(1200, 900, 30, 120),
       turnCompleted()
     );
 
@@ -91,9 +100,14 @@ describe('codex-reader', () => {
       { type: 'turn_started' },
       {
         type: 'session_resumable',
-        state: { data: { threadId: 't1', tokensSoFar: { inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 } } }
+        state: {
+          data: { threadId: 't1', tokensSoFar: { inputTokens: 1200, cachedInputTokens: 900, cacheWriteInputTokens: 120, outputTokens: 30 } }
+        }
       },
-      { type: 'turn_ended', turn: { outcome: 'completed', inputTokens: 200, cachedInputTokens: 100, outputTokens: 10 } }
+      {
+        type: 'turn_ended',
+        turn: { outcome: 'completed', inputTokens: 200, cachedInputTokens: 100, cacheWriteInputTokens: 70, outputTokens: 10 }
+      }
     ]);
   });
 
@@ -127,7 +141,10 @@ describe('codex-reader', () => {
       { type: 'text_delta', text: 'Do' },
       { type: 'text_delta', text: 'ne.' },
       { type: 'text', text: 'Done.' },
-      { type: 'turn_ended', turn: { outcome: 'completed', inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 } }
+      {
+        type: 'turn_ended',
+        turn: { outcome: 'completed', inputTokens: 1200, cachedInputTokens: 900, cacheWriteInputTokens: 0, outputTokens: 30 }
+      }
     ]);
   });
 

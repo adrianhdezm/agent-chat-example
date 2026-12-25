@@ -35,7 +35,14 @@ describe('open-thread, its model and effort', () => {
     partialReply: null,
     queuedMessages: []
   });
-  const turn = { outcome: 'completed', durationMs: 1200, inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 } as const;
+  const turn = {
+    outcome: 'completed',
+    durationMs: 1200,
+    inputTokens: 1200,
+    cachedInputTokens: 900,
+    cacheWriteInputTokens: 200,
+    outputTokens: 30
+  } as const;
   const switches = ({ entries }: OpenThreadState) =>
     entries.flatMap((entry) => (entry.role === 'user' ? [[entry.content, entry.switched ?? null]] : []));
 

@@ -183,6 +183,16 @@ function NetworkWithout({ title, children }: PictureProps) {
   );
 }
 
+/** For a project there is not: the folder is gone. */
+export function ProjectNotFoundPicture() {
+  return (
+    <NetworkWithout title="A network around the empty outline of a folder">
+      <path d="M104 56H142L156 74H216V152H104Z" className={cn(ABSENT, 'fill-muted')} />
+      <path d="M104 92H216" className={ABSENT} />
+    </NetworkWithout>
+  );
+}
+
 /** For an agent there is not: the robot is gone. */
 export function AgentNotFoundPicture() {
   return (

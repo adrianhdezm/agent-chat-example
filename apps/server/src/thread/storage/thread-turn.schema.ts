@@ -23,6 +23,8 @@ export const threadTurn = sqliteTable(
     durationMs: integer('duration_ms').notNull(),
     inputTokens: integer('input_tokens').notNull(),
     cachedInputTokens: integer('cached_input_tokens').notNull(),
+    // None for a turn from before they were counted: they are only in its `input_tokens`.
+    cacheWriteInputTokens: integer('cache_write_input_tokens').notNull().default(0),
     outputTokens: integer('output_tokens').notNull(),
     endedAt: integer('ended_at', { mode: 'timestamp_ms' })
       .notNull()
@@ -33,7 +35,17 @@ export const threadTurn = sqliteTable(
 
 export const selectThreadTurnSchema = createSelectSchema(threadTurn);
 export const createThreadTurnInputSchema = createInsertSchema(threadTurn)
-  .pick({ threadId: true, outcome: true, durationMs: true, inputTokens: true, cachedInputTokens: true, outputTokens: true })
+  .pick({
+    threadId: true,
+    outcome: true,
+    durationMs: true,
+    inputTokens: true,
+    cachedInputTokens: true,
+    cacheWriteInputTokens: true,
+    outputTokens: true
+  })
+  // Said for every turn, although the column has a default for the older ones.
+  .required({ cacheWriteInputTokens: true })
   .strict();
 
 /** A turn of a thread, as it is saved. */

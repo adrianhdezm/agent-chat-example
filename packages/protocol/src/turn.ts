@@ -5,6 +5,8 @@ export const tokenUsageSchema = z.object({
   inputTokens: z.int().nonnegative(),
   /** The part of `inputTokens` that was read from the cache. */
   cachedInputTokens: z.int().nonnegative(),
+  /** The part of `inputTokens` that was written to the cache, for a later step to read. */
+  cacheWriteInputTokens: z.int().nonnegative(),
   /** What the model wrote, tool calls and thinking included. */
   outputTokens: z.int().nonnegative()
 });

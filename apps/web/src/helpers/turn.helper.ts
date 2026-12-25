@@ -4,6 +4,11 @@ import { formatRun } from '~/helpers/run.helper';
 
 const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 
+/** A number of tokens in short, as `52.7K`. */
+export function formatTokenCount(tokens: number): string {
+  return COMPACT.format(tokens);
+}
+
 /** How long a turn took: to the tenth of a second under ten seconds, then to the second. */
 function formatDuration(durationMs: number): string {
   const seconds = durationMs / 1000;

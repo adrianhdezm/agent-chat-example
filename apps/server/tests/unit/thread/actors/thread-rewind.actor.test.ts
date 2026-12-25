@@ -47,7 +47,12 @@ describe('thread.actor, rewound', () => {
       queuedMessages: []
     });
     expect(opened(liveThread)).toMatchObject({ messages: [{ content: 'one' }, { content: 'Reply to one' }] });
-    expect(daos.threadDao.get({ id: threadId })).toMatchObject({ inputTokens: 1200, cachedInputTokens: 900, outputTokens: 30 });
+    expect(daos.threadDao.get({ id: threadId })).toMatchObject({
+      inputTokens: 1200,
+      cachedInputTokens: 900,
+      cacheWriteInputTokens: 200,
+      outputTokens: 30
+    });
   });
 
   it('says the list of threads changed, as its tokens did', async () => {

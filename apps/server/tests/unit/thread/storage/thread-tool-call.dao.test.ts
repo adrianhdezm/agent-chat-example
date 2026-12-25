@@ -24,7 +24,15 @@ describe('thread-tool-call.dao', () => {
 
     // Act
     daos.threadToolCallDao.create(callOf(threadId, 't1'));
-    daos.threadTurnDao.create({ threadId, outcome: 'completed', durationMs: 1, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 });
+    daos.threadTurnDao.create({
+      threadId,
+      outcome: 'completed',
+      durationMs: 1,
+      inputTokens: 0,
+      cachedInputTokens: 0,
+      cacheWriteInputTokens: 0,
+      outputTokens: 0
+    });
     daos.threadToolCallDao.create(callOf(threadId, 't2'));
 
     // Assert

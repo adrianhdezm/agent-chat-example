@@ -4,7 +4,7 @@ import { NotFoundError } from '../../../../src/platform/errors/not-found.error.t
 import type { CreateThreadTurnInput } from '../../../../src/thread/storage/thread-turn.schema.ts';
 import { type TestDb, createTestDb, seedThread } from '../../../utils/test-db.ts';
 
-const tokens = { inputTokens: 100, cachedInputTokens: 40, outputTokens: 5 };
+const tokens = { inputTokens: 100, cachedInputTokens: 40, cacheWriteInputTokens: 20, outputTokens: 5 };
 
 function turnOf(threadId: string, outcome: CreateThreadTurnInput['outcome'] = 'completed'): CreateThreadTurnInput {
   return { threadId, outcome, durationMs: 1000, ...tokens };
@@ -36,7 +36,12 @@ describe('thread-turn.dao', () => {
       { outcome: 'stopped', seq: first.seq + 1 },
       { outcome: 'completed', seq: second.seq + 1, durationMs: 1000, ...tokens }
     ]);
-    expect(daos.threadDao.get({ id: threadId })).toMatchObject({ inputTokens: 300, cachedInputTokens: 120, outputTokens: 15 });
+    expect(daos.threadDao.get({ id: threadId })).toMatchObject({
+      inputTokens: 300,
+      cachedInputTokens: 120,
+      cacheWriteInputTokens: 60,
+      outputTokens: 15
+    });
   });
 
   it('ends the turn that was under way', () => {

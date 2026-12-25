@@ -1,11 +1,10 @@
 import { z } from 'zod';
 
 import type { CodexEvent, Thread, Turn } from '@cortex/codex-agent';
-import { type TokenUsage, tokenUsageSchema } from '@cortex/protocol';
 
 import { NO_TOKENS } from '../../harness.constants.ts';
 import type { HarnessEvent } from '../../harness.interface.ts';
-import { tokensSince } from '../../helpers/token-usage.helper.ts';
+import { type SavedTokens, savedTokensSchema, tokensSince } from '../../helpers/token-usage.helper.ts';
 import { CodexItemReader } from './codex-item-reader.ts';
 import { OUTCOME } from './codex.constants.ts';
 
@@ -17,7 +16,7 @@ import { OUTCOME } from './codex.constants.ts';
  */
 export const codexResumeDataSchema = z.object({
   threadId: z.string().min(1),
-  tokensSoFar: tokenUsageSchema,
+  tokensSoFar: savedTokensSchema,
   lastTurnId: z.string().min(1).optional(),
   skillsNote: z.string().min(1).optional()
 });
@@ -34,8 +33,8 @@ export class CodexEventReader {
   readonly #skillsNote: string;
   #threadId: string | undefined;
   #lastTurnId: string | undefined;
-  #tokensSoFar: TokenUsage;
-  #latestTotal: TokenUsage;
+  #tokensSoFar: SavedTokens;
+  #latestTotal: SavedTokens;
   #turnStartedAt = Date.now();
   #items = new CodexItemReader();
   /** The turns that are over. Codex still says when a command that one left running ends, which is part of no turn by then. */
@@ -65,9 +64,9 @@ export class CodexEventReader {
       case 'item/completed':
         return this.#endedTurns.has(event.params.turnId) ? [] : this.#items.completed(event.params.item);
       case 'thread/tokenUsage/updated': {
-        // The tokens of the thread so far; the input counts the cached part too, as ours does.
-        const { inputTokens, cachedInputTokens, outputTokens } = event.params.tokenUsage.total;
-        this.#latestTotal = { inputTokens, cachedInputTokens, outputTokens };
+        // The tokens of the thread so far; the input counts the parts read from the cache and written to it too, as ours does.
+        const { inputTokens, cachedInputTokens, cacheWriteInputTokens, outputTokens } = event.params.tokenUsage.total;
+        this.#latestTotal = { inputTokens, cachedInputTokens, cacheWriteInputTokens, outputTokens };
         return [];
       }
       case 'turn/completed':

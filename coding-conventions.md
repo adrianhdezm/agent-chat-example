@@ -411,7 +411,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   agent works. An edit is sent as a `send` that names the message it takes the place of, so the server rewinds and sends in one
   step, or does neither; nothing changes on the screen until the server says what the thread holds by then.
 - **What can be done with a thread or a project is behind the three dots at the end of its row**, in `components/row-menu.tsx`: rename it, or
-  delete it; and for a project, start a thread in it, which a button beside the dots does too. They show while the pointer or the focus is on the row, and always on a narrow screen. Each is renamed in its row,
+  delete it; and for a project, open its page, or start a thread in it, which a button beside the dots does too. They show while the pointer or the focus is on the row, and always on a narrow screen. Each is renamed in its row,
   in `components/row-name-input.tsx`, with no button: Enter saves, and so does leaving the field, while Escape leaves the name as it was.
   What an item of a menu opens is not in the menu, which is gone by then: it takes the focus as it appears, and says where the
   focus goes after it, as `ConfirmDestructive` does when it has no button of its own.
@@ -445,6 +445,14 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **The settings are pages in a layout of their own**, `layouts/settings.layout.tsx`, a route within `MainLayout`'s with the links between
   them: `pages/general-settings.page.tsx`, and one for each other part. A new part is a page, a path below `SETTINGS_PATH` and a link in the
   layout. A setting is a `SettingRow`, saved as it is picked, with no button.
+- **A project has a page of its own, in parts**, `layouts/project.layout.tsx`, which finds the project and gives it to each part as the context
+  of its `Outlet`: `pages/project.page.tsx` with what is general, and `pages/project-usage.page.tsx`. A new part is a page, a path below
+  `PROJECT_PATH` and a tab in the layout. **Open project**, in the menu of its row, leads there, as a click on the row folds it.
+- **What a project used is added up by the client**, `usageOf` in `helpers/project-usage.helper.ts`, from the `usage` of each thread in the
+  list: so it follows the threads as they work, and there is no route for it. What a thread no longer has is not in it: a deleted
+  thread, and the turns a rewind took out.
+- **The parts of a chart have the colours `--chart-1` to `--chart-4`, in that order**, in which those side by side are told apart
+  without red or green too, on light and dark, also when one is left out. Each part is also named beside its number, as some are too pale on white to go by the colour alone.
 - **Only the lists of the sidebar scroll**: what is above them and the settings below stay. Whether the server is reachable is said beside
   the link to the settings, by `components/connection-status.tsx`, and which harnesses have a login; the message box says it too, for
   when the sidebar is closed.
@@ -681,6 +689,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A rewind takes everything from a `seq` on out of a thread**, in one transaction, `ThreadDao.rewind`: the messages, the ends of
   turns and the tool calls, and the tokens of those turns from the thread's own, which stay the sum of its turns. `last_seq` stays,
   so no `seq` is given twice.
+- **`input_tokens` is all a model read, and two parts of it are counted besides**: `cached_input_tokens`, read from the cache, and
+  `cache_write_input_tokens`, written to it. What is left is new to the model and in no cache. A turn from before the writes were counted has none.
 - **A turn under way is marked on its thread**, `active_turn_started_at`, until it ends. At start, before it listens, the server
   ends each marked turn as `interrupted`: no agent runs it any longer. A thread is `finished` while its `last_finished_at` is
   after its `last_seen_at`.

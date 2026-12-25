@@ -31,6 +31,7 @@ export class ThreadTurnDao {
         .set({
           inputTokens: sql`${thread.inputTokens} + ${input.inputTokens}`,
           cachedInputTokens: sql`${thread.cachedInputTokens} + ${input.cachedInputTokens}`,
+          cacheWriteInputTokens: sql`${thread.cacheWriteInputTokens} + ${input.cacheWriteInputTokens}`,
           outputTokens: sql`${thread.outputTokens} + ${input.outputTokens}`,
           activeTurnStartedAt: null
         })

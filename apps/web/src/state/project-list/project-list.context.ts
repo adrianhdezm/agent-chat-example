@@ -7,8 +7,8 @@ import type { RepositoryActions } from '~/state/project-list/project-list.reposi
 
 /**
  * What changes the projects. The same functions for as long as the provider is there. Each request says how it ended; the provider
- * has shown why it failed, but for `refresh`, whose list says it, and `create` and
- * `connectRepository`, whose forms do.
+ * has shown why it failed, but for `refresh`, whose list says it, and `create`, `rename` and
+ * `connectRepository`, where what asked does.
  */
 export interface ProjectListActions extends RepositoryActions {
   readonly refresh: () => Promise<ActionResult>;
