@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Textarea } from '~/components/ui/textarea';
 import { type AgentFieldValues, effortFieldOf, takesEffort } from '~/helpers/agent-form.helper';
 import { useAgentList } from '~/state/agent-list/agent-list.context';
-import { defaultModelOf, isAvailable } from '~/state/agent-list/agent-list.selectors';
+import { defaultModelOf, lacksSetup } from '~/state/agent-list/agent-list.selectors';
 
 interface FieldsProps {
   readonly fields: AgentFieldValues;
@@ -45,10 +45,10 @@ function HarnessField({ fields, onEdit }: FieldsProps) {
         <SelectContent alignItemWithTrigger={false}>
           <SelectGroup>
             {harnessIdSchema.options.map((harness) => (
-              <SelectItem key={harness} value={harness}>
+              <SelectItem key={harness} value={harness} disabled={lacksSetup(harness, harnesses)}>
                 <HarnessIcon harness={harness} className="mt-0.5" />
                 {HARNESS_NAME[harness]}
-                {!isAvailable({ harness }, harnesses) && <span className="text-muted-foreground"> Not set up</span>}
+                {lacksSetup(harness, harnesses) && <span className="text-muted-foreground"> Not set up</span>}
               </SelectItem>
             ))}
           </SelectGroup>

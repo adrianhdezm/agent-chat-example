@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import { effortOn } from '@cortex/protocol';
 
+import type { ClaudeLogin } from '../../harness.config.ts';
 import { CREDENTIAL_VARIABLES, MCP_PASS_VARIABLE, SANDBOX_VARIABLES } from '../../harness.constants.ts';
 import type { AgentProfile, McpAccess } from '../../harness.interface.ts';
 import { FREE_TOOLS, SKILL_TOOL, TOOLS } from './claude.constants.ts';
@@ -12,6 +13,8 @@ import { FREE_TOOLS, SKILL_TOOL, TOOLS } from './claude.constants.ts';
 export interface ClaudeHarnessOptions {
   /** What agents cannot read. */
   readonly privatePaths: readonly string[];
+  /** What the SDK logs in with, for the harness to try. Without it, it has none that it knows of. */
+  readonly login?: ClaudeLogin;
 }
 
 /** Where a session works, and where it finds the skills and the MCP servers of its agent, when the agent has some. */

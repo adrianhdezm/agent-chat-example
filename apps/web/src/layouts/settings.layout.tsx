@@ -1,12 +1,13 @@
-import { KeyRoundIcon, SlidersHorizontalIcon } from 'lucide-react';
+import { KeyRoundIcon, PlugZapIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router';
 
 import { PageHeader } from '~/components/page-header';
 import { cn } from '~/lib/utils';
-import { ACCESS_TOKENS_PATH, SETTINGS_PATH } from '~/paths';
+import { ACCESS_TOKENS_PATH, HARNESSES_PATH, SETTINGS_PATH } from '~/paths';
 
 const PARTS = [
   { path: SETTINGS_PATH, name: 'General', Icon: SlidersHorizontalIcon },
+  { path: HARNESSES_PATH, name: 'Logins', Icon: PlugZapIcon },
   { path: ACCESS_TOKENS_PATH, name: 'Tokens', Icon: KeyRoundIcon }
 ];
 

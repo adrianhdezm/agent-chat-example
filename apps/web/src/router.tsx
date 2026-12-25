@@ -7,6 +7,7 @@ import { AgentPage } from '~/pages/agent.page';
 import { AgentsPage } from '~/pages/agents.page';
 import { ErrorPage } from '~/pages/error.page';
 import { GeneralSettingsPage } from '~/pages/general-settings.page';
+import { HarnessesPage } from '~/pages/harnesses.page';
 import { McpServerPage } from '~/pages/mcp-server.page';
 import { McpServersPage } from '~/pages/mcp-servers.page';
 import { NotFoundPage } from '~/pages/not-found.page';
@@ -17,6 +18,7 @@ import {
   ACCESS_TOKENS_PATH,
   AGENTS_PATH,
   AGENT_PATH,
+  HARNESSES_PATH,
   MCP_SERVERS_PATH,
   MCP_SERVER_PATH,
   SETTINGS_PATH,
@@ -52,6 +54,7 @@ export const routes: RouteObject[] = [
             element: <SettingsLayout />,
             children: [
               { path: SETTINGS_PATH, element: <GeneralSettingsPage /> },
+              { path: HARNESSES_PATH, element: <HarnessesPage /> },
               { path: ACCESS_TOKENS_PATH, element: <AccessTokensPage /> }
             ]
           },

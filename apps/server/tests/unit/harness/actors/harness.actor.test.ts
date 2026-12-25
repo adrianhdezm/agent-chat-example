@@ -14,7 +14,12 @@ import { type RealHarness, realClaude, realCodex } from '../../../utils/real-har
 /** A harness actor on a real harness, under a parent that keeps what the harness passes on. */
 function run(subject: RealHarness, folder: string, resumeFrom?: ResumeState) {
   const harnessMachine = createHarnessMachine({
-    session: sessionFor(new Map([[subject.id, subject.harness(folder)]]), new PendingWork(), noMcpAccess)
+    session: sessionFor({
+      harnesses: new Map([[subject.id, subject.harness(folder)]]),
+      closing: new PendingWork(),
+      openMcpAccess: noMcpAccess,
+      onFailure: () => undefined
+    })
   });
   const start: SessionStart = {
     threadId: 'thread-1',

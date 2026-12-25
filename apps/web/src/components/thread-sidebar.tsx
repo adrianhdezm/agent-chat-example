@@ -1,4 +1,5 @@
 import { useReducer } from 'react';
+import { useNavigate } from 'react-router';
 
 import { LoadError } from '~/components/load-error';
 import { ProjectList } from '~/components/project-list';
@@ -8,6 +9,8 @@ import { ThreadList } from '~/components/thread-list';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarRail, useSidebar } from '~/components/ui/sidebar';
 import { useShortcut } from '~/hooks/use-shortcut';
 import { useSidebarSearch } from '~/hooks/use-sidebar-search';
+import { useAgentList } from '~/state/agent-list/agent-list.context';
+import { isNothingSetUp } from '~/state/agent-list/agent-list.selectors';
 import { useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 import { useProjectListActions } from '~/state/project-list/project-list.context';
 import { useThreadList, useThreadListActions } from '~/state/thread-list/thread-list.context';
@@ -27,6 +30,8 @@ function queryReducer(_query: string, action: QueryAction): string {
 export function ThreadSidebar() {
   const { threads, error } = useThreadList();
   const { refresh, create } = useThreadListActions();
+  const { harnesses } = useAgentList();
+  const navigate = useNavigate();
   const { fold } = useProjectListActions();
   const { open } = useOpenThreadActions();
   const { setOpenMobile } = useSidebar();
@@ -35,6 +40,12 @@ export function ThreadSidebar() {
   const found = searchThreads(threads, query);
 
   const handleCreate = async (projectId?: string): Promise<void> => {
+    // A thread could not be used: the start page says what to set up first.
+    if (isNothingSetUp(harnesses)) {
+      void navigate('/');
+      setOpenMobile(false);
+      return;
+    }
     const result = await create(projectId);
     if (result.ok) {
       if (projectId !== undefined) {

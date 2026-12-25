@@ -1,6 +1,8 @@
 import { cn } from 'cn';
 import { useNavigate } from 'react-router';
 
+import type { Agent } from '@cortex/protocol';
+
 import { HarnessIcon } from '~/components/harness-icon';
 import { InputGroupText } from '~/components/ui/input-group';
 import {
@@ -15,7 +17,7 @@ import {
 } from '~/components/ui/select';
 import { AGENTS_PATH } from '~/paths';
 import { useAgentList } from '~/state/agent-list/agent-list.context';
-import { isAvailable } from '~/state/agent-list/agent-list.selectors';
+import { isAvailable, shownAgents, statusOf } from '~/state/agent-list/agent-list.selectors';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 import { hasMessages } from '~/state/open-thread/open-thread.selectors';
 import { useThreadList } from '~/state/thread-list/thread-list.context';
@@ -25,7 +27,8 @@ const MANAGE = 'manage';
 
 /**
  * Which agent the open thread is with. It can be changed until the first message, which takes the choice to the server; from then on a
- * label says the thread's own. One the server has no credentials for shows, and cannot be picked.
+ * label says the thread's own. One somebody made for a harness that is not set up
+ * shows, and cannot be picked; the built-in one of such a harness does not.
  */
 export function AgentPicker() {
   const { threads } = useThreadList();
@@ -51,6 +54,7 @@ export function AgentPicker() {
     );
   }
 
+  const isBeingChecked = ({ harness }: Pick<Agent, 'harness'>): boolean => statusOf(harness, harnesses) === 'checking';
   const chosen = agents.find(({ id }) => id === openThread.chosenAgentId) ?? thread.agent;
   return (
     <Select
@@ -75,13 +79,15 @@ export function AgentPicker() {
       <SelectContent side="top" align="start" sideOffset={8} alignItemWithTrigger={false} className="w-80 rounded-xl p-1.5">
         <SelectGroup className="p-0">
           <SelectLabel className="px-2.5 pt-1.5 pb-2">Agent for this whole thread</SelectLabel>
-          {agents.map((agent) => (
+          {shownAgents(agents, harnesses).map((agent) => (
             <SelectItem key={agent.id} value={agent.id} disabled={!isAvailable(agent, harnesses)} className="rounded-lg py-2 pr-9 pl-2.5">
               <HarnessIcon harness={agent.harness} className="mt-0.5" />
               {/* Set by hand, as the item does not shrink its text: what is left beside the icon, and beside "Not set up". */}
               <span className={cn('truncate font-medium', isAvailable(agent, harnesses) ? 'max-w-56' : 'max-w-36')}>{agent.name}</span>
               {/* The space is for a screen reader, which would run the two together. */}
-              {!isAvailable(agent, harnesses) && <span className="text-muted-foreground"> Not set up</span>}
+              {!isAvailable(agent, harnesses) && (
+                <span className="text-muted-foreground"> {isBeingChecked(agent) ? 'Checking…' : 'Not set up'}</span>
+              )}
             </SelectItem>
           ))}
         </SelectGroup>
