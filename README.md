@@ -128,7 +128,7 @@ A token is saved encrypted, with AES-256-GCM, and is never shown again. The key 
 
 What is picked there goes before what `.env` says, which holds until then, and again when the agent or the model is no longer there. Keys and folders are set in `.env` alone.
 
-**Agent runners** shows whether Claude and Codex are set up, and how to set up the one that is not:
+**Agent runners** shows whether Claude and Codex are set up, and how to connect each: with a key, through a gateway or, for Codex, on a ChatGPT plan. Each is one of these:
 
 - **Connected**: the login was tried, and works.
 - **Login refused**: there is one, and it is not accepted.

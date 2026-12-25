@@ -1,3 +1,4 @@
+import { ChevronRightIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { HARNESS_NAME, type Harness, type HarnessId, needsSetup } from '@cortex/protocol';
@@ -5,13 +6,27 @@ import { HARNESS_NAME, type Harness, type HarnessId, needsSetup } from '@cortex/
 import { HarnessIcon } from '~/components/harness-icon';
 import { HarnessStatusMark } from '~/components/harness-status-mark';
 import { Badge } from '~/components/ui/badge';
+import { Button } from '~/components/ui/button';
 import { CodeBlock, CodeBlockActions, CodeBlockContent, CodeBlockCopyButton } from '~/components/ui/code-block';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible';
 import { STATUS_LABEL, codexLoginCommand, describeStatus } from '~/helpers/harness.helper';
 
-/** Where a key for each is made, and the variable it goes in. */
-const KEY: Record<HarnessId, { readonly variable: string; readonly maker: string; readonly url: string }> = {
-  claude: { variable: 'ANTHROPIC_API_KEY', maker: 'Claude Console', url: 'https://platform.claude.com/settings/keys' },
-  codex: { variable: 'OPENAI_API_KEY', maker: 'OpenAI Platform', url: 'https://platform.openai.com/api-keys' }
+interface Access {
+  readonly key: { readonly variable: string; readonly maker: string; readonly url: string };
+  /** What a gateway has to speak, how its address ends, and the variables it goes in. */
+  readonly gateway: { readonly api: string; readonly address: string; readonly variables: readonly string[] };
+}
+
+/** What the `.env` file takes for each: a key of its maker, or a gateway and what that asks for. */
+const ACCESS: Record<HarnessId, Access> = {
+  claude: {
+    key: { variable: 'ANTHROPIC_API_KEY', maker: 'Claude Console', url: 'https://platform.claude.com/settings/keys' },
+    gateway: { api: 'Anthropic API', address: 'without /v1', variables: ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN'] }
+  },
+  codex: {
+    key: { variable: 'OPENAI_API_KEY', maker: 'OpenAI Platform', url: 'https://platform.openai.com/api-keys' },
+    gateway: { api: 'OpenAI Responses API', address: 'usually with /v1 at its end', variables: ['CODEX_BASE_URL', 'OPENAI_API_KEY'] }
+  }
 };
 
 interface StepProps {
@@ -38,10 +53,35 @@ function SetupStep({ title, code, children }: StepProps) {
   );
 }
 
-/** Claude or Codex: whether its login works, and until one does, how to log it in. */
-export function HarnessCard({ harness: { id, status, home } }: { readonly harness: Harness }) {
+/** Every way to log a harness in. */
+function SetupSteps({ harness: { id, home } }: { readonly harness: Harness }) {
+  const { key, gateway } = ACCESS[id];
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      {id === 'codex' && (
+        <SetupStep title="With a ChatGPT plan" code={codexLoginCommand(home)}>
+          Run this in the folder of Cortex, and log in with the browser. Cortex notices by itself.
+        </SetupStep>
+      )}
+      <SetupStep title="With an API key" code={`${key.variable}=`}>
+        Create a key in the{' '}
+        <a href={key.url} target="_blank" rel="noreferrer">
+          {key.maker}
+        </a>
+        , put it in the <code>.env</code> file in the folder of Cortex, and start Cortex again.
+      </SetupStep>
+      <SetupStep title="Through a gateway" code={gateway.variables.map((variable) => `${variable}=`).join('\n')}>
+        For one that speaks the {gateway.api}. Put its address, {gateway.address}, and the key it gave you in the same <code>.env</code>{' '}
+        file, and start Cortex again.
+      </SetupStep>
+    </div>
+  );
+}
+
+/** Claude or Codex: whether its login works, and how to log it in, which is folded away while there is no need to. */
+export function HarnessCard({ harness }: { readonly harness: Harness }) {
+  const { id, status } = harness;
   const name = HARNESS_NAME[id];
-  const { variable, maker, url } = KEY[id];
   return (
     <section aria-label={name} className="flex min-w-0 flex-col gap-4 rounded-xl border p-4 text-left">
       <div className="flex items-start gap-3">
@@ -55,21 +95,20 @@ export function HarnessCard({ harness: { id, status, home } }: { readonly harnes
           {STATUS_LABEL[status]}
         </Badge>
       </div>
-      {needsSetup(status) && (
-        <>
-          {id === 'codex' && (
-            <SetupStep title="With a ChatGPT plan" code={codexLoginCommand(home)}>
-              Run this in the folder of Cortex, and log in with the browser. Cortex notices by itself.
-            </SetupStep>
-          )}
-          <SetupStep title="With an API key" code={`${variable}=`}>
-            Create a key in the{' '}
-            <a href={url} target="_blank" rel="noreferrer">
-              {maker}
-            </a>
-            , put it in the <code>.env</code> file in the folder of Cortex, and start Cortex again.
-          </SetupStep>
-        </>
+      {needsSetup(status) ? (
+        <SetupSteps harness={harness} />
+      ) : (
+        <Collapsible className="flex min-w-0 flex-col gap-4">
+          <CollapsibleTrigger
+            render={<Button type="button" variant="ghost" size="sm" className="group/setup -ml-2.5 self-start text-muted-foreground" />}
+          >
+            <ChevronRightIcon className="transition-transform group-aria-expanded/setup:rotate-90 motion-reduce:transition-none" />
+            Connect another way
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <SetupSteps harness={harness} />
+          </CollapsibleContent>
+        </Collapsible>
       )}
     </section>
   );

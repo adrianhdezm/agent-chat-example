@@ -28,10 +28,10 @@ describe('harnesses-page', () => {
     await show({ harnesses: harnessesWith('ready', 'not_set_up') });
 
     await expect.element(part('Claude').getByText('Connected')).toBeVisible();
-    expect(part('Claude').getByRole('button').elements()).toHaveLength(0);
+    expect(part('Claude').getByText('ANTHROPIC_API_KEY=', { exact: true }).elements()).toHaveLength(0);
     await expect.element(part('Codex').getByText('Not set up')).toBeVisible();
     await expect.element(part('Codex').getByText(/CODEX_HOME='\/cortex\/data\/codex' .* codex login/)).toBeVisible();
-    await expect.element(part('Codex').getByText('OPENAI_API_KEY=')).toBeVisible();
+    await expect.element(part('Codex').getByText('OPENAI_API_KEY=', { exact: true })).toBeVisible();
   });
 
   it.each([
@@ -42,7 +42,16 @@ describe('harnesses-page', () => {
     await show({ harnesses: harnessesWith(status, 'ready') });
 
     await expect.element(part('Claude').getByText(label)).toBeVisible();
-    expect(part('Claude').getByText('ANTHROPIC_API_KEY=').elements()).toHaveLength(isHelpShown ? 1 : 0);
+    expect(part('Claude').getByText('ANTHROPIC_API_KEY=', { exact: true }).elements()).toHaveLength(isHelpShown ? 1 : 0);
+  });
+
+  it('says how to use each through a gateway, also when it is connected another way', async () => {
+    await show({ harnesses: harnessesWith('ready', 'not_set_up') });
+
+    await expect.element(part('Codex').getByText(/CODEX_BASE_URL=\s+OPENAI_API_KEY=/)).toBeVisible();
+    await part('Claude').getByRole('button', { name: 'Connect another way' }).click();
+
+    await expect.element(part('Claude').getByText(/ANTHROPIC_BASE_URL=\s+ANTHROPIC_AUTH_TOKEN=/)).toBeVisible();
   });
 
   it('has the logins tried again, and cannot be asked twice meanwhile', async () => {
