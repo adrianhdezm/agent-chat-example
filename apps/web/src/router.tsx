@@ -3,6 +3,7 @@ import type { RouteObject } from 'react-router';
 import { MainLayout } from '~/layouts/main.layout';
 import { ProjectLayout } from '~/layouts/project.layout';
 import { SettingsLayout } from '~/layouts/settings.layout';
+import { AboutPage } from '~/pages/about.page';
 import { AccessTokensPage } from '~/pages/access-tokens.page';
 import { AgentPage } from '~/pages/agent.page';
 import { AgentsPage } from '~/pages/agents.page';
@@ -18,6 +19,7 @@ import { SkillPage } from '~/pages/skill.page';
 import { SkillsPage } from '~/pages/skills.page';
 import { ThreadPage } from '~/pages/thread.page';
 import {
+  ABOUT_PATH,
   ACCESS_TOKENS_PATH,
   AGENTS_PATH,
   AGENT_PATH,
@@ -67,7 +69,8 @@ export const routes: RouteObject[] = [
             children: [
               { path: SETTINGS_PATH, element: <GeneralSettingsPage /> },
               { path: HARNESSES_PATH, element: <HarnessesPage /> },
-              { path: ACCESS_TOKENS_PATH, element: <AccessTokensPage /> }
+              { path: ACCESS_TOKENS_PATH, element: <AccessTokensPage /> },
+              { path: ABOUT_PATH, element: <AboutPage /> }
             ]
           },
           { path: '*', element: <NotFoundPage /> }

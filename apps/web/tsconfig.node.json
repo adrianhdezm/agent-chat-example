@@ -8,5 +8,5 @@
     "moduleResolution": "bundler",
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo"
   },
-  "include": ["eslint.config.js", "vite.config.ts", "vitest.config.ts"]
+  "include": ["eslint.config.js", "vite.config.ts", "vitest.config.ts", "vite/**/*.ts"]
 }

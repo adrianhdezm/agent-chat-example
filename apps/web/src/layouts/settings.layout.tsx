@@ -1,15 +1,16 @@
-import { CpuIcon, KeyRoundIcon, SlidersHorizontalIcon } from 'lucide-react';
+import { CpuIcon, InfoIcon, KeyRoundIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router';
 
 import { PageHeader } from '~/components/page-header';
 import { t } from '~/i18n/i18n';
 import { cn } from '~/lib/utils';
-import { ACCESS_TOKENS_PATH, HARNESSES_PATH, SETTINGS_PATH } from '~/paths';
+import { ABOUT_PATH, ACCESS_TOKENS_PATH, HARNESSES_PATH, SETTINGS_PATH } from '~/paths';
 
 const PARTS = [
   { path: SETTINGS_PATH, name: 'common.general', Icon: SlidersHorizontalIcon },
   { path: HARNESSES_PATH, name: 'harness.runners', Icon: CpuIcon },
-  { path: ACCESS_TOKENS_PATH, name: 'common.tokens', Icon: KeyRoundIcon }
+  { path: ACCESS_TOKENS_PATH, name: 'common.tokens', Icon: KeyRoundIcon },
+  { path: ABOUT_PATH, name: 'common.about', Icon: InfoIcon }
 ] as const;
 
 /** What every part of the settings has around it: the links to the others, beside it or, on a narrow screen, above it. */
@@ -21,7 +22,7 @@ export function SettingsLayout() {
       </PageHeader>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6 lg:flex-row lg:gap-10">
-          <nav aria-label={t('common.settings')} className="flex shrink-0 gap-1 lg:w-44 lg:flex-col">
+          <nav aria-label={t('common.settings')} className="flex shrink-0 flex-wrap gap-1 lg:w-44 lg:flex-col">
             {PARTS.map(({ path, name, Icon }) => (
               <NavLink
                 key={path}

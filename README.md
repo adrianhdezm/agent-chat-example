@@ -42,3 +42,7 @@ To run the built app, use `pnpm build`, then `pnpm start`, and open http://local
 | `pnpm --filter server db:generate --name …` | write a migration after changing a table; the server applies it when it starts  |
 
 The server is in `apps/server`, the web client in `apps/web`, and what they share in `packages/`. Read [coding-conventions.md](coding-conventions.md) before you change code.
+
+## License
+
+Cortex is under the [MIT License](LICENSE). The licenses of the packages it uses are in the app, in **Settings**, under **About**.

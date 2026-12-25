@@ -6,6 +6,7 @@ export * from './diff.ts';
 export * from './events.ts';
 export * from './folder.ts';
 export * from './harness.ts';
+export * from './license.ts';
 export * from './mcp-server.ts';
 export * from './model.ts';
 export * from './access-token.ts';
