@@ -573,6 +573,26 @@ export const es: Messages = {
     refreshError: 'No se pudieron actualizar las listas',
     refreshErrorHint: 'Puede que lo que muestran no esté al día.'
   },
+  files: {
+    all: 'Archivos',
+    attach: 'Adjuntar archivos',
+    attachHint: 'También puedes pegarlos o soltarlos en cualquier parte de la página.',
+    toAttach: 'Archivos para adjuntar',
+    attached: 'Archivos adjuntos',
+    uploading: 'Subiendo…',
+    tryAgain: 'Reintentar con {{name}}',
+    remove: 'Quitar {{name}}',
+    download: 'Descargar {{name}}',
+    preview: 'Vista previa de {{name}}',
+    noPreview: 'No hay vista previa de este archivo.',
+    downloadIt: 'Descargar',
+    tooLarge: 'Ocupa más de {{size}}',
+    badName: 'Cámbiale el nombre: es muy largo o tiene un carácter raro',
+    tooMany: 'Son demasiados archivos para enviarlos. El límite es de {{limit, number}}.',
+    leftOut_one: 'Un mensaje admite {{limit, number}} archivos. Se ha quedado fuera {{count, number}}.',
+    leftOut_other: 'Un mensaje admite {{limit, number}} archivos. Se han quedado fuera {{count, number}}.',
+    uploadError: 'No se pudo subir'
+  },
   messages: {
     label: 'Mensaje',
     all: 'Mensajes',

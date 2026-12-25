@@ -59,6 +59,21 @@ describe('http-client', () => {
     });
   });
 
+  it('uploads a file as it is, as the whole body', async () => {
+    const fetch = stubFetch(Response.json({ name: 'Plans' }));
+    const file = new File(['hello'], 'my plan.txt', { type: 'text/plain' });
+    const { signal } = new AbortController();
+
+    await httpClient.upload('/api/things', nameSchema, { file, query: { name: file.name }, signal });
+
+    expect(fetch).toHaveBeenCalledWith('/api/things?name=my+plan.txt', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: file,
+      signal
+    });
+  });
+
   it('deletes without reading an answer, as there is none', async () => {
     const fetch = stubFetch(new Response(null, { status: 204 }));
 

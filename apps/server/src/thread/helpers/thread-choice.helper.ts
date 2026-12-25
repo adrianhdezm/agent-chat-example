@@ -1,4 +1,4 @@
-import { type Effort, HARNESS_NAME, MODELS, type ModelId } from '@cortex/protocol';
+import { type Effort, HARNESS_NAME, MODELS, type ModelId, type SentMessage } from '@cortex/protocol';
 
 import type { AgentService } from '../../agent/agent.service.ts';
 import type { HarnessService } from '../../harness/harness.service.ts';
@@ -11,6 +11,10 @@ export interface ThreadChoice {
   readonly model?: ModelId | undefined;
   readonly effort?: Effort | undefined;
 }
+
+/** What a `send` gives: the message with its files, what it chooses, and the message of the user's it takes the place of, when it does. */
+export type Sent = Omit<SentMessage, 'files'> &
+  ThreadChoice & { readonly fileIds?: readonly string[] | undefined; readonly rewindTo?: string | undefined };
 
 /** What there is to choose from. */
 interface Choices {

@@ -25,7 +25,7 @@ export function RetryTurn() {
         size="sm"
         className="ml-auto"
         onClick={() => {
-          send(retry.content, retry.messageId);
+          send(retry.content, { files: retry.files, rewindTo: retry.messageId });
         }}
       >
         {t('common.retry')}

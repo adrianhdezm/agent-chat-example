@@ -20,6 +20,8 @@ export interface Asked {
 }
 
 const COMMAND = /^(run|leave running): (.+)$/;
+/** A file that goes with a message, as the agent is told of it. */
+const FILE = /^- (\/.+) \(.+, \d+ bytes\)$/gm;
 const CALL = /^call: (\S+) (\S+)(?: (\{.+\}))?$/;
 
 /** What a message that says one of these words is answered with. */
@@ -37,6 +39,10 @@ function toolFor(last: string): Answer | undefined {
   if (command !== undefined) {
     return { type: 'command', command, isLeftRunning: how === 'leave running' };
   }
+  if (last.startsWith('read the files')) {
+    const files = [...last.matchAll(FILE)].map(([, file = '']) => `"${file}"`);
+    return { type: 'command', command: `cat ${files.join(' ')} > read.txt`, isLeftRunning: false };
+  }
   const [, server, tool, input = '{"text":"hello"}'] = CALL.exec(last) ?? [];
   return server === undefined || tool === undefined ? undefined : { type: 'call', server, tool, input };
 }
@@ -44,11 +50,12 @@ function toolFor(last: string): Answer | undefined {
 /**
  * The answer to the last of the messages the model is given. `run: <command>` has the agent run it and wait for it, and
  * `leave running: <command>` go on while it runs; one that also says `slowly` has it write slowly after. `call: <server> <tool>`
- * has it use a tool of an MCP server, with the input that may follow as JSON. Any other is said back with its number, which tells whether the agent still knows the ones
- * before; one that says `which model` is answered with the name of the model that was asked, one that says `which effort` with
- * the effort it was asked for, or `none`, one that says `which skills` with the names of the skills it was told of, or `none`, one
- * that says `which call` with the names of the skills it was given to follow, and one that says `which servers` with those of the
- * MCP servers it was offered.
+ * has it use a tool of an MCP server, with the input that may follow as JSON. `read the files` has it put what is in the files that
+ * go with the message, one after the other, in `read.txt`. Any other is said back with its number, which tells whether the agent
+ * still knows the ones before; one that says `which model` is answered with the name of the model that was asked, one that says
+ * `which effort` with the effort it was asked for, or `none`, one that says `which skills` with the names of the skills it was told
+ * of, or `none`, one that says `which call` with the names of the skills it was given to follow, and one that says `which servers`
+ * with those of the MCP servers it was offered.
  */
 export function answerTo(messages: readonly string[], hasUsedTool: boolean, asked: Asked): Answer {
   const last = messages.at(-1) ?? '';

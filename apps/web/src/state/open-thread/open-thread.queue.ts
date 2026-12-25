@@ -13,8 +13,8 @@ interface QueueActions {
 /**
  * What can be asked of the messages that wait for the open thread's agent: to go now, to leave the queue, or to leave it for the
  * message box. Nothing changes here until the server says what waits by then: the turn of a message may have started meanwhile. So
- * one that is to be edited is only asked out of the queue, where its turn could start while it is edited, and the reducer hands it to
- * the message box once the server says it is out.
+ * one that is to be edited is only asked out of the queue, where its turn could start while it is edited, with its files kept in the
+ * thread, and the reducer hands it to the message box once the server says it is out.
  */
 export function useQueueActions(threadId: string | null, dispatch: Dispatch<OpenThreadAction>): QueueActions {
   const { isConnected, sendCommand } = useServerConnection();
@@ -40,7 +40,7 @@ export function useQueueActions(threadId: string | null, dispatch: Dispatch<Open
   const editQueued = useCallback(
     (sendId: string) => {
       if (threadId !== null && isConnected) {
-        sendCommand({ type: 'unqueue', commandId: crypto.randomUUID(), threadId, sendId });
+        sendCommand({ type: 'unqueue', commandId: crypto.randomUUID(), threadId, sendId, keepFiles: true });
         dispatch({ type: 'edit_requested', commandId: sendId });
       }
     },

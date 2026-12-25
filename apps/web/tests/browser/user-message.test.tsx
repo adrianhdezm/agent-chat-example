@@ -77,7 +77,7 @@ describe('user-message', () => {
     await userEvent.keyboard('{Enter}');
 
     // Assert
-    expect(send).toHaveBeenCalledExactlyOnceWith('First, corrected', 'id-of-First');
+    expect(send).toHaveBeenCalledExactlyOnceWith('First, corrected', { files: [], rewindTo: 'id-of-First' });
     expect(editor.query()).toBeNull();
   });
 
@@ -90,7 +90,7 @@ describe('user-message', () => {
     await userEvent.keyboard('{Shift>}{Enter}{/Shift}two');
     await page.getByRole('button', { name: 'Save' }).click();
 
-    expect(send).toHaveBeenCalledExactlyOnceWith('one\ntwo', 'id-of-First');
+    expect(send).toHaveBeenCalledExactlyOnceWith('one\ntwo', { files: [], rewindTo: 'id-of-First' });
   });
 
   it.each([

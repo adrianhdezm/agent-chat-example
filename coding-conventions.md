@@ -283,6 +283,8 @@ Written by hand, for what no house doc covers; keep it when the rest is assemble
   its own messages by it, never by what they say: two can say the same.
 - **Only `subscribe` follows a thread**, and a client follows one at a time. Any other command for a thread it does not follow is
   refused: it was not sent what the thread has, so it could not follow what the command does.
+- **A file goes with a message by its id**: it is uploaded first, over HTTP, and the `send` names it in `fileIds`. The WebSocket carries
+  no file. A message with files may say nothing. How many go with one, and how large each is, are in `thread-file.ts` for both sides.
 - **A message that waits is named by the `commandId` of its `send`**, as `sendId` in a `send_now` and an `unqueue`: it has no other
   id until it is saved.
 
@@ -452,9 +454,18 @@ Boundaries, enforced in the package's `eslint.config.js`:
   be said in, with a dashed border, and under it whether it only waits or goes next and what can be done with it. Send now, Edit and
   Remove each ask the server, and nothing changes on the screen until it says what waits by then, with a `queue_changed` or the
   message's `message_added`: its turn may have started meanwhile. Edit takes the message out of the queue first, so that it cannot be
-  said while it is edited, and the reducer hands it to the message box once the server says it is out. The box has it to itself: what
+  said while it is edited, with `keepFiles`, and the reducer hands it to the message box once the server says it is out. The box has it to itself: what
   was being written is set aside in `hooks/use-draft.ts`, and comes back once the message is sent again, changed or, with Cancel
   edit, as it was. One is edited at a time.
+- **What is in the message box is `hooks/use-message-draft.ts`'s**: the text and the files, `use-draft.ts`, and their way to the server,
+  `use-file-uploads.ts`. A file is uploaded as soon as it is picked, pasted or dropped anywhere on the page, each on its own, and is shown
+  over the text meanwhile, in two lines at most that scroll. One that is on its way or failed holds the message back, so that none goes without a file it was to have. A file that is dropped
+  on a page without the box does nothing, `use-stray-file-drop.ts` in the layout: the browser would open it in place of the app. What is taken out
+  of the box is deleted on the server too. What is left in it stays there, and the browser keeps which it is with the text of the draft. Only what is taken out of an edited message waits
+  for that to be sent: Cancel edit says it again with all its files.
+- **A file in the thread is a `FileTile`**: a tile in the message box, and a chip where it is alone on a message. A message with more, said or in the
+  queue, has the one button of `MessageFiles`, which says how many. What opens is always `FileViewer`, a dialog with the list of them and the one
+  that is picked large. `hooks/use-picture.ts` says what can be shown, and any other file is downloaded.
 - **Pages are React Router routes**, in `router.tsx`, the children of a route without a path whose `element` is
   `MainLayout`. The layout is then mounted once and draws each page in its `Outlet`; as its element is made once, React Router hands
   the same one back on every navigation, and only the `Outlet` is drawn again. The layout has the state, the sidebar and the
@@ -786,6 +797,17 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Each thread works in a folder of its own**, named for its id, in `data/workspace/`. `Workspace` in `thread/workspace.service.ts` is the only way to
   it: it is made when the thread's first session starts, and removed with the thread. In a project with repositories it has a worktree of each, made before that session starts. It never changes, as Claude finds what was said
   by where it worked.
+- **What the user gives a thread is `ThreadFileService`'s**, in `thread/`: the bytes are in `<workspace>/.files/<thread id>/<uuid>/<name>`, and
+  `thread_files` has the rest, with that place as its `key`, which the server makes and a client never gets. Nothing else touches either. A file is
+  written before its row, and taken away again when the row cannot be saved; it is removed after its row. So a row always has its
+  file. It goes with the message whose `commandId` it has, a draft's with none yet, and leaves the thread with it: by a rewind, by an
+  `unqueue` without `keepFiles`, or with the thread. A draft that is never sent stays until then. What a killed
+  server left behind goes as the next one starts, by `removeLeftOvers`.
+- **An agent is told where the files of a message are**, after what the message says, by `toPrompt`, and reads them with its own tools, as
+  it does its skills: they are beside its folder and not in it, so it cannot change what the user sees, and copies what it is to work on. No bytes
+  go through a harness, so both take any kind of file.
+- **A file is served as what it says it is, and never as a page of the app**: as an attachment, with `nosniff` and a `sandbox` policy, as it can
+  be an SVG or an HTML with a script. The client shows only pictures, in an `img`, where a script does not run.
 - **A thread copies its agent into its own row** with its first message, which can name one, and runs on the copy: an agent that is
   changed changes no thread. It copies the agent's skills then too, into `thread_skills`; its MCP servers it does not, and has as they are. A harness gets the copy as an `AgentProfile`. The threads of one that is deleted go on with the
   built-in agent of the harness they run on, in a new session: the old one would stay the agent it began with.
@@ -1024,6 +1046,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   Imports end in `.ts`.
 - **`GET /api/threads`, `GET /api/agents`, `GET /api/projects`, `GET /api/skills`, `GET /api/skills/:id/versions`, `GET /api/mcp-servers` and `GET /api/access-tokens` answer plain arrays**, without the
   list params and envelope: the client shows everything, and paging waits until there are too many threads to load at once.
+- **Files are on the disk and not in an object store, and their rows are read through a DAO**, unlike the house guide on file storage: an agent
+  reads them by path, and here only the DAOs import Drizzle. The rest of that guide holds, with `ThreadFileService` as its files service.
 - **A thread is read over the WebSocket only**: its `subscribed` has what was said, the turns and the tool calls, and what follows
   adds to it. It comes again, to everyone who follows the thread, when the thread is rewound: nothing else takes anything away. There
   is no route that reads one thread, so the two never disagree on what a thread holds.

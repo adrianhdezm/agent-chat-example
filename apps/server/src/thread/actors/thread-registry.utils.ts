@@ -10,10 +10,11 @@ export function forThread(event: ForThread): ThreadEvent {
     case 'unsubscribe':
       return { type: event.type, connectionId: event.connectionId };
     case 'send':
-      return { type: 'send', content: event.content, commandId: event.commandId };
+      return { type: 'send', content: event.content, files: event.files, commandId: event.commandId };
     case 'send_now':
+      return { type: 'send_now', sendId: event.sendId };
     case 'unqueue':
-      return { type: event.type, sendId: event.sendId };
+      return { type: 'unqueue', sendId: event.sendId, keepsFiles: event.keepsFiles };
     case 'mcp_server_failed':
       return { type: event.type, message: event.message };
     case 'stop':

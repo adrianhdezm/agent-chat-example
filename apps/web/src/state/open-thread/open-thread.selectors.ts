@@ -1,4 +1,4 @@
-import { MAX_MESSAGE_LENGTH, type ModelId, type Thread, effortOn } from '@cortex/protocol';
+import { MAX_MESSAGE_FILES, MAX_MESSAGE_LENGTH, type ModelId, type Thread, type ThreadFile, effortOn } from '@cortex/protocol';
 
 import { type Run, type RunChange, runChange } from '~/helpers/run.helper';
 import type { OpenThreadState, ThreadEntry, ToolUse } from '~/state/open-thread/open-thread.reducer';
@@ -8,15 +8,16 @@ export function hasMessages({ entries }: Pick<OpenThreadState, 'entries'>): bool
   return entries.some(({ role }) => role === 'user' || role === 'assistant');
 }
 
-/** What the user has said in the thread, the oldest first. The same said again and again is there once. */
+/** What the user has said in the thread, the oldest first. The same said again and again is there once, and a message of files alone is not. */
 export function sentMessagesOf(entries: readonly ThreadEntry[]): readonly string[] {
-  const said = entries.flatMap((entry) => (entry.role === 'user' ? [entry.content] : []));
+  const said = entries.flatMap((entry) => (entry.role === 'user' && entry.content !== '' ? [entry.content] : []));
   return said.filter((content, index) => content !== said[index - 1]);
 }
 
 /** What would ask the agent again for what it did not get done, and the message whose place it takes. */
 export interface Retry {
   readonly content: string;
+  readonly files: readonly ThreadFile[];
   readonly messageId: string;
 }
 
@@ -32,7 +33,8 @@ function isUndone({ entries, error }: Pick<OpenThreadState, 'entries' | 'error'>
 
 /**
  * What to send to have the agent try its last turn again: the message that started it, with those given to the agent meanwhile, as they
- * are taken out of the thread with it. None unless the thread is between turns and the last one did not get done.
+ * are taken out of the thread with it, and the files of all of them. None unless the thread is between turns and the last one did not
+ * get done, or for more than goes with one message.
  */
 export function retryOf({ entries, status, error }: Pick<OpenThreadState, 'entries' | 'status' | 'error'>): Retry | null {
   if (status !== 'idle' || !isUndone({ entries, error })) {
@@ -47,8 +49,11 @@ export function retryOf({ entries, status, error }: Pick<OpenThreadState, 'entri
   if (first?.role !== 'user' || first.id === undefined) {
     return null;
   }
-  const content = sentMessagesOf(undone.slice(start)).join('\n\n');
-  return content.length > MAX_MESSAGE_LENGTH ? null : { content, messageId: first.id };
+  const again = undone.slice(start);
+  const content = sentMessagesOf(again).join('\n\n');
+  const files = again.flatMap((entry) => (entry.role === 'user' ? (entry.files ?? []) : []));
+  const isTooMuch = content.length > MAX_MESSAGE_LENGTH || files.length > MAX_MESSAGE_FILES;
+  return isTooMuch ? null : { content, files, messageId: first.id };
 }
 
 /** Whether a model is picked that the thread is not on: the next message then has it take the skills of its agent again. */

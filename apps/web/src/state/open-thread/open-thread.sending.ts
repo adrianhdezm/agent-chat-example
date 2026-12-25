@@ -1,7 +1,7 @@
 import { type Dispatch, useCallback } from 'react';
 
 import type { ThreadChoice } from '~/state/open-thread/open-thread.choice';
-import type { OpenThreadActions } from '~/state/open-thread/open-thread.context';
+import type { OpenThreadActions, SendOptions } from '~/state/open-thread/open-thread.context';
 import type { OpenThreadAction } from '~/state/open-thread/open-thread.reducer';
 import { useServerConnection } from '~/state/server-connection/server-connection.context';
 
@@ -14,20 +14,21 @@ export function useSending(
   const { isConnected, sendCommand } = useServerConnection();
 
   const say = useCallback(
-    (content: string, { rewindTo, isAside }: { readonly rewindTo?: string | undefined; readonly isAside: boolean }) => {
+    (content: string, { files = [], rewindTo, isAside }: SendOptions & { readonly isAside: boolean }) => {
       if (threadId !== null && isConnected) {
         const commandId = crypto.randomUUID();
+        const fileIds = files.length === 0 ? undefined : files.map(({ id }) => id);
         // What is undefined is not sent: JSON leaves it out.
-        sendCommand({ type: 'send', commandId, threadId, content, ...choice, rewindTo });
+        sendCommand({ type: 'send', commandId, threadId, content, fileIds, ...choice, rewindTo });
         const run = { model: choice.model ?? null, effort: choice.effort ?? null };
-        dispatch({ type: 'sent', content, commandId, ...run, isAside });
+        dispatch({ type: 'sent', content, files, commandId, ...run, isAside });
       }
     },
     [threadId, isConnected, sendCommand, choice, dispatch]
   );
   const send = useCallback(
-    (content: string, rewindTo?: string) => {
-      say(content, { rewindTo, isAside: rewindTo !== undefined });
+    (content: string, options: SendOptions = {}) => {
+      say(content, { ...options, isAside: options.rewindTo !== undefined });
     },
     [say]
   );

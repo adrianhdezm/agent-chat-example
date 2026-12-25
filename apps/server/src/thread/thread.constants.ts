@@ -11,6 +11,16 @@ export const THREAD_ID_PATTERN = /^[0-9a-f-]{36}$/;
 /** Where the skills of the threads are, in the folder all threads work in: beside their folders, in none of them. */
 export const SKILLS_ROOT = '.skills';
 
+/** Where the files are that the user gave the threads: beside their folders too, so that an agent reads them and does not change them. */
+export const FILES_ROOT = '.files';
+
+/** What an agent is told of the files that came with a message, before where each is. */
+export const FILES_TEXT =
+  'The user attached these files to this message. Read each where it is, also an image or a PDF. You cannot change it there: to work on one, copy it into your folder.';
+
+/** What a file is served as when the browser that sent it did not know. */
+export const UNKNOWN_CONTENT_TYPE = 'application/octet-stream';
+
 /**
  * What the folder of a thread's skills is called. Claude names a skill for the folder its skills come from, as
  * `cortex:release-notes`, so the name is said in every thread.
