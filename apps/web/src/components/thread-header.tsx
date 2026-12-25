@@ -20,8 +20,8 @@ export function ThreadHeader() {
             <h1 className="truncate text-sm font-medium">{thread?.title ?? 'Thread'}</h1>
             {tokens != null && <p className="truncate text-xs text-muted-foreground tabular-nums">Total: {tokens}</p>}
           </div>
-          <OpenInVsCodeButton />
           <ChangesButton />
+          <OpenInVsCodeButton />
         </>
       )}
     </PageHeader>
