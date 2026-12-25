@@ -37,9 +37,24 @@ describe('open-in-vs-code-button', () => {
       .toHaveAttribute('href', 'vscode://file/home/me/code/api/?windowId=_blank');
   });
 
-  it('asks which one when there are several', async () => {
+  it('shows the whole folder in its hint, however long', async () => {
     // Arrange
-    await render(<Screen repositories={[api, web]} />);
+    const folder = `/Users/someone/${'averylongfolder/'.repeat(8)}api`;
+    await render(<Screen repositories={[repositoryOf(1, 'api', { folder })]} />);
+
+    // Act
+    await page.getByRole('link', { name: 'Open in VS Code' }).hover();
+
+    // Assert
+    const path = page.getByText(folder);
+    await expect.element(path).toBeVisible();
+    const { scrollWidth, clientWidth } = path.element().parentElement ?? path.element();
+    expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+  });
+
+  it('asks which one when there are several that are ready', async () => {
+    // Arrange
+    await render(<Screen repositories={[api, web, repositoryOf(3, 'docs', { status: 'cloning' })]} />);
 
     // Act
     await page.getByRole('button', { name: 'Open in VS Code' }).click();

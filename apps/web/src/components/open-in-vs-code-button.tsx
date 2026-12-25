@@ -13,7 +13,7 @@ import { useThreadList } from '~/state/thread-list/thread-list.context';
 
 const NAME = 'Open in VS Code';
 
-/** Not where touch is all there is: VS Code does not run there. */
+/** Not where touch is the main pointer, as on phones and tablets: VS Code does not run there. */
 const LOOK = 'pointer-coarse:hidden';
 
 /**
