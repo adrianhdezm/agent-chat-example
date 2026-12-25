@@ -1,4 +1,5 @@
 import { ChangesButton } from '~/components/changes-button';
+import { OpenInVsCodeButton } from '~/components/open-in-vs-code-button';
 import { PageHeader } from '~/components/page-header';
 import { formatTokens } from '~/helpers/turn.helper';
 import { useOpenThreadSummary } from '~/state/open-thread/open-thread.context';
@@ -19,6 +20,7 @@ export function ThreadHeader() {
             <h1 className="truncate text-sm font-medium">{thread?.title ?? 'Thread'}</h1>
             {tokens != null && <p className="truncate text-xs text-muted-foreground tabular-nums">Total: {tokens}</p>}
           </div>
+          <OpenInVsCodeButton />
           <ChangesButton />
         </>
       )}

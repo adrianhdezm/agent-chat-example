@@ -472,7 +472,10 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **`src/typeset.css` is [shadcn/typeset](https://ui.shadcn.com/docs/typeset)**, the styles for rendered markdown, imported by
   `app.css`. It is kept as published: `.typeset-chat` in `app.css` is what fits it to a thread.
 - **Icons come from `lucide-react`**; one that stands alone in a control needs an accessible name on that control. The marks of the
-  agents' makers are in `components/harness-icon.tsx`, from [Simple Icons](https://simpleicons.org).
+  agents' makers are in `components/harness-icon.tsx`, and that of VS Code in `components/vs-code-icon.tsx`, from
+  [Simple Icons](https://simpleicons.org).
+- **VS Code is opened by a link, not by the server**: `components/open-in-vs-code-button.tsx` has a `vscode://` address, so no request
+  can have the server start a program. It names the folder the user connected, not the thread's worktree.
 - **Colours are the tokens in `src/app.css`**, and dark mode follows the system, with no theme class or provider.
 - **Imports use `~/`**, without extensions. The root `tsconfig.json` repeats `paths` for the shadcn CLI.
 

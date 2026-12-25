@@ -28,6 +28,7 @@
   --color-accent-foreground: var(--foreground);
   --color-success: var(--success);
   --color-claude: var(--claude);
+  --color-vs-code: var(--vs-code);
   --color-ink: var(--ink);
   --color-brain: var(--brain);
   --color-signal: var(--signal);
@@ -97,6 +98,8 @@
   --success: oklch(0.627 0.17 149);
   /* Claude's own, the same on light and dark. */
   --claude: #d97757;
+  /* That of VS Code, the same on both too. */
+  --vs-code: #007acc;
   /* Those of the pictures: shades of one blue. */
   --ink: oklch(0.36 0.1 265);
   --brain: oklch(0.87 0.065 262);
