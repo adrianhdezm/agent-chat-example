@@ -6,8 +6,9 @@ import { page } from 'vitest/browser';
 import type { Project } from '@cortex/protocol';
 
 import { ThreadSidebar } from '~/components/thread-sidebar';
+import { Toaster } from '~/components/ui/toast';
 import { ProjectLayout } from '~/layouts/project.layout';
-import { failed, succeeded } from '~/lib/action-result';
+import { type ActionResult, failed, succeeded } from '~/lib/action-result';
 import { ProjectUsagePage } from '~/pages/project-usage.page';
 import { ProjectPage } from '~/pages/project.page';
 import { PROJECT_PATH, PROJECT_USAGE_PATH, pathOfProject, pathOfProjectUsage } from '~/paths';
@@ -109,6 +110,24 @@ describe('project-page', () => {
 
     await expect.element(page.getByRole('alert')).toHaveTextContent('Give the project a name');
     expect(rename).not.toHaveBeenCalled();
+  });
+
+  it('asks before a name that is not saved is left for the usage, and says in a toast why it could not be saved after', async () => {
+    // Arrange
+    let refuse: (result: ActionResult) => void = () => undefined;
+    const rename = vi.fn(() => new Promise<ActionResult>((resolve) => (refuse = resolve)));
+    await show(generalPath, { projects: { rename }, sidebar: <Toaster /> });
+    await name().fill('Shop');
+    await page.getByRole('button', { name: 'Save' }).click();
+
+    // Act
+    await page.getByRole('link', { name: 'Usage' }).click();
+    await page.getByRole('alertdialog', { name: 'Leave without saving?' }).getByRole('button', { name: 'Leave' }).click();
+    await expect.element(page.getByRole('heading', { name: 'Breakdown' })).toBeVisible();
+    refuse(failed('There is already a project named Shop'));
+
+    // Assert
+    await expect.element(page.getByText('There is already a project named Shop').first()).toBeVisible();
   });
 
   it('shows its repositories, and offers to connect another', async () => {

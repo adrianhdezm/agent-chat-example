@@ -1,5 +1,5 @@
 import { Trash2Icon } from 'lucide-react';
-import { type SubmitEvent, useId } from 'react';
+import { type SubmitEvent, useId, useRef } from 'react';
 import { useOutletContext } from 'react-router';
 
 import { MAX_PROJECT_NAME_LENGTH, type Project } from '@cortex/protocol';
@@ -15,6 +15,7 @@ import { UnsavedChangesGuard } from '~/components/unsaved-changes-guard';
 import { describeLoss } from '~/helpers/project.helper';
 import { ABOUT_REPOSITORIES } from '~/helpers/repository.helper';
 import { useForm } from '~/hooks/use-form';
+import { showError } from '~/lib/error-toast';
 import { useProjectListActions } from '~/state/project-list/project-list.context';
 import { useThreadList } from '~/state/thread-list/thread-list.context';
 import { threadsIn } from '~/state/thread-list/thread-list.selectors';
@@ -22,12 +23,20 @@ import { threadsIn } from '~/state/thread-list/thread-list.selectors';
 function NameForm({ project }: { readonly project: Project }) {
   const { rename } = useProjectListActions();
   const nameId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
   const { fields, isChanged, status, error, edit, discard, submit } = useForm({ name: project.name }, async ({ name }) => {
     if (name.trim() === '') {
       return 'Give the project a name';
     }
     const result = await rename(project.id, name.trim());
-    return result.ok ? undefined : result.message;
+    if (result.ok) {
+      return undefined;
+    }
+    if (formRef.current === null) {
+      // The page was left meanwhile, and nothing else would say it.
+      showError(result.message);
+    }
+    return result.message;
   });
 
   const handleSubmit = (event: SubmitEvent): void => {
@@ -36,7 +45,7 @@ function NameForm({ project }: { readonly project: Project }) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+    <form ref={formRef} onSubmit={handleSubmit} className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <Label htmlFor={nameId}>Name</Label>
         <Input

@@ -61,8 +61,11 @@ export function usageOf(threads: readonly Pick<Thread, 'id' | 'title' | 'usage'>
   };
 }
 
-/** A part of a whole, from 0 to 1, in percent. One that is there and rounds to nothing is said to be less than 1%. */
+/** A part of a whole, from 0 to 1, in percent. One that is there is not said to be nothing, nor one that is not all to be all. */
 export function formatShare(share: number): string {
   const percent = Math.round(share * 100);
-  return share > 0 && percent === 0 ? '<1%' : `${String(percent)}%`;
+  if (share > 0 && percent === 0) {
+    return '<1%';
+  }
+  return share < 1 && percent === 100 ? '>99%' : `${String(percent)}%`;
 }

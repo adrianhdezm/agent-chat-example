@@ -48,6 +48,7 @@ describe('project-usage.helper', () => {
     [0, '0%'],
     [0.004, '<1%'],
     [0.518, '52%'],
+    [0.996, '>99%'],
     [1, '100%']
   ])('writes the share %s as %s', (share, text) => {
     expect(formatShare(share)).toBe(text);

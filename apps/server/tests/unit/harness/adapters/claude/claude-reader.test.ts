@@ -200,12 +200,24 @@ describe('claude-reader', () => {
     ]);
   });
 
-  it('continues a session that was saved before the cache writes were counted, with none so far', () => {
+  it('says no cache writes for the first turn of a session saved before they were counted, and each turn its own from then on', () => {
+    // Arrange
+    const sessionId = crypto.randomUUID();
     const tokensSoFar = { inputTokens: 6602, cachedInputTokens: 5000, outputTokens: 120 };
+    const saved = claudeResumeDataSchema.parse({ sessionId, tokensSoFar });
 
-    const { data } = claudeResumeDataSchema.safeParse({ sessionId: crypto.randomUUID(), tokensSoFar });
+    // Act
+    const events = readFrom(
+      saved,
+      result({ modelUsage: { opus: usage(4, 10_000, 700, 150) } }),
+      result({ modelUsage: { opus: usage(6, 15_000, 780, 160) } })
+    );
 
-    expect(data?.tokensSoFar).toEqual({ ...tokensSoFar, cacheWriteInputTokens: 0 });
+    // Assert
+    expect(events.filter(({ type }) => type === 'turn_ended')).toMatchObject([
+      { turn: { inputTokens: 4102, cachedInputTokens: 5000, cacheWriteInputTokens: 0, outputTokens: 30 } },
+      { turn: { inputTokens: 5082, cachedInputTokens: 5000, cacheWriteInputTokens: 80, outputTokens: 10 } }
+    ]);
   });
 
   it('reads a turn that ended on an error of the API as failed, though the SDK calls it a success', () => {

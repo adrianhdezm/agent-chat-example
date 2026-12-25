@@ -72,7 +72,7 @@ export function ProjectLayout() {
     <>
       <PageHeader>
         <nav aria-label="Breadcrumb" className="min-w-0 flex-1 truncate text-sm">
-          {/* No link: the projects have no page of their own, they are in the sidebar. */}
+          {/* No link: no page lists the projects, the sidebar does. */}
           <span className="text-muted-foreground">Projects</span>
           {project && <span aria-current="page"> / {project.name}</span>}
         </nav>

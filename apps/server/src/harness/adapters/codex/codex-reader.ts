@@ -1,11 +1,10 @@
 import { z } from 'zod';
 
 import type { CodexEvent, Thread, Turn } from '@cortex/codex-agent';
-import { type TokenUsage, tokenUsageSchema } from '@cortex/protocol';
 
 import { NO_TOKENS } from '../../harness.constants.ts';
 import type { HarnessEvent } from '../../harness.interface.ts';
-import { tokensSince } from '../../helpers/token-usage.helper.ts';
+import { type SavedTokens, savedTokensSchema, tokensSince } from '../../helpers/token-usage.helper.ts';
 import { CodexItemReader } from './codex-item-reader.ts';
 import { OUTCOME } from './codex.constants.ts';
 
@@ -17,8 +16,7 @@ import { OUTCOME } from './codex.constants.ts';
  */
 export const codexResumeDataSchema = z.object({
   threadId: z.string().min(1),
-  // One saved before the cache writes were counted has none: they are then all part of the next turn's, so that the thread's are right.
-  tokensSoFar: tokenUsageSchema.extend({ cacheWriteInputTokens: tokenUsageSchema.shape.cacheWriteInputTokens.default(0) }),
+  tokensSoFar: savedTokensSchema,
   lastTurnId: z.string().min(1).optional(),
   skillsNote: z.string().min(1).optional()
 });
@@ -35,8 +33,8 @@ export class CodexEventReader {
   readonly #skillsNote: string;
   #threadId: string | undefined;
   #lastTurnId: string | undefined;
-  #tokensSoFar: TokenUsage;
-  #latestTotal: TokenUsage;
+  #tokensSoFar: SavedTokens;
+  #latestTotal: SavedTokens;
   #turnStartedAt = Date.now();
   #items = new CodexItemReader();
   /** The turns that are over. Codex still says when a command that one left running ends, which is part of no turn by then. */

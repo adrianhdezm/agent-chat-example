@@ -451,8 +451,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **What a project used is added up by the client**, `usageOf` in `helpers/project-usage.helper.ts`, from the `usage` of each thread in the
   list: so it follows the threads as they work, and there is no route for it. What a thread no longer has is not in it: a deleted
   thread, and the turns a rewind took out.
-- **The parts of a chart have the colours `--chart-1` to `--chart-4`, in that order**, which is one the colour blind can tell apart too, on
-  light and dark. Each part is also named beside its number, as some are too pale on white to go by the colour alone.
+- **The parts of a chart have the colours `--chart-1` to `--chart-4`, in that order**, in which those side by side are told apart
+  without red or green too, on light and dark, also when one is left out. Each part is also named beside its number, as some are too pale on white to go by the colour alone.
 - **Only the lists of the sidebar scroll**: what is above them and the settings below stay. Whether the server is reachable is said beside
   the link to the settings, in `components/settings-link.tsx`; the message box says it too, for when the sidebar is closed.
 - **A form keeps what was changed, not a copy of what it changes**, with `hooks/use-form.ts`: the rest follows what the server
