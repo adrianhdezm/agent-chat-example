@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -18,6 +18,8 @@ export interface Workspace {
   putSkills(threadId: string, skills: readonly ThreadSkillModel[]): string | undefined;
   /** Where the files are that the user gave a thread, whether or not there are any. It is not in the folder the thread works in either. */
   filesFolder(threadId: string): string;
+  /** The ids of the threads that such a folder is there of, also of ones that are gone. */
+  threadsWithFiles(): string[];
   /** Removes the folder of a thread with all that is in it, that of its skills and that of its files, if they are there. */
   remove(threadId: string): Promise<void>;
 }
@@ -65,6 +67,11 @@ export class WorkspaceService implements Workspace {
       throw new Error(`${threadId} is no thread's id`);
     }
     return path.join(this.#root, FILES_ROOT, threadId);
+  }
+
+  threadsWithFiles(): string[] {
+    const folder = path.join(this.#root, FILES_ROOT);
+    return existsSync(folder) ? readdirSync(folder).filter((name) => THREAD_ID_PATTERN.test(name)) : [];
   }
 
   async remove(threadId: string): Promise<void> {

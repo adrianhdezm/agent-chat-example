@@ -4,6 +4,7 @@ import { page, userEvent } from 'vitest/browser';
 
 import { MAX_FILE_BYTES, MAX_MESSAGE_FILES, type ThreadFile } from '@cortex/protocol';
 
+import { Toaster } from '~/components/ui/toast';
 import { ThreadPage } from '~/pages/thread.page';
 import { noOpenThread } from '~/state/open-thread/open-thread.reducer';
 
@@ -164,22 +165,54 @@ describe('thread-files', () => {
     expect(requests).toEqual([]);
   });
 
-  it('sends no more than go with one message, and says how many that are', async () => {
-    // Arrange
-    await render(<Screen />);
+  it('uploads no more than go with one message, and says how many were left out', async () => {
+    await render(
+      <>
+        <Screen />
+        <Toaster />
+      </>
+    );
+
+    drop(...Array.from({ length: MAX_MESSAGE_FILES + 2 }, (_, index) => fileOf(`${String(index)}.txt`)));
+
+    await expect.element(page.getByText('A message takes 10 files. 2 were left out.').first()).toBeVisible();
+    expect(attached.getByRole('listitem').elements()).toHaveLength(MAX_MESSAGE_FILES);
+    expect(made('POST')).toHaveLength(MAX_MESSAGE_FILES);
+  });
+
+  it('holds back a message that has too many files, as refused ones came back to it, until one is removed', async () => {
     const files = Array.from({ length: MAX_MESSAGE_FILES + 1 }, (_, index) => storedOf(index, `${String(index)}.txt`));
+    await render(<Screen refusedMessages={[{ content: '', files, commandId: 'one' }]} />);
 
-    // Act
-    drop(...files.map(({ filename }) => fileOf(filename)));
-    for (const file of files) {
-      await upload(file);
-    }
-
-    // Assert
     await expect.element(page.getByRole('alert')).toHaveTextContent('Too many files to send. The limit is 10.');
     await expect.element(sendButton).toBeDisabled();
     await page.getByRole('button', { name: 'Remove 0.txt' }).click();
     await expect.element(sendButton).toBeEnabled();
+  });
+
+  it('uploads none whose name cannot be kept, and does not offer to try it again', async () => {
+    await render(<Screen />);
+
+    drop(fileOf(`${'日'.repeat(100)}.txt`));
+
+    await expect.element(attached.getByRole('alert')).toHaveTextContent('Rename it: too long, or an odd character');
+    expect(attached.getByRole('button').elements()).toHaveLength(1);
+    expect(requests).toEqual([]);
+  });
+
+  it('has the focus go on to the next file as one is removed, then to the one before, and to the text after the last', async () => {
+    const files = [storedOf(1, '1.txt'), storedOf(2, '2.txt'), storedOf(3, '3.txt')];
+    await render(<Screen refusedMessages={[{ content: '', files, commandId: 'one' }]} />);
+    const removeButton = (name: string) => page.getByRole('button', { name: `Remove ${name}` });
+    await expect.element(removeButton('2.txt')).toBeVisible();
+    removeButton('2.txt').element().focus();
+
+    await userEvent.keyboard('{Enter}');
+    await expect.element(removeButton('3.txt')).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(removeButton('1.txt')).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(box).toHaveFocus();
   });
 
   it('uploads files that are dropped on the messages as those that are picked, with a frame around the whole thread while they are held', async () => {

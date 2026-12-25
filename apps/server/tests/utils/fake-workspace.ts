@@ -7,6 +7,7 @@ export function fakeWorkspace(removed: string[] = []): Workspace {
     open: folderOf,
     putSkills: (threadId, skills) => (skills.length === 0 ? undefined : `/workspace/.skills/${threadId}/cortex`),
     filesFolder: (threadId) => `/workspace/.files/${threadId}`,
+    threadsWithFiles: () => [],
     remove(threadId) {
       removed.push(folderOf(threadId));
       return Promise.resolve();

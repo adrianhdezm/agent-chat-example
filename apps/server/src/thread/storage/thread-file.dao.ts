@@ -1,8 +1,9 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, notInArray } from 'drizzle-orm';
 
 import type { DbClient } from '../../platform/database/client.ts';
 import type { IdInput } from '../../platform/database/dao.interface.ts';
 import { type CreateThreadFileInput, type ThreadFileModel, threadFile } from './thread-file.schema.ts';
+import { threadMessage } from './thread-message.schema.ts';
 
 export class ThreadFileDao {
   readonly #db: DbClient;
@@ -46,6 +47,12 @@ export class ThreadFileDao {
       .set({ commandId: null })
       .where(inArray(threadFile.id, [...ids]))
       .run();
+  }
+
+  /** Does so for the files of each `send` that no message was saved of. */
+  detachUnsaid(): void {
+    const said = this.#db.select({ commandId: threadMessage.commandId }).from(threadMessage).where(isNotNull(threadMessage.commandId));
+    this.#db.update(threadFile).set({ commandId: null }).where(notInArray(threadFile.commandId, said)).run();
   }
 
   delete({ id }: IdInput): void {

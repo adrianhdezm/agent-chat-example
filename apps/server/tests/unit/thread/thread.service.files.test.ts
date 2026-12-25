@@ -1,4 +1,4 @@
-import { globSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { globSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
@@ -117,9 +117,34 @@ describe('thread.service, with files', () => {
       }
     });
 
-    await expect(fileService.add(threadId, { filename: 'a.txt', contentType: 'text/plain' }, content)).rejects.toThrow();
+    await expect(fileService.add(threadId, { filename: 'a.txt', contentType: 'text/plain' }, content)).rejects.toThrow('Thread not found');
 
     expect(globSync(path.join(root, '.files', '*', '*'))).toEqual([]);
+  });
+
+  it('clears up what a killed server left: folders no file has, and files of messages that were never said', async () => {
+    // Arrange
+    const { add, daos, fileService, liveThread, pathOf, threadId } = withFiles();
+    const [said, waiting] = [await add('said.txt'), await add('waiting.txt')];
+    liveThread.send('one', { fileIds: [said.id] });
+    liveThread.send('two', { fileIds: [waiting.id] });
+    const foldersOf = (id: string) => path.join(root, '.files', id);
+    mkdirSync(path.join(foldersOf(threadId), ONE));
+    mkdirSync(path.join(foldersOf(TWO), ONE), { recursive: true });
+
+    // Act
+    fileService.removeLeftOvers();
+    await fileService.close();
+
+    // Assert
+    expect(readdirSync(foldersOf(threadId))).toHaveLength(2);
+    expect(readdirSync(path.join(root, '.files'))).toEqual([threadId]);
+    expect(daos.threadDao.get({ id: threadId })).not.toBeNull();
+    fileService.remove(threadId, waiting.id);
+    expect(() => {
+      fileService.remove(threadId, said.id);
+    }).toThrow('was sent already');
+    expect(pathOf('said.txt')).toBeDefined();
   });
 
   it('keeps nothing of a file that does not come whole', async () => {

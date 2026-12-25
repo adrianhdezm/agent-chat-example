@@ -185,6 +185,7 @@ projectService.onProjectsChange(() => {
 repositoryService.onRepositoriesChange(() => {
   connections.broadcast({ type: 'projects_changed' });
 });
+threadFileService.removeLeftOvers();
 threadService.start();
 harnessService.start();
 

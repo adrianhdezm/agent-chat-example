@@ -14,6 +14,18 @@ interface DraftFilesProps {
   readonly onRemove: (file: DraftFile) => void;
 }
 
+/** Puts the focus of a button that is about to go on the one that removes this file, a file beside it, or on the text after the last. */
+function moveFocus(button: HTMLButtonElement, isRemoved: boolean): void {
+  const item = button.closest('li');
+  const next = isRemoved ? (item?.nextElementSibling ?? item?.previousElementSibling) : item;
+  if (next) {
+    next.querySelector<HTMLElement>('[data-remove]')?.focus();
+  } else if (window.matchMedia('(pointer: fine)').matches) {
+    // On a touch screen this would bring up the keyboard.
+    button.form?.querySelector('textarea')?.focus();
+  }
+}
+
 /** A file that the server does not have: on its way there, or why it did not get there. */
 function PendingTile({ file, onRetry }: { readonly file: DraftFile; readonly onRetry: (file: DraftFile) => void }) {
   const { name, size, error, source } = file;
@@ -42,7 +54,8 @@ function PendingTile({ file, onRetry }: { readonly file: DraftFile; readonly onR
           variant="ghost"
           size="icon-sm"
           aria-label={`Try ${name} again`}
-          onClick={() => {
+          onClick={(event) => {
+            moveFocus(event.currentTarget, false);
             onRetry(file);
           }}
           className="mr-2"
@@ -87,7 +100,9 @@ export function DraftFiles({ threadId, files, onRetry, onRemove }: DraftFilesPro
               variant="outline"
               size="icon-xs"
               aria-label={`Remove ${file.name}`}
-              onClick={() => {
+              data-remove
+              onClick={(event) => {
+                moveFocus(event.currentTarget, true);
                 onRemove(file);
               }}
               // As large under a finger as it can be without covering the picture.

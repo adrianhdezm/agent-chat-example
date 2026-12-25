@@ -1,9 +1,10 @@
 import { type RefObject, useEffect, useRef } from 'react';
 
-import { MAX_FILE_BYTES, type ThreadFile } from '@cortex/protocol';
+import { MAX_FILE_BYTES, MAX_MESSAGE_FILES, type ThreadFile, fileNameSchema } from '@cortex/protocol';
 
 import { formatFileSize } from '~/helpers/thread-file.helper';
 import type { DraftFile, useDraft } from '~/hooks/use-draft';
+import { showError } from '~/lib/error-toast';
 import { reasonOf } from '~/lib/http-error';
 import { ThreadFileService } from '~/services/thread-file.service';
 
@@ -17,6 +18,7 @@ function deleteFile(threadId: string, { id }: ThreadFile): void {
 }
 
 interface FileUploads {
+  /** Adds as many as still go with the message, and says when that is not all. */
   readonly add: (files: readonly File[]) => void;
   /** Tries one that failed again. */
   readonly retry: (file: DraftFile) => void;
@@ -24,6 +26,14 @@ interface FileUploads {
   readonly remove: (file: DraftFile) => void;
   /** Takes out of the thread what was in the box and did not go with the message that was just sent. */
   readonly deleteUnsent: (sent: readonly ThreadFile[]) => void;
+}
+
+/** Why the server would not take a file, now or if it is tried again. */
+function refusalOf({ name, size }: File): string | null {
+  if (size > MAX_FILE_BYTES) {
+    return `Larger than ${formatFileSize(MAX_FILE_BYTES)}`;
+  }
+  return fileNameSchema.safeParse(name).success ? null : 'Rename it: too long, or an odd character';
 }
 
 /** Those under way, by the keys of their files, which are given up as the message box goes away. */
@@ -71,11 +81,21 @@ export function useFileUploads(
   };
 
   const add = (sources: readonly File[]): void => {
-    const added = sources.map((source) => {
-      const { name, size } = source;
-      const isTooLarge = size > MAX_FILE_BYTES;
-      const error = isTooLarge ? `Larger than ${formatFileSize(MAX_FILE_BYTES)}` : null;
-      return { key: crypto.randomUUID(), name, size, uploaded: null, error, source: isTooLarge ? null : source };
+    const taken = sources.slice(0, Math.max(0, MAX_MESSAGE_FILES - files.length));
+    if (taken.length < sources.length) {
+      const left = sources.length - taken.length;
+      showError(`A message takes ${String(MAX_MESSAGE_FILES)} files. ${String(left)} ${left === 1 ? 'was' : 'were'} left out.`);
+    }
+    const added = taken.map((source) => {
+      const error = refusalOf(source);
+      return {
+        key: crypto.randomUUID(),
+        name: source.name,
+        size: source.size,
+        uploaded: null,
+        error,
+        source: error === null ? source : null
+      };
     });
     changeFiles({ type: 'files_added', files: added });
     for (const { key, source } of added) {

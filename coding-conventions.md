@@ -787,7 +787,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   `thread_files` has the rest, with that place as its `key`, which the server makes and a client never gets. Nothing else touches either. A file is
   written before its row, and taken away again when the row cannot be saved; it is removed after its row. So a row always has its
   file. It goes with the message whose `commandId` it has, a draft's with none yet, and leaves the thread with it: by a rewind, by an
-  `unqueue` without `keepFiles`, or with the thread. A draft that is never sent stays until then.
+  `unqueue` without `keepFiles`, or with the thread. A draft that is never sent stays until then. What a killed
+  server left behind goes as the next one starts, by `removeLeftOvers`.
 - **An agent is told where the files of a message are**, after what the message says, by `toPrompt`, and reads them with its own tools, as
   it does its skills: they are beside its folder and not in it, so it cannot change what the user sees, and copies what it is to work on. No bytes
   go through a harness, so both take any kind of file.

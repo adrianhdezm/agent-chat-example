@@ -328,18 +328,21 @@ function refuse(
   { threadId, commandId, reason }: Extract<ServerEvent, { type: 'command_rejected' }>
 ): OpenThreadState {
   const refused = state.sentMessages.find((sent) => sent.commandId === commandId);
-  const next =
-    refused === undefined
-      ? state
-      : {
-          ...state,
-          sentMessages: withoutSent(state.sentMessages, commandId),
-          refusedMessages: [...state.refusedMessages, refused],
-          // What went with it was refused with it.
-          sentModel: null,
-          sentEffort: null
-        };
-  return threadId === null ? { ...next, status: 'idle', error: reason } : loseThread(next, reason);
+  if (refused === undefined) {
+    return threadId === null ? { ...state, status: 'idle', error: reason } : loseThread(state, reason);
+  }
+  return {
+    ...state,
+    sentMessages: withoutSent(state.sentMessages, commandId),
+    refusedMessages: [...state.refusedMessages, refused],
+    // What went with it was refused with it.
+    sentModel: null,
+    sentEffort: null,
+    // Nothing else is: the agent goes on with its turn, and with what waits. Were the thread gone, a `thread_deleted` says so, or the
+    // answer to the next `subscribe`.
+    status: state.status === 'sending' ? 'idle' : state.status,
+    error: reason
+  };
 }
 
 /** What holds the agent up, after an event: the messages that wait and an MCP server that failed say nothing of it, and anything else it would not do while it is held up. */

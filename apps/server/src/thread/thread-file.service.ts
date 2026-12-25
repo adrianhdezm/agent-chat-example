@@ -1,4 +1,4 @@
-import { createWriteStream } from 'node:fs';
+import { createWriteStream, readdirSync } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import type { Readable } from 'node:stream';
@@ -63,9 +63,11 @@ export class ThreadFileService {
       await mkdir(path.dirname(file), { recursive: true });
       const written = createWriteStream(file, { flags: 'wx' });
       await pipeline(content, written);
+      // It can be deleted while the file comes.
+      this.#requireThread(threadId);
       return toThreadFile(this.#fileDao.create({ threadId, key, filename, contentType, size: written.bytesWritten }));
     } catch (err) {
-      // Also when it came whole and the thread was deleted meanwhile, so that it cannot be saved.
+      // Also when it came whole and cannot be saved.
       await rm(path.dirname(file), { recursive: true, force: true });
       const isCutShort = err instanceof Error && 'code' in err && (err.code === 'ECONNRESET' || err.code === 'ERR_STREAM_PREMATURE_CLOSE');
       throw isCutShort ? new ConflictError(`${filename} did not come whole. Try it again.`) : err;
@@ -92,10 +94,10 @@ export class ThreadFileService {
    * message, unless that is one of `replaced`: those are about to leave the thread.
    */
   choose(threadId: string, ids: readonly string[], replaced: readonly string[] = []): ThreadFile[] {
-    return [...new Set(ids)].map((id) => {
+    return [...new Set(ids)].map((id, index) => {
       const file = this.#fileDao.get({ id, threadId });
       if (!file) {
-        throw new ConflictError('A file of this message is no longer in the thread. Remove it, then add it again.');
+        throw new ConflictError(`File ${String(index + 1)} of this message is no longer in the thread. Remove it, then add it again.`);
       }
       if (file.commandId !== null && !replaced.includes(file.commandId)) {
         throw new ConflictError(`${file.filename} went with another message already. Remove it, then add it again.`);
@@ -133,6 +135,23 @@ export class ThreadFileService {
     );
   }
 
+  /**
+   * Clears up what a server that was killed left: what is on the disk without a row, as it was on its way or being removed, goes, and
+   * the files of messages that waited and were lost go with no message again. Called before a file can come, as one has no row until then.
+   */
+  removeLeftOvers(): void {
+    this.#fileDao.detachUnsaid();
+    for (const threadId of this.#workspaceService.threadsWithFiles()) {
+      const folder = this.#workspaceService.filesFolder(threadId);
+      const known = new Set(this.#fileDao.listByThread({ threadId }).map((file) => path.dirname(this.#placeOf(file))));
+      const folders = this.#threadDao.get({ id: threadId }) ? readdirSync(folder).map((name) => path.join(folder, name)) : [folder];
+      const leftOvers = folders.filter((place) => !known.has(place));
+      for (const leftOver of leftOvers) {
+        this.#removeFolder(leftOver);
+      }
+    }
+  }
+
   /** Settles once what is being removed is gone. */
   close(): Promise<void> {
     return this.#removing.settled();
@@ -158,9 +177,13 @@ export class ThreadFileService {
 
   #delete(file: ThreadFileModel): void {
     this.#fileDao.delete({ id: file.id });
+    this.#removeFolder(path.dirname(this.#placeOf(file)));
+  }
+
+  #removeFolder(folder: string): void {
     this.#removing.add(
-      rm(path.dirname(this.#placeOf(file)), { recursive: true, force: true }).catch((err: unknown) => {
-        logger.error({ err, fileId: file.id }, 'file not removed');
+      rm(folder, { recursive: true, force: true }).catch((err: unknown) => {
+        logger.error({ err, folder }, 'files not removed');
       })
     );
   }

@@ -442,6 +442,17 @@ describe('open-thread', () => {
     expect(receive(refused, rejected('send-nothing')).refusedMessages).toBe(refused.refusedMessages);
   });
 
+  it('goes on with the turn and with what waits as one more message is refused', () => {
+    const queuedMessages = [{ content: 'And?', files: [], commandId: sendOf('And?'), isNext: false }];
+    const working: OpenThreadState = { ...open, entries: [message], status: 'working', queuedMessages };
+    const rejected: ServerEvent = { type: 'command_rejected', threadId: 'a', commandId: sendOf('hi'), reason: 'No' };
+
+    const refused = receive(openThreadReducer(working, sending('hi')), rejected);
+    expect(refused).toMatchObject({ status: 'working', entries: [message], queuedMessages, error: 'No' });
+    expect(refused.refusedMessages).toHaveLength(1);
+    expect(receive(openThreadReducer(open, sending('hi')), rejected)).toMatchObject({ status: 'idle', error: 'No' });
+  });
+
   it('does not give back a message that had arrived when the connection was lost', () => {
     const sent = openThreadReducer(open, sending('hi'));
 
