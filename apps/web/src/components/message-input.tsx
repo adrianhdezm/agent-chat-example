@@ -32,10 +32,12 @@ export function MessageInput({ value, onChange, isInvalid, describedBy, editedId
   const menuId = useId();
   const menu = useSkillMenu({ id: menuId, text: value, skills, inputRef, onChange });
 
-  // On a touch screen this would bring up the keyboard, over the messages.
+  // On a touch screen this would bring up the keyboard, over the messages. A draft that was kept is gone on with at its end.
   useEffect(() => {
-    if (window.matchMedia('(pointer: fine)').matches) {
-      inputRef.current?.focus();
+    const input = inputRef.current;
+    if (input && window.matchMedia('(pointer: fine)').matches) {
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
     }
   }, []);
 

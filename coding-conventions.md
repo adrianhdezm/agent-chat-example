@@ -399,6 +399,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **State one component uses stays in it**, in a `useReducer` of its own, or in the hook it uses, with the reducer in the same file
   as in `hooks/use-form.ts`. The message draft does: in a context, each
   keystroke would render the messages again.
+- **What the browser keeps from one visit to the next goes through `lib/browser-store.ts`**, under a key that starts with `cortex.` and that one
+  helper owns: the draft of each thread, in `helpers/draft.helper.ts`. A browser can refuse to keep anything, so nothing may depend on
+  it, and what belongs to a thread goes when a list of the threads comes without that one. What the server should know is not kept there.
 - **The messages only scroll through their `MessageScroller`**, or it puts the last question back at the top: use
   `hooks/use-reveal.ts`, not `scrollIntoView`. Its `autoScroll` follows a reply to the end until the reader scrolls up; what
   opens within the messages calls `hold` first, or the line that was clicked moves away, as a tool call does and the box a message of

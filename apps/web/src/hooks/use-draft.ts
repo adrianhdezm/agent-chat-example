@@ -1,8 +1,10 @@
-import { useReducer } from 'react';
+import { useEffect, useReducer } from 'react';
 
 import type { SentMessage } from '@cortex/protocol';
 
-interface DraftState {
+import { keepDraft, readDraft } from '~/helpers/draft.helper';
+
+export interface DraftState {
   readonly text: string;
   /** How many of the refused messages it has taken back. */
   readonly takenBack: number;
@@ -12,13 +14,15 @@ interface DraftState {
   readonly setAside: string | null;
 }
 
-type DraftAction =
+export type DraftAction =
   | { readonly type: 'edited'; readonly text: string }
   | { readonly type: 'sent' }
   | { readonly type: 'refused'; readonly messages: readonly string[] }
   | { readonly type: 'edit_started'; readonly message: SentMessage };
 
-function draftReducer(draft: DraftState, action: DraftAction): DraftState {
+export const emptyDraft: DraftState = { text: '', takenBack: 0, taken: null, setAside: null };
+
+export function draftReducer(draft: DraftState, action: DraftAction): DraftState {
   switch (action.type) {
     case 'edited':
       return { ...draft, text: action.text };
@@ -35,6 +39,14 @@ function draftReducer(draft: DraftState, action: DraftAction): DraftState {
   }
 }
 
+/**
+ * What would be lost with the box: what is in it, after what was set aside for that. A message taken out of the queue is nowhere else
+ * while it is edited, so it is kept too.
+ */
+export function unsentText({ text, setAside }: Pick<DraftState, 'text' | 'setAside'>): string {
+  return [setAside ?? '', text].filter((part) => part.trim() !== '').join('\n\n');
+}
+
 interface Draft {
   readonly draft: string;
   /** Whether something was written when a message from the queue took its place in the box, which comes back after. */
@@ -47,15 +59,17 @@ interface Draft {
 /**
  * What is being written in the message box. It takes back each message the server refuses, which would be lost otherwise. A message
  * taken out of the queue to be edited has the box to itself: what was being written is set aside, and comes back once that message is
- * sent again.
+ * sent again. The browser keeps the draft of each thread, so that it is there again after a reload or a look at another thread.
  */
-export function useDraft(refusedMessages: readonly string[], editedMessage: SentMessage | null): Draft {
-  const [{ text, takenBack, taken, setAside }, dispatch] = useReducer(draftReducer, {
-    text: '',
-    takenBack: 0,
-    taken: null,
-    setAside: null
-  });
+export function useDraft(threadId: string, refusedMessages: readonly string[], editedMessage: SentMessage | null): Draft {
+  const [draft, dispatch] = useReducer(draftReducer, threadId, (id) => ({ ...emptyDraft, text: readDraft(id) }));
+  const { text, takenBack, taken, setAside } = draft;
+  const unsent = unsentText(draft);
+
+  useEffect(() => {
+    keepDraft(threadId, unsent);
+  }, [threadId, unsent]);
+
   if (refusedMessages.length > takenBack) {
     dispatch({ type: 'refused', messages: refusedMessages });
   }

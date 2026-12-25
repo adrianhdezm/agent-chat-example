@@ -54,8 +54,8 @@ export function ThreadPage() {
                   <AlertDescription className="max-h-48 overflow-y-auto wrap-anywhere whitespace-pre-wrap">{error}</AlertDescription>
                 </Alert>
               )}
-              {/* Keyed, so a draft does not follow the reader into another thread. */}
-              <MessageComposer key={threadId} />
+              {/* Keyed, so that each thread has a draft of its own. */}
+              <MessageComposer key={threadId} threadId={threadId} />
             </div>
           </>
         )}

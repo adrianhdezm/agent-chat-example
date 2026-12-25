@@ -110,12 +110,12 @@ function EditingNote({ id, hasSetAside, canCancel, onCancel }: EditingNoteProps)
  * The message box: what is typed, what goes with it, and the buttons that send it and stop the agent. A message sent while the agent works waits for its
  * turn, and one the server refuses comes back. One taken out of the queue to be edited is in here until it is sent again, with what
  * was being written set aside. Without a connection, or a login of what the thread runs on, only sending has to wait. The draft stays in here, so that typing does not render
- * the messages again.
+ * the messages again, and the browser keeps it for when the thread is opened again: it is mounted anew for each thread.
  */
-export function MessageComposer() {
+export function MessageComposer({ threadId }: { readonly threadId: string }) {
   const { status, isConnected, refusedMessages, editedMessage } = useOpenThread();
   const { send } = useOpenThreadActions();
-  const { draft, hasSetAside, edit, clear } = useDraft(refusedMessages, editedMessage);
+  const { draft, hasSetAside, edit, clear } = useDraft(threadId, refusedMessages, editedMessage);
   const tooLongId = useId();
   const editingId = useId();
   const missingId = useId();
