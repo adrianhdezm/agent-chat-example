@@ -53,3 +53,12 @@ export function toNewRepository({ from, githubName, parentFolder, folder, setupC
 export function listNames(repositories: readonly Pick<Repository, 'name'>[]): string {
   return new Intl.ListFormat('en').format(repositories.map(({ name }) => name));
 }
+
+/**
+ * The address that has VS Code open a folder, on the computer the browser runs on. In a window of its own, or the one that has the
+ * folder already: without `windowId` it would take the place of what is open in another.
+ */
+export function vsCodeUrlOf(folder: string): string {
+  const path = folder.split('/').map(encodeURIComponent).join('/');
+  return `vscode://file${path}/?windowId=_blank`;
+}
