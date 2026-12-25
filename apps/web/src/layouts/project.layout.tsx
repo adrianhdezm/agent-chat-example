@@ -71,7 +71,11 @@ export function ProjectLayout() {
   return (
     <>
       <PageHeader>
-        <p className="flex-1 truncate text-sm font-medium">Project</p>
+        <nav aria-label="Breadcrumb" className="min-w-0 flex-1 truncate text-sm">
+          {/* No link: the projects have no page of their own, they are in the sidebar. */}
+          <span className="text-muted-foreground">Projects</span>
+          {project && <span aria-current="page"> / {project.name}</span>}
+        </nav>
       </PageHeader>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-4 sm:p-6">

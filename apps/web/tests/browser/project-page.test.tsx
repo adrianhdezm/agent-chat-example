@@ -81,6 +81,7 @@ describe('project-page', () => {
 
     await pickForRow('Webshop', 'Open project');
     await expect.element(name()).toHaveValue('Webshop');
+    await expect.element(page.getByRole('navigation', { name: 'Breadcrumb' })).toHaveTextContent('Projects / Webshop');
     await expect.element(page.getByRole('link', { name: 'General' })).toHaveAttribute('aria-current', 'page');
     await page.getByRole('link', { name: 'Usage' }).click();
 
