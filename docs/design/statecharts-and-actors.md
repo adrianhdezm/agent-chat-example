@@ -47,7 +47,8 @@ A thread whose agent has not begun gets a worktree of each repository of its pro
 asks `WorktreeService` for them, which also runs the setup command of each. A `stop` there ends the turn, and leaving the state ends the commands under way. The harness starts
 after it, so an agent never sees its folder half filled.
 
-In `running`, a `send` joins the queue and gets a turn of its own later. An `unqueue` takes a message out of the queue again, and a
+In `running`, a `send` joins the queue and gets a turn of its own later. An `unqueue` takes a message out of the queue again,
+and its files out of the thread unless `keepsFiles` says that it will be sent again, and a
 `send_now` puts one before the others, to go to the harness in the turn under way: while `answering`, at once when a tool call is
 under way, and else as the next one starts. The context has the ids of those that started and have not finished. A turn that ends
 first takes the message from the front of the queue, as any other, and so does one that was asked to stop: `interrupting` gives the
@@ -83,24 +84,24 @@ is written out in `ready` and `starting`: the turn's start, a piece of text, the
 Lower snake case, as the protocol and `HarnessEvent` are. A command is a verb and may be ignored in a state that has no transition for
 it. A fact says what happened and cannot be refused.
 
-| From            | To        | Event                                | Kind    | Carries                                   |
-| --------------- | --------- | ------------------------------------ | ------- | ----------------------------------------- |
-| `ThreadService` | registry  | `thread_created`, `thread_updated`   | fact    | `threadId`                                |
-| `ThreadService` | registry  | `thread_deleted`, `thread_rewound`   | fact    | `threadId`                                |
-| `ThreadService` | registry  | `agent_replaced`                     | fact    | `threadIds`, all the threads of the agent |
-| `ThreadService` | registry  | `subscribe`, `unsubscribe`           | command | `threadId`, `connectionId`                |
-| `ThreadService` | registry  | `send`                               | command | `threadId`, `content`, `commandId`        |
-| `ThreadService` | registry  | `stop`                               | command | `threadId`                                |
-| `ThreadService` | registry  | `send_now`, `unqueue`                | command | `threadId`, `sendId` of a message waiting |
-| `ThreadService` | registry  | `mcp_server_failed`                  | fact    | `threadId`, `message`                     |
-| `ThreadService` | registry  | `close`                              | command | nothing                                   |
-| registry        | thread    | each but the first two, forwarded    |         | as it came, without its `threadId`        |
-| thread          | registry  | `status_changed`                     | fact    | `threadId`                                |
-| thread          | harness   | `prompt`, also during a turn         | command | `content`                                 |
-| thread          | harness   | `interrupt`                          | command | nothing                                   |
-| harness         | thread    | every `HarnessEvent`                 | fact    | as the harness gave it                    |
-| harness         | thread    | `harness_failed`, `interrupt_failed` | fact    | a message, for the first                  |
-| registry        | listeners | `threads_changed`                    | fact    | nothing                                   |
+| From            | To        | Event                                | Kind    | Carries                                                               |
+| --------------- | --------- | ------------------------------------ | ------- | --------------------------------------------------------------------- |
+| `ThreadService` | registry  | `thread_created`, `thread_updated`   | fact    | `threadId`                                                            |
+| `ThreadService` | registry  | `thread_deleted`, `thread_rewound`   | fact    | `threadId`                                                            |
+| `ThreadService` | registry  | `agent_replaced`                     | fact    | `threadIds`, all the threads of the agent                             |
+| `ThreadService` | registry  | `subscribe`, `unsubscribe`           | command | `threadId`, `connectionId`                                            |
+| `ThreadService` | registry  | `send`                               | command | `threadId`, `content`, `files`, `commandId`                           |
+| `ThreadService` | registry  | `stop`                               | command | `threadId`                                                            |
+| `ThreadService` | registry  | `send_now`, `unqueue`                | command | `threadId`, `sendId` of a message waiting; `keepsFiles` for `unqueue` |
+| `ThreadService` | registry  | `mcp_server_failed`                  | fact    | `threadId`, `message`                                                 |
+| `ThreadService` | registry  | `close`                              | command | nothing                                                               |
+| registry        | thread    | each but the first two, forwarded    |         | as it came, without its `threadId`                                    |
+| thread          | registry  | `status_changed`                     | fact    | `threadId`                                                            |
+| thread          | harness   | `prompt`, also during a turn         | command | `content`                                                             |
+| thread          | harness   | `interrupt`                          | command | nothing                                                               |
+| harness         | thread    | every `HarnessEvent`                 | fact    | as the harness gave it                                                |
+| harness         | thread    | `harness_failed`, `interrupt_failed` | fact    | a message, for the first                                              |
+| registry        | listeners | `threads_changed`                    | fact    | nothing                                                               |
 
 The commands are the clients': `ThreadGateway` takes them from the socket and calls `ThreadService`, which sends them on. A thread actor
 reaches a browser through a dependency, `notify(connectionId, event)`, with the `ServerEvent` the protocol has. What can be refused is

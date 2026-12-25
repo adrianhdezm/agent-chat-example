@@ -1,0 +1,282 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render } from 'vitest-browser-react';
+import { page, userEvent } from 'vitest/browser';
+
+import { MAX_FILE_BYTES, MAX_MESSAGE_FILES, type ThreadFile } from '@cortex/protocol';
+
+import { ThreadPage } from '~/pages/thread.page';
+import { noOpenThread } from '~/state/open-thread/open-thread.reducer';
+
+import { PageFrame } from '../utils/page-frame';
+import { type PendingRequest, stubApi } from '../utils/stub-api';
+import { type OpenThreadStub, StubContexts } from '../utils/stub-contexts';
+
+function Screen(open: Partial<OpenThreadStub>) {
+  return (
+    <StubContexts open={{ ...noOpenThread, threadId: 'a', ...open }}>
+      <PageFrame>
+        <ThreadPage />
+      </PageFrame>
+    </StubContexts>
+  );
+}
+
+/** A file as the server has it, once it is there. */
+function storedOf(digit: number, filename: string, contentType = 'text/plain'): ThreadFile {
+  return { id: `00000000-0000-4000-8000-0000000000f${digit.toString(16)}`, filename, contentType, size: 5 };
+}
+const plan = storedOf(1, 'plan.txt');
+const photo = storedOf(2, 'photo.png', 'image/png');
+
+const fileOf = (name: string, type = 'text/plain') => new File(['hello'], name, { type });
+
+const box = page.getByRole('textbox', { name: 'Message' });
+const sendButton = page.getByRole('button', { name: 'Send' });
+const attached = page.getByRole('list', { name: 'Attached files' });
+
+const pick = (...files: File[]) => userEvent.upload(page.getByLabelText('Files to attach'), files);
+
+function transferOf(files: readonly File[]): DataTransfer {
+  const transfer = new DataTransfer();
+  for (const file of files) {
+    transfer.items.add(file);
+  }
+  return transfer;
+}
+
+/** Drops files on the page beside the message box, as a file manager would. */
+function drop(...files: File[]): void {
+  for (const type of ['dragover', 'drop']) {
+    document.body.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transferOf(files) }));
+  }
+}
+
+describe('thread-files', () => {
+  let requests: PendingRequest[];
+
+  /** Answers the last request of that kind, once it was made. */
+  const answer = async (request: string, body?: unknown, status?: number): Promise<void> => {
+    await expect.poll(() => requests.map((made) => made.request)).toContain(request);
+    requests.findLast((made) => made.request === request)?.answer(body, status);
+  };
+  const upload = async (file: ThreadFile): Promise<void> => {
+    await answer(`POST /api/threads/a/files?name=${file.filename}`, file, 201);
+  };
+  const made = (method: string) => requests.map(({ request }) => request).filter((request) => request.startsWith(method));
+
+  beforeEach(() => {
+    requests = stubApi();
+  });
+  afterEach(async () => {
+    await cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('uploads the files that are picked at once, and sends them with the message once all are there, in the order they were picked', async () => {
+    // Arrange
+    const send = vi.fn();
+    await render(<Screen send={send} />);
+
+    // Act
+    await pick(fileOf('plan.txt'), fileOf('photo.png', 'image/png'));
+    await box.fill('Compare them');
+    await upload(photo);
+    await expect.element(page.getByRole('button', { name: 'Preview photo.png' })).toBeVisible();
+    await expect.element(page.getByRole('status').filter({ hasText: 'plan.txt' })).toHaveTextContent('plan.txtUploading…');
+    await expect.element(sendButton).toBeDisabled();
+    await upload(plan);
+    await expect.element(sendButton).toBeEnabled();
+    await sendButton.click();
+
+    // Assert
+    expect(send).toHaveBeenCalledExactlyOnceWith('Compare them', { files: [plan, photo] });
+    await expect.element(attached).not.toBeInTheDocument();
+    expect(made('DELETE')).toEqual([]);
+  });
+
+  it('sends a file without a word', async () => {
+    const send = vi.fn();
+    await render(<Screen send={send} />);
+
+    await pick(fileOf('plan.txt'));
+    await upload(plan);
+    await expect.element(sendButton).toBeEnabled();
+    await box.click();
+    await userEvent.keyboard('{Enter}');
+
+    expect(send).toHaveBeenCalledExactlyOnceWith('', { files: [plan] });
+  });
+
+  it('opens a picture large, and has any other file downloaded', async () => {
+    await render(<Screen entries={[{ role: 'user', content: 'Look', files: [plan, photo] }]} />);
+
+    await page.getByRole('button', { name: 'Preview photo.png' }).click();
+
+    await expect.element(page.getByRole('dialog', { name: 'photo.png' })).toBeVisible();
+    await expect.element(page.getByRole('img', { name: 'photo.png' })).toHaveAttribute('src', `/api/threads/a/files/${photo.id}`);
+    await userEvent.keyboard('{Escape}');
+    await expect.element(page.getByRole('link', { name: 'Download plan.txt' })).toHaveAttribute('href', `/api/threads/a/files/${plan.id}`);
+  });
+
+  it('takes one that is removed out of the thread, and sends the others', async () => {
+    // Arrange
+    const send = vi.fn();
+    await render(<Screen send={send} />);
+    await pick(fileOf('plan.txt'), fileOf('photo.png', 'image/png'));
+    await upload(plan);
+    await upload(photo);
+
+    // Act
+    await page.getByRole('button', { name: 'Remove plan.txt' }).click();
+    await answer(`DELETE /api/threads/a/files/${plan.id}`);
+    await expect.element(sendButton).toBeEnabled();
+    await sendButton.click();
+
+    // Assert
+    expect(send).toHaveBeenCalledExactlyOnceWith('', { files: [photo] });
+  });
+
+  it('says why one failed and holds the message back, until it is tried again', async () => {
+    // Arrange
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await render(<Screen />);
+    await pick(fileOf('plan.txt'));
+    await box.fill('Read it');
+
+    // Act and assert
+    await answer('POST /api/threads/a/files?name=plan.txt', { message: 'The thread is gone' }, 404);
+    await expect.element(attached.getByRole('alert')).toHaveTextContent('The thread is gone');
+    await expect.element(sendButton).toBeDisabled();
+    await page.getByRole('button', { name: 'Try plan.txt again' }).click();
+    await expect.poll(() => made('POST')).toHaveLength(2);
+    await upload(plan);
+    await expect.element(sendButton).toBeEnabled();
+  });
+
+  it('uploads none that is too large, and says so', async () => {
+    await render(<Screen />);
+
+    drop(new File([new Uint8Array(MAX_FILE_BYTES + 1)], 'film.mp4'));
+
+    await expect.element(attached.getByRole('alert')).toHaveTextContent('Larger than 25 MB');
+    expect(page.getByRole('button', { name: 'Try film.mp4 again' }).query()).toBeNull();
+    await expect.element(sendButton).toBeDisabled();
+    expect(requests).toEqual([]);
+  });
+
+  it('sends no more than go with one message, and says how many that are', async () => {
+    // Arrange
+    await render(<Screen />);
+    const files = Array.from({ length: MAX_MESSAGE_FILES + 1 }, (_, index) => storedOf(index, `${String(index)}.txt`));
+
+    // Act
+    drop(...files.map(({ filename }) => fileOf(filename)));
+    for (const file of files) {
+      await upload(file);
+    }
+
+    // Assert
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Too many files to send. The limit is 10.');
+    await expect.element(sendButton).toBeDisabled();
+    await page.getByRole('button', { name: 'Remove 0.txt' }).click();
+    await expect.element(sendButton).toBeEnabled();
+  });
+
+  it('takes files that are dropped anywhere on the page, and says so while they are held over it', async () => {
+    await render(<Screen />);
+
+    document.body.dispatchEvent(new DragEvent('dragover', { bubbles: true, dataTransfer: transferOf([fileOf('plan.txt')]) }));
+    await expect.element(page.getByText('Drop files to attach them')).toBeVisible();
+    drop(fileOf('plan.txt'));
+    await upload(plan);
+
+    await expect.element(page.getByRole('link', { name: 'Download plan.txt' })).toBeVisible();
+    expect(page.getByText('Drop files to attach them').query()).toBeNull();
+  });
+
+  it('takes a picture that is pasted, but not the one of cells or a document, which are pasted as text', async () => {
+    // Arrange
+    await render(<Screen />);
+    const paste = (transfer: DataTransfer) =>
+      box.element().dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer }));
+    const cells = transferOf([fileOf('cells.png', 'image/png')]);
+    cells.setData('text/plain', 'a\tb');
+    cells.setData('text/html', '<table></table>');
+
+    // Act
+    paste(cells);
+    paste(transferOf([fileOf('photo.png', 'image/png')]));
+    await upload(photo);
+
+    // Assert
+    await expect.element(page.getByRole('button', { name: 'Preview photo.png' })).toBeVisible();
+    expect(made('POST')).toHaveLength(1);
+  });
+
+  it('takes out of the thread what was not sent when another is opened', async () => {
+    const screen = await render(<Screen key="a" />);
+    await pick(fileOf('plan.txt'));
+    await upload(plan);
+    await expect.element(page.getByRole('link', { name: 'Download plan.txt' })).toBeVisible();
+
+    await screen.rerender(<Screen key="b" threadId="b" />);
+
+    await expect.poll(() => made('DELETE')).toEqual([`DELETE /api/threads/a/files/${plan.id}`]);
+  });
+
+  it('gives back the files of a message the server refuses', async () => {
+    const screen = await render(<Screen />);
+
+    await screen.rerender(<Screen refusedMessages={[{ content: 'Read it', files: [plan], commandId: 'one' }]} />);
+
+    await expect.element(box).toHaveValue('Read it');
+    await expect.element(attached.getByRole('link', { name: 'Download plan.txt' })).toBeVisible();
+  });
+
+  describe('of a message taken out of the queue to be edited', () => {
+    const editedMessage = { content: 'Read them', files: [plan, photo], commandId: 'one' };
+
+    it('keeps one that is removed until the message is sent without it', async () => {
+      // Arrange
+      const send = vi.fn();
+      await render(<Screen send={send} status="working" editedMessage={editedMessage} />);
+
+      // Act
+      await page.getByRole('button', { name: 'Remove plan.txt' }).click();
+      const deletedBefore = made('DELETE');
+      await sendButton.click();
+
+      // Assert
+      expect(send).toHaveBeenCalledExactlyOnceWith('Read them', { files: [photo] });
+      expect(deletedBefore).toEqual([]);
+      expect(made('DELETE')).toEqual([`DELETE /api/threads/a/files/${plan.id}`]);
+    });
+
+    it('says it again with all of them when the edit is cancelled', async () => {
+      const send = vi.fn();
+      await render(<Screen send={send} status="working" editedMessage={editedMessage} />);
+
+      await page.getByRole('button', { name: 'Remove plan.txt' }).click();
+      await page.getByRole('button', { name: 'Cancel edit' }).click();
+
+      expect(send).toHaveBeenCalledExactlyOnceWith('Read them', { files: [plan, photo] });
+      expect(made('DELETE')).toEqual([]);
+    });
+  });
+
+  it('keeps the files of a message that is edited in the thread, and offers no copy of one that says nothing', async () => {
+    // Arrange
+    const send = vi.fn();
+    const message = { id: 'one', role: 'user', content: '', files: [plan], createdAt: '2025-11-09T12:00:00Z' } as const;
+    await render(<Screen send={send} entries={[message]} />);
+
+    // Act
+    await page.getByRole('button', { name: 'Edit message' }).click();
+    await page.getByRole('textbox', { name: 'Edit message' }).fill('Read it');
+    await userEvent.keyboard('{Enter}');
+
+    // Assert
+    expect(send).toHaveBeenCalledExactlyOnceWith('Read it', { files: [plan], rewindTo: 'one' });
+    expect(page.getByRole('button', { name: 'Copy message' }).query()).toBeNull();
+  });
+});

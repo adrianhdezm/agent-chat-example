@@ -1,6 +1,6 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, globSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
@@ -120,7 +120,8 @@ export class RunningApp {
 
   /** The files of all the app keeps that have the text in them, whatever else they hold. */
   filesWith(text: string): string[] {
-    const files = globSync(path.join(this.#folder, '**/*'), { withFileTypes: true }).filter((entry) => entry.isFile());
+    // Not with `globSync`, whose `**` passes over the folders that begin with a dot.
+    const files = readdirSync(this.#folder, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
     return files.map(({ parentPath, name }) => path.join(parentPath, name)).filter((file) => readFileSync(file).includes(text));
   }
 

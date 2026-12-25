@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import type { QueuedMessage } from '@cortex/protocol';
 
 import { Hint } from '~/components/hint';
+import { MessageFiles } from '~/components/message-files';
 import { Bubble, BubbleContent } from '~/components/ui/bubble';
 import { Button } from '~/components/ui/button';
 import { Message, MessageContent, MessageFooter } from '~/components/ui/message';
@@ -55,7 +56,7 @@ const OFFLINE = 'Not while the server cannot be reached.';
 function QueuedMessageItem({ message }: { readonly message: QueuedMessage }) {
   const { isConnected, editRequest, editedMessage } = useOpenThread();
   const { sendNow, editQueued, unqueue } = useOpenThreadActions();
-  const { content, commandId, isNext } = message;
+  const { content, files, commandId, isNext } = message;
   // One at a time: the message box holds the one that is edited.
   const isEditing = editRequest !== null || editedMessage !== null;
 
@@ -77,13 +78,16 @@ function QueuedMessageItem({ message }: { readonly message: QueuedMessage }) {
   return (
     <Message role="listitem" align="end">
       <MessageContent className="gap-1">
-        {/* The border's colour is set as the variant sets its own, which a class on the content would not replace. */}
-        <Bubble align="end" variant="outline" className="*:data-[slot=bubble-content]:border-muted-foreground/40">
-          <BubbleContent className="max-h-40 overflow-y-auto border-dashed wrap-anywhere whitespace-pre-wrap text-muted-foreground">
-            <span className="sr-only">You, queued: </span>
-            {content}
-          </BubbleContent>
-        </Bubble>
+        <span className="sr-only">You, queued: </span>
+        {files.length > 0 && <MessageFiles files={files} />}
+        {content !== '' && (
+          // The border's colour is set as the variant sets its own, which a class on the content would not replace.
+          <Bubble align="end" variant="outline" className="*:data-[slot=bubble-content]:border-muted-foreground/40">
+            <BubbleContent className="max-h-40 overflow-y-auto border-dashed wrap-anywhere whitespace-pre-wrap text-muted-foreground">
+              {content}
+            </BubbleContent>
+          </Bubble>
+        )}
         <MessageFooter className="gap-0.5 px-0">
           <span className="mr-1.5 font-normal">{isNext ? 'Up next' : 'Queued'}</span>
           <QueueButton

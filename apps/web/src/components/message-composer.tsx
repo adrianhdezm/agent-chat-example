@@ -1,14 +1,17 @@
 import { ArrowUpIcon, PencilIcon, SquareIcon } from 'lucide-react';
-import { type MouseEvent, type SubmitEvent, useId } from 'react';
+import { type ClipboardEvent, type MouseEvent, type SubmitEvent, useId } from 'react';
 
-import { MAX_MESSAGE_LENGTH } from '@cortex/protocol';
+import { MAX_MESSAGE_FILES, MAX_MESSAGE_LENGTH } from '@cortex/protocol';
 
 import { AgentPicker } from '~/components/agent-picker';
+import { AttachButton } from '~/components/attach-button';
+import { DraftFiles } from '~/components/draft-files';
 import { MessageInput } from '~/components/message-input';
 import { MissingHarnessNote } from '~/components/missing-harness-note';
 import { RunPicker } from '~/components/run-picker';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupText } from '~/components/ui/input-group';
-import { useDraft } from '~/hooks/use-draft';
+import { useFileDrop } from '~/hooks/use-file-drop';
+import { useMessageDraft } from '~/hooks/use-message-draft';
 import { useMissingHarness } from '~/hooks/use-missing-harness';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 
@@ -71,12 +74,28 @@ function ComposerButtons({ hasDraft, canSend }: ComposerButtonsProps) {
   );
 }
 
-/** Why a draft cannot be sent. Named by the message box, so that a screen reader says it there too. */
-function TooLongNote({ id }: { readonly id: string }) {
+interface LimitNoteProps {
+  readonly id: string;
+  readonly isTooLong: boolean;
+}
+
+/** Why a draft cannot be sent: it is too long, or has too many files. Named by the box, so that a screen reader says it there too. */
+function LimitNote({ id, isTooLong }: LimitNoteProps) {
   return (
     <InputGroupText id={id} role="alert" className="text-destructive">
-      Too long to send. The limit is {MAX_MESSAGE_LENGTH.toLocaleString('en')} characters.
+      {isTooLong
+        ? `Too long to send. The limit is ${MAX_MESSAGE_LENGTH.toLocaleString('en')} characters.`
+        : `Too many files to send. The limit is ${String(MAX_MESSAGE_FILES)}.`}
     </InputGroupText>
+  );
+}
+
+/** Over the message box while files are held over the page, which takes them wherever they are dropped. */
+function DropNote() {
+  return (
+    <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-2xl border-2 border-dashed border-ring bg-background/90 text-sm font-medium">
+      Drop files to attach them
+    </div>
   );
 }
 
@@ -106,54 +125,65 @@ function EditingNote({ id, hasSetAside, canCancel, onCancel }: EditingNoteProps)
   );
 }
 
+/** The files that are pasted. Cells or a part of a document come as a text, and as a picture of it too: there the text is meant. */
+function pastedFiles({ files, types }: DataTransfer): readonly File[] {
+  return types.includes('text/plain') && types.includes('text/html') ? [] : [...files];
+}
+
 /**
- * The message box: what is typed, what goes with it, and the buttons that send it and stop the agent. A message sent while the agent works waits for its
- * turn, and one the server refuses comes back. One taken out of the queue to be edited is in here until it is sent again, with what
- * was being written set aside. Without a connection, or a login of what the thread runs on, only sending has to wait. The draft stays in here, so that typing does not render
- * the messages again.
+ * The message box: what is typed, the files and the choices that go with it, and the buttons that send it and stop the agent. A
+ * message sent while the agent works waits for its turn, and one the server refuses comes back. One taken out of the queue to be
+ * edited is in here until it is sent again, with what was being written set aside. Without a connection, or a login of what the
+ * thread runs on, only sending has to wait. The draft stays in here, so that typing does not render the messages again.
  */
 export function MessageComposer() {
-  const { status, isConnected, refusedMessages, editedMessage } = useOpenThread();
-  const { send } = useOpenThreadActions();
-  const { draft, hasSetAside, edit, clear } = useDraft(refusedMessages, editedMessage);
-  const tooLongId = useId();
-  const editingId = useId();
-  const missingId = useId();
-  const content = draft.trim();
-  // Said here rather than cut off by `maxLength`, which would drop the end of a pasted text without a word.
-  const isTooLong = content.length > MAX_MESSAGE_LENGTH;
+  const { threadId, status, isConnected, editedMessage } = useOpenThread();
+  const { draft, files, hasSetAside, isEmpty, isTooLong, hasTooManyFiles, isReady, edit, ...change } = useMessageDraft();
+  const isDropping = useFileDrop(change.addFiles);
+  const id = useId();
+  const [limitId, editingId, missingId] = [`${id}-limit`, `${id}-editing`, `${id}-missing`];
+  const isOverLimit = isTooLong || hasTooManyFiles;
   const canReach = isConnected && status !== 'opening';
   const missing = useMissingHarness();
-  const canSend = canReach && content !== '' && !isTooLong && missing === null;
+  const canSend = canReach && isReady && missing === null;
 
   const handleSubmit = (event: SubmitEvent): void => {
     event.preventDefault();
     if (canSend) {
-      send(content);
-      clear();
+      change.submit();
     }
   };
 
   // Back in the queue as it was, at its end: it was out of it meanwhile.
   const cancelEdit = (): void => {
-    if (canReach && editedMessage !== null) {
-      send(editedMessage.content);
-      clear();
+    if (canReach) {
+      change.cancelEdit();
+    }
+  };
+
+  const handlePaste = (event: ClipboardEvent): void => {
+    const pasted = pastedFiles(event.clipboardData);
+    if (pasted.length > 0) {
+      event.preventDefault();
+      change.addFiles(pasted);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form onSubmit={handleSubmit} onPaste={handlePaste}>
       {missing !== null && <MissingHarnessNote id={missingId} harness={missing} />}
       <InputGroup className="rounded-2xl">
         {editedMessage !== null && <EditingNote id={editingId} hasSetAside={hasSetAside} canCancel={canReach} onCancel={cancelEdit} />}
+        {threadId !== null && files.length > 0 && (
+          <DraftFiles threadId={threadId} files={files} onRetry={change.retryFile} onRemove={change.removeFile} />
+        )}
         <MessageInput
           value={draft}
           onChange={edit}
           isInvalid={isTooLong}
           describedBy={[
             ...(missing === null ? [] : [missingId]),
-            ...(isTooLong ? [tooLongId] : []),
+            ...(isOverLimit ? [limitId] : []),
             ...(editedMessage === null ? [] : [editingId])
           ]}
           editedId={editedMessage?.commandId}
@@ -161,14 +191,16 @@ export function MessageComposer() {
         <InputGroupAddon align="block-end">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
             {/* In one line, also on a phone: a long name of an agent is cut short, never what it runs with. */}
-            <div className="flex max-w-full min-w-0 items-center gap-1">
+            <div className="flex max-w-full min-w-0 items-center sm:gap-1">
+              <AttachButton onPick={change.addFiles} />
               <AgentPicker />
               <RunPicker />
             </div>
-            {isTooLong && <TooLongNote id={tooLongId} />}
+            {isOverLimit && <LimitNote id={limitId} isTooLong={isTooLong} />}
           </div>
-          <ComposerButtons hasDraft={content !== ''} canSend={canSend} />
+          <ComposerButtons hasDraft={!isEmpty} canSend={canSend} />
         </InputGroupAddon>
+        {isDropping && <DropNote />}
       </InputGroup>
     </form>
   );

@@ -18,6 +18,7 @@ describe('open-thread, its model and effort', () => {
     threadId: 'a',
     role: 'user',
     content,
+    files: [],
     seq,
     commandId: `send-${content}`,
     model,
@@ -87,6 +88,7 @@ describe('open-thread, its model and effort', () => {
     const sent = openThreadReducer(begun, {
       type: 'sent',
       content: 'two',
+      files: [],
       commandId: 'send-two',
       model: 'claude-haiku-5-5',
       effort: null,
@@ -112,6 +114,7 @@ describe('open-thread, its model and effort', () => {
     const sent = openThreadReducer(begun, {
       type: 'sent',
       content: 'two',
+      files: [],
       commandId: 'send-two',
       model: 'claude-haiku-5-5',
       effort: null,

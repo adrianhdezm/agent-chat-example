@@ -9,6 +9,7 @@ import { machineTypes } from '../../platform/lib/machine-types.ts';
 import { logger } from '../../platform/logger.ts';
 import { toAgentProfile } from '../helpers/agent-profile.helper.ts';
 import { toThreadAgent } from '../storage/thread.mapper.ts';
+import type { ThreadFileService } from '../thread-file.service.ts';
 import { INTERRUPT_TIMEOUT_MS, RESET_MESSAGE, STOP_FAILED_MESSAGE, STOP_TIMEOUT_MESSAGE } from '../thread.constants.ts';
 import type { ThreadService } from '../thread.service.ts';
 import type { Workspace } from '../workspace.service.ts';
@@ -39,6 +40,10 @@ interface Said {
 interface Waiting {
   readonly sendId: string;
 }
+/** The same, taken out of the queue, and whether its files stay for it to be sent again. */
+interface Unqueued extends Waiting {
+  readonly keepsFiles: boolean;
+}
 type ToolStarted = Extract<HarnessEvent, { type: 'tool_started' }>;
 type ToolFinished = Extract<HarnessEvent, { type: 'tool_finished' }>;
 type TurnEnded = Extract<HarnessEvent, { type: 'turn_ended' }>;
@@ -50,6 +55,7 @@ export interface ThreadMachineOptions {
   readonly harnesses: HarnessService;
   readonly workspace: Workspace;
   readonly worktrees: WorktreeService;
+  readonly files: ThreadFileService;
   /** Tells one client, by the id of its connection. */
   readonly notify: (connectionId: string, event: ServerEvent) => void;
 }
@@ -57,10 +63,10 @@ export interface ThreadMachineOptions {
 /**
  * One thread while the server runs it: `idle` between turns, `running` while its agent is on one, `done` once it has nothing left to
  * do, and `closed` once it is deleted or the server stops. It starts a harness with the first message and keeps it until the harness
- * stops itself, its agent is replaced or the thread closes. It reads and saves only through `ThreadService`, has its repositories of `WorktreeService`, and tells the clients
+ * stops itself, its agent is replaced or the thread closes. It reads and saves only through `ThreadService`, has its repositories of `WorktreeService` and the files of the messages of `ThreadFileService`, and tells the clients
  * that follow it each event that comes back.
  */
-export function createThreadMachine({ threads, harnesses, workspace, worktrees, notify }: ThreadMachineOptions) {
+export function createThreadMachine({ threads, harnesses, workspace, worktrees, files, notify }: ThreadMachineOptions) {
   return setup({
     types: machineTypes<{ input: ThreadInput; context: ThreadContext; events: ThreadEvent; tags: ThreadTag }>(),
     actors: { harness: harnesses.machine, checkout: checkoutFor(threads, worktrees) },
@@ -102,16 +108,16 @@ export function createThreadMachine({ threads, harnesses, workspace, worktrees, 
       }),
 
       // What happens to the messages the clients send.
-      setPending: assign(({ context }, { content, commandId }: SentMessage) => ({
-        pending: { content, commandId, isForgotten: isForgotten(threads, context) }
+      setPending: assign(({ context }, { content, files: given, commandId }: SentMessage) => ({
+        pending: { content, files: given, commandId, isForgotten: isForgotten(threads, context) }
       })),
       takeQueued: assign(({ context }) => {
         const [next, ...rest] = context.queue;
         if (!next) {
           return {};
         }
-        const { content, commandId } = next;
-        return { pending: { content, commandId, isForgotten: isForgotten(threads, context) }, queue: rest };
+        const { isNext: _isNext, ...message } = next;
+        return { pending: { ...message, isForgotten: isForgotten(threads, context) }, queue: rest };
       }),
       /** Saves the message whose turn starts, with the model that turn runs on: the thread's, as `startPending` takes it next. */
       saveUserMessage: ({ context }) => {
@@ -120,11 +126,11 @@ export function createThreadMachine({ threads, harnesses, workspace, worktrees, 
           notifySubscribers(notify, context, threads.startMessage(threadId, pending));
         }
       },
-      queueMessage: assign(({ context }, { content, commandId }: SentMessage) => ({
-        queue: [...context.queue, { content, commandId, isNext: false }]
+      queueMessage: assign(({ context }, { content, files: given, commandId }: SentMessage) => ({
+        queue: [...context.queue, { content, files: given, commandId, isNext: false }]
       })),
-      notifyQueued: ({ context }, { content, commandId }: SentMessage) => {
-        notifySubscribers(notify, context, { type: 'message_queued', threadId: context.threadId, content, commandId });
+      notifyQueued: ({ context }, { content, files: given, commandId }: SentMessage) => {
+        notifySubscribers(notify, context, { type: 'message_queued', threadId: context.threadId, content, files: given, commandId });
       },
       /** Has a message that waits go next: before those that only wait, after those that go next already. */
       putNext: assign(({ context }, { sendId }: Waiting) => {
@@ -133,6 +139,10 @@ export function createThreadMachine({ threads, harnesses, workspace, worktrees, 
         return { queue: [...others.filter(({ isNext }) => isNext), ...asked, ...others.filter(({ isNext }) => !isNext)] };
       }),
       removeQueued: assign({ queue: ({ context }, { sendId }: Waiting) => context.queue.filter(({ commandId }) => commandId !== sendId) }),
+      /** Before the clients are told it is out, so that one that sends it again finds its files. */
+      releaseFiles: ({ context }, { sendId, keepsFiles }: Unqueued) => {
+        files.release(context.threadId, [sendId], () => keepsFiles);
+      },
       /** The messages that wait, as they are by now, to everyone who follows the thread. */
       notifyQueue: ({ context }) => {
         notifySubscribers(notify, context, { type: 'queue_changed', threadId: context.threadId, queuedMessages: [...context.queue] });
@@ -148,10 +158,10 @@ export function createThreadMachine({ threads, harnesses, workspace, worktrees, 
         if (!harness || toolsUnderWay.length === 0 || next.length === 0) {
           return;
         }
-        for (const { content, commandId } of next) {
-          enqueue.sendTo(harness, { type: 'prompt', content });
+        for (const message of next) {
+          enqueue.sendTo(harness, { type: 'prompt', content: files.promptOf(threadId, message) });
           enqueue(() => {
-            notifySubscribers(notify, context, threads.addMessage(threadId, 'user', content, commandId));
+            notifySubscribers(notify, context, threads.addMessage(threadId, 'user', message.content, message.commandId));
           });
         }
         enqueue.assign({ queue: queue.filter(({ isNext }) => !isNext) });
@@ -294,7 +304,7 @@ export function createThreadMachine({ threads, harnesses, workspace, worktrees, 
       sendPrompt: enqueueActions(({ context, enqueue }) => {
         if (context.pending && context.harness) {
           const opening = threads.beginAgent(context.threadId);
-          enqueue.sendTo(context.harness, { type: 'prompt', content: opening ?? context.pending.content });
+          enqueue.sendTo(context.harness, { type: 'prompt', content: opening ?? files.promptOf(context.threadId, context.pending) });
         }
         enqueue.assign({ pending: undefined });
       }),
@@ -433,7 +443,11 @@ export function createThreadMachine({ threads, harnesses, workspace, worktrees, 
           },
           unqueue: {
             guard: { type: 'isQueued', params: ({ event }) => event },
-            actions: [{ type: 'removeQueued', params: ({ event }) => event }, 'notifyQueue']
+            actions: [
+              { type: 'removeQueued', params: ({ event }) => event },
+              { type: 'releaseFiles', params: ({ event }) => event },
+              'notifyQueue'
+            ]
           },
           agent_replaced: { actions: 'setLeavingAgent' },
           turn_started: { actions: 'clearReply' },

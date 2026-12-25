@@ -66,7 +66,7 @@ describe('skill-menu', () => {
     expect(send).not.toHaveBeenCalled();
 
     await userEvent.keyboard('for v2{Enter}');
-    expect(send).toHaveBeenCalledExactlyOnceWith('/release-notes for v2');
+    expect(send).toHaveBeenCalledExactlyOnceWith('/release-notes for v2', { files: [] });
   });
 
   it('puts a skill where its name was being typed with Tab, and the caret after it', async () => {
@@ -120,7 +120,7 @@ describe('skill-menu', () => {
     await input.fill('/deploy now');
     await userEvent.keyboard('{Enter}');
 
-    expect(send).toHaveBeenCalledExactlyOnceWith('/deploy now');
+    expect(send).toHaveBeenCalledExactlyOnceWith('/deploy now', { files: [] });
   });
 
   it('offers the skills of the agent that is picked until the first message, as the thread will take them', async () => {

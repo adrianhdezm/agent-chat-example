@@ -63,8 +63,8 @@ describe('thread.actor, with messages that wait', () => {
       type: 'queue_changed',
       threadId,
       queuedMessages: [
-        { content: 'three', commandId: THREE, isNext: true },
-        { content: 'two', commandId: TWO, isNext: false }
+        { content: 'three', files: [], commandId: THREE, isNext: true },
+        { content: 'two', files: [], commandId: TWO, isNext: false }
       ]
     });
     expect(agents[0]?.sent).toEqual(['one', 'three']);
@@ -120,7 +120,11 @@ describe('thread.actor, with messages that wait', () => {
     await lastEventIs('turn_started');
 
     // Assert
-    expect(told).toEqual({ type: 'queue_changed', threadId, queuedMessages: [{ content: 'three', commandId: THREE, isNext: false }] });
+    expect(told).toEqual({
+      type: 'queue_changed',
+      threadId,
+      queuedMessages: [{ content: 'three', files: [], commandId: THREE, isNext: false }]
+    });
     expect(agents[0]?.sent).toEqual(['one', 'three']);
     expect(messagesOf(threadId).map(({ content }) => content)).toEqual(['one', 'Done.', 'three']);
     expect(opened(liveThread)).toMatchObject({ queuedMessages: [] });

@@ -87,9 +87,11 @@ export function UserMessageActions({ messageId, content, createdAt, editRef, onE
           <PencilIcon />
         </TooltipTrigger>
       </Hint>
-      <Hint title="Copy">
-        <TooltipTrigger render={<CodeBlockCopyButton value={content} aria-label="Copy message" />} />
-      </Hint>
+      {content !== '' && (
+        <Hint title="Copy">
+          <TooltipTrigger render={<CodeBlockCopyButton value={content} aria-label="Copy message" />} />
+        </Hint>
+      )}
     </MessageFooter>
   );
 }

@@ -2,7 +2,12 @@ import { type ReactNode, useCallback, useEffect, useMemo, useReducer } from 'rea
 
 import { useBetweenTurnsActions } from '~/state/open-thread/open-thread.between-turns';
 import { useThreadChoice } from '~/state/open-thread/open-thread.choice';
-import { OpenThreadActionsContext, OpenThreadContext, OpenThreadSummaryContext } from '~/state/open-thread/open-thread.context';
+import {
+  OpenThreadActionsContext,
+  OpenThreadContext,
+  OpenThreadSummaryContext,
+  type SendOptions
+} from '~/state/open-thread/open-thread.context';
 import { useQueueActions } from '~/state/open-thread/open-thread.queue';
 import { noOpenThread, openThreadReducer } from '~/state/open-thread/open-thread.reducer';
 import { useRoutedThread } from '~/state/open-thread/open-thread.routing';
@@ -32,13 +37,14 @@ export function OpenThreadProvider({ children }: { readonly children: ReactNode 
   }, [isConnected, threadId, sendCommand]);
 
   const send = useCallback(
-    (content: string, rewindTo?: string) => {
+    (content: string, { files = [], rewindTo }: SendOptions = {}) => {
       if (threadId !== null && isConnected) {
         const commandId = crypto.randomUUID();
+        const fileIds = files.length === 0 ? undefined : files.map(({ id }) => id);
         // What is undefined is not sent: JSON leaves it out.
-        sendCommand({ type: 'send', commandId, threadId, content, ...choice, rewindTo });
+        sendCommand({ type: 'send', commandId, threadId, content, fileIds, ...choice, rewindTo });
         const run = { model: choice.model ?? null, effort: choice.effort ?? null };
-        dispatch({ type: 'sent', content, commandId, ...run, isReplacement: rewindTo !== undefined });
+        dispatch({ type: 'sent', content, files, commandId, ...run, isReplacement: rewindTo !== undefined });
       }
     },
     [threadId, isConnected, sendCommand, choice]

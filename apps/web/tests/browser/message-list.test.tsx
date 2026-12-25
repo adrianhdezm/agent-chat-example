@@ -61,8 +61,8 @@ describe('message-list', () => {
   });
 
   describe('messages that wait', () => {
-    const two = { content: 'And the plan?', commandId: '0b6f6a2e-3c1d-4f5e-8a9b-1c2d3e4f5a02', isNext: false };
-    const three = { content: 'And when?', commandId: '0b6f6a2e-3c1d-4f5e-8a9b-1c2d3e4f5a03', isNext: true };
+    const two = { content: 'And the plan?', files: [], commandId: '0b6f6a2e-3c1d-4f5e-8a9b-1c2d3e4f5a02', isNext: false };
+    const three = { content: 'And when?', files: [], commandId: '0b6f6a2e-3c1d-4f5e-8a9b-1c2d3e4f5a03', isNext: true };
     const waiting: OpenThreadState = { ...threadOf('Hello'), status: 'working', queuedMessages: [three, two] };
     const queued = () => page.getByRole('list', { name: 'Queued messages' }).getByRole('listitem');
     const show = (stub: Partial<OpenThreadStub> = {}) =>
@@ -109,7 +109,7 @@ describe('message-list', () => {
 
     it.each<[string, Partial<OpenThreadStub>]>([
       ['is asked out of the queue', { editRequest: three.commandId }],
-      ['is in the message box', { editedMessage: { content: 'And why?', commandId: '0b6f6a2e-3c1d-4f5e-8a9b-1c2d3e4f5a04' } }]
+      ['is in the message box', { editedMessage: { content: 'And why?', files: [], commandId: '0b6f6a2e-3c1d-4f5e-8a9b-1c2d3e4f5a04' } }]
     ])('edits one at a time: not while another %s', async (_case, stub) => {
       await show(stub);
 

@@ -26,6 +26,7 @@ const reply: ServerEvent = {
     threadId,
     role: 'assistant',
     content: 'hi',
+    files: [],
     seq: 1,
     commandId: null,
     model: null,
@@ -77,7 +78,7 @@ function Screen() {
       <button onClick={updateSkills}>Update skills</button>
       <button
         onClick={() => {
-          send('hi again', messageId);
+          send('hi again', { rewindTo: messageId });
         }}
       >
         Say instead
@@ -222,7 +223,7 @@ describe('open-thread-provider', () => {
       toolCalls: [],
       isWorking: true,
       partialReply: null,
-      queuedMessages: [{ content: 'And the plan?', commandId: waitingId, isNext: false }]
+      queuedMessages: [{ content: 'And the plan?', files: [], commandId: waitingId, isNext: false }]
     });
 
     // Act
@@ -238,7 +239,7 @@ describe('open-thread-provider', () => {
     expect(socket.sent.slice(1)).toEqual([
       { type: 'send_now', threadId, sendId: waitingId },
       { type: 'unqueue', threadId, sendId: waitingId },
-      { type: 'unqueue', threadId, sendId: waitingId }
+      { type: 'unqueue', threadId, sendId: waitingId, keepFiles: true }
     ]);
   });
 

@@ -55,12 +55,12 @@ export type ThreadTag = 'working';
 export type ThreadEvent =
   | { readonly type: 'subscribe'; readonly connectionId: string }
   | { readonly type: 'unsubscribe'; readonly connectionId: string }
-  | { readonly type: 'send'; readonly content: string; readonly commandId: string }
+  | ({ readonly type: 'send' } & SentMessage)
   | { readonly type: 'stop' }
   /** A message that waits, named by the id of its `send`, is to go to the agent in the turn under way. */
   | { readonly type: 'send_now'; readonly sendId: string }
-  /** A message that waits, named the same way, is not to be said after all. */
-  | { readonly type: 'unqueue'; readonly sendId: string }
+  /** A message that waits, named the same way, is not to be said after all, or in another wording: its files are then kept. */
+  | { readonly type: 'unqueue'; readonly sendId: string; readonly keepsFiles: boolean }
   | { readonly type: 'agent_replaced' }
   | { readonly type: 'thread_deleted' }
   /** What is kept of the thread was cut back to an earlier message, and its session is to go back with it. */

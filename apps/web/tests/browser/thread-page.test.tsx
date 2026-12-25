@@ -46,7 +46,7 @@ describe('thread-page', () => {
     await userEvent.keyboard('{Enter}');
 
     // Assert
-    expect(send).toHaveBeenCalledExactlyOnceWith('hello');
+    expect(send).toHaveBeenCalledExactlyOnceWith('hello', { files: [] });
     await expect.element(input).toHaveValue('');
   });
 
@@ -93,7 +93,7 @@ describe('thread-page', () => {
     await rerender(screen(harnessesWith('ready', 'ready')));
     await input.click();
     await userEvent.keyboard('{Enter}');
-    expect(send).toHaveBeenCalledExactlyOnceWith('hello');
+    expect(send).toHaveBeenCalledExactlyOnceWith('hello', { files: [] });
   });
 
   it('opens on how to set up an agent while there is none, and on the welcome once there is', async () => {
@@ -157,7 +157,10 @@ describe('thread-page', () => {
     await page.getByRole('button', { name: 'Send' }).click();
 
     // Assert
-    expect(send.mock.calls).toEqual([['next'], ['and then']]);
+    expect(send.mock.calls).toEqual([
+      ['next', { files: [] }],
+      ['and then', { files: [] }]
+    ]);
     await expect.element(input).toHaveValue('');
   });
 
@@ -286,7 +289,7 @@ describe('thread-page', () => {
     await userEvent.keyboard('{Enter}');
 
     // Assert
-    expect(send).toHaveBeenCalledExactlyOnceWith(content);
+    expect(send).toHaveBeenCalledExactlyOnceWith(content, { files: [] });
   });
 
   it('keeps the cursor and the draft while disconnected, and sends nothing until it is back', async () => {
@@ -307,7 +310,7 @@ describe('thread-page', () => {
     await screen.rerender(<Screen send={send} />);
     await expect.element(input).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    expect(send).toHaveBeenCalledExactlyOnceWith('one two');
+    expect(send).toHaveBeenCalledExactlyOnceWith('one two', { files: [] });
   });
 
   it('opens a tool call to its whole input', async () => {
@@ -450,7 +453,7 @@ describe('thread-page', () => {
   });
 
   describe('with a message taken out of the queue to be edited', () => {
-    const editedMessage = { content: 'And the plan?', commandId: crypto.randomUUID() };
+    const editedMessage = { content: 'And the plan?', files: [], commandId: crypto.randomUUID() };
 
     it('edits it in the message box, and has the draft back once it is sent', async () => {
       // Arrange
@@ -467,7 +470,7 @@ describe('thread-page', () => {
       await screen.rerender(<Screen send={send} status="working" />);
 
       // Assert
-      expect(send).toHaveBeenCalledExactlyOnceWith('And the plan? And when?');
+      expect(send).toHaveBeenCalledExactlyOnceWith('And the plan? And when?', { files: [] });
       await expect.element(input).toHaveValue('my draft');
       expect(page.getByText('Editing a queued message', { exact: false }).query()).toBeNull();
     });
@@ -483,7 +486,7 @@ describe('thread-page', () => {
       await page.getByRole('button', { name: 'Cancel edit' }).click();
 
       // Assert
-      expect(send).toHaveBeenCalledExactlyOnceWith('And the plan?');
+      expect(send).toHaveBeenCalledExactlyOnceWith('And the plan?', { files: [] });
       await expect.element(input).toHaveValue('');
     });
 

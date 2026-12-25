@@ -61,9 +61,9 @@ export class ThreadGateway implements Gateway {
     this.#threadService.subscribe(threadId, connectionId);
   }
 
-  #send({ threadId, content, commandId, agentId, model, effort, rewindTo }: Command<'send'>, connectionId: string): void {
+  #send({ threadId, content, fileIds, commandId, agentId, model, effort, rewindTo }: Command<'send'>, connectionId: string): void {
     this.#requireFollowed(threadId, connectionId);
-    this.#threadService.send(threadId, { content, commandId, agentId, model, effort, rewindTo });
+    this.#threadService.send(threadId, { content, fileIds, commandId, agentId, model, effort, rewindTo });
   }
 
   #stop({ threadId }: Command<'stop'>, connectionId: string): void {
@@ -86,9 +86,9 @@ export class ThreadGateway implements Gateway {
     this.#threadService.sendNow(threadId, sendId);
   }
 
-  #unqueue({ threadId, sendId }: Command<'unqueue'>, connectionId: string): void {
+  #unqueue({ threadId, sendId, keepFiles }: Command<'unqueue'>, connectionId: string): void {
     this.#requireFollowed(threadId, connectionId);
-    this.#threadService.unqueue(threadId, sendId);
+    this.#threadService.unqueue(threadId, sendId, keepFiles);
   }
 
   /** A client was sent what the thread it follows has, so only of that one can it follow what a command does. */

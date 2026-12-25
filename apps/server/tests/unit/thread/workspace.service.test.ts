@@ -30,6 +30,18 @@ describe('workspace.service', () => {
     await workspace.remove(threadId);
   });
 
+  it('has the files of a thread beside its folder, and removes them with it, also when it has no folder yet', async () => {
+    const workspace = new WorkspaceService(root);
+    const folder = workspace.filesFolder(threadId);
+    mkdirSync(folder, { recursive: true });
+
+    await workspace.remove(threadId);
+
+    expect(folder).toBe(path.join(root, '.files', threadId));
+    expect(existsSync(folder)).toBe(false);
+    expect(() => workspace.filesFolder('..')).toThrow("is no thread's id");
+  });
+
   it('removes nothing but the folder of a thread, also when a link leads elsewhere', async () => {
     const workspace = new WorkspaceService(root);
     const elsewhere = path.join(root, 'elsewhere');

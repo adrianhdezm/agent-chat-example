@@ -4,6 +4,7 @@ import type {
   QueuedMessage,
   SentMessage,
   ServerEvent,
+  ThreadFile,
   ThreadMessage,
   ToolCallStatus,
   ToolInput,
@@ -19,6 +20,8 @@ export interface SpokenMessage extends Pick<ThreadMessage, 'role' | 'content'> {
   readonly createdAt?: string;
   /** Set on a reply the agent is still writing. */
   readonly isPartial?: boolean;
+  /** The files that go with a message of the user's. */
+  readonly files?: readonly ThreadFile[];
   /** Set on a message that waited for its turn, which can start while the reader is at something else. */
   readonly hasWaited?: boolean;
   /** The model the turn of a message of the user's runs on, and the effort that model works with, when the server says. */
@@ -73,7 +76,7 @@ export interface OpenThreadState {
   /** Messages sent that the server has not answered, in order, each with the id of its `send`, which the answer gives back. */
   readonly sentMessages: readonly SentMessage[];
   /** Messages the server refused, in order. They are nowhere else, so the message box takes them back. */
-  readonly refusedMessages: readonly string[];
+  readonly refusedMessages: readonly SentMessage[];
   readonly error: string | null;
   /** The thread that was open until it was deleted, so that the URL lets it go too. */
   readonly goneThreadId: string | null;
@@ -98,6 +101,7 @@ export type OpenThreadAction =
   | {
       readonly type: 'sent';
       readonly content: string;
+      readonly files: readonly ThreadFile[];
       readonly commandId: string;
       readonly model: ModelId | null;
       readonly effort: Effort | null;
@@ -180,10 +184,10 @@ function runOf(
  */
 function addUserMessage(
   state: OpenThreadState,
-  { id, role, content, commandId, model, effort, createdAt }: ThreadMessage
+  { id, role, content, files, commandId, model, effort, createdAt }: ThreadMessage
 ): Pick<OpenThreadState, 'entries' | 'queuedMessages' | 'editRequest'> {
   const { queuedMessages, editRequest } = state;
-  const entry = { id, role, content, createdAt, ...runOf(state.entries, { model, effort }) };
+  const entry = { id, role, content, files, createdAt, ...runOf(state.entries, { model, effort }) };
   if (!queuedMessages.some((queued) => queued.commandId === commandId)) {
     return { entries: [...state.entries, entry], queuedMessages, editRequest };
   }
@@ -203,7 +207,12 @@ function changeQueue(state: OpenThreadState, queuedMessages: readonly QueuedMess
   if (asked === undefined || queuedMessages.some(({ commandId }) => commandId === asked.commandId)) {
     return { ...state, queuedMessages };
   }
-  return { ...state, queuedMessages, editRequest: null, editedMessage: { content: asked.content, commandId: asked.commandId } };
+  return {
+    ...state,
+    queuedMessages,
+    editRequest: null,
+    editedMessage: { content: asked.content, files: asked.files, commandId: asked.commandId }
+  };
 }
 
 /** Marks the last call with that id: Codex uses its ids again in each turn. */
@@ -267,7 +276,10 @@ function addContent(state: OpenThreadState, event: ContentEvent): OpenThreadStat
     case 'message_queued':
       return {
         ...state,
-        queuedMessages: [...state.queuedMessages, { content: event.content, commandId: event.commandId, isNext: false }],
+        queuedMessages: [
+          ...state.queuedMessages,
+          { content: event.content, files: event.files, commandId: event.commandId, isNext: false }
+        ],
         sentMessages: withoutSent(state.sentMessages, event.commandId),
         status,
         error: null
@@ -299,7 +311,7 @@ function loseThread(state: OpenThreadState, reason: string): OpenThreadState {
   if (state.status === 'opening' || state.status === 'not_found') {
     return { ...noOpenThread, threadId: state.threadId, status: 'not_found' };
   }
-  const unanswered = state.queuedMessages.map(({ content }) => ({ role: 'user' as const, content, hasWaited: true }));
+  const unanswered = state.queuedMessages.map(({ content, files }) => ({ role: 'user' as const, content, files, hasWaited: true }));
   return {
     ...state,
     entries: [...keepPartialReply(state.entries), ...unanswered],
@@ -322,7 +334,7 @@ function refuse(
       : {
           ...state,
           sentMessages: withoutSent(state.sentMessages, commandId),
-          refusedMessages: [...state.refusedMessages, refused.content],
+          refusedMessages: [...state.refusedMessages, refused],
           // What went with it was refused with it.
           sentModel: null,
           sentEffort: null
@@ -392,9 +404,11 @@ function receive(current: OpenThreadState, event: ServerEvent): OpenThreadState 
 
 /** A message is on its way to the server. One sent while the agent works waits: the agent is still on its turn. */
 function sendMessage(state: OpenThreadState, action: Extract<OpenThreadAction, { type: 'sent' }>): OpenThreadState {
+  // Refused, one that was to take the place of another comes back without its files: they are still with that one.
+  const files = action.isReplacement ? [] : [...action.files];
   return {
     ...state,
-    sentMessages: [...state.sentMessages, { content: action.content, commandId: action.commandId }],
+    sentMessages: [...state.sentMessages, { content: action.content, files, commandId: action.commandId }],
     sentModel: action.model,
     sentEffort: action.effort,
     // What the message box had taken out of the queue is said again with it, as it is by now.

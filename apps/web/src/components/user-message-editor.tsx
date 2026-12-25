@@ -1,7 +1,8 @@
 import { type KeyboardEvent, type SubmitEvent, useEffect, useId, useReducer, useRef } from 'react';
 
-import { MAX_MESSAGE_LENGTH } from '@cortex/protocol';
+import { MAX_MESSAGE_LENGTH, type ThreadFile } from '@cortex/protocol';
 
+import { MessageFiles } from '~/components/message-files';
 import { Button } from '~/components/ui/button';
 import { Textarea } from '~/components/ui/textarea';
 import { useOpenThread } from '~/state/open-thread/open-thread.context';
@@ -9,6 +10,8 @@ import { useOpenThread } from '~/state/open-thread/open-thread.context';
 interface UserMessageEditorProps {
   /** The message as it was said. */
   readonly content: string;
+  /** The files that go with it, which stay with it. */
+  readonly files: readonly ThreadFile[];
   readonly onCancel: () => void;
   /** Called with the message as it is to be said instead. */
   readonly onSave: (content: string) => void;
@@ -32,14 +35,14 @@ function EditorNote({ id, isTooLong }: { readonly id: string; readonly isTooLong
  * the message as it was. Saving sends it as the thread's latest message, also unchanged, which asks the same again: the agent starts
  * again from there, and what followed is taken out. Only between turns, as rewinding is.
  */
-export function UserMessageEditor({ content, onCancel, onSave }: UserMessageEditorProps) {
+export function UserMessageEditor({ content, files, onCancel, onSave }: UserMessageEditorProps) {
   const { status, isConnected } = useOpenThread();
   const [draft, edit] = useReducer((_draft: string, next: string) => next, content);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const noteId = useId();
   const edited = draft.trim();
   const isTooLong = edited.length > MAX_MESSAGE_LENGTH;
-  const canSave = isConnected && status === 'idle' && edited !== '' && !isTooLong;
+  const canSave = isConnected && status === 'idle' && (edited !== '' || files.length > 0) && !isTooLong;
 
   // Ready to go on typing where the message ends.
   useEffect(() => {
@@ -72,6 +75,7 @@ export function UserMessageEditor({ content, onCancel, onSave }: UserMessageEdit
 
   return (
     <form onSubmit={handleSubmit} className="flex w-full flex-col gap-2">
+      {files.length > 0 && <MessageFiles files={files} />}
       <Textarea
         ref={inputRef}
         name="edited-message"

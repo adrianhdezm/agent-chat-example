@@ -23,13 +23,13 @@ describe('thread-registry.actor', () => {
   function startRegistry() {
     const { agents, harnesses } = fakeHarnesses(daos.db);
     const workspace = fakeWorkspace();
-    const { threads, worktreeService } = startThreadServices(daos, { harnessService: harnesses, workspaceService: workspace });
+    const { threads, worktreeService, fileService } = startThreadServices(daos, { harnessService: harnesses, workspaceService: workspace });
     /** What the clients were told. */
     const told: ServerEvent[] = [];
     const notify = (_connectionId: string, event: ServerEvent) => {
       told.push(event);
     };
-    const threadMachine = createThreadMachine({ threads, harnesses, workspace, worktrees: worktreeService, notify });
+    const threadMachine = createThreadMachine({ threads, harnesses, workspace, worktrees: worktreeService, files: fileService, notify });
     const registry = createActor(createRegistryMachine({ threadMachine, notify })).start();
     /** How many threads have an actor now. */
     const liveCount = () => Object.keys(registry.getSnapshot().context.threads).length;
@@ -37,7 +37,7 @@ describe('thread-registry.actor', () => {
   }
 
   const connectionId = 'a client';
-  const hi = { type: 'send', content: 'hi', commandId: crypto.randomUUID() } as const;
+  const hi = { type: 'send' as const, content: 'hi', files: [], commandId: crypto.randomUUID() };
 
   it('lets go of a live thread once nobody follows it and it has nothing left to do', async () => {
     // Arrange

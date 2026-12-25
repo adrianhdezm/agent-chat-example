@@ -26,7 +26,7 @@ const sendOf = (content: string) => `send-${content}`;
 
 /** A message is sent from the message box, with nothing picked for it. */
 const sending = (content: string, commandId = sendOf(content)) =>
-  ({ type: 'sent', content, commandId, model: null, effort: null, isReplacement: false }) as const;
+  ({ type: 'sent', content, files: [], commandId, model: null, effort: null, isReplacement: false }) as const;
 
 function stored(role: ThreadMessage['role'], content: string, seq = 1): ThreadMessage {
   const commandId = role === 'user' ? sendOf(content) : null;
@@ -35,6 +35,7 @@ function stored(role: ThreadMessage['role'], content: string, seq = 1): ThreadMe
     threadId: 'a',
     role,
     content,
+    files: [],
     seq,
     commandId,
     model: null,
@@ -45,8 +46,8 @@ function stored(role: ThreadMessage['role'], content: string, seq = 1): ThreadMe
 
 /** A message of the user's as the screen holds it once the server said it: with the server's id for it, and when it was said. */
 function said(content: string): SpokenMessage {
-  const { id, role, createdAt } = stored('user', content);
-  return { id, role, content, createdAt };
+  const { id, role, files, createdAt } = stored('user', content);
+  return { id, role, content, files, createdAt };
 }
 
 function added(role: ThreadMessage['role'], content: string, threadId = 'a'): ServerEvent {
@@ -117,14 +118,14 @@ describe('open-thread', () => {
       toolCalls: [],
       isWorking: true,
       partialReply: 'Hel',
-      queuedMessages: [{ content: 'And?', commandId: sendOf('And?'), isNext: false }]
+      queuedMessages: [{ content: 'And?', files: [], commandId: sendOf('And?'), isNext: false }]
     });
 
     expect(state).toEqual({
       ...open,
       entries: [{ role: 'assistant', content: 'Hel', isPartial: true }],
       status: 'working',
-      queuedMessages: [{ content: 'And?', commandId: sendOf('And?'), isNext: false }]
+      queuedMessages: [{ content: 'And?', files: [], commandId: sendOf('And?'), isNext: false }]
     });
   });
 
@@ -170,7 +171,7 @@ describe('open-thread', () => {
     // Act
     const queued = receive(
       { ...open, status: 'sending' },
-      { type: 'message_queued', threadId: 'a', content: 'And?', commandId: sendOf('And?') }
+      { type: 'message_queued', threadId: 'a', content: 'And?', files: [], commandId: sendOf('And?') }
     );
     const started = receive(queued, turnEnded('completed'), added('user', 'And?'), { type: 'turn_started', threadId: 'a' });
 
@@ -387,7 +388,7 @@ describe('open-thread', () => {
     ['its turn ends', turnEnded('failed')]
   ])('says what trouble the agent has, still at work, until %s', (_case, event) => {
     const troubled = receive({ ...open, status: 'working' }, { type: 'agent_trouble', threadId: 'a', message: 'Reconnecting... 1/5' });
-    const queued = receive(troubled, { type: 'message_queued', threadId: 'a', content: 'And?', commandId: sendOf('And?') });
+    const queued = receive(troubled, { type: 'message_queued', threadId: 'a', content: 'And?', files: [], commandId: sendOf('And?') });
 
     expect(troubled).toMatchObject({ status: 'working', trouble: 'Reconnecting... 1/5', error: null });
     expect(queued.trouble).toBe('Reconnecting... 1/5');
@@ -407,13 +408,13 @@ describe('open-thread', () => {
           ...open,
           entries: [{ ...message, isPartial: true }],
           status: 'working',
-          queuedMessages: [{ content: 'And?', commandId: sendOf('And?'), isNext: false }]
+          queuedMessages: [{ content: 'And?', files: [], commandId: sendOf('And?'), isNext: false }]
         },
         rejected
       )
     ).toEqual({
       ...open,
-      entries: [message, { role: 'user', content: 'And?', hasWaited: true }],
+      entries: [message, { role: 'user', content: 'And?', files: [], hasWaited: true }],
       error: 'Thread not found'
     });
   });
@@ -430,15 +431,15 @@ describe('open-thread', () => {
     const answered = receive(
       sent,
       { type: 'message_added', threadId: 'a', message: { ...stored('user', 'one'), commandId: 'send-one-0' } },
-      { type: 'message_queued', threadId: 'a', content: 'two', commandId: 'send-two-1' }
+      { type: 'message_queued', threadId: 'a', content: 'two', files: [], commandId: 'send-two-1' }
     );
     const refused = receive(answered, rejected('send-four-4'), rejected('send-three-2'));
 
     // Assert
     expect(answered.sentMessages.map(({ content }) => content)).toEqual(['three', 'four', 'four']);
-    expect(refused.sentMessages).toEqual([{ content: 'four', commandId: 'send-four-3' }]);
-    expect(refused.refusedMessages).toEqual(['four', 'three']);
-    expect(receive(refused, rejected('send-nothing')).refusedMessages).toEqual(['four', 'three']);
+    expect(refused.sentMessages).toEqual([{ content: 'four', files: [], commandId: 'send-four-3' }]);
+    expect(refused.refusedMessages.map(({ content }) => content)).toEqual(['four', 'three']);
+    expect(receive(refused, rejected('send-nothing')).refusedMessages).toBe(refused.refusedMessages);
   });
 
   it('does not give back a message that had arrived when the connection was lost', () => {
