@@ -2,7 +2,7 @@ import { type ReactNode, useCallback, useMemo, useReducer } from 'react';
 
 import type { ServerEvent } from '@cortex/protocol';
 
-import { keepOnlyDraftsOf } from '~/helpers/draft.helper';
+import { keepOnlyThreads } from '~/helpers/thread-store.helper';
 import { failed, succeeded } from '~/lib/action-result';
 import { showError } from '~/lib/error-toast';
 import { refreshList } from '~/lib/refresh-lists';
@@ -22,8 +22,8 @@ const threadService = new ThreadService();
 
 async function loadThreads() {
   const threads = await threadService.list();
-  // Every thread there is, so also what tells which drafts are of none any more.
-  keepOnlyDraftsOf(threads.map(({ id }) => id));
+  // Every thread there is, so also what tells which are gone.
+  keepOnlyThreads(threads.map(({ id }) => id));
   return { type: 'loaded' as const, threads };
 }
 

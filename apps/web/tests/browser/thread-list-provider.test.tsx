@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
 
-import { keepDraft, readDraft } from '~/helpers/draft.helper';
+import { keepDraft, readDraft } from '~/helpers/thread-store.helper';
 import { useThreadList, useThreadListActions } from '~/state/thread-list/thread-list.context';
 import { ThreadListProvider } from '~/state/thread-list/thread-list.provider';
 

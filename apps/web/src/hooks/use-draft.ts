@@ -2,7 +2,7 @@ import { useEffect, useReducer } from 'react';
 
 import type { SentMessage } from '@cortex/protocol';
 
-import { keepDraft, readDraft } from '~/helpers/draft.helper';
+import { keepDraft, readDraft } from '~/helpers/thread-store.helper';
 
 export interface DraftState {
   readonly text: string;

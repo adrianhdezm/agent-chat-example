@@ -400,7 +400,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   as in `hooks/use-form.ts`. The message draft does: in a context, each
   keystroke would render the messages again.
 - **What the browser keeps from one visit to the next goes through `lib/browser-store.ts`**, under a key that starts with `cortex.` and that one
-  helper owns: the draft of each thread, in `helpers/draft.helper.ts`, and whether to notify, in `helpers/notification.helper.ts`. A browser can refuse to keep anything, so nothing may depend on
+  helper owns: what is written in a thread and not sent, in `helpers/thread-store.helper.ts`, and whether to notify, in `helpers/notification.helper.ts`. A browser can refuse to keep anything, so nothing may depend on
   it, and what belongs to a thread goes when a list of the threads comes without that one. What the server should know is not kept there.
 - **The messages only scroll through their `MessageScroller`**, or it puts the last question back at the top: use
   `hooks/use-reveal.ts`, not `scrollIntoView`. Its `autoScroll` follows a reply to the end until the reader scrolls up; what
@@ -431,6 +431,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
   shown. `components/changes-panel.tsx` shows it beside the messages, or in a `Sheet` where there is no room. The lines are drawn by
   [`@pierre/diffs`](https://diffs.com), at an exact version, in `components/file-diff.tsx` alone, which is imported lazily, as it is big. It
   is given the hunks with a made-up name, and the real one apart: an agent names the files.
+- **Comments on what changed are the `line-comments` slice** until they are sent, all as one message like any other: `toMessage` in `helpers/line-comment.helper.ts`
+  puts them in words, with the lines they are of, so neither the server nor the agent knows of comments. One is shown under its lines
+  only while the diff still has them as they were, and always in `components/line-comments-bar.tsx`: the diff is read again after each turn.
 - **The messages that wait are at the end of the thread**, in `components/queued-messages.tsx`: each in a bubble like the one it will
   be said in, with a dashed border, and under it whether it only waits or goes next and what can be done with it. Send now, Edit and
   Remove each ask the server, and nothing changes on the screen until it says what waits by then, with a `queue_changed` or the
