@@ -1,6 +1,6 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
@@ -70,8 +70,14 @@ export class RunningApp {
     return this.#log;
   }
 
-  async start(): Promise<void> {
-    const server = spawn(process.execPath, ['src/main.ts'], { cwd: path.join(ROOT, 'apps/server'), env: this.#env });
+  /** Starts the server, with a key for each agent unless told otherwise. */
+  async start({ withKeys = true } = {}): Promise<void> {
+    // Codex sends a gateway only a key, never what it is logged in with: without one, neither is there.
+    const { ANTHROPIC_API_KEY: _claude, OPENAI_API_KEY: _codex, CODEX_BASE_URL: _gateway, ...withoutKeys } = this.#env;
+    const server = spawn(process.execPath, ['src/main.ts'], {
+      cwd: path.join(ROOT, 'apps/server'),
+      env: withKeys ? this.#env : withoutKeys
+    });
     this.#server = server;
     for (const output of [server.stdout, server.stderr]) {
       output.on('data', (chunk: Buffer) => {
@@ -95,6 +101,15 @@ export class RunningApp {
       server.kill();
       await exited;
     }
+  }
+
+  /** Puts a login where `codex login` leaves it. */
+  logInCodex(): void {
+    writeFileSync(this.#codexLogin, JSON.stringify({ OPENAI_API_KEY: 'not-a-key' }));
+  }
+
+  logOutCodex(): void {
+    rmSync(this.#codexLogin, { force: true });
   }
 
   /** What a command wrote to a file in the folder of its thread, wherever that is; nothing while there is no such file. */
@@ -129,6 +144,10 @@ export class RunningApp {
       }
     }
     return rows.filter(({ pid }) => started.has(pid)).map(({ command }) => command);
+  }
+
+  get #codexLogin(): string {
+    return path.join(this.#folder, 'codex/auth.json');
   }
 
   async #isUp(): Promise<boolean> {

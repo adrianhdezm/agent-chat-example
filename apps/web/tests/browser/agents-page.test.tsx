@@ -8,7 +8,7 @@ import { AgentsPage } from '~/pages/agents.page';
 
 import { PageFrame } from '../utils/page-frame';
 import { renderRoutes } from '../utils/render-routes';
-import { agentOf, bothHarnesses, claude, codex, mcpServerOf, skillOf } from '../utils/stub-api';
+import { agentOf, claude, codex, harnessesWith, mcpServerOf, skillOf } from '../utils/stub-api';
 import type { AgentListStub } from '../utils/stub-contexts';
 import { StubContexts } from '../utils/stub-contexts';
 
@@ -75,11 +75,14 @@ describe('agents-page', () => {
     ).toHaveLength(0);
   });
 
-  it('marks the agents the server cannot run', async () => {
-    await show({ harnesses: { ...bothHarnesses, harnesses: bothHarnesses.harnesses.filter(({ id }) => id === 'claude') } });
+  it('marks the agents the server cannot run, leaves out the built-in one, and leads to where it is set up', async () => {
+    await show({ harnesses: harnessesWith('ready', 'not_set_up') });
 
     await expect.element(card('Writer').getByText('Not set up')).toBeVisible();
     expect(card('Claude').getByText('Not set up').elements()).toHaveLength(0);
+    expect(card('Codex').elements()).toHaveLength(0);
+    await page.getByRole('link', { name: 'Set up Codex' }).click();
+    await expect.poll(() => window.location.hash).toBe('#/settings/agent-runners');
   });
 
   it('makes an agent in a dialog, ready to type in and on the model of what it runs on, which closes once it is saved', async () => {

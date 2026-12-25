@@ -5,7 +5,7 @@ import { page } from 'vitest/browser';
 import { AgentPicker } from '~/components/agent-picker';
 
 import { renderRoutes } from '../utils/render-routes';
-import { agentOf, bothHarnesses, claude, codex, threadOf } from '../utils/stub-api';
+import { agentOf, claude, codex, harnessesWith, threadOf } from '../utils/stub-api';
 import type { AgentListStub } from '../utils/stub-contexts';
 import type { OpenThreadStub } from '../utils/stub-contexts';
 import { StubContexts } from '../utils/stub-contexts';
@@ -65,21 +65,32 @@ describe('agent-picker', () => {
     expect(picker().elements()).toHaveLength(0);
   });
 
-  it('shows the agents of a harness the server has no credentials for, which cannot be picked', async () => {
-    const harnesses = { ...bothHarnesses, harnesses: bothHarnesses.harnesses.filter(({ id }) => id === 'claude') };
+  it('leaves out the built-in agent of a harness that is not set up, and shows one somebody made, which cannot be picked', async () => {
+    const harnesses = harnessesWith('ready', 'not_set_up');
     await render(<Screen agents={{ harnesses }} />);
 
     await picker().click();
 
-    for (const name of ['Codex', 'Reviewer']) {
-      await expect.element(page.getByRole('option', { name })).toHaveAttribute('aria-disabled', 'true');
-      await expect.element(page.getByRole('option', { name })).toHaveAccessibleDescription('Not set up');
-    }
+    await expect.element(page.getByRole('option', { name: 'Reviewer' })).toHaveAttribute('aria-disabled', 'true');
+    await expect.element(page.getByRole('option', { name: 'Reviewer' })).toHaveAccessibleDescription('Not set up');
+    expect(page.getByRole('option', { name: /^Codex/ }).elements()).toHaveLength(0);
+  });
+
+  it('shows the agent of a login that is being tried, which can be picked once it works', async () => {
+    const screen = await render(<Screen agents={{ harnesses: harnessesWith('ready', 'checking') }} />);
+    await picker().click();
+    const codexItem = page.getByRole('option', { name: 'Codex', exact: true });
+    await expect.element(codexItem).toHaveAttribute('aria-disabled', 'true');
+    await expect.element(codexItem).toHaveAccessibleDescription('Checking…');
+
+    await screen.rerender(<Screen />);
+
+    await expect.element(codexItem).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('has room for the names of agents that cannot be picked, which may differ only at their end', async () => {
     const helper = agentOf(4, 'Helper number 12', 'codex');
-    const harnesses = { ...bothHarnesses, harnesses: bothHarnesses.harnesses.filter(({ id }) => id === 'claude') };
+    const harnesses = harnessesWith('ready', 'not_set_up');
     await render(<Screen agents={{ agents: [claude, helper], harnesses }} />);
 
     await picker().click();

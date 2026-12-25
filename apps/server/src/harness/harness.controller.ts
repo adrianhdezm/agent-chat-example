@@ -9,7 +9,7 @@ import type { HarnessService } from './harness.service.ts';
 
 const paramsSchema = z.strictObject({ id: harnessIdSchema });
 
-/** The routes of the harnesses: which this server can run, the model of each, and which one new threads are with. */
+/** The routes of the harnesses: how the login of each stands, the model of each, and which one new threads are with. */
 export class HarnessController implements Controller {
   readonly #harnessService: HarnessService;
 
@@ -19,10 +19,17 @@ export class HarnessController implements Controller {
 
   addRoutes(app: Express): void {
     app.get('/api/harnesses', this.#listHarnesses);
+    app.post('/api/harnesses/check', this.#checkHarnesses);
     app.patch('/api/harnesses/:id', this.#updateHarness);
   }
 
   readonly #listHarnesses: RequestHandler = async (req, res) => {
+    res.json(this.#harnessService.describe());
+  };
+
+  /** Tries every login again, and answers once each was. */
+  readonly #checkHarnesses: RequestHandler = async (req, res) => {
+    await this.#harnessService.check();
     res.json(this.#harnessService.describe());
   };
 

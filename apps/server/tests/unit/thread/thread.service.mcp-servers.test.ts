@@ -5,7 +5,7 @@ import type { ServerEvent } from '@cortex/protocol';
 import { BUILT_IN_AGENT_ID } from '../../../src/agent/agent.constants.ts';
 import type { OpenMcpAccess } from '../../../src/harness/harness.interface.ts';
 import { HarnessService } from '../../../src/harness/harness.service.ts';
-import { DEFAULT_MODELS, fakeHarnesses, sessionResumable, turnEnded } from '../../utils/fake-harness.ts';
+import { DEFAULT_MODELS, fakeHarness, fakeHarnesses, sessionResumable, turnEnded } from '../../utils/fake-harness.ts';
 import { fakeWorkspace } from '../../utils/fake-workspace.ts';
 import { type TestDb, createTestDb } from '../../utils/test-db.ts';
 import { startThreadServices } from '../../utils/thread-services.ts';
@@ -111,7 +111,7 @@ describe('thread.service: the MCP servers of a thread', () => {
       throw new Error('no such program');
     };
     const available = {
-      harnesses: new Map([['claude', { id: 'claude', start }]] as const),
+      harnesses: new Map([['claude', { ...fakeHarness().harness, start }]] as const),
       defaultHarness: 'claude',
       defaultModels: DEFAULT_MODELS
     } as const;

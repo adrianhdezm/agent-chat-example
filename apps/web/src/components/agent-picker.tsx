@@ -16,10 +16,11 @@ import {
   SelectTrigger,
   SelectValue
 } from '~/components/ui/select';
+import { STATUS_LABEL } from '~/helpers/harness.helper';
 import { formatRun } from '~/helpers/run.helper';
 import { AGENTS_PATH } from '~/paths';
 import { useAgentList } from '~/state/agent-list/agent-list.context';
-import { isAvailable, runOfAgent } from '~/state/agent-list/agent-list.selectors';
+import { isAvailable, runOfAgent, shownAgents, statusOf } from '~/state/agent-list/agent-list.selectors';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 import { hasMessages } from '~/state/open-thread/open-thread.selectors';
 import { useThreadList } from '~/state/thread-list/thread-list.context';
@@ -27,7 +28,7 @@ import { useThreadList } from '~/state/thread-list/thread-list.context';
 /** The row that leads to the agents' page, rather than picking one. No agent has it for an id. */
 const MANAGE = 'manage';
 
-/** An agent to pick, with what it runs on; or that it is not set up, when the server has no credentials for it. */
+/** An agent to pick, with what it runs on; or why it cannot be picked, by how the login of its harness stands. */
 function AgentItem({ agent }: { readonly agent: Agent }) {
   const { harnesses } = useAgentList();
   const id = useId();
@@ -48,7 +49,7 @@ function AgentItem({ agent }: { readonly agent: Agent }) {
           {agent.name}
         </span>
         <span id={`${id}-run`} className="truncate text-xs text-muted-foreground">
-          {isSetUp ? run && formatRun(run) : 'Not set up'}
+          {isSetUp ? run && formatRun(run) : STATUS_LABEL[statusOf(agent.harness, harnesses) ?? 'not_set_up']}
         </span>
       </span>
     </SelectItem>
@@ -57,11 +58,12 @@ function AgentItem({ agent }: { readonly agent: Agent }) {
 
 /**
  * Which agent the open thread is with. It can be changed until the first message, which takes the choice to the server; from then on
- * it shows the thread's own, disabled. One the server has no credentials for shows, and cannot be picked.
+ * it shows the thread's own, disabled. One somebody made for a harness that is not set up shows, and cannot be picked; the
+ * built-in one of such a harness does not.
  */
 export function AgentPicker() {
   const { threads } = useThreadList();
-  const { agents } = useAgentList();
+  const { agents, harnesses } = useAgentList();
   const navigate = useNavigate();
   const openThread = useOpenThread();
   const { chooseAgent } = useOpenThreadActions();
@@ -112,7 +114,7 @@ export function AgentPicker() {
       <SelectContent side="top" align="start" sideOffset={8} alignItemWithTrigger={false} className="w-80 rounded-xl p-1.5">
         <SelectGroup className="p-0">
           <SelectLabel className="px-2.5 pt-1.5 pb-2">Agent for this whole thread</SelectLabel>
-          {agents.map((agent) => (
+          {shownAgents(agents, harnesses).map((agent) => (
             <AgentItem key={agent.id} agent={agent} />
           ))}
         </SelectGroup>

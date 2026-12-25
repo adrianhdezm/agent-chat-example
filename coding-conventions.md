@@ -454,7 +454,12 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **The parts of a chart have the colours `--chart-1` to `--chart-4`, in that order**, in which those side by side are told apart
   without red or green too, on light and dark, also when one is left out. Each part is also named beside its number, as some are too pale on white to go by the colour alone.
 - **Only the lists of the sidebar scroll**: what is above them and the settings below stay. Whether the server is reachable is said beside
-  the link to the settings, in `components/settings-link.tsx`; the message box says it too, for when the sidebar is closed.
+  the link to the settings, by `components/connection-status.tsx`, and which harnesses have a login; the message box says it too, for
+  when the sidebar is closed.
+- **A harness that is not set up is said once and explained in one place**: `components/harness-list.tsx`, which the agent runners in the settings
+  and the first page share. Everywhere else a link leads there. On the screen a harness is an "agent runner", or its own name. `helpers/harness.helper.ts` has the words for each status, and
+  `agent-list.selectors.ts` says what follows from it: `lacksSetup` for what cannot run, `isAvailable` for what can be picked, and
+  `shownAgents`, which leaves out the built-in agent of a harness that needs a login and keeps the ones somebody made.
 - **A form keeps what was changed, not a copy of what it changes**, with `hooks/use-form.ts`: the rest follows what the server
   says, and `UnsavedChangesGuard` knows when leaving would lose something.
 - **The URL says which thread is open**, as `#/threads/<id>`, and only `state/open-thread/use-routed-thread.ts` reads or changes it. Opening a
@@ -694,7 +699,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
 
 - **`harness/adapters/` is what fits each SDK to `Harness`**, a folder for each. What only one needs is in its folder, and
   what both need is in `harness/`: a constant in `harness.constants.ts`, a pure function in `helpers/`, as `tokensSince`. Only
-  `adapters/harness.factory.ts` builds one, from the settings: it leaves out a harness without credentials.
+  `adapters/harness.factory.ts` builds one, from the settings: every harness, also one without a login, as one can come while the server runs.
 - **Each harness is six files, laid out alike**, each one class or one function: `harness/adapters/<harness>/<harness>-harness.ts` has the
   `<Harness>Harness` class that starts a session, and `<harness>-session.ts` the `<Harness>Session` that turns a query of its SDK into a
   `HarnessSession`. `<harness>-options.ts` says what a session runs with, `<harness>-prompt.ts` how a message is given to its SDK,
@@ -734,7 +739,7 @@ Boundaries, enforced in the package's `eslint.config.js`:
   the model of each harness from there, or as `.env` has them when nothing is picked or what was is no longer there. So neither is fixed while the
   server runs: ask the service each time. A harness is always told its model by name, `AgentProfile.model`, and has no default of its own.
 - **A model is shown by its name, never as "the default".** `GET /api/harnesses` gives the model each harness runs an agent on that
-  names none, also for a harness without credentials, and the client shows that one for such an agent, as the built-in ones. The agent
+  names none, also for a harness that is not set up, and the client shows that one for such an agent, as the built-in ones. The agent
   form starts on it and saves it, so an agent made there names its model.
 - **People read a model and an effort by name, and only the code uses their ids**: `MODEL_NAME` and `EFFORT_NAME`, in `model.ts` too. Whatever
   goes into `MODELS` gets its name there, and a new family also gets what it is for, `FAMILY_PURPOSE` in the client's
@@ -762,7 +767,11 @@ Boundaries, enforced in the package's `eslint.config.js`:
   and its effort the same way: those of the last such message before the turn's end, which started the turn or the session the agent
   began it in. What is picked and not sent yet is said at the end of the thread, with an Undo: that one is the client's own, and
   gone once a message takes it to the server. `helpers/run.helper.ts` has what a turn runs with and how two differ.
-- **The server runs the harnesses it has credentials for**, as `harness/adapters/harness.factory.ts` finds them. `HarnessService` says which, and has the machine of a session: nothing outside `harness/` holds a `Harness`. Everything an agent is told,
+- **Which harnesses can run changes while the server runs**: ask `HarnessService.has` each time. It has a `HarnessStatus` for each, from
+  `Harness.hasCredentials`, which only looks, and `Harness.checkLogin`, which asks who made the login and costs nothing. Only a clear no
+  is `refused`; what could not be asked is `unverified`, and runs. A session that fails has its login tried again, by `sessionFor`, and
+  every change is told with `harnesses_changed`.
+- **Nothing outside `harness/` holds a `Harness`**: `HarnessService` has the machine of a session. Everything an agent is told,
   its instructions or the default ones and what its commands cannot reach, is put together in `thread/helpers/agent-profile.helper.ts`, from the
   texts in `thread/thread.constants.ts`.
 - **A thread's session is continued, not replayed**: the harness gives a `ResumeState` as soon as it knows one, the thread machine

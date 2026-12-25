@@ -12,6 +12,7 @@ export { CodexRpcError } from './codex-rpc-error.ts';
 export { type ResumeFailure, resumeFailureOf } from './resume-failure.ts';
 export { type CodexInstall, findCodex } from './codex-path.ts';
 export { type CodexCredentials, hasCredentials } from './credentials.ts';
+export { type SavedLogin, checkSavedLogin } from './saved-login.ts';
 export type { CodexGateway } from './gateway.ts';
 export type { CodexPermissions } from './permissions.ts';
 export { type CodexConfigObject, type CodexConfigValue, toConfigOverrides } from './config.ts';

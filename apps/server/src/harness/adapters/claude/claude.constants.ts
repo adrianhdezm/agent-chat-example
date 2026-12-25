@@ -3,6 +3,9 @@ import type { CommonToolName, ModelId } from '@cortex/protocol';
 /** The model of an agent that names none, when `.env` does not either. */
 export const DEFAULT_MODEL: ModelId<'claude'> = 'claude-opus-5-5';
 
+/** Where Claude is, when `.env` names no gateway. */
+export const ANTHROPIC_URL = 'https://api.anthropic.com';
+
 /** What an agent has, and what runs without asking: nobody can answer a permission prompt, so anything else is refused. */
 export const TOOLS = ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'WebSearch', 'WebFetch'];
 

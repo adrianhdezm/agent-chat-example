@@ -26,7 +26,7 @@ import { seqSchema, threadTurnSchema } from './turn.ts';
  *
  * Those are of the thread the client follows. `threads_changed` goes to every client, when a thread is created or deleted or its status
  * changes: the list of threads is to be read again. `agents_changed` does the same for the agents, when one is created, changed or
- * deleted, `skills_changed` for the skills, `projects_changed` for the projects, `mcp_servers_changed` for the MCP servers and
+ * deleted, `harnesses_changed` for the harnesses, when the login of one starts to work or no longer does, or another default is picked, `skills_changed` for the skills, `projects_changed` for the projects, `mcp_servers_changed` for the MCP servers and
  * `access_tokens_changed` for the tokens.
  *
  * A `command_rejected` has the `commandId` of the command it refuses, and neither that nor a `threadId` when the command could not be
@@ -74,6 +74,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('threads_changed') }),
   z.object({ type: z.literal('agents_changed') }),
+  z.object({ type: z.literal('harnesses_changed') }),
   z.object({ type: z.literal('skills_changed') }),
   z.object({ type: z.literal('projects_changed') }),
   z.object({ type: z.literal('mcp_servers_changed') }),
