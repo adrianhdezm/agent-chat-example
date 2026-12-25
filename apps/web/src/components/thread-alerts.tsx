@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 
 import type { Thread } from '@cortex/protocol';
 
@@ -30,6 +30,9 @@ export function ThreadAlerts() {
     };
   }, [count]);
 
+  // A notification can be clicked much later, with another thread open by then.
+  const openNow = useEffectEvent(open);
+
   useEffect(() => {
     const finished = newlyFinished(beforeRef.current, threads);
     beforeRef.current = threads;
@@ -42,11 +45,11 @@ export function ThreadAlerts() {
         body: 'The agent has finished.',
         tag: id,
         onClick: () => {
-          open(id);
+          openNow(id);
         }
       });
     }
-  }, [threads, isInSight, open]);
+  }, [threads, isInSight]);
 
   return null;
 }

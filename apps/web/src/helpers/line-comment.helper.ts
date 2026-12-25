@@ -7,14 +7,16 @@ const positionSchema = z.object({ side: sideSchema, line: z.number() });
 /** Lines of a diff that follow each other, from the first to the last, as they read: each with its `+`, `-` or space. */
 const linesSchema = z.object({ start: positionSchema, end: positionSchema, lines: z.array(z.string()) });
 
-/** What the user has to say of some lines a thread changed, until it is sent to the agent. */
-const lineCommentSchema = linesSchema.extend({ id: z.string(), repository: z.string(), path: z.string(), text: z.string() });
+/** What the user is writing of some lines a thread changed. */
+export const commentDraftSchema = linesSchema.extend({ repository: z.string(), path: z.string(), text: z.string() });
 
-export const lineCommentsSchema = z.array(lineCommentSchema);
+/** What the user has to say of them, until it is sent to the agent. */
+export const lineCommentsSchema = z.array(commentDraftSchema.extend({ id: z.string() }));
 
 export type LinePosition = z.infer<typeof positionSchema>;
 export type DiffLines = z.infer<typeof linesSchema>;
-export type LineComment = z.infer<typeof lineCommentSchema>;
+export type CommentDraft = z.infer<typeof commentDraftSchema>;
+export type LineComment = z.infer<typeof lineCommentsSchema>[number];
 
 /** The most lines a comment repeats: the agent has the files, and only has to find the place. */
 const MAX_QUOTED_LINES = 20;

@@ -23,6 +23,20 @@ export function store(key: string, value: string | null): void {
   }
 }
 
+/** Calls `onChange` each time another tab keeps something else under the key, or no more. What it gives ends that. */
+export function watchStored(key: string, onChange: () => void): () => void {
+  const listener = (event: StorageEvent): void => {
+    // Without a key, all of it was cleared.
+    if (event.key === key || event.key === null) {
+      onChange();
+    }
+  };
+  window.addEventListener('storage', listener);
+  return () => {
+    window.removeEventListener('storage', listener);
+  };
+}
+
 /** The keys of what is kept that start with the text. */
 export function storedKeys(prefix: string): string[] {
   try {

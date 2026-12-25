@@ -88,7 +88,7 @@ export function SearchDialog({ isOpen, onOpenChange, onCreate }: SearchDialogPro
       className="top-4 sm:top-1/6 sm:max-w-lg"
     >
       <Command label="Search" filter={(_id, search, keywords = []) => (hasEveryWord(keywords.join(' '), search) ? 1 : 0)}>
-        <CommandInput placeholder="Search threads and projects..." value={query} onValueChange={edit} />
+        <CommandInput name="search" placeholder="Search threads and projects..." value={query} onValueChange={edit} />
         <CommandList className="max-h-96">
           <CommandEmpty>Nothing found</CommandEmpty>
           <CommandGroup heading={isSearching ? 'Threads' : 'Recent threads'}>

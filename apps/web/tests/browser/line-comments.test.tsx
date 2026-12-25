@@ -49,8 +49,8 @@ async function comment(line: number, text: string, type?: string): Promise<void>
 describe('line-comments', () => {
   it('sends what was said of the lines as one message, and lets go of it', async () => {
     // Arrange
-    const send = vi.fn();
-    await render(<Screen send={send} />);
+    const sendAside = vi.fn();
+    await render(<Screen sendAside={sendAside} />);
 
     // Act
     await comment(1, 'Why this?');
@@ -59,7 +59,7 @@ describe('line-comments', () => {
     await bar.getByRole('button', { name: 'Send 2 comments' }).click();
 
     // Assert
-    expect(send).toHaveBeenCalledExactlyOnceWith(
+    expect(sendAside).toHaveBeenCalledExactlyOnceWith(
       [
         'Comments on your changes:',
         'api/a.ts, line 1:\n> +new line\n\nWhy this?',
@@ -115,5 +115,68 @@ describe('line-comments', () => {
     await screen.rerender(<Screen isConnected={false} />);
 
     await expect.element(button).toBeDisabled();
+  });
+
+  it('has one that is being written go to the bar once its lines are gone, and takes others after', async () => {
+    // Arrange
+    const screen = await render(<Screen />);
+    await userEvent.click(await numberOf(2));
+    const field = panel.getByRole('textbox', { name: /^Comment on / });
+    await field.fill('Rename it');
+
+    // Act
+    await screen.rerender(<Screen hunks={'@@ -1 +1,2 @@\n kept\n+something else\n'} />);
+
+    // Assert
+    await expect.element(bar.getByRole('textbox', { name: 'Comment on line 2' })).toHaveValue('Rename it');
+    await userEvent.click(await numberOf(2));
+    await expect.element(bar).not.toBeInTheDocument();
+    await expect.element(field).toHaveFocus();
+    await expect.element(field).toHaveValue('Rename it');
+  });
+
+  it('keeps what is being written when another comment on the file is taken back', async () => {
+    await render(<Screen />);
+    await comment(1, 'Why this?');
+    await userEvent.click(await numberOf(2));
+    const field = panel.getByRole('textbox', { name: 'Comment on line 2' });
+    await field.fill('Rename it');
+
+    await bar.getByRole('button', { name: /^Remove the comment/ }).click();
+
+    await expect.element(bar).not.toBeInTheDocument();
+    await expect.element(field).toHaveValue('Rename it');
+  });
+
+  it('has one that is being written still when the thread is opened again, and leaves the focus where it is', async () => {
+    const screen = await render(<Screen />);
+    await userEvent.click(await numberOf(2));
+    const field = panel.getByRole('textbox', { name: 'Comment on line 2' });
+    await field.fill('Rename it');
+
+    await screen.rerender(<Screen threadId="b" />);
+    await expect.element(field).not.toBeInTheDocument();
+    await screen.rerender(<Screen />);
+
+    await expect.element(field).toHaveValue('Rename it');
+    await expect.element(field).not.toHaveFocus();
+  });
+
+  it('lets go of the comments that another tab sent', async () => {
+    await render(<Screen />);
+    await comment(1, 'Why this?');
+    await expect.element(bar).toBeVisible();
+
+    localStorage.removeItem('cortex.thread.a.comments');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'cortex.thread.a.comments' }));
+
+    await expect.element(bar).not.toBeInTheDocument();
+  });
+
+  it('leaves the focus at the changes once a comment is added or left', async () => {
+    await render(<Screen />);
+    await comment(1, 'Why this?');
+
+    await expect.poll(() => panel.element().contains(document.activeElement)).toBe(true);
   });
 });

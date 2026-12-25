@@ -228,6 +228,18 @@ describe('open-thread-provider', () => {
     await expect.poll(() => next.sent).toEqual([{ type: 'subscribe', threadId, isLooking: false }]);
   });
 
+  it('says that nobody looks at the thread any more once another page is opened, before the browser tab is left', async () => {
+    const socket = await socketAt(0);
+    socket.accept();
+    await openThread(socket);
+
+    window.location.hash = '#/settings';
+    await expect.poll(() => socket.sent.at(-1)).toEqual({ type: 'look', threadId, isLooking: false });
+    window.history.back();
+
+    await expect.poll(() => socket.sent.at(-1)).toEqual({ type: 'subscribe', threadId });
+  });
+
   it('asks the server to send a message that waits now, or to take it out, and edits one only once the server says it is out', async () => {
     // Arrange
     const socket = await socketAt(0);

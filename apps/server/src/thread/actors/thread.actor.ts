@@ -8,6 +8,7 @@ import type { HarnessService } from '../../harness/harness.service.ts';
 import { machineTypes } from '../../platform/lib/machine-types.ts';
 import { logger } from '../../platform/logger.ts';
 import { toAgentProfile } from '../helpers/agent-profile.helper.ts';
+import { failedTurn } from '../helpers/failed-turn.helper.ts';
 import { toThreadAgent } from '../storage/thread.mapper.ts';
 import { INTERRUPT_TIMEOUT_MS, RESET_MESSAGE, STOP_FAILED_MESSAGE, STOP_TIMEOUT_MESSAGE } from '../thread.constants.ts';
 import type { ThreadService } from '../thread.service.ts';
@@ -237,6 +238,11 @@ export function createThreadMachine({ threads, harnesses, workspace, worktrees, 
       ),
       saveTurnResult: ({ context }, { turn }: TurnEnded) => {
         notifySubscribers(notify, context, threads.endTurn(context.threadId, turn));
+      },
+      /** Ends the turn an agent died in as one that failed, as the agent cannot. */
+      saveTurnFailed: ({ context }) => {
+        const { threadId } = context;
+        notifySubscribers(notify, context, threads.endTurn(threadId, failedTurn(threads.find(threadId)?.activeTurnStartedAt)));
       },
       /** Ends the turn, seen by whoever looks at the thread now. */
       finishWork: ({ context }) => {
@@ -519,6 +525,7 @@ export function createThreadMachine({ threads, harnesses, workspace, worktrees, 
               'stopHarness',
               'forgetHarness',
               'saveUnfinished',
+              'saveTurnFailed',
               'finishWork',
               'leaveReplacedAgent',
               { type: 'notifyFailure', params: ({ event }) => event },

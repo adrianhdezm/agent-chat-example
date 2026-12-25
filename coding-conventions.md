@@ -435,6 +435,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **Comments on what changed are the `line-comments` slice** until they are sent, all as one message like any other: `toMessage` in `helpers/line-comment.helper.ts`
   puts them in words, with the lines they are of, so neither the server nor the agent knows of comments. One is shown under its lines
   only while the diff still has them as they were, and always in `components/line-comments-bar.tsx`: the diff is read again after each turn.
+  So the one being written is in the slice too, and not in its form, which goes to the bar when its lines are gone. The tabs of a
+  browser share the comments, and each has its own that is being written.
 - **The messages that wait are at the end of the thread**, in `components/queued-messages.tsx`: each in a bubble like the one it will
   be said in, with a dashed border, and under it whether it only waits or goes next and what can be done with it. Send now, Edit and
   Remove each ask the server, and nothing changes on the screen until it says what waits by then, with a `queue_changed` or the

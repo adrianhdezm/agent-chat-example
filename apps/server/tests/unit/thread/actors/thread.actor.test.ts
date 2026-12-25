@@ -184,6 +184,8 @@ describe('thread.actor', () => {
     await lastEventIs('agent_failed');
 
     expect(messagesOf(threadId).map(({ content }) => content)).toEqual(['one', 'Half a', 'two']);
+    // Also told to who comes later, whom nobody told that it died.
+    expect(opened(liveThread)).toMatchObject({ isWorking: false, turns: [{ outcome: 'failed' }] });
   });
 
   it('reports each time its agent starts working and is done, also by dying', async () => {

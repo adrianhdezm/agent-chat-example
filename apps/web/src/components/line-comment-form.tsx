@@ -1,25 +1,35 @@
-import { type KeyboardEvent, type SubmitEvent, useEffect, useReducer, useRef } from 'react';
+import { type KeyboardEvent, type SubmitEvent, useEffect, useRef } from 'react';
 
 import { Button } from '~/components/ui/button';
 import { Textarea } from '~/components/ui/textarea';
+import { type CommentDraft, describeLines } from '~/helpers/line-comment.helper';
+import { useLineComments, useLineCommentsActions } from '~/state/line-comments/line-comments.context';
 
 interface LineCommentFormProps {
-  /** Which lines it is of, in words. */
-  readonly place: string;
-  readonly onCancel: () => void;
-  readonly onAdd: (text: string) => void;
+  readonly draft: CommentDraft;
+  /** Called once it is added or dropped, which takes the form away: the focus would be nowhere. */
+  readonly onClose: () => void;
 }
 
-/** Where a comment on lines of a diff is written, under the last of them. Enter adds it, Shift+Enter starts a new line, and Escape leaves it. */
-export function LineCommentForm({ place, onCancel, onAdd }: LineCommentFormProps) {
-  const [text, edit] = useReducer((_text: string, next: string) => next, '');
+/** Where a comment on lines of a diff is written: under the last of them, or under the changes once those lines are gone. Enter adds it, Shift+Enter starts a new line, and Escape leaves it. */
+export function LineCommentForm({ draft, onClose }: LineCommentFormProps) {
+  const { isJustPicked } = useLineComments();
+  const { editDraft, dropDraft, addDraft } = useLineCommentsActions();
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const isBlank = text.trim() === '';
+  const place = describeLines(draft);
+  const isBlank = draft.text.trim() === '';
 
-  // Asked for, by picking the lines.
+  // Asked for, by picking the lines. One that was kept is not, and leaves the focus where it is.
   useEffect(() => {
-    inputRef.current?.focus({ preventScroll: true });
-  }, []);
+    if (isJustPicked) {
+      inputRef.current?.focus({ preventScroll: true });
+    }
+  }, [isJustPicked]);
+
+  const cancel = (): void => {
+    dropDraft();
+    onClose();
+  };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     // While an input method is composing, Enter picks a word and Escape drops it.
@@ -34,14 +44,15 @@ export function LineCommentForm({ place, onCancel, onAdd }: LineCommentFormProps
       event.preventDefault();
       // On a phone it would close the changes too.
       event.stopPropagation();
-      onCancel();
+      cancel();
     }
   };
 
   const handleSubmit = (event: SubmitEvent): void => {
     event.preventDefault();
     if (!isBlank) {
-      onAdd(text.trim());
+      addDraft();
+      onClose();
     }
   };
 
@@ -53,15 +64,15 @@ export function LineCommentForm({ place, onCancel, onAdd }: LineCommentFormProps
         aria-label={`Comment on ${place}`}
         autoComplete="off"
         placeholder={`Comment on ${place}...`}
-        value={text}
+        value={draft.text}
         onChange={(event) => {
-          edit(event.target.value);
+          editDraft(event.target.value);
         }}
         onKeyDown={handleKeyDown}
         className="max-h-40 min-h-14 resize-none"
       />
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={onCancel}>
+        <Button type="button" variant="outline" size="sm" onClick={cancel}>
           Cancel
         </Button>
         {/* `disabled:` does not match a button that can still be focused. */}

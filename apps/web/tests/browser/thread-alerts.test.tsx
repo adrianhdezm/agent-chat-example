@@ -55,8 +55,12 @@ describe('thread-alerts', () => {
 
     // Assert
     expect(notifications.shown.map(({ title }) => title)).toEqual(['Notifications are on', 'Plans']);
+    // Clicked late, it is for the page as it is by then.
+    const openLater = vi.fn();
+    await screen.rerender(<Screen statuses={['finished', 'finished']} open={{ open: openLater }} />);
     notifications.shown[1]?.onclick?.();
-    expect(open.mock.calls).toEqual([[threadOf(1, 'Plans').id]]);
+    expect(openLater.mock.calls).toEqual([[threadOf(1, 'Plans').id]]);
+    expect(open).not.toHaveBeenCalled();
   });
 
   it.each([
