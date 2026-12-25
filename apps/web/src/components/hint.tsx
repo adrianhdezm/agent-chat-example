@@ -17,7 +17,7 @@ export function Hint({ title, description, children }: HintProps) {
       {children}
       <TooltipContent className="flex-col items-start gap-0.5 py-2">
         <span className="font-medium">{title}</span>
-        {description !== undefined && <span className="opacity-70">{description}</span>}
+        {description !== undefined && <span className="wrap-anywhere opacity-70">{description}</span>}
       </TooltipContent>
     </Tooltip>
   );

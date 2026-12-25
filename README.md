@@ -87,6 +87,8 @@ A push never overwrites what is on GitHub, and your `pre-push` hook does not run
 
 A thread keeps the repositories it began with, whatever its project is connected to later. **Deleting a thread deletes its worktrees and their branches.**
 
+**Open in VS Code**, the button with its icon at the top of a thread of a project, opens the folder of the repository the project is connected to, in a window of its own. With several repositories it asks which. That is your own folder, not the worktree the thread changes, so what the agent did is there only once you merge its branch. VS Code has to be on the computer your browser runs on, and so does the folder. Your browser may ask before it opens VS Code, and VS Code before it opens the folder. The button is not on phones and tablets.
+
 **Deleting a project deletes its threads and their files**, once you confirm it: the question says how many there are. The repositories it was connected to stay.
 
 ### Agents

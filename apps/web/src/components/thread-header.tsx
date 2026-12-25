@@ -1,11 +1,12 @@
 import { ChangesButton } from '~/components/changes-button';
+import { OpenInVsCodeButton } from '~/components/open-in-vs-code-button';
 import { PageHeader } from '~/components/page-header';
 import { PullRequestsButton } from '~/components/pull-requests-button';
 import { formatTokens } from '~/helpers/turn.helper';
 import { useOpenThreadSummary } from '~/state/open-thread/open-thread.context';
 import { useThreadList } from '~/state/thread-list/thread-list.context';
 
-/** The bar over the messages: the sidebar's toggle and, with a thread open, its title, its tokens, what it changed and its pull requests. */
+/** The bar over the messages: the sidebar's toggle and, with a thread open, its title, its tokens, what it changed, its pull requests and VS Code. */
 export function ThreadHeader() {
   const { threads } = useThreadList();
   const { threadId } = useOpenThreadSummary();
@@ -22,6 +23,7 @@ export function ThreadHeader() {
           </div>
           <ChangesButton />
           <PullRequestsButton />
+          <OpenInVsCodeButton />
         </>
       )}
     </PageHeader>

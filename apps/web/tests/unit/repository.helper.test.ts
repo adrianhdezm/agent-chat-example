@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { emptyRepositoryFields, listNames, toNewRepository } from '~/helpers/repository.helper';
+import { emptyRepositoryFields, listNames, toNewRepository, vsCodeUrlOf } from '~/helpers/repository.helper';
 
 describe('repository.helper', () => {
   it.each([
@@ -35,5 +35,12 @@ describe('repository.helper', () => {
 
   it('lists names in words', () => {
     expect(listNames([{ name: 'api' }, { name: 'web' }])).toBe('api and web');
+  });
+
+  it.each([
+    ['/home/me/code/api', 'vscode://file/home/me/code/api/?windowId=_blank'],
+    ['/Users/me/My code/50% #1?', 'vscode://file/Users/me/My%20code/50%25%20%231%3F/?windowId=_blank']
+  ])('has VS Code open %s in a window of its own', (folder, url) => {
+    expect(vsCodeUrlOf(folder)).toBe(url);
   });
 });
