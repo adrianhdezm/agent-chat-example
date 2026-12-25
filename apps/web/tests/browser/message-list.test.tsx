@@ -328,8 +328,8 @@ describe('message-list', () => {
   });
 
   it.each([
-    ['with its effort', 'claude-haiku-5-5', 'high', 'claude-haiku-5-5 · high · 1.2s · 1.2K tokens in (900 cached), 30 out'],
-    ['alone, when it takes no effort', 'claude-haiku-4-5', undefined, 'claude-haiku-4-5 · 1.2s · 1.2K tokens in (900 cached), 30 out']
+    ['with its effort', 'claude-haiku-5-5', 'high', 'Haiku 5.5 · High · 1.2s · 1.2K tokens in (900 cached), 30 out'],
+    ['alone, when it takes no effort', 'claude-haiku-4-5', undefined, 'Haiku 4.5 · 1.2s · 1.2K tokens in (900 cached), 30 out']
   ] as const)(
     'names the model that wrote a reply in the footer of its turn, %s, before what the turn took',
     async (_case, model, effort, footer) => {
@@ -369,15 +369,15 @@ describe('message-list', () => {
       await show();
 
       const log = page.getByRole('log');
-      await expect.element(log).toMatchTextContent(/First reply.*Switched to claude-haiku-5-5You: Two/);
+      await expect.element(log).toMatchTextContent(/First reply.*Switched to Haiku 5.5You: Two/);
       await expect.element(log).toMatchTextContent(/Second reply.*Switched to max effortYou: Three/);
       expect(undo.elements()).toHaveLength(0);
     });
 
     it.each([
-      ['the model that is picked, which keeps the effort asked for', { chosenModel: 'claude-sonnet-5-6' }, 'Switched to claude-sonnet-5-6'],
+      ['the model that is picked, which keeps the effort asked for', { chosenModel: 'claude-sonnet-5-6' }, 'Switched to Sonnet 5.6'],
       ['the effort that is picked', { chosenEffort: 'low' }, 'Switched to low effort'],
-      ['a model that takes no effort', { chosenModel: 'claude-haiku-4-5' }, 'Switched to claude-haiku-4-5']
+      ['a model that takes no effort', { chosenModel: 'claude-haiku-4-5' }, 'Switched to Haiku 4.5']
     ] as const)('is said at the end for %s, and can be taken back', async (_case, picks, line) => {
       const undoSwitch = vi.fn();
       await show({ ...picks, undoSwitch });

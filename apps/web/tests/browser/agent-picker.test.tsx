@@ -48,10 +48,20 @@ describe('agent-picker', () => {
     await expect.poll(shown).toBe('Reviewer');
   });
 
-  it('only says the agent once something has been said', async () => {
+  it('says what each agent runs on, its own or that of its harness', async () => {
+    const own = { ...reviewer, model: 'gpt-6.3-astra', effort: 'xhigh' } as const;
+    await render(<Screen agents={{ agents: [claude, own] }} />);
+
+    await picker().click();
+
+    await expect.element(page.getByRole('option', { name: 'Claude' })).toHaveAccessibleDescription('Opus 5.5 · Medium');
+    await expect.element(page.getByRole('option', { name: 'Reviewer' })).toHaveAccessibleDescription('GPT-6.3 Astra · Extra high');
+  });
+
+  it('shows the thread’s agent disabled once something has been said', async () => {
     await render(<Screen open={{ entries: [{ role: 'user', content: 'hi' }] }} />);
 
-    await expect.element(page.getByText('Agent: Claude')).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Agent: Claude' })).toBeDisabled();
     expect(picker().elements()).toHaveLength(0);
   });
 
@@ -61,18 +71,21 @@ describe('agent-picker', () => {
 
     await picker().click();
 
-    await expect.element(page.getByRole('option', { name: 'Reviewer Not set up' })).toHaveAttribute('aria-disabled', 'true');
+    await expect.element(page.getByRole('option', { name: 'Reviewer' })).toHaveAttribute('aria-disabled', 'true');
+    await expect.element(page.getByRole('option', { name: 'Reviewer' })).toHaveAccessibleDescription('Not set up');
     expect(page.getByRole('option', { name: /^Codex/ }).elements()).toHaveLength(0);
   });
 
   it('shows the agent of a login that is being tried, which can be picked once it works', async () => {
     const screen = await render(<Screen agents={{ harnesses: harnessesWith('ready', 'checking') }} />);
     await picker().click();
-    await expect.element(page.getByRole('option', { name: 'Codex Checking…' })).toHaveAttribute('aria-disabled', 'true');
+    const codexItem = page.getByRole('option', { name: 'Codex', exact: true });
+    await expect.element(codexItem).toHaveAttribute('aria-disabled', 'true');
+    await expect.element(codexItem).toHaveAccessibleDescription('Checking…');
 
     await screen.rerender(<Screen />);
 
-    await expect.element(page.getByRole('option', { name: 'Codex', exact: true })).not.toHaveAttribute('aria-disabled', 'true');
+    await expect.element(codexItem).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('has room for the names of agents that cannot be picked, which may differ only at their end', async () => {

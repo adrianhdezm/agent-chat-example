@@ -4,10 +4,9 @@ import { type MouseEvent, type SubmitEvent, useId } from 'react';
 import { MAX_MESSAGE_LENGTH } from '@cortex/protocol';
 
 import { AgentPicker } from '~/components/agent-picker';
-import { EffortPicker } from '~/components/effort-picker';
 import { MessageInput } from '~/components/message-input';
 import { MissingHarnessNote } from '~/components/missing-harness-note';
-import { ModelPicker } from '~/components/model-picker';
+import { RunPicker } from '~/components/run-picker';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupText } from '~/components/ui/input-group';
 import { useDraft } from '~/hooks/use-draft';
 import { useMissingHarness } from '~/hooks/use-missing-harness';
@@ -160,11 +159,12 @@ export function MessageComposer() {
           editedId={editedMessage?.commandId}
         />
         <InputGroupAddon align="block-end">
-          {/* On a phone there is no room for both in one line, and cut short they say too little. */}
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
-            <AgentPicker />
-            <ModelPicker />
-            <EffortPicker />
+            {/* In one line, also on a phone: a long name of an agent is cut short, never what it runs with. */}
+            <div className="flex max-w-full min-w-0 items-center gap-1">
+              <AgentPicker />
+              <RunPicker />
+            </div>
             {isTooLong && <TooLongNote id={tooLongId} />}
           </div>
           <ComposerButtons hasDraft={content !== ''} canSend={canSend} />

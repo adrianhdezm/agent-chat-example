@@ -2,7 +2,7 @@ import { useEffect, useReducer } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
-import { type Agent, MODELS, type NewAgent } from '@cortex/protocol';
+import { type Agent, MODELS, MODEL_NAME, type NewAgent } from '@cortex/protocol';
 
 import { failed, succeeded } from '~/lib/action-result';
 import { AgentPage } from '~/pages/agent.page';
@@ -85,10 +85,10 @@ describe('agent-page', () => {
     };
 
     // Act and assert
-    await expect.element(model).toMatchTextContent(/^gpt-6\.2-sol/);
+    await expect.element(model).toMatchTextContent(/^GPT-6\.2 Sol/);
     await page.getByRole('combobox', { name: 'Runs on' }).click();
     await pick('Claude');
-    await expect.element(model).toMatchTextContent(/^claude-opus-5-5/);
+    await expect.element(model).toMatchTextContent(/^Opus 5\.5/);
     await model.click();
     await expect
       .poll(() =>
@@ -97,9 +97,9 @@ describe('agent-page', () => {
           .elements()
           .map(({ textContent }) => textContent)
       )
-      .toEqual([...MODELS.claude]);
-    await pick('claude-opus-5-6');
-    await expect.element(model).toMatchTextContent(/^claude-opus-5-6/);
+      .toEqual(MODELS.claude.map((id) => MODEL_NAME[id]));
+    await pick('Opus 5.6');
+    await expect.element(model).toMatchTextContent(/^Opus 5\.6/);
     await button('Save').click();
 
     expect(save).toHaveBeenCalledExactlyOnceWith(
@@ -126,11 +126,11 @@ describe('agent-page', () => {
     };
 
     // Act and assert
-    await pick('Model', 'gpt-6.3-astra');
+    await pick('Model', 'GPT-6.3 Astra');
     await pick('Runs on', 'Claude');
-    await expect.element(model).toMatchTextContent(/^claude-opus-5-5/);
+    await expect.element(model).toMatchTextContent(/^Opus 5\.5/);
     await pick('Runs on', 'Codex');
-    await expect.element(model).toMatchTextContent(/^gpt-6\.1-sol/);
+    await expect.element(model).toMatchTextContent(/^GPT-6\.1 Sol/);
   });
 
   it('starts from the effort of the model when that changes, takes another, and has none for a model that takes none', async () => {
@@ -144,17 +144,17 @@ describe('agent-page', () => {
     };
 
     // Act and assert
-    await expect.element(effort).toMatchTextContent(/^low/);
-    await pick('Effort', 'max');
-    await pick('Model', 'gpt-6-sol');
-    await expect.element(effort).toMatchTextContent(/^medium/);
+    await expect.element(effort).toMatchTextContent(/^Low/);
+    await pick('Effort', 'Max');
+    await pick('Model', 'GPT-6 Sol');
+    await expect.element(effort).toMatchTextContent(/^Medium/);
     await pick('Runs on', 'Claude');
-    await pick('Model', 'claude-haiku-4-5');
+    await pick('Model', 'Haiku 4.5');
     await expect.element(effort).toMatchTextContent(/^This model takes none/);
     await expect.element(effort).toBeDisabled();
-    await pick('Model', 'claude-opus-5');
-    await expect.element(effort).toMatchTextContent(/^high/);
-    await pick('Effort', 'xhigh');
+    await pick('Model', 'Opus 5');
+    await expect.element(effort).toMatchTextContent(/^High/);
+    await pick('Effort', 'Extra high');
     await button('Save').click();
 
     expect(save).toHaveBeenCalledExactlyOnceWith(

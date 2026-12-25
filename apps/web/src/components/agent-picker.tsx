@@ -1,10 +1,11 @@
-import { cn } from 'cn';
+import { ChevronDownIcon } from 'lucide-react';
+import { useId } from 'react';
 import { useNavigate } from 'react-router';
 
 import type { Agent } from '@cortex/protocol';
 
 import { HarnessIcon } from '~/components/harness-icon';
-import { InputGroupText } from '~/components/ui/input-group';
+import { Button } from '~/components/ui/button';
 import {
   Select,
   SelectContent,
@@ -15,9 +16,11 @@ import {
   SelectTrigger,
   SelectValue
 } from '~/components/ui/select';
+import { STATUS_LABEL } from '~/helpers/harness.helper';
+import { formatRun } from '~/helpers/run.helper';
 import { AGENTS_PATH } from '~/paths';
 import { useAgentList } from '~/state/agent-list/agent-list.context';
-import { isAvailable, shownAgents, statusOf } from '~/state/agent-list/agent-list.selectors';
+import { isAvailable, runOfAgent, shownAgents, statusOf } from '~/state/agent-list/agent-list.selectors';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 import { hasMessages } from '~/state/open-thread/open-thread.selectors';
 import { useThreadList } from '~/state/thread-list/thread-list.context';
@@ -25,10 +28,38 @@ import { useThreadList } from '~/state/thread-list/thread-list.context';
 /** The row that leads to the agents' page, rather than picking one. No agent has it for an id. */
 const MANAGE = 'manage';
 
+/** An agent to pick, with what it runs on; or why it cannot be picked, by how the login of its harness stands. */
+function AgentItem({ agent }: { readonly agent: Agent }) {
+  const { harnesses } = useAgentList();
+  const id = useId();
+  const isSetUp = isAvailable(agent, harnesses);
+  const run = runOfAgent(agent, harnesses);
+  return (
+    <SelectItem
+      value={agent.id}
+      disabled={!isSetUp}
+      aria-labelledby={`${id}-name`}
+      aria-describedby={`${id}-run`}
+      className="rounded-lg py-1.5 pr-9 pl-2.5"
+    >
+      <HarnessIcon harness={agent.harness} className="mt-0.5" />
+      {/* Its width is set by hand, as the item does not shrink its text: what is left beside the icon. */}
+      <span className="flex max-w-56 flex-col">
+        <span id={`${id}-name`} className="truncate font-medium">
+          {agent.name}
+        </span>
+        <span id={`${id}-run`} className="truncate text-xs text-muted-foreground">
+          {isSetUp ? run && formatRun(run) : STATUS_LABEL[statusOf(agent.harness, harnesses) ?? 'not_set_up']}
+        </span>
+      </span>
+    </SelectItem>
+  );
+}
+
 /**
- * Which agent the open thread is with. It can be changed until the first message, which takes the choice to the server; from then on a
- * label says the thread's own. One somebody made for a harness that is not set up
- * shows, and cannot be picked; the built-in one of such a harness does not.
+ * Which agent the open thread is with. It can be changed until the first message, which takes the choice to the server; from then on
+ * it shows the thread's own, disabled. One somebody made for a harness that is not set up shows, and cannot be picked; the
+ * built-in one of such a harness does not.
  */
 export function AgentPicker() {
   const { threads } = useThreadList();
@@ -40,21 +71,25 @@ export function AgentPicker() {
   if (!thread || agents.length === 0) {
     return null;
   }
-  // No longer a control: a disabled one would dim the whole message box.
   if (hasMessages(openThread)) {
     return (
-      // Where the picker had its icon and name, so that nothing moves as the first message is sent.
-      <InputGroupText className="h-8 min-w-0 gap-1.5 pl-[5px] font-medium">
+      // Where the picker had its icon, name and arrow, so that nothing moves as the first message is sent. Only `aria-disabled`, as one
+      // that is `disabled` would dim the whole message box.
+      <Button
+        type="button"
+        variant="ghost"
+        disabled
+        focusableWhenDisabled
+        className="-ml-1 max-w-64 min-w-0 rounded-full border-transparent px-2 text-foreground aria-disabled:pointer-events-none aria-disabled:opacity-50"
+      >
+        <span className="sr-only">Agent: </span>
         <HarnessIcon harness={thread.agent.harness} />
-        <span className="truncate">
-          <span className="sr-only">Agent: </span>
-          {thread.agent.name}
-        </span>
-      </InputGroupText>
+        <span className="truncate">{thread.agent.name}</span>
+        <ChevronDownIcon className="size-4 text-muted-foreground" />
+      </Button>
     );
   }
 
-  const isBeingChecked = ({ harness }: Pick<Agent, 'harness'>): boolean => statusOf(harness, harnesses) === 'checking';
   const chosen = agents.find(({ id }) => id === openThread.chosenAgentId) ?? thread.agent;
   return (
     <Select
@@ -69,7 +104,7 @@ export function AgentPicker() {
     >
       <SelectTrigger
         aria-label="Agent"
-        className="-ml-1 max-w-64 min-w-0 rounded-full border-transparent px-2 font-medium hover:bg-muted data-popup-open:bg-muted dark:bg-transparent dark:hover:bg-muted"
+        className="-ml-1 max-w-64 min-w-0 rounded-full border-transparent px-2 font-medium text-foreground hover:bg-muted data-popup-open:bg-muted dark:bg-transparent dark:hover:bg-muted"
       >
         <SelectValue>
           <HarnessIcon harness={chosen.harness} />
@@ -80,15 +115,7 @@ export function AgentPicker() {
         <SelectGroup className="p-0">
           <SelectLabel className="px-2.5 pt-1.5 pb-2">Agent for this whole thread</SelectLabel>
           {shownAgents(agents, harnesses).map((agent) => (
-            <SelectItem key={agent.id} value={agent.id} disabled={!isAvailable(agent, harnesses)} className="rounded-lg py-2 pr-9 pl-2.5">
-              <HarnessIcon harness={agent.harness} className="mt-0.5" />
-              {/* Set by hand, as the item does not shrink its text: what is left beside the icon, and beside "Not set up". */}
-              <span className={cn('truncate font-medium', isAvailable(agent, harnesses) ? 'max-w-56' : 'max-w-36')}>{agent.name}</span>
-              {/* The space is for a screen reader, which would run the two together. */}
-              {!isAvailable(agent, harnesses) && (
-                <span className="text-muted-foreground"> {isBeingChecked(agent) ? 'Checking…' : 'Not set up'}</span>
-              )}
-            </SelectItem>
+            <AgentItem key={agent.id} agent={agent} />
           ))}
         </SelectGroup>
         <SelectSeparator />

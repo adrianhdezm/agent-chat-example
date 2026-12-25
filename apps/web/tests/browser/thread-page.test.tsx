@@ -64,7 +64,7 @@ describe('thread-page', () => {
     );
 
     // Assert
-    await expect.element(page.getByText('Agent: Claude')).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Agent: Claude' })).toBeVisible();
     const box = page.getByRole('textbox', { name: 'Message' }).element().closest('[data-slot=input-group]');
     expect(box && getComputedStyle(box).opacity).toBe('1');
   });
