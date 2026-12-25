@@ -108,13 +108,6 @@ function Screen() {
       </button>
       <button
         onClick={() => {
-          open(threadId, codex.id);
-        }}
-      >
-        Open with Codex
-      </button>
-      <button
-        onClick={() => {
           send('hi');
         }}
       >
@@ -311,22 +304,6 @@ describe('open-thread-provider', () => {
       { type: 'send', threadId, content: 'hi', ...chosen },
       { type: 'send', threadId, content: 'hi', ...chosen }
     ]);
-  });
-
-  it('opens a thread with an agent picked for its first message', async () => {
-    // Arrange
-    const socket = await socketAt(0);
-    socket.accept();
-    requests.find(({ request }) => request === 'GET /api/agents')?.answer([claude, codex]);
-    requests.find(({ request }) => request === 'GET /api/harnesses')?.answer(bothHarnesses);
-
-    // Act
-    await click('Open with Codex');
-    await expect.poll(() => window.location.hash).toBe(`#${pathOfThread(threadId)}`);
-    await click('Send');
-
-    // Assert
-    expect(socket.sent.filter(({ type }) => type === 'send')).toEqual([{ type: 'send', threadId, content: 'hi', agentId: codex.id }]);
   });
 
   it('follows the open thread again after a reconnect', async () => {

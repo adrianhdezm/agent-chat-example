@@ -5,8 +5,7 @@ import { THREAD_PATH, pathOfThread, readThreadId } from '~/paths';
 import type { OpenThreadAction } from '~/state/open-thread/open-thread.reducer';
 
 interface RoutedThread {
-  /** Opens the thread, with the agent picked for it when one is named. */
-  readonly open: (threadId: string, agentId?: string) => void;
+  readonly open: (threadId: string) => void;
   /** Closes a deleted thread, if it is the one that is open by now. */
   readonly close: (threadId: string) => void;
 }
@@ -36,18 +35,13 @@ export function useRoutedThread(dispatch: Dispatch<OpenThreadAction>, goneThread
   }, [goneThreadId, routedThreadId, navigate]);
 
   const open = useCallback(
-    (threadId: string, agentId?: string) => {
-      if (agentId !== undefined) {
-        // Before the URL names it: opening a thread that is open already leaves what is picked for it.
-        dispatch({ type: 'opened', threadId });
-        dispatch({ type: 'agent_chosen', agentId });
-      }
+    (threadId: string) => {
       // Once more would put it in the history twice.
       if (threadId !== routedThreadId) {
         void navigate(pathOfThread(threadId));
       }
     },
-    [dispatch, navigate, routedThreadId]
+    [navigate, routedThreadId]
   );
 
   const close = useCallback(

@@ -1,10 +1,11 @@
+import { ChevronDownIcon } from 'lucide-react';
 import { useId } from 'react';
 import { useNavigate } from 'react-router';
 
 import type { Agent } from '@cortex/protocol';
 
-import { FixedAgentMenu } from '~/components/fixed-agent-menu';
 import { HarnessIcon } from '~/components/harness-icon';
+import { Button } from '~/components/ui/button';
 import {
   Select,
   SelectContent,
@@ -55,8 +56,8 @@ function AgentItem({ agent }: { readonly agent: Agent }) {
 }
 
 /**
- * Which agent the open thread is with. It can be changed until the first message, which takes the choice to the server; from then on a
- * menu says that it stays. One the server has no credentials for shows, and cannot be picked.
+ * Which agent the open thread is with. It can be changed until the first message, which takes the choice to the server; from then on
+ * it shows the thread's own, disabled. One the server has no credentials for shows, and cannot be picked.
  */
 export function AgentPicker() {
   const { threads } = useThreadList();
@@ -69,7 +70,22 @@ export function AgentPicker() {
     return null;
   }
   if (hasMessages(openThread)) {
-    return <FixedAgentMenu thread={thread} />;
+    return (
+      // Where the picker had its icon, name and arrow, so that nothing moves as the first message is sent. Only `aria-disabled`, as one
+      // that is `disabled` would dim the whole message box.
+      <Button
+        type="button"
+        variant="ghost"
+        disabled
+        focusableWhenDisabled
+        className="-ml-1 max-w-64 min-w-0 rounded-full border-transparent px-2 text-foreground aria-disabled:pointer-events-none aria-disabled:opacity-50"
+      >
+        <span className="sr-only">Agent: </span>
+        <HarnessIcon harness={thread.agent.harness} />
+        <span className="truncate">{thread.agent.name}</span>
+        <ChevronDownIcon className="size-4 text-muted-foreground" />
+      </Button>
+    );
   }
 
   const chosen = agents.find(({ id }) => id === openThread.chosenAgentId) ?? thread.agent;

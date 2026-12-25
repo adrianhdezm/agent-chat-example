@@ -741,8 +741,6 @@ Boundaries, enforced in the package's `eslint.config.js`:
 - **A thread copies its agent into its own row** with its first message, which can name one, and runs on the copy: an agent that is
   changed changes no thread. It copies the agent's skills then too, into `thread_skills`; its MCP servers it does not, and has as they are. A harness gets the copy as an `AgentProfile`. The threads of one that is deleted go on with the
   built-in agent of the harness they run on, in a new session: the old one would stay the agent it began with.
-- **In a thread that has begun, another agent means a new thread**: the agent button of the message box then makes one in the same project
-  and opens it with that agent picked, `open(threadId, agentId)` of the open thread. The agent is still only told to the server by the first message.
 - **A thread's model can change, among those of its harness, and so can the effort asked of it**, with any message: `send` names
   them, as the first names the agent, and the thread's row keeps them. A session runs on the model and with the effort it was started
   with, so the thread machine closes one that runs otherwise as the message's turn starts, and the new one continues it: the agent
