@@ -76,5 +76,5 @@ Codex leaves the commands of an interrupted turn running. `interrupt()` ends the
 for them. It spares what an earlier turn left running, and gives the errors of those it could not end. Such a command's
 `item/completed` still comes, after its turn's `turn/completed` and with that turn's id.
 
-Not yet: approvals (the app server's requests are refused, and `approvalPolicy` is `never` unless set), forking (`thread/fork`) and
-rewinding (`thread/revert`).
+Not yet: approvals (the app server's requests are refused, and `approvalPolicy` is `never` unless set), and rewinding a thread in place
+(`thread/revert`): `resumeSessionAt` goes on in a fork instead.
