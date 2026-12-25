@@ -1,4 +1,4 @@
-import { ArrowUpIcon, PencilIcon, SquareIcon } from 'lucide-react';
+import { ArrowUpIcon, PencilIcon, SquareIcon, UploadIcon } from 'lucide-react';
 import { type ClipboardEvent, type MouseEvent, type SubmitEvent, useId } from 'react';
 
 import { MAX_MESSAGE_FILES, MAX_MESSAGE_LENGTH } from '@cortex/protocol';
@@ -90,11 +90,12 @@ function LimitNote({ id, isTooLong }: LimitNoteProps) {
   );
 }
 
-/** Over the message box while files are held over the page, which takes them wherever they are dropped. */
+/** Over the whole thread while files are held over the page: dropped anywhere on it, they are uploaded as those that are picked. */
 function DropNote() {
   return (
-    <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-2xl border-2 border-dashed border-ring bg-background/90 text-sm font-medium">
-      Drop files to attach them
+    <div className="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ring bg-background/90 text-sm font-medium">
+      <UploadIcon className="size-6 text-muted-foreground" />
+      Drop files to upload them
     </div>
   );
 }
@@ -200,8 +201,8 @@ export function MessageComposer() {
           </div>
           <ComposerButtons hasDraft={!isEmpty} canSend={canSend} />
         </InputGroupAddon>
-        {isDropping && <DropNote />}
       </InputGroup>
+      {isDropping && <DropNote />}
     </form>
   );
 }

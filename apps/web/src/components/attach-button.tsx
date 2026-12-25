@@ -1,4 +1,4 @@
-import { PaperclipIcon } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import { type ChangeEvent, useRef } from 'react';
 
 import { Hint } from '~/components/hint';
@@ -31,7 +31,7 @@ export function AttachButton({ onPick }: { readonly onPick: (files: readonly Fil
             />
           }
         >
-          <PaperclipIcon />
+          <PlusIcon />
         </TooltipTrigger>
       </Hint>
     </>

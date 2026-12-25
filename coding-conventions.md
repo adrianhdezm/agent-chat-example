@@ -434,8 +434,8 @@ Boundaries, enforced in the package's `eslint.config.js`:
   was being written is set aside in `hooks/use-draft.ts`, and comes back once the message is sent again, changed or, with Cancel
   edit, as it was. One is edited at a time.
 - **What is in the message box is `hooks/use-message-draft.ts`'s**: the text and the files, `use-draft.ts`, and their way to the server,
-  `use-file-uploads.ts`. A file is uploaded as soon as it is picked, pasted or dropped, each on its own, and is shown over the text
-  meanwhile. One that is on its way or failed holds the message back, so that none goes without a file it was to have. What is taken out
+  `use-file-uploads.ts`. A file is uploaded as soon as it is picked, pasted or dropped anywhere on the page, each on its own, and is shown
+  over the text meanwhile, in two lines at most that scroll. One that is on its way or failed holds the message back, so that none goes without a file it was to have. What is taken out
   of the box, or left in it as another thread is opened, is deleted on the server too. Only what is taken out of an edited message waits
   for that to be sent: Cancel edit says it again with all its files.
 - **A file is a `FileTile` wherever it is shown**: in the box, on a message and in the queue. A picture opens large, `isPicture` says what is

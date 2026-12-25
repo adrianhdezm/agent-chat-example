@@ -1,4 +1,5 @@
 import { CircleAlertIcon, LoaderCircleIcon, RotateCcwIcon, XIcon } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 
 import { FileLabel } from '~/components/file-label';
 import { FileTile } from '~/components/file-tile';
@@ -53,12 +54,31 @@ function PendingTile({ file, onRetry }: { readonly file: DraftFile; readonly onR
   );
 }
 
-/** The files that will go with the message that is written, over it in the message box: each to be looked at, and to be removed. */
+/**
+ * The files that will go with the message that is written, over it in the message box: each to be looked at, and to be removed. They
+ * take two lines at most, so that the text and the messages keep their place, and scroll beyond that, to the last one as it is added.
+ */
 export function DraftFiles({ threadId, files, onRetry, onRemove }: DraftFilesProps) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const shown = useRef(0);
+
+  useEffect(() => {
+    const list = listRef.current;
+    // Not when one is removed: the reader is where that was.
+    if (list && files.length > shown.current) {
+      list.scrollTop = list.scrollHeight;
+    }
+    shown.current = files.length;
+  }, [files.length]);
+
   return (
     <InputGroupAddon align="block-start" className="cursor-default">
-      {/* The padding is for the buttons, which stand out over the corners of the files. */}
-      <ul aria-label="Attached files" className="flex max-h-40 w-full flex-wrap gap-2.5 overflow-y-auto pt-2 pr-2">
+      {/* As high as two files, the gap between them and the padding, which is for the buttons that stand out over their corners. */}
+      <ul
+        ref={listRef}
+        aria-label="Attached files"
+        className="flex max-h-32.5 w-full scroll-fade-y scrollbar-thin flex-wrap gap-2.5 overflow-y-auto pt-2 pr-2"
+      >
         {files.map((file) => (
           <li key={file.key} className="relative max-w-full">
             {file.uploaded === null ? <PendingTile file={file} onRetry={onRetry} /> : <FileTile threadId={threadId} file={file.uploaded} />}

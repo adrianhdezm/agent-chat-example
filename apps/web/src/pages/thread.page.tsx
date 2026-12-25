@@ -40,7 +40,8 @@ export function ThreadPage() {
   }
   return (
     <div className="flex min-h-0 flex-1">
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* `relative` for what the message box puts over all of it while files are dragged in. */}
+      <div className="relative flex min-w-0 flex-1 flex-col">
         <ThreadHeader />
         {threadId === null ? (
           <Welcome />

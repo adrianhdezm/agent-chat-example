@@ -182,16 +182,50 @@ describe('thread-files', () => {
     await expect.element(sendButton).toBeEnabled();
   });
 
-  it('takes files that are dropped anywhere on the page, and says so while they are held over it', async () => {
-    await render(<Screen />);
+  it('uploads files that are dropped on the messages as those that are picked, and says so over the whole thread while they are held', async () => {
+    // Arrange
+    const send = vi.fn();
+    await render(<Screen send={send} entries={[{ role: 'user', content: 'Hello', files: [] }]} />);
+    const messages = page.getByRole('region', { name: 'Messages' });
+    const dispatch = (type: string) =>
+      messages
+        .element()
+        .dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transferOf([fileOf('plan.txt')]) }));
 
-    document.body.dispatchEvent(new DragEvent('dragover', { bubbles: true, dataTransfer: transferOf([fileOf('plan.txt')]) }));
-    await expect.element(page.getByText('Drop files to attach them')).toBeVisible();
-    drop(fileOf('plan.txt'));
+    // Act and assert
+    dispatch('dragover');
+    const note = page.getByText('Drop files to upload them');
+    await expect.element(note).toBeVisible();
+    const [over, under] = [note.element().getBoundingClientRect(), messages.element().getBoundingClientRect()];
+    expect(over.top).toBeLessThan(under.top);
+    expect(over.bottom).toBeGreaterThan(under.bottom);
+    dispatch('drop');
+    await expect.element(attached.getByRole('status')).toHaveTextContent('plan.txtUploading…');
+    expect(note.query()).toBeNull();
     await upload(plan);
+    await expect.element(sendButton).toBeEnabled();
+    await sendButton.click();
+    expect(send).toHaveBeenCalledExactlyOnceWith('', { files: [plan] });
+  });
 
-    await expect.element(page.getByRole('link', { name: 'Download plan.txt' })).toBeVisible();
-    expect(page.getByText('Drop files to attach them').query()).toBeNull();
+  it('shows two lines of files at most, and scrolls to the last one that is added', async () => {
+    // Arrange
+    await render(<Screen />);
+    const [first, ...more] = Array.from({ length: MAX_MESSAGE_FILES }, (_, index) => fileOf(`${String(index)}.txt`));
+    drop(...(first ? [first] : []));
+    await expect.element(attached).toBeVisible();
+    const oneLine = attached.element().clientHeight;
+    const tile = attached.getByRole('listitem').first().element().clientHeight;
+
+    // Act
+    drop(...more);
+
+    // Assert
+    await expect.element(attached.getByRole('listitem').last()).toBeInViewport();
+    const { clientHeight, scrollHeight, scrollTop } = attached.element();
+    expect(clientHeight).toBeGreaterThan(oneLine + tile);
+    expect(clientHeight).toBeLessThan(oneLine + 1.5 * tile);
+    expect(scrollTop + clientHeight).toBe(scrollHeight);
   });
 
   it('takes a picture that is pasted, but not the one of cells or a document, which are pasted as text', async () => {
