@@ -587,7 +587,7 @@ export const de: Messages = {
     remove: '{{name}} entfernen',
     download: '{{name}} herunterladen',
     preview: 'Vorschau von {{name}}',
-    noPreview: 'Für diese Art von Datei gibt es keine Vorschau.',
+    noPreview: 'Für diese Datei gibt es keine Vorschau.',
     downloadIt: 'Herunterladen',
     tooLarge: 'Größer als {{size}}',
     badName: 'Benenne sie um: zu lang oder ein ungewöhnliches Zeichen',

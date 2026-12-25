@@ -61,7 +61,7 @@ describe('thread file API', () => {
       expect(headers.get('Content-Type')).toBe(type);
       expect(headers.get('Content-Disposition')).toBe('attachment; filename=a.x');
       expect(headers.get('X-Content-Type-Options')).toBe('nosniff');
-      expect(headers.get('Content-Security-Policy')).toContain('sandbox');
+      expect(headers.get('Content-Security-Policy')).toBe("default-src 'none'; style-src 'unsafe-inline'; sandbox");
     }
   );
 

@@ -584,7 +584,7 @@ export const es: Messages = {
     remove: 'Quitar {{name}}',
     download: 'Descargar {{name}}',
     preview: 'Vista previa de {{name}}',
-    noPreview: 'No hay vista previa para este tipo de archivo.',
+    noPreview: 'No hay vista previa de este archivo.',
     downloadIt: 'Descargar',
     tooLarge: 'Ocupa más de {{size}}',
     badName: 'Cámbiale el nombre: es muy largo o tiene un carácter raro',

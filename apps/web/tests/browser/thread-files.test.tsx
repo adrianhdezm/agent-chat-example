@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render } from 'vitest-browser-react';
+import { cleanup, render, renderHook } from 'vitest-browser-react';
 import { page, userEvent } from 'vitest/browser';
 
 import { MAX_FILE_BYTES, MAX_MESSAGE_FILES, type ThreadFile } from '@cortex/protocol';
 
 import { Toaster } from '~/components/ui/toast';
+import { useStrayFileDrop } from '~/hooks/use-stray-file-drop';
 import { ThreadPage } from '~/pages/thread.page';
 import { noOpenThread } from '~/state/open-thread/open-thread.reducer';
 
@@ -70,6 +71,7 @@ describe('thread-files', () => {
   });
   afterEach(async () => {
     await cleanup();
+    await page.viewport(1280, 720);
     vi.restoreAllMocks();
   });
 
@@ -119,7 +121,7 @@ describe('thread-files', () => {
     await expect.element(dialog.getByRole('img', { name: 'photo.png' })).toHaveAttribute('src', `/api/threads/a/files/${photo.id}`);
     await dialog.getByRole('button', { name: 'Preview plan.txt' }).click();
     await expect.element(photoRow).toHaveAttribute('aria-current', 'false');
-    await expect.element(dialog.getByRole('region', { name: 'plan.txt' })).toMatchTextContent(/no preview of this kind of file/);
+    await expect.element(dialog.getByRole('region', { name: 'plan.txt' })).toMatchTextContent(/no preview of this file/);
     const downloads = dialog.getByRole('link', { name: 'Download plan.txt' });
     await expect.element(downloads).toHaveAttribute('href', `/api/threads/a/files/${plan.id}`);
 
@@ -136,7 +138,54 @@ describe('thread-files', () => {
     expect(preview.element().textContent).toBe('photo.png');
     await preview.click();
 
-    await expect.element(page.getByRole('dialog', { name: 'photo.png' })).toBeVisible();
+    const large = page.getByRole('dialog', { name: 'photo.png' }).getByRole('img', { name: 'photo.png' });
+    await expect.element(large).toBeVisible();
+    // Not only up to the middle of the screen, which is where the dialog is held.
+    await expect.poll(() => large.element().getBoundingClientRect().width).toBeGreaterThan(window.innerWidth * 0.7);
+  });
+
+  it('keeps the files of a message inside the dialog on a phone, with the one that is shown in sight and focused', async () => {
+    await page.viewport(360, 640);
+    const long = storedOf(3, `${'a-name-that-goes-on-'.repeat(5)}.txt`);
+    const files = [plan, long, ...[4, 5, 6, 7, 8].map((digit) => storedOf(digit, `plan-${String(digit)}.txt`)), photo];
+    await render(<Screen entries={[{ role: 'user', content: 'Look', files }]} />);
+
+    await page.getByRole('button', { name: '8 files' }).click();
+    const dialog = page.getByRole('dialog', { name: '8 files' });
+    const photoRow = dialog.getByRole('button', { name: 'Preview photo.png' });
+
+    await expect.element(photoRow).toHaveFocus();
+    await expect.element(photoRow).toBeInViewport({ ratio: 0.95 });
+    const rightOf = (element: Element) => element.getBoundingClientRect().right;
+    expect(rightOf(dialog.getByRole('list').element())).toBeLessThan(rightOf(dialog.element()));
+    expect(rightOf(dialog.getByRole('region').element())).toBeLessThan(rightOf(dialog.element()));
+  });
+
+  it('has a picture that cannot be shown as any other file', async () => {
+    const broken = storedOf(0, 'broken.png', 'image/png');
+    await render(
+      <Screen
+        entries={[
+          { role: 'user', content: 'Look', files: [broken] },
+          { role: 'user', content: 'And', files: [broken, plan] }
+        ]}
+      />
+    );
+
+    await expect.element(page.getByRole('link', { name: 'Download broken.png' })).toBeVisible();
+    await page.getByRole('button', { name: '2 files' }).click();
+    await expect.element(page.getByRole('region', { name: 'broken.png' })).toMatchTextContent(/no preview of this file/);
+  });
+
+  it('does nothing with a file that is dropped where there is no message box', async () => {
+    await renderHook(() => {
+      useStrayFileDrop();
+    });
+    const dropped = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transferOf([fileOf('plan.txt')]) });
+    document.body.dispatchEvent(dropped);
+
+    expect(dropped.defaultPrevented).toBe(true);
+    expect(requests).toEqual([]);
   });
 
   it('takes one that is removed out of the thread, and sends the others', async () => {

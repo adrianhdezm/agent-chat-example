@@ -1,5 +1,5 @@
 import { DownloadIcon, FileIcon } from 'lucide-react';
-import { useReducer } from 'react';
+import { type RefObject, useReducer, useRef } from 'react';
 
 import type { ThreadFile } from '@cortex/protocol';
 
@@ -7,6 +7,7 @@ import { FileLabel } from '~/components/file-label';
 import { buttonVariants } from '~/components/ui/button';
 import { DialogContent, DialogTitle } from '~/components/ui/dialog';
 import { fileUrl, isPicture } from '~/helpers/thread-file.helper';
+import { usePicture } from '~/hooks/use-picture';
 import { t } from '~/i18n/i18n';
 import { cn } from '~/lib/utils';
 
@@ -31,8 +32,16 @@ function DownloadLink({ threadId, file }: FileProps) {
 
 /** A picture as large as there is room for, and of any other file that it cannot be shown. */
 function Preview({ threadId, file }: FileProps) {
-  if (isPicture(file)) {
-    return <img src={fileUrl(threadId, file)} alt={file.filename} className="max-h-full max-w-full rounded-lg object-contain" />;
+  const { isShown, onError } = usePicture(file);
+  if (isShown) {
+    return (
+      <img
+        src={fileUrl(threadId, file)}
+        alt={file.filename}
+        onError={onError}
+        className="max-h-full max-w-full rounded-lg object-contain"
+      />
+    );
   }
   return (
     <div className="flex min-w-0 flex-col items-center gap-2 p-4 text-center text-sm">
@@ -48,18 +57,21 @@ function Preview({ threadId, file }: FileProps) {
 }
 
 interface FileRowProps extends FileProps {
+  readonly pickedRef: RefObject<HTMLButtonElement | null>;
   readonly isPicked: boolean;
   readonly onPick: (id: string) => void;
 }
 
-function FileRow({ threadId, file, isPicked, onPick }: FileRowProps) {
+function FileRow({ threadId, file, pickedRef, isPicked, onPick }: FileRowProps) {
   const { id, filename: name, size } = file;
-  const thumbnail = isPicture(file) && (
-    <img src={fileUrl(threadId, file)} alt="" loading="lazy" className="-ml-1 size-9 shrink-0 rounded-md object-cover" />
+  const { isShown, onError } = usePicture(file);
+  const thumbnail = isShown && (
+    <img src={fileUrl(threadId, file)} alt="" onError={onError} loading="lazy" className="-ml-1 size-9 shrink-0 rounded-md object-cover" />
   );
   return (
     <li className={cn('flex h-13 shrink-0 items-center rounded-lg pr-1.5 hover:bg-muted', isPicked && 'bg-muted')}>
       <button
+        ref={isPicked ? pickedRef : null}
         type="button"
         aria-label={t('files.preview', { name })}
         aria-current={isPicked}
@@ -81,18 +93,23 @@ interface FileViewerProps {
   readonly files: readonly [ThreadFile, ...ThreadFile[]];
 }
 
+interface FileBrowserProps extends FileViewerProps {
+  /** The button of the row that is picked. */
+  readonly pickedRef: RefObject<HTMLButtonElement | null>;
+}
+
 /** The list, and the file that is picked. It is mounted with the dialog, so each time that opens, the first picture is picked again. */
-function FileBrowser({ threadId, files }: FileViewerProps) {
+function FileBrowser({ threadId, files, pickedRef }: FileBrowserProps) {
   const [pickedId, pick] = useReducer((_picked: string | null, next: string) => next, null);
   const picked = files.find(({ id }) => id === pickedId) ?? files.find(isPicture) ?? files[0];
   return (
-    <div className="flex min-h-0 flex-col-reverse gap-4 sm:flex-row">
+    <div className="flex min-h-0 min-w-0 flex-col-reverse gap-4 sm:flex-row">
       <ul
         aria-label={t('files.all')}
         className="flex max-h-2/5 shrink-0 scrollbar-thin flex-col gap-1 overflow-y-auto sm:max-h-none sm:w-68"
       >
         {files.map((file) => (
-          <FileRow key={file.id} threadId={threadId} file={file} isPicked={file.id === picked.id} onPick={pick} />
+          <FileRow key={file.id} threadId={threadId} file={file} pickedRef={pickedRef} isPicked={file.id === picked.id} onPick={pick} />
         ))}
       </ul>
       <div
@@ -111,10 +128,11 @@ function FileBrowser({ threadId, files }: FileViewerProps) {
  * phone. One file alone needs no list.
  */
 export function FileViewer({ threadId, files }: FileViewerProps) {
+  const pickedRef = useRef<HTMLButtonElement>(null);
   const [first] = files;
   if (files.length === 1) {
     return (
-      <DialogContent className="w-fit max-w-[calc(100%-2rem)] sm:max-w-[min(72rem,calc(100%-4rem))]">
+      <DialogContent className="w-max max-w-[calc(100%-2rem)] sm:max-w-[min(72rem,calc(100%-4rem))]">
         <div className="flex min-w-0 items-center gap-1 pr-8">
           <DialogTitle className="truncate leading-normal">{first.filename}</DialogTitle>
           <DownloadLink threadId={threadId} file={first} />
@@ -126,9 +144,13 @@ export function FileViewer({ threadId, files }: FileViewerProps) {
     );
   }
   return (
-    <DialogContent className="h-[85dvh] grid-rows-[auto_minmax(0,1fr)] sm:h-[min(44rem,85dvh)] sm:max-w-[min(68rem,calc(100%-4rem))]">
+    // On the picked row, which brings it into sight in a long list.
+    <DialogContent
+      initialFocus={pickedRef}
+      className="h-[85dvh] grid-rows-[auto_minmax(0,1fr)] sm:h-[min(44rem,85dvh)] sm:max-w-[min(68rem,calc(100%-4rem))]"
+    >
       <DialogTitle className="leading-normal">{t('common.files', { count: files.length })}</DialogTitle>
-      <FileBrowser threadId={threadId} files={files} />
+      <FileBrowser threadId={threadId} files={files} pickedRef={pickedRef} />
     </DialogContent>
   );
 }

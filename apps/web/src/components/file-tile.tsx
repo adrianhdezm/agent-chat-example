@@ -5,7 +5,8 @@ import type { ThreadFile } from '@cortex/protocol';
 import { FileLabel } from '~/components/file-label';
 import { FileViewer } from '~/components/file-viewer';
 import { Dialog, DialogTrigger } from '~/components/ui/dialog';
-import { fileUrl, isPicture } from '~/helpers/thread-file.helper';
+import { fileUrl } from '~/helpers/thread-file.helper';
+import { usePicture } from '~/hooks/use-picture';
 import { t } from '~/i18n/i18n';
 import { cn } from '~/lib/utils';
 
@@ -24,11 +25,12 @@ interface FileTileProps {
 /** A file the server has: a picture opens large, and any other is downloaded. */
 export function FileTile({ threadId, file, isSent = false }: FileTileProps) {
   const { filename: name, size } = file;
+  const { isShown, onError } = usePicture(file);
   const url = fileUrl(threadId, file);
   const className = cn(BASE_CLASS, isSent ? CHIP_CLASS : 'h-14 rounded-xl');
   const chipName = <span className="truncate">{name}</span>;
 
-  if (!isPicture(file)) {
+  if (!isShown) {
     return (
       <a href={url} download={name} title={name} aria-label={t('files.download', { name })} className={className}>
         {isSent ? (
@@ -45,7 +47,12 @@ export function FileTile({ threadId, file, isSent = false }: FileTileProps) {
   return (
     <Dialog>
       <DialogTrigger aria-label={t('files.preview', { name })} title={name} className={cn(className, 'cursor-zoom-in', !isSent && 'w-14')}>
-        <img src={url} alt="" className={isSent ? 'size-4.5 shrink-0 rounded-sm object-cover' : 'size-full object-cover'} />
+        <img
+          src={url}
+          alt=""
+          onError={onError}
+          className={isSent ? 'size-4.5 shrink-0 rounded-sm object-cover' : 'size-full object-cover'}
+        />
         {isSent && chipName}
       </DialogTrigger>
       <FileViewer threadId={threadId} files={[file]} />

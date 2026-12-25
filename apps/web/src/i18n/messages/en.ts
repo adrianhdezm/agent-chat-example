@@ -573,7 +573,7 @@ export const en = {
     remove: 'Remove {{name}}',
     download: 'Download {{name}}',
     preview: 'Preview {{name}}',
-    noPreview: 'There is no preview of this kind of file.',
+    noPreview: 'There is no preview of this file.',
     downloadIt: 'Download',
     tooLarge: 'Larger than {{size}}',
     badName: 'Rename it: too long, or an odd character',

@@ -63,10 +63,10 @@ export class ThreadFileController implements Controller {
     }
     const { file, path } = this.#fileService.open(params.data.id, params.data.fileId);
     // The file is anybody's: opened by itself it is downloaded, as a page or an SVG could run a script as one of the app's own. The
-    // browser is to take it for nothing else than what it is said to be. The client can still show a picture of it.
+    // browser is to take it for nothing else than what it is said to be. The client can still show a picture of it, and an SVG has its own styles there.
     res.attachment(file.filename).type(file.contentType).set({
       'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': "default-src 'none'; sandbox",
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
       'Cross-Origin-Resource-Policy': 'same-origin'
     });
     // What is in a file never changes. The folder of the files has a dot at its start, which Express would refuse.

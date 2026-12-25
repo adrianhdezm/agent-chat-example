@@ -459,12 +459,13 @@ Boundaries, enforced in the package's `eslint.config.js`:
   edit, as it was. One is edited at a time.
 - **What is in the message box is `hooks/use-message-draft.ts`'s**: the text and the files, `use-draft.ts`, and their way to the server,
   `use-file-uploads.ts`. A file is uploaded as soon as it is picked, pasted or dropped anywhere on the page, each on its own, and is shown
-  over the text meanwhile, in two lines at most that scroll. One that is on its way or failed holds the message back, so that none goes without a file it was to have. What is taken out
+  over the text meanwhile, in two lines at most that scroll. One that is on its way or failed holds the message back, so that none goes without a file it was to have. A file that is dropped
+  on a page without the box does nothing, `use-stray-file-drop.ts` in the layout: the browser would open it in place of the app. What is taken out
   of the box is deleted on the server too. What is left in it stays there, and the browser keeps which it is with the text of the draft. Only what is taken out of an edited message waits
   for that to be sent: Cancel edit says it again with all its files.
 - **A file in the thread is a `FileTile`**: a tile in the message box, and a chip where it is alone on a message. A message with more, said or in the
   queue, has the one button of `MessageFiles`, which says how many. What opens is always `FileViewer`, a dialog with the list of them and the one
-  that is picked large. `isPicture` says what can be shown, and any other file is downloaded.
+  that is picked large. `hooks/use-picture.ts` says what can be shown, and any other file is downloaded.
 - **Pages are React Router routes**, in `router.tsx`, the children of a route without a path whose `element` is
   `MainLayout`. The layout is then mounted once and draws each page in its `Outlet`; as its element is made once, React Router hands
   the same one back on every navigation, and only the `Outlet` is drawn again. The layout has the state, the sidebar and the
