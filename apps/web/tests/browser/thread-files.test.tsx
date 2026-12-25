@@ -182,7 +182,7 @@ describe('thread-files', () => {
     await expect.element(sendButton).toBeEnabled();
   });
 
-  it('uploads files that are dropped on the messages as those that are picked, and says so over the whole thread while they are held', async () => {
+  it('uploads files that are dropped on the messages as those that are picked, with a frame around the whole thread while they are held', async () => {
     // Arrange
     const send = vi.fn();
     await render(<Screen send={send} entries={[{ role: 'user', content: 'Hello', files: [] }]} />);
@@ -194,14 +194,14 @@ describe('thread-files', () => {
 
     // Act and assert
     dispatch('dragover');
-    const note = page.getByText('Drop files to upload them');
-    await expect.element(note).toBeVisible();
-    const [over, under] = [note.element().getBoundingClientRect(), messages.element().getBoundingClientRect()];
+    const frame = () => document.querySelector('[data-slot=drop-frame]');
+    await expect.poll(frame).not.toBeNull();
+    const [over, under] = [frame()?.getBoundingClientRect() ?? new DOMRect(), messages.element().getBoundingClientRect()];
     expect(over.top).toBeLessThan(under.top);
     expect(over.bottom).toBeGreaterThan(under.bottom);
     dispatch('drop');
     await expect.element(attached.getByRole('status')).toHaveTextContent('plan.txtUploading…');
-    expect(note.query()).toBeNull();
+    expect(frame()).toBeNull();
     await upload(plan);
     await expect.element(sendButton).toBeEnabled();
     await sendButton.click();
