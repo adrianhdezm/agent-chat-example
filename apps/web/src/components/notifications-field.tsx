@@ -3,15 +3,14 @@ import { useId, useReducer } from 'react';
 import { SettingRow } from '~/components/setting-row';
 import { Switch } from '~/components/ui/switch';
 import { type NotificationSetting, notificationSetting, turnOffNotifications, turnOnNotifications } from '~/helpers/notification.helper';
+import { t } from '~/i18n/i18n';
 
-const WHAT = 'When an agent finishes while Cortex is out of sight. Only in this browser.';
-
-const DESCRIPTION: Record<NotificationSetting, string> = {
-  on: WHAT,
-  off: WHAT,
-  blocked: 'This browser blocks notifications from Cortex. Allow them for this site in its settings, then reload the page.',
-  unavailable: 'This browser cannot show notifications from Cortex.'
-};
+const DESCRIPTION = {
+  on: 'notifications.hint',
+  off: 'notifications.hint',
+  blocked: 'notifications.blocked',
+  unavailable: 'notifications.unavailable'
+} as const satisfies Record<NotificationSetting, string>;
 
 /** Whether this browser tells of an agent that finished while nobody looked. */
 export function NotificationsField() {
@@ -23,7 +22,7 @@ export function NotificationsField() {
   };
 
   return (
-    <SettingRow id={id} label="Notifications" description={DESCRIPTION[setting]}>
+    <SettingRow id={id} label={t('notifications.label')} description={t(DESCRIPTION[setting])}>
       <Switch
         id={id}
         aria-describedby={`${id}-description`}

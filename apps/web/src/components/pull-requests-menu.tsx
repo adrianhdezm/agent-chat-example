@@ -4,7 +4,7 @@ import type { PullRequestPush } from '@cortex/protocol';
 
 import { PullRequestState } from '~/components/pull-request-state';
 import { DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '~/components/ui/dropdown-menu';
-import { formatCommitCount } from '~/helpers/diff.helper';
+import { t } from '~/i18n/i18n';
 import { useThreadPullRequests } from '~/state/thread-pull-requests/thread-pull-requests.context';
 
 interface PullRequestsMenuProps {
@@ -33,7 +33,9 @@ export function PullRequestsMenu({ onPush }: PullRequestsMenuProps) {
           }
         />
       ))}
-      {error !== null && opened.length > 0 && <p className="px-1.5 py-1 text-xs text-muted-foreground">As they were last. {error}</p>}
+      {error !== null && opened.length > 0 && (
+        <p className="px-1.5 py-1 text-xs text-muted-foreground">{t('pullRequests.outdated', { error })}</p>
+      )}
       {opened.length > 0 && pushes.length > 0 && <DropdownMenuSeparator />}
       {pushes.map((wanted) => (
         <DropdownMenuItem
@@ -47,11 +49,13 @@ export function PullRequestsMenu({ onPush }: PullRequestsMenuProps) {
           <span className="min-w-0 flex-1">
             <span className="block truncate">
               {wanted.number === null
-                ? `Create PR: ${wanted.title}`
-                : `Push ${formatCommitCount(wanted.commitCount)} to #${String(wanted.number)}`}
+                ? t('pullRequests.createOf', { title: wanted.title })
+                : t('pullRequests.pushTo', { count: wanted.commitCount, number: wanted.number })}
             </span>
             <span className="block truncate text-xs text-muted-foreground">
-              {wanted.number === null ? `${formatCommitCount(wanted.commitCount)} to ${wanted.githubName}` : wanted.githubName}
+              {wanted.number === null
+                ? t('pullRequests.pushes', { count: wanted.commitCount, name: wanted.githubName })
+                : wanted.githubName}
             </span>
           </span>
         </DropdownMenuItem>

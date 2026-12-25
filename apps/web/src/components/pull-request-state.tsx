@@ -2,13 +2,14 @@ import { GitMergeIcon, GitPullRequestClosedIcon, GitPullRequestDraftIcon, GitPul
 
 import type { PullRequestState as State } from '@cortex/protocol';
 
+import { t } from '~/i18n/i18n';
 import { cn } from '~/lib/utils';
 
-const LOOKS: Record<State, { readonly Icon: LucideIcon; readonly color: string; readonly name: string }> = {
-  draft: { Icon: GitPullRequestDraftIcon, color: 'text-muted-foreground', name: 'Draft' },
-  ready: { Icon: GitPullRequestIcon, color: 'text-success', name: 'Ready' },
-  merged: { Icon: GitMergeIcon, color: 'text-merged', name: 'Merged' },
-  closed: { Icon: GitPullRequestClosedIcon, color: 'text-destructive', name: 'Closed' }
+const LOOKS: Record<State, { readonly Icon: LucideIcon; readonly color: string }> = {
+  draft: { Icon: GitPullRequestDraftIcon, color: 'text-muted-foreground' },
+  ready: { Icon: GitPullRequestIcon, color: 'text-success' },
+  merged: { Icon: GitMergeIcon, color: 'text-merged' },
+  closed: { Icon: GitPullRequestClosedIcon, color: 'text-destructive' }
 };
 
 interface PullRequestStateProps {
@@ -19,11 +20,11 @@ interface PullRequestStateProps {
 
 /** How far a pull request is: a word, after the icon and in the colour GitHub has for it. */
 export function PullRequestState({ state, className }: PullRequestStateProps) {
-  const { Icon, color, name } = LOOKS[state];
+  const { Icon, color } = LOOKS[state];
   return (
     <span className="inline-flex shrink-0 items-center gap-1">
       <Icon className={color} />
-      <span className={cn('text-xs font-normal', color, className)}>{name}</span>
+      <span className={cn('text-xs font-normal', color, className)}>{t(`pullRequests.${state}`)}</span>
     </span>
   );
 }

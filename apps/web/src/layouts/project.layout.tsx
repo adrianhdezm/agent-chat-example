@@ -8,18 +8,19 @@ import { PageHeader } from '~/components/page-header';
 import { ProjectNotFoundPicture } from '~/components/pictures';
 import { buttonVariants } from '~/components/ui/button';
 import { Skeleton } from '~/components/ui/skeleton';
+import { t } from '~/i18n/i18n';
 import { cn } from '~/lib/utils';
 import { pathOfProject, pathOfProjectUsage } from '~/paths';
 import { useProjectList, useProjectListActions } from '~/state/project-list/project-list.context';
 
 const TABS = [
-  { pathOf: pathOfProject, name: 'General' },
-  { pathOf: pathOfProjectUsage, name: 'Usage' }
-];
+  { pathOf: pathOfProject, name: 'common.general' },
+  { pathOf: pathOfProjectUsage, name: 'projects.usage' }
+] as const;
 
 function ProjectTabs({ projectId }: { readonly projectId: string }) {
   return (
-    <nav aria-label="Project" className="flex gap-1 self-center rounded-full bg-muted p-1">
+    <nav aria-label={t('projects.one')} className="flex gap-1 self-center rounded-full bg-muted p-1">
       {TABS.map(({ pathOf, name }) => (
         <NavLink
           key={name}
@@ -32,7 +33,7 @@ function ProjectTabs({ projectId }: { readonly projectId: string }) {
             )
           }
         >
-          {name}
+          {t(name)}
         </NavLink>
       ))}
     </nav>
@@ -57,13 +58,9 @@ export function ProjectLayout() {
     return projectId === shownId ? (
       <Navigate to="/" replace />
     ) : (
-      <NoticePage
-        picture={<ProjectNotFoundPicture />}
-        title="Project not found"
-        description="It may have been deleted, or the link is wrong."
-      >
+      <NoticePage picture={<ProjectNotFoundPicture />} title={t('projects.notFound')} description={t('common.maybeDeleted')}>
         <Link to="/" className={buttonVariants()}>
-          Go to the start
+          {t('common.goToStart')}
         </Link>
       </NoticePage>
     );
@@ -71,9 +68,9 @@ export function ProjectLayout() {
   return (
     <>
       <PageHeader>
-        <nav aria-label="Breadcrumb" className="min-w-0 flex-1 truncate text-sm">
+        <nav aria-label={t('common.breadcrumb')} className="min-w-0 flex-1 truncate text-sm">
           {/* No link: no page lists the projects, the sidebar does. */}
-          <span className="text-muted-foreground">Projects</span>
+          <span className="text-muted-foreground">{t('common.projects')}</span>
           {project && <span aria-current="page"> / {project.name}</span>}
         </nav>
       </PageHeader>
@@ -96,7 +93,7 @@ export function ProjectLayout() {
           )}
           {!project && status === 'loading' && (
             <div role="status" className="flex flex-col gap-4">
-              <span className="sr-only">Loading the project</span>
+              <span className="sr-only">{t('projects.loadingOne')}</span>
               <Skeleton className="mx-auto size-16 rounded-full" />
               <Skeleton className="h-64" />
             </div>

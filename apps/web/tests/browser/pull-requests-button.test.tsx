@@ -74,7 +74,7 @@ describe('pull-requests-button', () => {
     const [push, refresh] = [vi.fn(() => Promise.resolve(succeeded())), vi.fn(() => Promise.resolve(succeeded()))];
     await render(<Screen opened={[pullRequestOf(7, { state: 'draft' })]} pushes={[later]} push={push} refresh={refresh} />);
 
-    await page.getByRole('button', { name: /^#7 Draft.*commits to push$/ }).click();
+    await page.getByRole('button', { name: /^#7 Draft.*There are commits to push$/ }).click();
 
     expect(refresh).toHaveBeenCalledOnce();
     await expect.element(items.nth(0)).toHaveAttribute('href', 'https://github.com/acme/api/pull/7');

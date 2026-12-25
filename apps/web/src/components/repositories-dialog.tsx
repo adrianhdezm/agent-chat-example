@@ -3,7 +3,7 @@ import type { Project } from '@cortex/protocol';
 import { ConnectRepositoryDialog } from '~/components/connect-repository-dialog';
 import { RepositoryList } from '~/components/repository-list';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/components/ui/dialog';
-import { ABOUT_REPOSITORIES } from '~/helpers/repository.helper';
+import { t } from '~/i18n/i18n';
 
 interface RepositoriesDialogProps {
   readonly project: Project;
@@ -22,8 +22,8 @@ export function RepositoriesDialog({ project, isOpen, onOpenChange, focusAfter }
         className="max-h-[calc(100dvh-2rem)] overflow-y-auto data-nested-dialog-open:opacity-0 sm:max-w-md"
       >
         <DialogHeader>
-          <DialogTitle className="pr-8 leading-tight wrap-anywhere">Repositories of {project.name}</DialogTitle>
-          <DialogDescription>{ABOUT_REPOSITORIES}</DialogDescription>
+          <DialogTitle className="pr-8 leading-tight wrap-anywhere">{t('repositories.of', { name: project.name })}</DialogTitle>
+          <DialogDescription>{t('repositories.about')}</DialogDescription>
         </DialogHeader>
         <RepositoryList project={project} />
         <ConnectRepositoryDialog projectId={project.id} />

@@ -1,6 +1,7 @@
 import { createActor, toPromise } from 'xstate';
 
 import {
+  DEFAULT_TITLE,
   type HarnessId,
   type ModelId,
   type NewThread,
@@ -38,7 +39,7 @@ import { toThreadToolCall } from './storage/thread-tool-call.mapper.ts';
 import { toThreadTurn } from './storage/thread-turn.mapper.ts';
 import { toThread, toThreadAgentInput, toTurnModel } from './storage/thread.mapper.ts';
 import type { ThreadAgentInput, ThreadModel } from './storage/thread.schema.ts';
-import { DEFAULT_TITLE, GIT_TOOLS } from './thread.constants.ts';
+import { GIT_TOOLS } from './thread.constants.ts';
 import type { Workspace } from './workspace.service.ts';
 import type { WorktreeService } from './worktree.service.ts';
 
@@ -263,12 +264,11 @@ export class ThreadService {
     if (projectId !== undefined && !this.#projectService.find(projectId)) {
       throw new ConflictError('This project is gone. Start the thread in another one, or outside any.');
     }
-    const agent = this.#agentService.builtIn(this.#harnessService.defaultHarness);
     const input = {
       title: title ?? DEFAULT_TITLE,
       hasOwnTitle: title !== undefined,
       projectId: projectId ?? null,
-      ...toThreadAgentInput(agent)
+      ...toThreadAgentInput(this.#agentService.builtIn(this.#harnessService.defaultHarness))
     };
     const thread = this.#describe(this.#daos.threadDao.create(input));
     this.#registry.send({ type: 'thread_created', threadId: thread.id });

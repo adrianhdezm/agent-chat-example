@@ -1,23 +1,22 @@
-import { type CommonToolName, type FileChangeInput, type ToolInput, commonToolNameSchema, fileChangeInputSchema } from '@cortex/protocol';
+import { type CommonToolName, type ToolInput, commonToolNameSchema, fileChangeInputSchema } from '@cortex/protocol';
+
+import { t } from '~/i18n/i18n';
 
 const INPUT_LENGTH = 50;
 
-/** Cortex's own tools for the repositories of a thread, as both harnesses name them, and what the screen calls them. */
-const GIT_TOOL_LABEL: Partial<Record<string, string>> = {
-  'cortex_git: commit': 'Commit',
-  'cortex_git: propose_pull_request': 'Pull request'
-};
+/** Cortex's own tools for the repositories of a thread, as both harnesses name them. */
+const COMMIT_TOOL = 'cortex_git: commit';
+const PULL_REQUEST_TOOL = 'cortex_git: propose_pull_request';
 
-/** What the screen calls a tool that has a common name; any other goes by the harness's own. */
-const TOOL_LABEL: Record<CommonToolName, string> = {
+/** What the screen calls a tool that has a common name, and no word for it in each language; any other goes by the harness's own. */
+const TOOL_LABEL: Record<Exclude<CommonToolName, 'fileChange'>, string> = {
   bash: 'Bash',
   read: 'Read',
   write: 'Write',
   edit: 'Edit',
   glob: 'Glob',
   grep: 'Grep',
-  webSearch: 'WebSearch',
-  fileChange: 'Files'
+  webSearch: 'WebSearch'
 };
 
 /**
@@ -33,20 +32,23 @@ const SUMMARY_FIELD: Partial<Record<string, string>> = {
   webSearch: 'query',
   WebFetch: 'url',
   Skill: 'skill',
-  'cortex_git: commit': 'message',
-  'cortex_git: propose_pull_request': 'title'
-};
-
-const CHANGE_TEXT: Record<FileChangeInput['changes'][number]['kind'], string> = {
-  added: 'added',
-  updated: 'edited',
-  deleted: 'deleted'
+  [COMMIT_TOOL]: 'message',
+  [PULL_REQUEST_TOOL]: 'title'
 };
 
 /** What the screen calls the tool: `toolName` is its common name, or the harness's own when it has none. */
 export function toolLabel(toolName: string): string {
+  if (toolName === COMMIT_TOOL) {
+    return t('tools.commit');
+  }
+  if (toolName === PULL_REQUEST_TOOL) {
+    return t('tools.pullRequest');
+  }
   const common = commonToolNameSchema.safeParse(toolName);
-  return common.success ? TOOL_LABEL[common.data] : (GIT_TOOL_LABEL[toolName] ?? toolName);
+  if (!common.success) {
+    return toolName;
+  }
+  return common.data === 'fileChange' ? t('tools.files') : TOOL_LABEL[common.data];
 }
 
 /** The end of a path, which tells files apart; the agent writes absolute ones that all start the same. */
@@ -63,10 +65,10 @@ export function toolSummary(toolName: string, toolInput: ToolInput): string {
   const { pattern, path } = toolInput;
   const changes = toolName === 'fileChange' ? fileChangeInputSchema.safeParse(toolInput).data?.changes : undefined;
   if (changes) {
-    return changes.map(({ kind, path: changed }) => `${CHANGE_TEXT[kind]} ${shortPath(changed)}`).join(', ');
+    return changes.map(({ kind, path: changed }) => t(`tools.${kind}`, { path: shortPath(changed) })).join(', ');
   }
   if (toolName === 'grep' && typeof pattern === 'string') {
-    return `"${pattern}" in ${typeof path === 'string' ? shortPath(path) : '.'}`;
+    return t('tools.patternIn', { pattern, path: typeof path === 'string' ? shortPath(path) : '.' });
   }
   const field = SUMMARY_FIELD[toolName];
   const value = field === undefined ? undefined : toolInput[field];

@@ -5,6 +5,7 @@ import { MAX_SKILL_FILES, type SkillFile } from '@cortex/protocol';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { Textarea } from '~/components/ui/textarea';
+import { t } from '~/i18n/i18n';
 
 interface SkillFilesFieldProps {
   readonly files: readonly SkillFile[];
@@ -19,12 +20,10 @@ export function SkillFilesField({ files, onEdit }: SkillFilesFieldProps) {
 
   return (
     <fieldset className="flex min-w-0 flex-col gap-3">
-      <legend className="text-sm font-medium">Files</legend>
-      <p className="text-sm text-muted-foreground">
-        Scripts, references and other text the instructions point to, each by its path in the skill&apos;s folder.
-      </p>
+      <legend className="text-sm font-medium">{t('skills.files')}</legend>
+      <p className="text-sm text-muted-foreground">{t('skills.filesHint')}</p>
       {files.length > 0 && (
-        <ul aria-label="Files" className="flex flex-col gap-3">
+        <ul aria-label={t('skills.files')} className="flex flex-col gap-3">
           {files.map((file, index) => {
             const number = String(index + 1);
             return (
@@ -33,7 +32,7 @@ export function SkillFilesField({ files, onEdit }: SkillFilesFieldProps) {
                 <div className="flex gap-2">
                   <Input
                     name={`file-${number}-path`}
-                    aria-label={`Path of file ${number}`}
+                    aria-label={t('skills.pathOfFile', { number })}
                     autoComplete="off"
                     placeholder="scripts/check.sh"
                     value={file.path}
@@ -45,17 +44,17 @@ export function SkillFilesField({ files, onEdit }: SkillFilesFieldProps) {
                   <Button
                     type="button"
                     variant="outline"
-                    aria-label={`Remove file ${number}`}
+                    aria-label={t('skills.removeFile', { number })}
                     onClick={() => {
                       onEdit(files.filter((_file, at) => at !== index));
                     }}
                   >
-                    <Trash2Icon /> Remove
+                    <Trash2Icon /> {t('common.remove')}
                   </Button>
                 </div>
                 <Textarea
                   name={`file-${number}-content`}
-                  aria-label={`Content of file ${number}`}
+                  aria-label={t('skills.contentOfFile', { number })}
                   autoComplete="off"
                   value={file.content}
                   onChange={(event) => {
@@ -78,7 +77,7 @@ export function SkillFilesField({ files, onEdit }: SkillFilesFieldProps) {
             onEdit([...files, { path: '', content: '' }]);
           }}
         >
-          <PlusIcon /> Add file
+          <PlusIcon /> {t('skills.addFile')}
         </Button>
       )}
     </fieldset>

@@ -1,12 +1,13 @@
 import type { KeyboardEvent } from 'react';
 
-import { EFFORTS, EFFORT_NAME, MODEL_NAME } from '@cortex/protocol';
+import { EFFORTS, MODEL_NAME } from '@cortex/protocol';
 
 import { ComposerMenuTrigger } from '~/components/composer-menu-trigger';
 import { EffortItems } from '~/components/effort-items';
 import { ModelItems } from '~/components/model-items';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuSeparator } from '~/components/ui/dropdown-menu';
 import { usePickedRun } from '~/hooks/use-picked-run';
+import { t } from '~/i18n/i18n';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 import { hasMessages } from '~/state/open-thread/open-thread.selectors';
 
@@ -48,9 +49,9 @@ export function RunPicker() {
 
   return (
     <DropdownMenu>
-      <ComposerMenuTrigger label="Model and effort" className="shrink-0">
+      <ComposerMenuTrigger label={t('run.label')} className="shrink-0">
         <span>{MODEL_NAME[model]}</span>
-        {effort !== null && <span className="font-normal text-muted-foreground">{EFFORT_NAME[effort]}</span>}
+        {effort !== null && <span className="font-normal text-muted-foreground">{t(`run.effort.${effort}`)}</span>}
       </ComposerMenuTrigger>
       <DropdownMenuContent
         side="top"
@@ -67,9 +68,7 @@ export function RunPicker() {
         {hasMessages(openThread) && (
           <>
             <DropdownMenuSeparator className="shrink-0" />
-            <p className="px-2.5 py-1.5 text-xs text-muted-foreground">
-              Used from your next message on. That message stops any command still running in the thread.
-            </p>
+            <p className="px-2.5 py-1.5 text-xs text-muted-foreground">{t('run.fromNextMessage')}</p>
           </>
         )}
       </DropdownMenuContent>

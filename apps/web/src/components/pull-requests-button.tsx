@@ -9,7 +9,7 @@ import { PullRequestsMenu } from '~/components/pull-requests-menu';
 import { Button } from '~/components/ui/button';
 import { DropdownMenu, DropdownMenuTrigger } from '~/components/ui/dropdown-menu';
 import { TooltipTrigger } from '~/components/ui/tooltip';
-import { formatCommitCount } from '~/helpers/diff.helper';
+import { t } from '~/i18n/i18n';
 import { useThreadPullRequests, useThreadPullRequestsActions } from '~/state/thread-pull-requests/thread-pull-requests.context';
 
 /**
@@ -34,7 +34,7 @@ export function PullRequestsButton() {
   }
   if (!latest && first && pushes.length === 1) {
     return (
-      <Hint title={first.title} description={`Pushes ${formatCommitCount(first.commitCount)} to ${first.githubName}`}>
+      <Hint title={first.title} description={t('pullRequests.pushes', { count: first.commitCount, name: first.githubName })}>
         <TooltipTrigger
           render={<Button type="button" variant="outline" size="sm" disabled={isBusy} />}
           onClick={() => {
@@ -42,7 +42,7 @@ export function PullRequestsButton() {
           }}
         >
           <GitPullRequestIcon />
-          Create PR
+          {t('pullRequests.create')}
         </TooltipTrigger>
       </Hint>
     );
@@ -64,12 +64,12 @@ export function PullRequestsButton() {
         ) : (
           <>
             <GitPullRequestIcon />
-            {latest ? `${String(opened.length)} PRs` : 'Create PR'}
+            {latest ? t('pullRequests.several', { count: opened.length }) : t('pullRequests.create')}
           </>
         )}
         {latest && first && (
           <span className="absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-background bg-signal">
-            <span className="sr-only">, commits to push</span>
+            <span className="sr-only">{t('pullRequests.toPush')}</span>
           </span>
         )}
       </DropdownMenuTrigger>

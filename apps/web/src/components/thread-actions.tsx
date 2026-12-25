@@ -3,6 +3,7 @@ import { BotIcon, GraduationCapIcon, PlugIcon, PlusIcon, SearchIcon } from 'luci
 import { PageLink } from '~/components/page-link';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '~/components/ui/sidebar';
 import { type Shortcut, ariaShortcut, shortcutLabel } from '~/hooks/use-shortcut';
+import { t } from '~/i18n/i18n';
 import { cn } from '~/lib/utils';
 import { AGENTS_PATH, MCP_SERVERS_PATH, SKILLS_PATH } from '~/paths';
 
@@ -36,30 +37,30 @@ export function ThreadActions({ onSearch, onCreate, onLeave }: ThreadActionsProp
   return (
     <SidebarMenu className="gap-0.5">
       <SidebarMenuItem>
-        <SidebarMenuButton type="button" aria-label="New Thread" aria-keyshortcuts={ariaShortcut(NEW_THREAD)} onClick={onCreate}>
+        <SidebarMenuButton type="button" aria-label={t('threads.untitled')} aria-keyshortcuts={ariaShortcut(NEW_THREAD)} onClick={onCreate}>
           <PlusIcon />
-          <span>New</span>
+          <span>{t('threads.new')}</span>
           <ShortcutHint shortcut={NEW_THREAD} className="ml-auto group-focus-visible/menu-button:opacity-100" />
         </SidebarMenuButton>
       </SidebarMenuItem>
       <SidebarMenuItem>
         <SidebarMenuButton type="button" aria-keyshortcuts={ariaShortcut(SEARCH)} aria-haspopup="dialog" onClick={onSearch}>
           <SearchIcon />
-          <span>Search</span>
+          <span>{t('common.search')}</span>
           <ShortcutHint shortcut={SEARCH} className="ml-auto group-focus-visible/menu-button:opacity-100" />
         </SidebarMenuButton>
       </SidebarMenuItem>
       <PageLink path={AGENTS_PATH} onLeave={onLeave}>
         <BotIcon />
-        <span>Agents</span>
+        <span>{t('common.agents')}</span>
       </PageLink>
       <PageLink path={SKILLS_PATH} onLeave={onLeave}>
         <GraduationCapIcon />
-        <span>Skills</span>
+        <span>{t('common.skills')}</span>
       </PageLink>
       <PageLink path={MCP_SERVERS_PATH} onLeave={onLeave}>
         <PlugIcon />
-        <span>MCP servers</span>
+        <span>{t('common.mcpServers')}</span>
       </PageLink>
     </SidebarMenu>
   );

@@ -8,6 +8,7 @@ import { LineCommentNote } from '~/components/line-comment-note';
 import { Button } from '~/components/ui/button';
 import { type CommentDraft, describeLines, isInPlace, toMessage } from '~/helpers/line-comment.helper';
 import { useMissingHarness } from '~/hooks/use-missing-harness';
+import { t } from '~/i18n/i18n';
 import { useLineComments, useLineCommentsActions } from '~/state/line-comments/line-comments.context';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 import { useThreadChanges } from '~/state/thread-changes/thread-changes.context';
@@ -43,7 +44,12 @@ export function LineCommentsBar({ onSent }: { readonly onSent: () => void }) {
   const canSend = isConnected && status !== 'opening' && missing === null && !isTooLong;
 
   return (
-    <section ref={barRef} tabIndex={-1} aria-label="Comments" className="flex max-h-2/5 shrink-0 flex-col gap-3 border-t p-3 outline-none">
+    <section
+      ref={barRef}
+      tabIndex={-1}
+      aria-label={t('comments.title')}
+      className="flex max-h-2/5 shrink-0 flex-col gap-3 border-t p-3 outline-none"
+    >
       <ul className="flex min-h-0 flex-col gap-3 overflow-y-auto">
         {comments.map((comment) => (
           <li key={comment.id}>
@@ -58,14 +64,14 @@ export function LineCommentsBar({ onSent }: { readonly onSent: () => void }) {
       {homeless !== null && (
         <div>
           <p className="text-xs wrap-anywhere text-muted-foreground">
-            {homeless.repository}/{homeless.path}, {describeLines(homeless)}, which has changed since
+            {homeless.repository}/{homeless.path}, {t('comments.changedSince', { place: describeLines(homeless) })}
           </p>
           <LineCommentForm draft={homeless} onClose={() => barRef.current?.focus()} />
         </div>
       )}
       {isTooLong && (
         <p role="alert" className="text-sm text-destructive">
-          Too long to send as one message. Remove a comment or two.
+          {t('comments.tooLong')}
         </p>
       )}
       {comments.length > 0 && (
@@ -82,7 +88,7 @@ export function LineCommentsBar({ onSent }: { readonly onSent: () => void }) {
           }}
         >
           <SendIcon />
-          {comments.length === 1 ? 'Send comment' : `Send ${String(comments.length)} comments`}
+          {t('comments.send', { count: comments.length })}
         </Button>
       )}
     </section>

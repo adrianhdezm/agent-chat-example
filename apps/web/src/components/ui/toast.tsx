@@ -4,6 +4,7 @@ import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon
 import * as React from 'react';
 
 import { Button } from '~/components/ui/button';
+import { t } from '~/i18n/i18n';
 
 const toast = ToastPrimitive.createToastManager();
 
@@ -84,7 +85,7 @@ function ToastClose({ className, children, render = <Button variant="ghost" size
   return (
     <ToastPrimitive.Close
       data-slot="toast-close"
-      aria-label="Close toast"
+      aria-label={t('ui.closeToast')}
       render={render}
       className={cn(
         "relative shrink-0 text-muted-foreground after:absolute after:-inset-2 after:content-[''] hover:text-foreground",

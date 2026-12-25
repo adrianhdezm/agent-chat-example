@@ -1,5 +1,8 @@
 import type { Thread, TokenUsage } from '@cortex/protocol';
 
+import { titleOf } from '~/helpers/thread-title.helper';
+import { formatNumber } from '~/i18n/format';
+
 /** How many threads are named as those that used the most. */
 const TOP_THREADS = 5;
 
@@ -54,7 +57,12 @@ export function usageOf(threads: readonly Pick<Thread, 'id' | 'title' | 'usage'>
       { kind: 'cacheRead', tokens: cacheRead }
     ],
     topThreads: threads
-      .map(({ id, title, usage }) => ({ id, title, tokens: totalOf(usage), share: totalOf(usage) / totalTokens }))
+      .map((thread) => ({
+        id: thread.id,
+        title: titleOf(thread),
+        tokens: totalOf(thread.usage),
+        share: totalOf(thread.usage) / totalTokens
+      }))
       .filter(({ tokens }) => tokens > 0)
       .toSorted((one, other) => other.tokens - one.tokens)
       .slice(0, TOP_THREADS)
@@ -63,9 +71,10 @@ export function usageOf(threads: readonly Pick<Thread, 'id' | 'title' | 'usage'>
 
 /** A part of a whole, from 0 to 1, in percent. One that is there is not said to be nothing, nor one that is not all to be all. */
 export function formatShare(share: number): string {
+  const inPercent = (part: number): string => formatNumber(part, { style: 'percent' });
   const percent = Math.round(share * 100);
   if (share > 0 && percent === 0) {
-    return '<1%';
+    return `<${inPercent(0.01)}`;
   }
-  return share < 1 && percent === 100 ? '>99%' : `${String(percent)}%`;
+  return share < 1 && percent === 100 ? `>${inPercent(0.99)}` : inPercent(percent / 100);
 }

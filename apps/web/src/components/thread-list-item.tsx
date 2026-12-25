@@ -6,8 +6,9 @@ import { RowMenu } from '~/components/row-menu';
 import { RowNameInput } from '~/components/row-name-input';
 import { ThreadStatusDot } from '~/components/thread-status-dot';
 import { SidebarMenuButton, SidebarMenuItem, useSidebar } from '~/components/ui/sidebar';
-import { STATUS_TEXT } from '~/helpers/thread-status.helper';
+import { titleOf } from '~/helpers/thread-title.helper';
 import { useRowRename } from '~/hooks/use-row-rename';
+import { t } from '~/i18n/i18n';
 import { cn } from '~/lib/utils';
 import { useOpenThreadActions, useOpenThreadSummary } from '~/state/open-thread/open-thread.context';
 import { useThreadListActions } from '~/state/thread-list/thread-list.context';
@@ -19,6 +20,7 @@ export function ThreadListItem({ thread }: { readonly thread: Thread }) {
   const { threadId, isConnected } = useOpenThreadSummary();
   const { open, close } = useOpenThreadActions();
   const { setOpenMobile } = useSidebar();
+  const title = titleOf(thread);
   const isOpen = thread.id === threadId;
   const isUnseen = isConnected && thread.status === 'finished';
   const itemRef = useRef<HTMLLIElement>(null);
@@ -42,7 +44,7 @@ export function ThreadListItem({ thread }: { readonly thread: Thread }) {
   return (
     <SidebarMenuItem ref={itemRef}>
       {isRenaming ? (
-        <RowNameInput name={thread.title} maxLength={MAX_TITLE_LENGTH} onRename={(title) => rename(thread.id, title)} onClose={endRename}>
+        <RowNameInput name={title} maxLength={MAX_TITLE_LENGTH} onRename={(next) => rename(thread.id, next)} onClose={endRename}>
           {dot}
         </RowNameInput>
       ) : (
@@ -52,20 +54,20 @@ export function ThreadListItem({ thread }: { readonly thread: Thread }) {
           isActive={isOpen}
           aria-current={isOpen ? 'true' : undefined}
           // Also what a screen reader says after the title. Out of touch with the server, the page cannot know.
-          title={isConnected ? STATUS_TEXT[thread.status] : undefined}
+          title={isConnected ? t(`threads.status.${thread.status}`) : undefined}
           onClick={() => {
             open(thread.id);
             setOpenMobile(false);
           }}
         >
           {dot}
-          <span className={cn(isUnseen && 'font-semibold')}>{thread.title}</span>
+          <span className={cn(isUnseen && 'font-semibold')}>{title}</span>
         </SidebarMenuButton>
       )}
       <RowMenu
-        name={thread.title}
-        question="Delete this thread?"
-        loss={`“${thread.title}”, all that was said in it and the files its agent made will be gone for good.`}
+        name={title}
+        question={t('threads.deleteQuestion')}
+        loss={t('threads.loss', { title })}
         isHidden={isRenaming}
         onRename={startRename}
         onDelete={() => void handleDelete()}

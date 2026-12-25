@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { t } from '~/i18n/i18n';
+
 /** Which of the two versions of a file a line number is of: a line that was taken out has only one in the version before. */
 const sideSchema = z.enum(['additions', 'deletions']);
 const positionSchema = z.object({ side: sideSchema, line: z.number() });
@@ -67,12 +69,14 @@ export function isInPlace({ start, end, lines }: DiffLines, hunks: string): bool
 
 /** Where the lines are, in words: `line 3`, `lines 3 to 5`, or `line 3 before the change`. */
 export function describeLines({ start, end }: Pick<DiffLines, 'start' | 'end'>): string {
-  const before = ' before the change';
-  const suffix = end.side === 'deletions' ? before : '';
-  if (start.side === end.side) {
-    return start.line === end.line ? `line ${String(end.line)}${suffix}` : `lines ${String(start.line)} to ${String(end.line)}${suffix}`;
+  const isBefore = end.side === 'deletions';
+  if (start.side !== end.side) {
+    return t('comments.fromTo', { start: describeLines({ start, end: start }), end: describeLines({ start: end, end }) });
   }
-  return `line ${String(start.line)}${start.side === 'deletions' ? before : ''} to line ${String(end.line)}${suffix}`;
+  if (start.line === end.line) {
+    return t(isBefore ? 'comments.lineBefore' : 'comments.line', { line: end.line });
+  }
+  return t(isBefore ? 'comments.linesBefore' : 'comments.lines', { start: start.line, end: end.line });
 }
 
 function toText({ repository, path, start, end, lines, text }: LineComment): string {
@@ -84,5 +88,5 @@ function toText({ repository, path, start, end, lines, text }: LineComment): str
 
 /** The comments as one message to the agent, which reads as any other the user could have typed. */
 export function toMessage(comments: readonly LineComment[]): string {
-  return [comments.length === 1 ? 'A comment on your changes:' : 'Comments on your changes:', ...comments.map(toText)].join('\n\n');
+  return [t('comments.message', { count: comments.length }), ...comments.map(toText)].join('\n\n');
 }

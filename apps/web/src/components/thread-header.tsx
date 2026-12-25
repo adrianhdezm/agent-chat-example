@@ -2,7 +2,9 @@ import { ChangesButton } from '~/components/changes-button';
 import { OpenInVsCodeButton } from '~/components/open-in-vs-code-button';
 import { PageHeader } from '~/components/page-header';
 import { PullRequestsButton } from '~/components/pull-requests-button';
+import { titleOf } from '~/helpers/thread-title.helper';
 import { formatTokens } from '~/helpers/turn.helper';
+import { t } from '~/i18n/i18n';
 import { useOpenThreadSummary } from '~/state/open-thread/open-thread.context';
 import { useThreadList } from '~/state/thread-list/thread-list.context';
 
@@ -18,8 +20,8 @@ export function ThreadHeader() {
       {threadId !== null && (
         <>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-sm font-medium">{thread?.title ?? 'Thread'}</h1>
-            {tokens != null && <p className="truncate text-xs text-muted-foreground tabular-nums">Total: {tokens}</p>}
+            <h1 className="truncate text-sm font-medium">{thread ? titleOf(thread) : t('threads.one')}</h1>
+            {tokens != null && <p className="truncate text-xs text-muted-foreground tabular-nums">{t('usage.total', { tokens })}</p>}
           </div>
           <ChangesButton />
           <PullRequestsButton />

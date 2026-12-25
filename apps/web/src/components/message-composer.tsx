@@ -10,6 +10,7 @@ import { RunPicker } from '~/components/run-picker';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupText } from '~/components/ui/input-group';
 import { useDraft } from '~/hooks/use-draft';
 import { useMissingHarness } from '~/hooks/use-missing-harness';
+import { t } from '~/i18n/i18n';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 
 const BUTTON_CLASS = 'rounded-full aria-disabled:pointer-events-none aria-disabled:opacity-50';
@@ -45,7 +46,7 @@ function ComposerButtons({ hasDraft, canSend }: ComposerButtonsProps) {
         <InputGroupButton
           size="icon-sm"
           variant="outline"
-          aria-label="Stop"
+          aria-label={t('common.stop')}
           disabled={!canStop}
           focusableWhenDisabled
           onClick={stop}
@@ -59,7 +60,7 @@ function ComposerButtons({ hasDraft, canSend }: ComposerButtonsProps) {
         type={isStop ? 'button' : 'submit'}
         size="icon-sm"
         variant="default"
-        aria-label={isStop ? 'Stop' : 'Send'}
+        aria-label={isStop ? t('common.stop') : t('messages.send')}
         disabled={isStop ? !canStop : !canSend}
         focusableWhenDisabled
         onClick={handleClick}
@@ -75,7 +76,7 @@ function ComposerButtons({ hasDraft, canSend }: ComposerButtonsProps) {
 function TooLongNote({ id }: { readonly id: string }) {
   return (
     <InputGroupText id={id} role="alert" className="text-destructive">
-      Too long to send. The limit is {MAX_MESSAGE_LENGTH.toLocaleString('en')} characters.
+      {t('common.tooLongToSend', { limit: MAX_MESSAGE_LENGTH })}
     </InputGroupText>
   );
 }
@@ -97,10 +98,10 @@ function EditingNote({ id, hasSetAside, canCancel, onCancel }: EditingNoteProps)
     <InputGroupAddon align="block-start" className="justify-between">
       <InputGroupText id={id} className="min-w-0">
         <PencilIcon />
-        <span className="truncate">Editing a queued message{hasSetAside ? '. Your draft comes back once it is sent.' : ''}</span>
+        <span className="truncate">{hasSetAside ? t('messages.editingQueuedWithDraft') : t('messages.editingQueued')}</span>
       </InputGroupText>
       <InputGroupButton variant="ghost" disabled={!canCancel} focusableWhenDisabled onClick={onCancel} className={BUTTON_CLASS}>
-        Cancel edit
+        {t('messages.cancelEdit')}
       </InputGroupButton>
     </InputGroupAddon>
   );

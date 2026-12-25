@@ -5,6 +5,7 @@ import type { Harnesses } from '@cortex/protocol';
 
 import { HarnessCard } from '~/components/harness-card';
 import { Button } from '~/components/ui/button';
+import { t } from '~/i18n/i18n';
 import { cn } from '~/lib/utils';
 import { useAgentListActions } from '~/state/agent-list/agent-list.context';
 
@@ -34,7 +35,7 @@ export function HarnessList({ harnesses: { harnesses } }: { readonly harnesses: 
         onClick={() => void check()}
       >
         <RefreshCwIcon className={cn(isChecking && 'animate-spin motion-reduce:animate-none')} />
-        Check again
+        {t('harness.checkAgain')}
       </Button>
     </div>
   );

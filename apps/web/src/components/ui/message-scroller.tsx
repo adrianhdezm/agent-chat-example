@@ -1,5 +1,4 @@
 'use client';
-
 import {
   MessageScroller as MessageScrollerPrimitive,
   useMessageScroller,
@@ -11,6 +10,7 @@ import { ArrowDownIcon } from 'lucide-react';
 import * as React from 'react';
 
 import { Button } from '~/components/ui/button';
+import { t } from '~/i18n/i18n';
 
 function MessageScrollerProvider(props: React.ComponentProps<typeof MessageScrollerPrimitive.Provider>) {
   return <MessageScrollerPrimitive.Provider {...props} />;
@@ -86,7 +86,7 @@ function MessageScrollerButton({
       {children ?? (
         <>
           <ArrowDownIcon />
-          <span className="sr-only">{direction === 'end' ? 'Scroll to end' : 'Scroll to start'}</span>
+          <span className="sr-only">{direction === 'end' ? t('ui.scrollToEnd') : t('ui.scrollToStart')}</span>
         </>
       )}
     </MessageScrollerPrimitive.Button>

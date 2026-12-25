@@ -7,6 +7,7 @@ import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
 import { withTokenIds, withTokenNames } from '~/helpers/access-token.helper';
 import type { McpServerFieldValues } from '~/helpers/mcp-server-form.helper';
+import { t } from '~/i18n/i18n';
 import { useAccessTokenList } from '~/state/access-token-list/access-token-list.context';
 
 interface McpServerFieldsProps {
@@ -24,7 +25,7 @@ export function McpServerFields({ server, fields, onEdit }: McpServerFieldsProps
   return (
     <>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${id}-name`}>Name</Label>
+        <Label htmlFor={`${id}-name`}>{t('common.name')}</Label>
         <Input
           id={`${id}-name`}
           name="name"
@@ -40,11 +41,11 @@ export function McpServerFields({ server, fields, onEdit }: McpServerFieldsProps
           className="font-mono"
         />
         <p id={`${id}-name-hint`} className="text-sm text-muted-foreground">
-          Lowercase letters, digits and hyphens.
+          {t('common.nameHint')}
         </p>
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${id}-url`}>Address</Label>
+        <Label htmlFor={`${id}-url`}>{t('mcp.address')}</Label>
         <Input
           id={`${id}-url`}
           name="url"
@@ -61,8 +62,7 @@ export function McpServerFields({ server, fields, onEdit }: McpServerFieldsProps
           className="font-mono"
         />
         <p id={`${id}-url-hint`} className="text-sm text-muted-foreground">
-          Starts with https://, or http:// for a server on this computer. For a key in it, write the name of a token in braces, as{' '}
-          {'{github-work}'}: the rest is shown as it is.
+          {t('mcp.addressHint')}
         </p>
       </div>
       <McpServerHeadersField

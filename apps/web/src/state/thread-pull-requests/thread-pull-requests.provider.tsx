@@ -2,6 +2,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useReducer } from 'rea
 
 import type { PullRequestPush } from '@cortex/protocol';
 
+import { t } from '~/i18n/i18n';
 import { type ActionResult, failed, succeeded } from '~/lib/action-result';
 import { showError } from '~/lib/error-toast';
 import { reasonOf } from '~/lib/http-error';
@@ -31,7 +32,7 @@ export function ThreadPullRequestsProvider({ children }: { readonly children: Re
     const pullRequests = threadId === null ? noThreadPullRequests : await threadService.listPullRequests(threadId);
     return { type: 'loaded' as const, threadId, pullRequests };
   }, [threadId]);
-  const { refresh } = useListRefresh(load, dispatch, 'Could not read the pull requests');
+  const { refresh } = useListRefresh(load, dispatch, t('pullRequests.loadError'));
 
   // Also after a reconnect: a turn may have ended meanwhile.
   useEffect(() => {
@@ -61,7 +62,7 @@ export function ThreadPullRequestsProvider({ children }: { readonly children: Re
 
   const push = useCallback(
     async ({ repository, pullRequestId, commit }: PullRequestPush): Promise<ActionResult> => {
-      const failure = 'Could not push the pull request';
+      const failure = t('pullRequests.pushError');
       if (threadId === null) {
         return failed(failure);
       }

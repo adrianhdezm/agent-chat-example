@@ -2,7 +2,8 @@ import { FileDiffIcon } from 'lucide-react';
 
 import { DiffCounts } from '~/components/diff-counts';
 import { Button } from '~/components/ui/button';
-import { formatFileCount, totalOf } from '~/helpers/diff.helper';
+import { totalOf } from '~/helpers/diff.helper';
+import { t } from '~/i18n/i18n';
 import { cn } from '~/lib/utils';
 import { useThreadChanges, useThreadChangesActions } from '~/state/thread-changes/thread-changes.context';
 
@@ -21,10 +22,10 @@ export function ChangesButton() {
     <Button type="button" variant="outline" size="sm" aria-expanded={isShown} onClick={isShown ? hide : show}>
       <FileDiffIcon />
       {fileCount === 0 ? (
-        'Changes'
+        t('changes.title')
       ) : (
         <>
-          <span className={cn(lines.additions + lines.deletions > 0 && 'max-sm:sr-only')}>{formatFileCount(fileCount)}</span>
+          <span className={cn(lines.additions + lines.deletions > 0 && 'max-sm:sr-only')}>{t('common.files', { count: fileCount })}</span>
           <DiffCounts {...lines} />
         </>
       )}

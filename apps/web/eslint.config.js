@@ -1,5 +1,6 @@
 import { defineConfig } from 'eslint/config';
 
+import { restrictedSyntax } from '@cortex/eslint-config/base';
 import { reactConfig } from '@cortex/eslint-config/react';
 
 const noUseState = {
@@ -19,6 +20,28 @@ const serviceImport = {
 };
 const noFetch = { name: 'fetch', message: 'Only lib/http-client.ts sends requests: use the service of the resource.' };
 
+/** What people read is in `src/i18n/messages/`, in every language: these find what was written where it is shown instead. */
+const untranslated = 'Put the text in src/i18n/messages/, in every language, and ask for it with t().';
+const textSyntax = [
+  {
+    // The language can be another by the time it is used.
+    selector: 'CallExpression[callee.name=/^(t|formatNumber|formatDate|formatNames)$/]:not(:function *)',
+    message: 'Ask for a text as it is drawn: a module is loaded only once, in the language of that moment.'
+  },
+  // Cortex and Git are called so in every language.
+  { selector: 'JSXText[value=/[a-z]{2}/]:not([value=/^\\s*(Cortex|Git)\\s*$/])', message: untranslated },
+  {
+    selector: 'JSXAttribute[name.name=/^(aria-label|title|description|label|placeholder|alt)$/] Literal[value=/^[A-Z][a-z]/]',
+    message: untranslated
+  },
+  {
+    // A sentence, or the start of one. What the console and an error say is for who works on the app.
+    selector:
+      ':matches(Literal[value=/^[A-Z][a-z]+ [a-z]/], TemplateElement[value.raw=/^[A-Z][a-z]+ [a-z]/]):not(:matches(NewExpression, CallExpression[callee.object.name="console"]) *)',
+    message: untranslated
+  }
+];
+
 export default defineConfig([
   reactConfig(import.meta.dirname),
   {
@@ -31,8 +54,14 @@ export default defineConfig([
     rules: {
       'no-restricted-imports': ['error', { paths: [noUseState] }],
       'no-restricted-properties': ['error', { object: 'React', property: 'useState', message: noUseState.message }],
-      'no-restricted-globals': ['error', noFetch]
+      'no-restricted-globals': ['error', noFetch],
+      'no-restricted-syntax': ['error', ...restrictedSyntax, ...textSyntax]
     }
+  },
+  {
+    // A list with a line for each text the app has. In parts, it would be harder to compare with that of another language.
+    files: ['src/i18n/messages/**'],
+    rules: { 'max-lines': 'off', 'no-restricted-syntax': ['error', ...restrictedSyntax] }
   },
   {
     files: ['src/lib/http-client.ts'],
@@ -95,8 +124,20 @@ export default defineConfig([
         'error',
         {
           paths: [noUseState],
-          patterns: [{ regex: '^(react|~/(?!helpers/|lib/(?!http-client$)))', message: 'A helper knows only lib/ and the protocol.' }]
+          patterns: [
+            { regex: '^(react|~/(?!helpers/|i18n/|lib/(?!http-client$)))', message: 'A helper knows only i18n/, lib/ and the protocol.' }
+          ]
         }
+      ]
+    }
+  },
+  {
+    // The texts and the language they are in, for all the others to use.
+    files: ['src/i18n/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { paths: [noUseState], patterns: [{ regex: '^(@cortex/|~/(?!i18n/|lib/))', message: 'i18n/ knows only lib/.' }, clientImport] }
       ]
     }
   },

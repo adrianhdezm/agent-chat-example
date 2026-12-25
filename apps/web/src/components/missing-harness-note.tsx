@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { HARNESS_NAME, type HarnessId } from '@cortex/protocol';
 
 import { Alert, AlertDescription } from '~/components/ui/alert';
+import { t } from '~/i18n/i18n';
 import { HARNESSES_PATH } from '~/paths';
 import { useAgentList } from '~/state/agent-list/agent-list.context';
 import { statusOf } from '~/state/agent-list/agent-list.selectors';
@@ -21,8 +22,8 @@ export function MissingHarnessNote({ id, harness }: MissingHarnessNoteProps) {
     <Alert className="mb-2">
       <CircleAlertIcon />
       <AlertDescription id={id}>
-        {statusOf(harness, harnesses) === 'refused' ? `The login of ${name} was refused` : `${name} is not set up`}, so this thread cannot
-        run. <Link to={HARNESSES_PATH}>Set up {name}</Link>
+        {t(statusOf(harness, harnesses) === 'refused' ? 'harness.threadRefused' : 'harness.threadNotSetUp', { name })}{' '}
+        <Link to={HARNESSES_PATH}>{t('harness.setUp', { names: name })}</Link>
       </AlertDescription>
     </Alert>
   );

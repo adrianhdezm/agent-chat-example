@@ -11,6 +11,7 @@ import type {
 } from '@cortex/protocol';
 
 import { type RunChange, runChange } from '~/helpers/run.helper';
+import { t } from '~/i18n/i18n';
 import { lastRun } from '~/state/open-thread/open-thread.selectors';
 
 export interface SpokenMessage extends Pick<ThreadMessage, 'role' | 'content'> {
@@ -371,7 +372,7 @@ function receive(current: OpenThreadState, event: ServerEvent): OpenThreadState 
         entries: [...keepPartialReply(state.entries), turnEndOf(state.entries, event)],
         status: 'idle',
         // What was said during the turn stays until the next message: the turn may be over before it is read.
-        error: event.outcome === 'failed' ? 'The agent stopped before it was done' : state.error
+        error: event.outcome === 'failed' ? t('messages.agentStopped') : state.error
       };
     case 'thread_deleted':
       return closeGone(state);

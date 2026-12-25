@@ -17,6 +17,7 @@ import { UnsavedChangesGuard } from '~/components/unsaved-changes-guard';
 import { withTokenNames } from '~/helpers/access-token.helper';
 import { describeHolders } from '~/helpers/mcp-server.helper';
 import { useMcpServerForm } from '~/hooks/use-mcp-server-form';
+import { t } from '~/i18n/i18n';
 import { MCP_SERVERS_PATH } from '~/paths';
 import { useAccessTokenList } from '~/state/access-token-list/access-token-list.context';
 import { useAgentList } from '~/state/agent-list/agent-list.context';
@@ -35,7 +36,7 @@ function EditMcpServer({ server }: { readonly server: McpServer }) {
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <McpServerFields server={server} fields={fields} onEdit={edit} />
       <FormActions status={status} error={error} isChanged={isChanged} discard={discard} />
-      <UnsavedChangesGuard isChanged={isChanged} what="MCP server" />
+      <UnsavedChangesGuard isChanged={isChanged} what="mcpServer" />
     </form>
   );
 }
@@ -52,17 +53,19 @@ function DeleteSection({ server }: { readonly server: McpServer }) {
     >
       <div className="text-sm">
         <h2 id={titleId} className="font-medium">
-          Delete this MCP server
+          {t('mcp.deleteTitle')}
         </h2>
-        <p className="text-muted-foreground">{describeHolders(server.id, agents)} The tokens in its headers stay.</p>
+        <p className="text-muted-foreground">
+          {describeHolders(server.id, agents)} {t('mcp.tokensStay')}
+        </p>
       </div>
       <ConfirmDestructive
         trigger={<Button variant="destructive" className="self-start sm:self-auto" />}
-        title={`Delete ${server.name}?`}
-        description={`The server and its headers are deleted for good. ${describeHolders(server.id, agents)}`}
+        title={t('common.deleteNameQuestion', { name: server.name })}
+        description={`${t('mcp.deleteLoss')} ${describeHolders(server.id, agents)}`}
         onConfirm={() => void remove(server.id)}
       >
-        <Trash2Icon /> Delete MCP server
+        <Trash2Icon /> {t('mcp.deleteAction')}
       </ConfirmDestructive>
     </section>
   );
@@ -100,13 +103,9 @@ export function McpServerPage() {
     return serverId === shownId ? (
       <Navigate to={MCP_SERVERS_PATH} replace />
     ) : (
-      <NoticePage
-        picture={<McpServerNotFoundPicture />}
-        title="MCP server not found"
-        description="It may have been deleted, or the link is wrong."
-      >
+      <NoticePage picture={<McpServerNotFoundPicture />} title={t('mcp.notFound')} description={t('common.maybeDeleted')}>
         <Link to={MCP_SERVERS_PATH} className={buttonVariants()}>
-          See all MCP servers
+          {t('mcp.seeAll')}
         </Link>
       </NoticePage>
     );
@@ -114,9 +113,9 @@ export function McpServerPage() {
   return (
     <>
       <PageHeader>
-        <nav aria-label="Breadcrumb" className="min-w-0 flex-1 truncate text-sm">
+        <nav aria-label={t('common.breadcrumb')} className="min-w-0 flex-1 truncate text-sm">
           <Link to={MCP_SERVERS_PATH} className="text-muted-foreground hover:text-foreground">
-            MCP servers
+            {t('common.mcpServers')}
           </Link>
           {server && <span aria-current="page"> / {server.name}</span>}
         </nav>
@@ -125,7 +124,7 @@ export function McpServerPage() {
         {server && <McpServerDetails key={server.id} server={server} />}
         {!server && status === 'loading' && (
           <div role="status" className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4 sm:p-6">
-            <span className="sr-only">Loading the MCP server</span>
+            <span className="sr-only">{t('mcp.loadingOne')}</span>
             <Skeleton className="h-10 w-48" />
             <Skeleton className="h-64" />
           </div>

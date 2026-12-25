@@ -10,6 +10,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger
 } from '~/components/ui/alert-dialog';
+import { t } from '~/i18n/i18n';
 
 /** A button of its own asks for it. */
 interface AskedByButton {
@@ -38,7 +39,7 @@ type ConfirmDestructiveProps = (AskedByButton | AskedFromOutside) & {
 };
 
 /** What takes something away, as deleting does, once that is confirmed: a button, or what another control asks for. */
-export function ConfirmDestructive({ title, description, action = 'Delete', onConfirm, ...asking }: ConfirmDestructiveProps) {
+export function ConfirmDestructive({ title, description, action = t('common.delete'), onConfirm, ...asking }: ConfirmDestructiveProps) {
   const handleOpenChange = (isOpen: boolean): void => {
     if (!isOpen && 'onAnswered' in asking) {
       asking.onAnswered();
@@ -55,7 +56,7 @@ export function ConfirmDestructive({ title, description, action = 'Delete', onCo
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
           {/* Closes too, unlike `AlertDialogAction`: why it failed is said in a toast. */}
           <AlertDialogCancel variant="destructive" onClick={onConfirm}>
             {action}
