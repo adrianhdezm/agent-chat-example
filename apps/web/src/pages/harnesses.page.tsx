@@ -11,9 +11,7 @@ export function HarnessesPage() {
     <>
       <div>
         <h2 className="font-medium">Agent runners</h2>
-        <p className="text-sm text-muted-foreground">
-          Agents run on Claude or Codex. One is enough: agents of the other can be picked once it is set up.
-        </p>
+        <p className="text-sm text-muted-foreground">Threads run on Claude or Codex. One is enough.</p>
       </div>
       {error !== null && <LoadError error={error} onRetry={refresh} />}
       {harnesses === null && error === null && (

@@ -32,14 +32,14 @@ export function AgentCard({ agent }: { readonly agent: Agent }) {
         </CardTitle>
         {/* On as many lines as it needs: cut short beside the badge, it would not say the effort. */}
         <CardDescription>{describeAgent(agent, harnesses)}</CardDescription>
-        {(agent.isBuiltIn || !isSetUp) && (
+        {!isSetUp && (
           <CardAction>
-            <Badge variant={isSetUp ? 'secondary' : 'outline'}>{isSetUp ? 'Built in' : 'Not set up'}</Badge>
+            <Badge variant="outline">Not set up</Badge>
           </CardAction>
         )}
       </CardHeader>
       <CardContent className="flex flex-col gap-2">
-        <p className="line-clamp-3 wrap-anywhere text-muted-foreground">{agent.instructions || 'No instructions of its own.'}</p>
+        {agent.instructions !== '' && <p className="line-clamp-3 wrap-anywhere text-muted-foreground">{agent.instructions}</p>}
         {skillNames.length > 0 && (
           <p className="truncate text-muted-foreground">
             Skills: <span className="font-mono">{skillNames.join(', ')}</span>

@@ -4,8 +4,7 @@ import { Link } from 'react-router';
 import type { Skill } from '@cortex/protocol';
 
 import { Badge } from '~/components/ui/badge';
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
-import { describeSkill } from '~/helpers/skill.helper';
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { pathOfSkill } from '~/paths';
 
 /** A skill at a glance. All of it leads to the skill's own page. */
@@ -20,7 +19,6 @@ export function SkillCard({ skill }: { readonly skill: Skill }) {
             {skill.name}
           </Link>
         </CardTitle>
-        <CardDescription>{describeSkill(skill)}</CardDescription>
         {skill.invocableBy !== 'anyone' && (
           <CardAction>
             <Badge variant="outline">{skill.invocableBy === 'agent' ? 'Agent only' : 'User only'}</Badge>

@@ -8,6 +8,7 @@ import { QueuedMessages } from '~/components/queued-messages';
 import { RetryTurn } from '~/components/retry-turn';
 import { SkillsUpdate } from '~/components/skills-update';
 import { ToolUses } from '~/components/tool-uses';
+import { TurnStats } from '~/components/turn-stats';
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -18,7 +19,7 @@ import {
 } from '~/components/ui/message-scroller';
 import { Trace, TraceDescription, TraceIcon, TraceLine, TraceTitle } from '~/components/ui/trace';
 import type { RunChange } from '~/helpers/run.helper';
-import { formatTurnStats } from '~/helpers/turn.helper';
+import { turnStats } from '~/helpers/turn.helper';
 import { usePickedRun } from '~/hooks/use-picked-run';
 import { useOpenThread, useOpenThreadActions } from '~/state/open-thread/open-thread.context';
 import { type OpenThreadState, type TurnEnd } from '~/state/open-thread/open-thread.reducer';
@@ -66,7 +67,7 @@ function TurnEndLine({ turnEnd }: { readonly turnEnd: TurnEnd }) {
         <TraceTitle>{title}</TraceTitle>
         {/* Nobody knows how long it ran, nor what it used. */}
         <TraceDescription>
-          {turnEnd.outcome === 'interrupted' ? 'The server stopped during this turn' : formatTurnStats(turnEnd)}
+          {turnEnd.outcome === 'interrupted' ? 'The server stopped during this turn' : <TurnStats stats={turnStats(turnEnd)} />}
         </TraceDescription>
       </TraceLine>
     </Trace>
@@ -145,7 +146,7 @@ function Row({ block, agentName, isLast, isLastWorking, pending, isTurnOver, tur
       {block.role === 'tool_uses' && <ToolUses toolUses={block.toolUses} isRunning={isLastWorking} />}
       {block.role === 'turn_ended' && <TurnEndLine turnEnd={block} />}
       {(block.role === 'user' || block.role === 'assistant') && (
-        <MessageText message={block} agentName={agentName} isTurnOver={isTurnOver} turnStats={turnEnd && formatTurnStats(turnEnd)} />
+        <MessageText message={block} agentName={agentName} isTurnOver={isTurnOver} stats={turnEnd && turnStats(turnEnd)} />
       )}
       {/* Not a row of its own: when a reply takes the place of a row, the scroller goes to an older question. */}
       {isLastWorking && (!showsWork || trouble !== null) && <Thinking />}

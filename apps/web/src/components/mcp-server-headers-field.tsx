@@ -2,6 +2,7 @@ import { PlusIcon } from 'lucide-react';
 
 import { MAX_MCP_SERVER_HEADERS, type McpServer } from '@cortex/protocol';
 
+import { FieldHelp } from '~/components/field-help';
 import { McpServerHeaderRow } from '~/components/mcp-server-header-row';
 import { Alert, AlertDescription } from '~/components/ui/alert';
 import { Button } from '~/components/ui/button';
@@ -23,10 +24,14 @@ export function McpServerHeadersField({ server, fields, onEdit }: McpServerHeade
   const sent = tokensIn(fields, tokens).map(({ name }) => name);
   return (
     <fieldset className="flex min-w-0 flex-col gap-3">
-      <legend className="text-sm font-medium">Headers</legend>
-      <p className="text-sm text-muted-foreground">
-        Sent with each request. A header says its text, then its token, as Bearer and a key. Text is shown as it is, so keep keys in tokens.
-      </p>
+      <legend className="sr-only">Headers</legend>
+      <div className="flex items-center gap-1">
+        <span aria-hidden="true" className="text-sm font-medium">
+          Headers
+        </span>
+        <FieldHelp about="Headers">Sent with each request: the text of a header, then its token, as Bearer and a key.</FieldHelp>
+      </div>
+      <p className="text-sm text-muted-foreground">Keep keys in tokens. Text is shown as it is.</p>
       {headers.length > 0 && (
         <ul aria-label="Headers" className="flex flex-col gap-3">
           {headers.map((header, index) => (

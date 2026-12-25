@@ -1,5 +1,5 @@
 import { GraduationCapIcon, Trash2Icon } from 'lucide-react';
-import { type SubmitEvent, useId, useReducer, useRef } from 'react';
+import { type SubmitEvent, useReducer, useRef } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 
 import type { Skill, SkillVersion } from '@cortex/protocol';
@@ -55,27 +55,15 @@ function EditSkill({ skill }: { readonly skill: Skill }) {
 /** Apart from the rest, at the end: what it does cannot be undone. */
 function DeleteSection({ skill }: { readonly skill: Skill }) {
   const { remove } = useSkillListActions();
-  const titleId = useId();
   return (
-    <section
-      aria-labelledby={titleId}
-      className="mt-4 flex flex-col gap-3 rounded-xl border border-destructive/40 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+    <ConfirmDestructive
+      trigger={<Button variant="outline" className="self-start" />}
+      title={`Delete ${skill.name}?`}
+      description="The skill and every version of it are deleted for good, and the agents that have it lose it. Threads that have begun keep what it said."
+      onConfirm={() => void remove(skill.id)}
     >
-      <div className="text-sm">
-        <h2 id={titleId} className="font-medium">
-          Delete this skill
-        </h2>
-        <p className="text-muted-foreground">Every version of it goes with it, and the agents that have it lose it.</p>
-      </div>
-      <ConfirmDestructive
-        trigger={<Button variant="destructive" className="self-start sm:self-auto" />}
-        title={`Delete ${skill.name}?`}
-        description="The skill and every version of it are deleted for good, and the agents that have it lose it. Threads that have begun keep what it said."
-        onConfirm={() => void remove(skill.id)}
-      >
-        <Trash2Icon /> Delete skill
-      </ConfirmDestructive>
-    </section>
+      <Trash2Icon /> Delete skill
+    </ConfirmDestructive>
   );
 }
 

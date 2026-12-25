@@ -15,11 +15,8 @@ export function EmptyThread() {
   return (
     <Empty>
       <EmptyHeader>
-        <EmptyTitle>Ask the Agent a question...</EmptyTitle>
-        <EmptyDescription>Or give it a task to do in the workspace</EmptyDescription>
-        {repositories.length > 0 && (
-          <EmptyDescription>It gets a fresh worktree of {listNames(repositories)} with your first message</EmptyDescription>
-        )}
+        <EmptyTitle>Ask a question or give a task</EmptyTitle>
+        {repositories.length > 0 && <EmptyDescription>The agent works on its own copy of {listNames(repositories)}</EmptyDescription>}
       </EmptyHeader>
     </Empty>
   );

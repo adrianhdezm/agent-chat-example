@@ -2,6 +2,7 @@ import { useId } from 'react';
 
 import type { SkillInvoker } from '@cortex/protocol';
 
+import { FieldHelp } from '~/components/field-help';
 import { SkillFilesField } from '~/components/skill-files-field';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
@@ -14,14 +15,14 @@ interface SkillFieldsProps {
 }
 
 const INVOKERS = [
-  { value: 'anyone', name: 'You or the agent', hint: 'With / in a message, or by the agent when a task fits the description.' },
+  { value: 'anyone', name: 'You or the agent', hint: null },
   {
     value: 'user',
     name: 'Only you',
-    hint: 'With / in a message. The agent is not told of it until then: for what it should not do unasked.'
+    hint: 'The agent never starts it unasked.'
   },
-  { value: 'agent', name: 'Only the agent', hint: 'When a task fits the description. The / menu leaves it out.' }
-] as const satisfies readonly { readonly value: SkillInvoker; readonly name: string; readonly hint: string }[];
+  { value: 'agent', name: 'Only the agent', hint: 'It is not in the / menu.' }
+] as const satisfies readonly { readonly value: SkillInvoker; readonly name: string; readonly hint: string | null }[];
 
 /** Who can start the skill: one of three, each with what it means. */
 function InvokerField({ invocableBy, onEdit }: Pick<SkillFieldValues, 'invocableBy'> & Pick<SkillFieldsProps, 'onEdit'>) {
@@ -42,15 +43,17 @@ function InvokerField({ invocableBy, onEdit }: Pick<SkillFieldValues, 'invocable
               onEdit({ invocableBy: value });
             }}
             aria-labelledby={`${id}-${value}-name`}
-            aria-describedby={`${id}-${value}-hint`}
-            className="row-span-2 mt-1 size-4 accent-primary"
+            aria-describedby={hint === null ? undefined : `${id}-${value}-hint`}
+            className="mt-0.5 size-4 accent-primary"
           />
           <span id={`${id}-${value}-name`} className="text-sm">
             {name}
           </span>
-          <span id={`${id}-${value}-hint`} className="text-sm text-muted-foreground">
-            {hint}
-          </span>
+          {hint !== null && (
+            <span id={`${id}-${value}-hint`} className="col-start-2 text-sm text-muted-foreground">
+              {hint}
+            </span>
+          )}
         </label>
       ))}
     </fieldset>
@@ -84,22 +87,23 @@ export function SkillFields({ fields, onEdit }: SkillFieldsProps) {
       </div>
       <InvokerField invocableBy={fields.invocableBy} onEdit={onEdit} />
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${id}-description`}>Description</Label>
+        <div className="flex items-center gap-1">
+          <Label htmlFor={`${id}-description`}>Description</Label>
+          <FieldHelp about="the description">
+            What the skill does and when to use it. An agent reads this first, and the rest only once it uses the skill.
+          </FieldHelp>
+        </div>
         <Textarea
           id={`${id}-description`}
           name="description"
           autoComplete="off"
           placeholder="Writes release notes from the commits since the last tag. Use it when a release is cut."
-          aria-describedby={`${id}-description-hint`}
           value={fields.description}
           onChange={(event) => {
             onEdit({ description: event.target.value });
           }}
           className="max-h-[20dvh] min-h-16"
         />
-        <p id={`${id}-description-hint`} className="text-sm text-muted-foreground">
-          What the skill does and when to use it. An agent reads this first, and the rest only once it uses the skill.
-        </p>
       </div>
       <div className="flex min-h-0 flex-col gap-1.5">
         <Label htmlFor={`${id}-instructions`}>Instructions</Label>

@@ -4,7 +4,7 @@ import { LoadError } from '~/components/load-error';
 import { McpServerCard } from '~/components/mcp-server-card';
 import { NewMcpServerDialog } from '~/components/new-mcp-server-dialog';
 import { PageHeader } from '~/components/page-header';
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '~/components/ui/empty';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '~/components/ui/empty';
 import { Skeleton } from '~/components/ui/skeleton';
 import { useMcpServerList, useMcpServerListActions } from '~/state/mcp-server-list/mcp-server-list.context';
 
@@ -16,13 +16,10 @@ export function McpServersPage() {
     <>
       <PageHeader>
         <h1 className="flex-1 truncate text-sm font-medium">MCP servers</h1>
-        <NewMcpServerDialog />
+        {servers.length > 0 && <NewMcpServerDialog />}
       </PageHeader>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 sm:p-6">
-          <p className="text-sm text-muted-foreground">
-            Servers that give agents tools over the Model Context Protocol. An agent has those you pick on its page, under Agents.
-          </p>
           {error !== null && <LoadError error={error} onRetry={refresh} />}
           {status === 'loading' && (
             <div role="status" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -38,8 +35,11 @@ export function McpServersPage() {
                   <PlugIcon />
                 </EmptyMedia>
                 <EmptyTitle>No MCP servers yet</EmptyTitle>
-                <EmptyDescription>Add the first one with New MCP server.</EmptyDescription>
+                <EmptyDescription>Connect your agents to other tools, such as an issue tracker or a database.</EmptyDescription>
               </EmptyHeader>
+              <EmptyContent>
+                <NewMcpServerDialog />
+              </EmptyContent>
             </Empty>
           )}
           <ul aria-label="MCP servers" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

@@ -13,7 +13,7 @@ export function DefaultHarnessField({ harnesses: { harnesses, defaultHarness } }
   const { changeHarness } = useAgentListActions();
   const id = useId();
   return (
-    <SettingRow id={id} label="Agent for new threads" description="You can still pick another until the first message.">
+    <SettingRow id={id} label="Agent for new threads" description="You can pick another before the first message.">
       <Select
         name="default-harness"
         value={defaultHarness}

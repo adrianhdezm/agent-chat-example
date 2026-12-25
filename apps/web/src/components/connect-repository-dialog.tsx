@@ -71,7 +71,7 @@ export function ConnectRepositoryDialog({ projectId }: { readonly projectId: str
   const [isOpen, setOpen] = useReducer((_isOpen: boolean, next: boolean) => next, false);
   return (
     <Dialog open={isOpen} onOpenChange={setOpen} disablePointerDismissal>
-      <DialogTrigger render={<Button type="button" />}>
+      <DialogTrigger render={<Button type="button" variant="outline" />}>
         <PlusIcon />
         Connect a repository
       </DialogTrigger>

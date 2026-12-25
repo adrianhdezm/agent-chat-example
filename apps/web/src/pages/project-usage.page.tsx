@@ -1,3 +1,4 @@
+import { ChevronRightIcon } from 'lucide-react';
 import { useId } from 'react';
 import { Link, useOutletContext } from 'react-router';
 
@@ -12,21 +13,14 @@ import { pathOfThread } from '~/paths';
 import { useThreadList, useThreadListActions } from '~/state/thread-list/thread-list.context';
 import { threadsIn } from '~/state/thread-list/thread-list.selectors';
 
-function Summary({ usage: { threadCount, totalTokens, cacheHit } }: { readonly usage: ProjectUsage }) {
-  const rows = [
-    { name: 'Threads', value: String(threadCount) },
-    { name: 'Total tokens', value: formatTokenCount(totalTokens) },
-    { name: 'Cache hit', value: cacheHit === null ? '–' : formatShare(cacheHit) }
-  ];
+function Total({ usage: { totalTokens, cacheHit } }: { readonly usage: ProjectUsage }) {
   return (
-    <dl className="divide-y rounded-xl border px-4 text-sm">
-      {rows.map(({ name, value }) => (
-        <div key={name} className="flex items-center justify-between gap-4 py-3">
-          <dt>{name}</dt>
-          <dd className="text-muted-foreground tabular-nums">{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <div>
+      <p className="text-3xl font-medium tabular-nums">{formatTokenCount(totalTokens)} tokens</p>
+      {cacheHit !== null && cacheHit > 0 && (
+        <p className="text-sm text-muted-foreground">{formatShare(cacheHit)} of the input came from the cache</p>
+      )}
+    </div>
   );
 }
 
@@ -34,17 +28,21 @@ function TopThreads({ threads }: { readonly threads: ProjectUsage['topThreads'] 
   const titleId = useId();
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-2">
-      <h2 id={titleId} className="px-4 text-sm text-muted-foreground">
+      <h2 id={titleId} className="text-sm font-medium">
         Top threads
       </h2>
-      <ol className="divide-y rounded-xl border px-4 text-sm">
+      <ol className="-mx-3 text-sm">
         {threads.map(({ id, title, tokens, share }) => (
-          <li key={id} className="flex items-center gap-4 py-3">
-            <Link to={pathOfThread(id)} className="min-w-0 flex-1 truncate underline-offset-4 hover:underline">
-              {title}
+          <li key={id}>
+            <Link
+              to={pathOfThread(id)}
+              className="flex items-center gap-4 rounded-md px-3 py-2 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <span className="min-w-0 flex-1 truncate">{title}</span>
+              <span className="text-muted-foreground tabular-nums">{formatTokenCount(tokens)}</span>
+              <span className="w-10 text-right text-muted-foreground tabular-nums">{formatShare(share)}</span>
+              <ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground" />
             </Link>
-            <span className="text-muted-foreground tabular-nums">{formatTokenCount(tokens)}</span>
-            <span className="w-10 text-right text-muted-foreground tabular-nums">{formatShare(share)}</span>
           </li>
         ))}
       </ol>
@@ -57,7 +55,6 @@ export function ProjectUsagePage() {
   const { id } = useOutletContext<Project>();
   const { status, threads, error } = useThreadList();
   const { refresh } = useThreadListActions();
-  const breakdownId = useId();
 
   if (error !== null) {
     return <LoadError error={error} onRetry={refresh} />;
@@ -74,19 +71,14 @@ export function ProjectUsagePage() {
   const usage = usageOf(threadsIn(threads, id));
   return (
     <>
-      <Summary usage={usage} />
       {usage.totalTokens === 0 ? (
         <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
           No tokens used yet. They are counted as each turn of an agent ends.
         </p>
       ) : (
         <>
-          <section aria-labelledby={breakdownId} className="flex flex-col gap-2">
-            <h2 id={breakdownId} className="px-4 text-sm text-muted-foreground">
-              Breakdown
-            </h2>
-            <UsageBreakdown parts={usage.parts} />
-          </section>
+          <Total usage={usage} />
+          <UsageBreakdown parts={usage.parts} />
           <TopThreads threads={usage.topThreads} />
         </>
       )}

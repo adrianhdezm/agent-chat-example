@@ -2,6 +2,7 @@ import { PlusIcon, Trash2Icon } from 'lucide-react';
 
 import { MAX_SKILL_FILES, type SkillFile } from '@cortex/protocol';
 
+import { FieldHelp } from '~/components/field-help';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { Textarea } from '~/components/ui/textarea';
@@ -19,10 +20,15 @@ export function SkillFilesField({ files, onEdit }: SkillFilesFieldProps) {
 
   return (
     <fieldset className="flex min-w-0 flex-col gap-3">
-      <legend className="text-sm font-medium">Files</legend>
-      <p className="text-sm text-muted-foreground">
-        Scripts, references and other text the instructions point to, each by its path in the skill&apos;s folder.
-      </p>
+      <legend className="sr-only">Files</legend>
+      <div className="flex items-center gap-1">
+        <span aria-hidden="true" className="text-sm font-medium">
+          Files
+        </span>
+        <FieldHelp about="Files">
+          Scripts, references and other text the instructions point to, each by its path in the folder of the skill.
+        </FieldHelp>
+      </div>
       {files.length > 0 && (
         <ul aria-label="Files" className="flex flex-col gap-3">
           {files.map((file, index) => {

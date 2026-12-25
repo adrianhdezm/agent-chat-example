@@ -1,5 +1,5 @@
 import { PlugIcon, Trash2Icon } from 'lucide-react';
-import { type SubmitEvent, useId, useReducer } from 'react';
+import { type SubmitEvent, useReducer } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 
 import type { McpServer } from '@cortex/protocol';
@@ -44,27 +44,15 @@ function EditMcpServer({ server }: { readonly server: McpServer }) {
 function DeleteSection({ server }: { readonly server: McpServer }) {
   const { remove } = useMcpServerListActions();
   const { agents } = useAgentList();
-  const titleId = useId();
   return (
-    <section
-      aria-labelledby={titleId}
-      className="mt-4 flex flex-col gap-3 rounded-xl border border-destructive/40 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+    <ConfirmDestructive
+      trigger={<Button variant="outline" className="self-start" />}
+      title={`Delete ${server.name}?`}
+      description={`The server and its headers are deleted for good. ${describeHolders(server.id, agents)}`}
+      onConfirm={() => void remove(server.id)}
     >
-      <div className="text-sm">
-        <h2 id={titleId} className="font-medium">
-          Delete this MCP server
-        </h2>
-        <p className="text-muted-foreground">{describeHolders(server.id, agents)} The tokens in its headers stay.</p>
-      </div>
-      <ConfirmDestructive
-        trigger={<Button variant="destructive" className="self-start sm:self-auto" />}
-        title={`Delete ${server.name}?`}
-        description={`The server and its headers are deleted for good. ${describeHolders(server.id, agents)}`}
-        onConfirm={() => void remove(server.id)}
-      >
-        <Trash2Icon /> Delete MCP server
-      </ConfirmDestructive>
-    </section>
+      <Trash2Icon /> Delete MCP server
+    </ConfirmDestructive>
   );
 }
 

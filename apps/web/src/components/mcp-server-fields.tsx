@@ -2,6 +2,7 @@ import { useId } from 'react';
 
 import type { McpServer } from '@cortex/protocol';
 
+import { FieldHelp } from '~/components/field-help';
 import { McpServerHeadersField } from '~/components/mcp-server-headers-field';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
@@ -44,7 +45,13 @@ export function McpServerFields({ server, fields, onEdit }: McpServerFieldsProps
         </p>
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${id}-url`}>Address</Label>
+        <div className="flex items-center gap-1">
+          <Label htmlFor={`${id}-url`}>Address</Label>
+          <FieldHelp about="the address">
+            Starts with https://, or http:// for a server on this computer. For a key in it, write the name of a token in braces, as{' '}
+            {'{github-work}'}. The rest is shown as it is.
+          </FieldHelp>
+        </div>
         <Input
           id={`${id}-url`}
           name="url"
@@ -53,17 +60,12 @@ export function McpServerFields({ server, fields, onEdit }: McpServerFieldsProps
           autoCapitalize="none"
           spellCheck={false}
           placeholder="https://example.com/mcp"
-          aria-describedby={`${id}-url-hint`}
           value={withTokenNames(fields.url, tokens)}
           onChange={(event) => {
             onEdit({ url: withTokenIds(event.target.value, tokens) });
           }}
           className="font-mono"
         />
-        <p id={`${id}-url-hint`} className="text-sm text-muted-foreground">
-          Starts with https://, or http:// for a server on this computer. For a key in it, write the name of a token in braces, as{' '}
-          {'{github-work}'}: the rest is shown as it is.
-        </p>
       </div>
       <McpServerHeadersField
         server={server}

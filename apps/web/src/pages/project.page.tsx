@@ -87,27 +87,15 @@ function RepositoriesSection({ project }: { readonly project: Project }) {
 function DeleteSection({ project }: { readonly project: Project }) {
   const { remove } = useProjectListActions();
   const { status, threads } = useThreadList();
-  const titleId = useId();
   return (
-    <section
-      aria-labelledby={titleId}
-      className="flex flex-col gap-3 rounded-xl border border-destructive/40 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+    <ConfirmDestructive
+      trigger={<Button variant="outline" className="self-start" />}
+      title="Delete this project?"
+      description={describeLoss(project, status === 'ready' ? threadsIn(threads, project.id).length : null)}
+      onConfirm={() => void remove(project.id)}
     >
-      <div className="text-sm">
-        <h2 id={titleId} className="font-medium">
-          Delete this project
-        </h2>
-        <p className="text-muted-foreground">Its threads and their files go with it. The folders of its repositories stay.</p>
-      </div>
-      <ConfirmDestructive
-        trigger={<Button variant="destructive" className="self-start sm:self-auto" />}
-        title="Delete this project?"
-        description={describeLoss(project, status === 'ready' ? threadsIn(threads, project.id).length : null)}
-        onConfirm={() => void remove(project.id)}
-      >
-        <Trash2Icon /> Delete project
-      </ConfirmDestructive>
-    </section>
+      <Trash2Icon /> Delete project
+    </ConfirmDestructive>
   );
 }
 

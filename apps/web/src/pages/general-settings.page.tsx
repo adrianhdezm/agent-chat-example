@@ -17,12 +17,7 @@ export function GeneralSettingsPage() {
   const { refresh } = useAgentListActions();
   return (
     <>
-      <div>
-        <h2 className="font-medium">General</h2>
-        <p className="text-sm text-muted-foreground">
-          What threads run on unless you pick something else. Keys and folders are set in the <code>.env</code> file of the server.
-        </p>
-      </div>
+      <h2 className="font-medium">General</h2>
       {error !== null && <LoadError error={error} onRetry={refresh} />}
       {harnesses === null && error === null && (
         <div role="status" className="flex flex-col gap-2">

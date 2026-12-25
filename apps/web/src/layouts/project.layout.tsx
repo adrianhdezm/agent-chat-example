@@ -1,4 +1,3 @@
-import { FolderIcon } from 'lucide-react';
 import { useReducer } from 'react';
 import { Link, NavLink, Navigate, Outlet, useParams } from 'react-router';
 
@@ -19,7 +18,7 @@ const TABS = [
 
 function ProjectTabs({ projectId }: { readonly projectId: string }) {
   return (
-    <nav aria-label="Project" className="flex gap-1 self-center rounded-full bg-muted p-1">
+    <nav aria-label="Project" className="flex gap-1 self-start rounded-full bg-muted p-1">
       {TABS.map(({ pathOf, name }) => (
         <NavLink
           key={name}
@@ -81,12 +80,7 @@ export function ProjectLayout() {
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-4 sm:p-6">
           {project && (
             <>
-              <div className="flex flex-col items-center gap-3 pt-2">
-                <span className="flex size-16 items-center justify-center rounded-full bg-muted">
-                  <FolderIcon aria-hidden="true" className="size-7 text-muted-foreground" />
-                </span>
-                <h1 className="max-w-full text-center text-lg font-medium wrap-anywhere">{project.name}</h1>
-              </div>
+              <h1 className="text-lg font-medium wrap-anywhere">{project.name}</h1>
               <ProjectTabs projectId={project.id} />
               {/* Another project is another page: nothing typed for the one is left for the other. */}
               <div key={project.id} className="flex min-w-0 flex-col gap-6">
@@ -97,7 +91,7 @@ export function ProjectLayout() {
           {!project && status === 'loading' && (
             <div role="status" className="flex flex-col gap-4">
               <span className="sr-only">Loading the project</span>
-              <Skeleton className="mx-auto size-16 rounded-full" />
+              <Skeleton className="h-7 w-48" />
               <Skeleton className="h-64" />
             </div>
           )}

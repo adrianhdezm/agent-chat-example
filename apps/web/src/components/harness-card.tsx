@@ -93,7 +93,7 @@ export function HarnessCard({ harness }: { readonly harness: Harness }) {
         <HarnessIcon harness={id} className="mt-0.5 size-5" />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h3 className="font-medium">{name}</h3>
-          <p className="text-sm text-muted-foreground">{describeStatus(id, status)}</p>
+          {status !== 'ready' && <p className="text-sm text-muted-foreground">{describeStatus(id, status)}</p>}
         </div>
         <Badge variant={status === 'refused' ? 'destructive' : 'outline'}>
           <HarnessStatusMark status={status} />

@@ -1,5 +1,5 @@
 import { Trash2Icon } from 'lucide-react';
-import { type SubmitEvent, useId, useReducer } from 'react';
+import { type SubmitEvent, useReducer } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 
 import type { Agent } from '@cortex/protocol';
@@ -34,9 +34,7 @@ function EditAgentForm({ agent }: { readonly agent: Agent }) {
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <AgentFields fields={fields} onEdit={edit} />
-      <p className="text-sm text-muted-foreground">
-        Changes apply to new threads. Threads already using this agent stay as they are, but for its skills and its MCP servers.
-      </p>
+      <p className="text-sm text-muted-foreground">Other changes than its skills and MCP servers apply to new threads only.</p>
       <FormActions status={status} error={error} isChanged={isChanged} discard={discard} />
       <UnsavedChangesGuard isChanged={isChanged} what="agent" />
     </form>
@@ -75,27 +73,15 @@ function BuiltInAgentForm({ agent }: { readonly agent: Agent }) {
 /** Apart from the rest, at the end: what it does cannot be undone. */
 function DeleteSection({ agent }: { readonly agent: Agent }) {
   const { remove } = useAgentListActions();
-  const titleId = useId();
   return (
-    <section
-      aria-labelledby={titleId}
-      className="mt-4 flex flex-col gap-3 rounded-xl border border-destructive/40 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+    <ConfirmDestructive
+      trigger={<Button variant="outline" className="self-start" />}
+      title={`Delete ${agent.name}?`}
+      description="You can no longer start a thread with it. Threads already using it go on with plain Claude or Codex, which will not remember what was said in them."
+      onConfirm={() => void remove(agent.id)}
     >
-      <div className="text-sm">
-        <h2 id={titleId} className="font-medium">
-          Delete this agent
-        </h2>
-        <p className="text-muted-foreground">Threads already using it go on with plain Claude or Codex.</p>
-      </div>
-      <ConfirmDestructive
-        trigger={<Button variant="destructive" className="self-start sm:self-auto" />}
-        title={`Delete ${agent.name}?`}
-        description="You can no longer start a thread with it. Threads already using it go on with plain Claude or Codex, which will not remember what was said in them."
-        onConfirm={() => void remove(agent.id)}
-      >
-        <Trash2Icon /> Delete agent
-      </ConfirmDestructive>
-    </section>
+      <Trash2Icon /> Delete agent
+    </ConfirmDestructive>
   );
 }
 
@@ -112,10 +98,7 @@ function AgentDetails({ agent }: { readonly agent: Agent }) {
       </div>
       {agent.isBuiltIn ? (
         <>
-          <p className="text-sm text-muted-foreground">
-            This agent is built in: only its skills and its MCP servers can be changed, and it cannot be deleted. For other instructions or
-            another model, make an agent of your own.
-          </p>
+          <p className="text-sm text-muted-foreground">Only the skills and MCP servers of a built-in agent can be changed.</p>
           <BuiltInAgentForm agent={agent} />
         </>
       ) : (

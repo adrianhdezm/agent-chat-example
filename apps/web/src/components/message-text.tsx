@@ -1,4 +1,5 @@
 import { Markdown } from '~/components/markdown';
+import { TurnStats } from '~/components/turn-stats';
 import { CodeBlockCopyButton } from '~/components/ui/code-block';
 import { Message, MessageContent, MessageFooter } from '~/components/ui/message';
 import { UserMessage } from '~/components/user-message';
@@ -11,14 +12,14 @@ interface MessageTextProps {
   /** Whether it is the last thing the agent said in its turn: its answer, rather than a word between two steps. */
   readonly isTurnOver: boolean;
   /** What the turn took, shown under its answer. */
-  readonly turnStats?: string | undefined;
+  readonly stats?: readonly string[] | undefined;
 }
 
 /**
  * What someone said: the user's words in a `UserMessage`; the agent's as markdown, as it is written, with a copy button and what the
  * turn took under its answer.
  */
-export function MessageText({ message, agentName, isTurnOver, turnStats }: MessageTextProps) {
+export function MessageText({ message, agentName, isTurnOver, stats }: MessageTextProps) {
   if (message.role === 'user') {
     // Keyed, so that an edit under way does not go on in another message that takes this one's row once the thread is rewound.
     return <UserMessage key={message.id} message={message} />;
@@ -32,7 +33,7 @@ export function MessageText({ message, agentName, isTurnOver, turnStats }: Messa
         {isTurnOver && (
           <MessageFooter className="-ml-1.5 gap-2 px-0">
             <CodeBlockCopyButton value={message.content} aria-label="Copy message" />
-            {turnStats !== undefined && <span className="font-normal tabular-nums">{turnStats}</span>}
+            {stats !== undefined && <TurnStats stats={stats} />}
           </MessageFooter>
         )}
       </MessageContent>

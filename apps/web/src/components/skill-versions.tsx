@@ -2,6 +2,7 @@ import { useId } from 'react';
 
 import type { Skill, SkillVersion } from '@cortex/protocol';
 
+import { FieldHelp } from '~/components/field-help';
 import { LoadError } from '~/components/load-error';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
@@ -22,14 +23,14 @@ export function SkillVersions({ skill, onRestore }: SkillVersionsProps) {
   const now = new Date();
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-3">
-      <div className="text-sm">
-        <h2 id={titleId} className="font-medium">
+      <div className="flex items-center gap-1">
+        <h2 id={titleId} className="text-sm font-medium">
           Versions
         </h2>
-        <p className="text-muted-foreground">
-          Each save that changes the description, the instructions or the files adds one. Restore puts what a version said in the form
-          above, where saving makes it the latest.
-        </p>
+        <FieldHelp about="versions">
+          Each save that changes the description, the instructions or the files adds one. Restore puts an earlier one in the form, and
+          saving makes it the latest.
+        </FieldHelp>
       </div>
       {status === 'failed' && <LoadError error="Could not load the versions" onRetry={retry} />}
       {status === 'loading' && versions.length === 0 && (

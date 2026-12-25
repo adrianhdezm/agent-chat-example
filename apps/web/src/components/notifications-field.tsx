@@ -4,7 +4,7 @@ import { SettingRow } from '~/components/setting-row';
 import { Switch } from '~/components/ui/switch';
 import { type NotificationSetting, notificationSetting, turnOffNotifications, turnOnNotifications } from '~/helpers/notification.helper';
 
-const WHAT = 'When an agent finishes while Cortex is out of sight. Only in this browser.';
+const WHAT = 'When an agent finishes and you are elsewhere. Only in this browser.';
 
 const DESCRIPTION: Record<NotificationSetting, string> = {
   on: WHAT,

@@ -4,7 +4,7 @@ import { LoadError } from '~/components/load-error';
 import { NewSkillDialog } from '~/components/new-skill-dialog';
 import { PageHeader } from '~/components/page-header';
 import { SkillCard } from '~/components/skill-card';
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '~/components/ui/empty';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '~/components/ui/empty';
 import { Skeleton } from '~/components/ui/skeleton';
 import { useSkillList, useSkillListActions } from '~/state/skill-list/skill-list.context';
 
@@ -16,13 +16,10 @@ export function SkillsPage() {
     <>
       <PageHeader>
         <h1 className="flex-1 truncate text-sm font-medium">Skills</h1>
-        <NewSkillDialog />
+        {skills.length > 0 && <NewSkillDialog />}
       </PageHeader>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 sm:p-6">
-          <p className="text-sm text-muted-foreground">
-            Instructions an agent reads when a task calls for them, with the files they point to. Each keeps every version of itself.
-          </p>
           {error !== null && <LoadError error={error} onRetry={refresh} />}
           {status === 'loading' && (
             <div role="status" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -38,8 +35,11 @@ export function SkillsPage() {
                   <GraduationCapIcon />
                 </EmptyMedia>
                 <EmptyTitle>No skills yet</EmptyTitle>
-                <EmptyDescription>Make the first one with New skill.</EmptyDescription>
+                <EmptyDescription>Teach your agents a task once, and they follow it whenever it comes up.</EmptyDescription>
               </EmptyHeader>
+              <EmptyContent>
+                <NewSkillDialog />
+              </EmptyContent>
             </Empty>
           )}
           <ul aria-label="Skills" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

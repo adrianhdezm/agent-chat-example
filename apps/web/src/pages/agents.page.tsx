@@ -24,18 +24,14 @@ export function AgentsPage() {
       </PageHeader>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 sm:p-6">
-          <p className="text-sm text-muted-foreground">
-            You can pick any of these for a new thread.
-            {missing.length > 0 && (
-              <>
-                {' '}
-                {missing.join(' and ')} {missing.length === 1 ? 'is' : 'are'} not set up.{' '}
-                <Link to={HARNESSES_PATH} className="underline underline-offset-4 hover:text-foreground">
-                  Set up {missing.join(' or ')}
-                </Link>
-              </>
-            )}
-          </p>
+          {missing.length > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {missing.join(' and ')} {missing.length === 1 ? 'is' : 'are'} not set up.{' '}
+              <Link to={HARNESSES_PATH} className="underline underline-offset-4 hover:text-foreground">
+                Set up {missing.join(' or ')}
+              </Link>
+            </p>
+          )}
           {error !== null && <LoadError error={error} onRetry={refresh} />}
           {status === 'loading' && (
             <div role="status" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

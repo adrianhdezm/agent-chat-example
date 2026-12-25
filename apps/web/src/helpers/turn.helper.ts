@@ -1,6 +1,4 @@
-import type { Effort, ModelId, TokenUsage, Turn } from '@cortex/protocol';
-
-import { formatRun } from '~/helpers/run.helper';
+import { EFFORT_NAME, type Effort, MODEL_NAME, type ModelId, type TokenUsage, type Turn } from '@cortex/protocol';
 
 const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 
@@ -31,13 +29,8 @@ export function formatTokens({ inputTokens, cachedInputTokens, outputTokens }: T
 /** A turn as its footer sums it up: what it took, and the model that ran it with its effort, when they are known. */
 type FootedTurn = Omit<Turn, 'outcome'> & { readonly model?: ModelId | undefined; readonly effort?: Effort | undefined };
 
-/**
- * Which model ran a turn, with what effort, and what it took, in one line, such as
- * `Opus 5.5 · High · 12s · 52.7K tokens in (9.7K cached), 161 out`. Without the model for a turn nobody knows it of, and
- * without the effort for a model that takes none.
- */
-export function formatTurnStats({ durationMs, model, effort, ...tokens }: FootedTurn): string {
-  return [model && formatRun({ model, effort: effort ?? null }), formatDuration(durationMs), formatTokens(tokens)]
-    .filter((part) => part != null)
-    .join(' · ');
+/** Which model ran a turn, with what effort, and what it took, each apart, as `Opus 5.5 High`, `12s` and `52.7K tokens in (9.7K cached), 161 out`. */
+export function turnStats({ durationMs, model, effort, ...tokens }: FootedTurn): readonly string[] {
+  const run = model && (effort === undefined ? MODEL_NAME[model] : `${MODEL_NAME[model]} ${EFFORT_NAME[effort]}`);
+  return [run, formatDuration(durationMs), formatTokens(tokens)].filter((part) => part != null);
 }

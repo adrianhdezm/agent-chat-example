@@ -12,11 +12,7 @@ export function DefaultModelField({ harness: { id: harness, defaultModel } }: { 
   const id = useId();
   const name = HARNESS_NAME[harness];
   return (
-    <SettingRow
-      id={id}
-      label={`Default ${name} model`}
-      description={`For ${name} and any agent without a model of its own. Open threads take it from their next message, unless you picked a model there.`}
-    >
+    <SettingRow id={id} label={`Default ${name} model`} description="Open threads use it too, unless you picked a model there.">
       <Select
         name={`default-model-${harness}`}
         value={defaultModel}
