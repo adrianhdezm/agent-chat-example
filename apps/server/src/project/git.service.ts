@@ -1,10 +1,11 @@
-import { constants, existsSync } from 'node:fs';
-import { copyFile, lstat, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { lstat, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { RepositoryDiff } from '@cortex/protocol';
 
 import { ConflictError } from '../platform/errors/conflict.error.ts';
+import { copyWithTimes } from '../platform/lib/copy-with-times.ts';
 import { runCommand } from '../platform/lib/run-command.ts';
 import {
   filesToCommit,
@@ -24,6 +25,7 @@ import {
   FILES_SENT,
   GIT_MISSING_MESSAGE,
   LOG_COMMAND,
+  MESSAGES_COMMAND,
   NEW_FILES_COMMAND,
   TOO_LONG_MESSAGE,
   UNATTENDED_VARIABLES,
@@ -81,7 +83,7 @@ interface GitOptions {
 type RunGit = (args: readonly string[], input?: string) => Promise<string>;
 
 /** What is in a worktree that is not in a commit. */
-export type WorktreeChanges = Omit<RepositoryDiff, 'name' | 'error'>;
+export type WorktreeChanges = Omit<RepositoryDiff, 'name' | 'pullRequest' | 'error'>;
 
 /**
  * Git on this machine, in the repositories of the user's. It never takes a repository it finds in the folder of a thread: an agent can
@@ -184,7 +186,7 @@ export class GitService {
     const newFiles = `${index}-new`;
     const git = this.#gitIn(known, folder, index);
     try {
-      await copyFile(path.join(known, 'index'), index);
+      await copyWithTimes(path.join(known, 'index'), index);
       await this.#addNewFiles(git, newFiles);
       const compared = await this.#compare(folder, commit ?? 'HEAD', git);
       const log = commit === null ? '' : await git([...LOG_COMMAND, `${commit}..HEAD`]);
@@ -224,11 +226,41 @@ export class GitService {
     }
   }
 
+  /** The last commit on a branch of the repository's own. */
+  lastCommit(root: string, branch: string): Promise<string> {
+    return this.#git(root, ['rev-parse', '--verify', `refs/heads/${branch}^{commit}`]);
+  }
+
+  /** How many commits there are up to one, from another on, or from the one that is checked out when that is not known. */
+  async countCommits(root: string, from: string | null, to: string): Promise<number> {
+    const written = await this.#git(root, ['rev-list', '--count', '--first-parent', `${from ?? 'HEAD'}..${to}`]);
+    return Number(written);
+  }
+
+  /** What the commits up to one say, from another on, the first one first. */
+  async messagesOf(root: string, from: string | null, to: string): Promise<string[]> {
+    const written = await this.#git(root, [...MESSAGES_COMMAND, `${from ?? 'HEAD'}..${to}`]);
+    return written.split('\0').filter((message) => message !== '');
+  }
+
+  /**
+   * Pushes a branch up to a commit to the remote new work starts from, and nothing else: no tag, no submodule, and never over what is there and
+   * not in it.
+   */
+  async push(root: string, { branch, commit }: Pick<NewWorktree, 'branch' | 'commit'>): Promise<void> {
+    const remote = await this.#remoteOf(root);
+    if (remote === undefined) {
+      throw new ConflictError('It has no remote');
+    }
+    const onlyThis = ['--no-follow-tags', '--recurse-submodules=no', '--no-signed', '--no-verify'];
+    await this.#git(root, ['push', ...onlyThis, remote, `${commit}:refs/heads/${branch}`]);
+  }
+
   /** Copies the index of a worktree to where git itself would write the next one, so that no other git changes it meanwhile. */
   async #lockIndex(known: string): Promise<string> {
     const index = path.join(known, 'index.lock');
     try {
-      await copyFile(path.join(known, 'index'), index, constants.COPYFILE_EXCL);
+      await copyWithTimes(path.join(known, 'index'), index);
       return index;
     } catch (err) {
       if (err instanceof Error && 'code' in err && err.code === 'EEXIST') {

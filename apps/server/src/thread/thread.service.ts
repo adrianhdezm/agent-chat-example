@@ -5,7 +5,6 @@ import {
   type HarnessId,
   type ModelId,
   type NewThread,
-  type RepositoryDiff,
   type SentMessage,
   type ServerEvent,
   type Thread,
@@ -24,7 +23,6 @@ import type { McpServerService } from '../mcp-server/mcp-server.service.ts';
 import type { DbClient } from '../platform/database/client.ts';
 import { ConflictError } from '../platform/errors/conflict.error.ts';
 import { NotFoundError } from '../platform/errors/not-found.error.ts';
-import type { MadeCommit } from '../project/git.service.ts';
 import type { ProjectService } from '../project/project.service.ts';
 import type { SkillService } from '../skill/skill.service.ts';
 import { type ThreadRegistry, createRegistryMachine } from './actors/thread-registry.actor.ts';
@@ -45,7 +43,7 @@ import type { ThreadAgentInput, ThreadModel } from './storage/thread.schema.ts';
 import type { ThreadFileService } from './thread-file.service.ts';
 import { GIT_TOOLS } from './thread.constants.ts';
 import type { Workspace } from './workspace.service.ts';
-import type { CommitRequest, WorktreeService } from './worktree.service.ts';
+import type { WorktreeService } from './worktree.service.ts';
 
 /** What the service of the threads is built with. */
 export interface ThreadServiceOptions {
@@ -263,19 +261,6 @@ export class ThreadService {
       throw new NotFoundError('Thread', threadId);
     }
     return this.#describe(thread);
-  }
-
-  /** What the thread changed in each repository it has. Throws `NotFoundError` when there is no such thread. */
-  async diff(threadId: string): Promise<RepositoryDiff[]> {
-    if (!this.find(threadId)) {
-      throw new NotFoundError('Thread', threadId);
-    }
-    return this.#worktreeService.diffOf(threadId);
-  }
-
-  /** Commits what the thread changed in a repository of it, as its agent asks. Throws `ConflictError`, which says why, when it cannot. */
-  commit(threadId: string, request: CommitRequest): Promise<MadeCommit> {
-    return this.#worktreeService.commit(threadId, request);
   }
 
   /** The thread as it is saved, with its agent's columns, or `null` when there is no such thread. */

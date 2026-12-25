@@ -11,7 +11,7 @@ function git(folder: string, ...args: string[]): string {
 
 test.describe('repositories', () => {
   for (const agent of AGENTS) {
-    test(`gives a thread of ${agent}'s a worktree it can change, commits when it asks and not by its commands, shows both, keeps the login of GitHub from it, and takes it away with the thread`, async ({
+    test(`gives a thread of ${agent}'s a worktree it can change, commits when it asks and not by its commands, shows both, opens a pull request once the user clicks, keeps the login of GitHub from it, and takes it away with the thread`, async ({
       page,
       app
     }, testInfo) => {
@@ -24,6 +24,24 @@ test.describe('repositories', () => {
       writeFileSync(path.join(folder, 'README.md'), 'An API\n');
       git(folder, 'add', '.');
       git(folder, 'commit', '--quiet', '-m', 'Begin');
+      // GitHub is a folder, and the GitHub CLI says so.
+      const github = testInfo.outputPath('github');
+      git(path.dirname(folder), 'init', '--quiet', '--bare', github);
+      git(folder, 'remote', 'add', 'origin', 'https://github.com/acme/api');
+      git(folder, 'config', `url.${github}.insteadOf`, 'https://github.com/acme/api');
+      git(folder, 'push', '--quiet', 'origin', 'main');
+      const opened = { number: 7, html_url: 'https://github.com/acme/api/pull/7', state: 'open', draft: false, merged_at: null };
+      const pullRequest = JSON.stringify(opened);
+      app.addProgram(
+        'gh',
+        `case "$*" in
+  'repo view'*) echo '{"nameWithOwner":"acme/api","viewerPermission":"WRITE"}' ;;
+  *POST*) cat > '${github}/asked.json'; echo '${pullRequest}' | tee '${github}/pull-7.json' ;;
+  *pulls/7) cat '${github}/pull-7.json' ;;
+  *) echo '[]' ;;
+esac
+`
+      );
       const project = unique('Webshop');
       const file = `${unique('seen')}.txt`;
 
@@ -83,6 +101,37 @@ test.describe('repositories', () => {
       await page.getByRole('button', { name: 'Close the changes' }).click();
       expect(git(folder, 'status', '--porcelain')).toBe('');
       expect(git(folder, 'branch', '--list', 'cortex/*')).not.toBe('');
+
+      // A pull request waits for the user.
+      await say(page, 'call: cortex_git propose_pull_request {"repository":"api","title":"Correct the readme","body":"It was **wrong**."}');
+      expect(git(github, 'branch', '--list', '--format=%(refname:short)')).toBe('main');
+      // The button was there with the commit. It has the title once the thread read what the agent proposed.
+      await page.getByRole('button', { name: 'Create PR' }).hover();
+      await expect(page.getByText('Pushes 1 commit to acme/api').locator('..')).toContainText('Correct the readme');
+      await page.getByRole('button', { name: 'Create PR' }).click();
+      const pullRequests = page.getByRole('button', { name: '#7 Ready' });
+      await expect(pullRequests).toBeVisible();
+      expect(git(github, 'rev-parse', branch)).toBe(git(folder, 'rev-parse', branch));
+      expect(JSON.parse(readFileSync(path.join(github, 'asked.json'), 'utf8'))).toMatchObject({
+        title: 'Correct the readme',
+        body: 'It was **wrong**.',
+        head: branch,
+        base: 'main'
+      });
+
+      // Someone merges it, and the thread says so.
+      const merged = JSON.stringify({ ...opened, state: 'closed', merged_at: '2026-01-01T00:00:00Z' });
+      writeFileSync(path.join(github, 'pull-7.json'), merged);
+      await pullRequests.click();
+      await expect(page.getByRole('menuitem').filter({ hasText: 'Correct the readme' })).toContainText('Merged');
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('button', { name: '#7 Merged' })).toBeVisible();
+
+      // The agent can look, as nobody told it.
+      await say(page, 'call: cortex_git pull_requests {}');
+      // One that was refused would say so.
+      await expect(page.getByRole('button', { name: 'Pull requests', exact: true })).toBeVisible();
+      await expect(main(page).getByText('The command is done.')).toHaveCount(4);
 
       // Gone with the project, but for the repository.
       await page.getByRole('button', { name: project, exact: true }).hover();

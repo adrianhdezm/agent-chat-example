@@ -36,6 +36,8 @@ export class RunningApp {
     const inherited = INHERITED.flatMap((name) => (process.env[name] === undefined ? [] : [[name, process.env[name]] as const]));
     this.#env = {
       ...Object.fromEntries(inherited),
+      // First, for a program that a test has in place of the real one.
+      PATH: `${path.join(folder, 'bin')}:${process.env.PATH ?? ''}`,
       NODE_ENV: 'production',
       PORT: String(port),
       DATABASE_URL: path.join(folder, 'cortex.db'),
@@ -101,6 +103,13 @@ export class RunningApp {
       server.kill();
       await exited;
     }
+  }
+
+  /** Has the server find a program of the test's by the name of a real one, as a script for a shell. */
+  addProgram(name: string, script: string): void {
+    const file = path.join(this.#folder, 'bin', name);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, `#!/bin/sh\n${script}`, { mode: 0o755 });
   }
 
   /** Puts a login where `codex login` leaves it. */

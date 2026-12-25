@@ -1,4 +1,13 @@
-import { type NewThread, type RepositoryDiff, type Thread, repositoryDiffSchema, threadSchema } from '@cortex/protocol';
+import {
+  type NewThread,
+  type PushPullRequest,
+  type RepositoryDiff,
+  type Thread,
+  type ThreadPullRequests,
+  repositoryDiffSchema,
+  threadPullRequestsSchema,
+  threadSchema
+} from '@cortex/protocol';
 
 import { type HttpClient, httpClient } from '~/lib/http-client';
 
@@ -17,6 +26,16 @@ export class ThreadService {
   /** What a thread changed in each of its repositories. */
   diff(threadId: string): Promise<RepositoryDiff[]> {
     return this.#http.get(`/api/threads/${threadId}/diff`, repositoryDiffSchema.array());
+  }
+
+  /** Its pull requests, each as far as it is on GitHub by now, and what could be pushed. */
+  listPullRequests(threadId: string): Promise<ThreadPullRequests> {
+    return this.#http.get(`/api/threads/${threadId}/pull-requests`, threadPullRequestsSchema);
+  }
+
+  /** Pushes what is committed, up to the commit that was shown, and opens the pull request when it is not open yet. */
+  pushPullRequest(threadId: string, input: PushPullRequest): Promise<void> {
+    return this.#http.send('POST', `/api/threads/${threadId}/pull-requests`, input);
   }
 
   create(input: NewThread = {}): Promise<Thread> {

@@ -38,6 +38,12 @@ import {
 import { type ThreadChangesState, noThreadChanges } from '~/state/thread-changes/thread-changes.reducer';
 import { type ThreadListActions, ThreadListActionsContext, ThreadListContext } from '~/state/thread-list/thread-list.context';
 import { type ThreadListState, emptyThreadList } from '~/state/thread-list/thread-list.reducer';
+import {
+  type ThreadPullRequestsActions,
+  ThreadPullRequestsActionsContext,
+  ThreadPullRequestsContext
+} from '~/state/thread-pull-requests/thread-pull-requests.context';
+import { type ThreadPullRequestsState, noThreadPullRequests } from '~/state/thread-pull-requests/thread-pull-requests.reducer';
 
 import { bothHarnesses, claude, codex } from './stub-api';
 
@@ -49,6 +55,7 @@ export type SkillListStub = SkillListState & SkillListActions;
 export type McpServerListStub = McpServerListState & McpServerListActions;
 export type AccessTokenListStub = AccessTokenListState & AccessTokenListActions;
 export type ThreadChangesStub = ThreadChangesState & ThreadChangesActions;
+export type ThreadPullRequestsStub = ThreadPullRequestsState & ThreadPullRequestsActions;
 export type OpenThreadStub = OpenThreadValue & OpenThreadActions;
 
 const stubThreadList: ThreadListStub = {
@@ -139,7 +146,14 @@ const stubThreadChanges: ThreadChangesStub = {
   hide: () => undefined
 };
 
+const stubThreadPullRequests: ThreadPullRequestsStub = {
+  ...noThreadPullRequests,
+  refresh: () => Promise.resolve(succeeded()),
+  push: () => Promise.resolve(succeeded())
+};
+
 interface StubContextsProps {
+  readonly pullRequests?: Partial<ThreadPullRequestsStub>;
   readonly changes?: Partial<ThreadChangesStub>;
   readonly threads?: Partial<ThreadListStub>;
   readonly projects?: Partial<ProjectListStub>;
@@ -156,7 +170,18 @@ interface StubContextsProps {
  * slice's state and actions come from the one object, as a component would not know which context they are in. Also a router for their
  * links, unless the test has one. The comments on lines are the real ones: only the browser keeps them.
  */
-export function StubContexts({ changes, threads, projects, open, agents, skills, mcpServers, accessTokens, children }: StubContextsProps) {
+export function StubContexts({
+  pullRequests,
+  changes,
+  threads,
+  projects,
+  open,
+  agents,
+  skills,
+  mcpServers,
+  accessTokens,
+  children
+}: StubContextsProps) {
   const isRouted = useInRouterContext();
   const threadList: ThreadListStub = { ...stubThreadList, ...threads };
   const projectList: ProjectListStub = { ...stubProjectList, ...projects };
@@ -166,6 +191,7 @@ export function StubContexts({ changes, threads, projects, open, agents, skills,
   const accessTokenList: AccessTokenListStub = { ...stubAccessTokenList, ...accessTokens };
   const openThread: OpenThreadStub = { ...stubOpenThread, ...open };
   const threadChanges: ThreadChangesStub = { ...stubThreadChanges, ...changes };
+  const threadPullRequests: ThreadPullRequestsStub = { ...stubThreadPullRequests, ...pullRequests };
   const screen = (
     <ProjectListContext value={projectList}>
       <ProjectListActionsContext value={projectList}>
@@ -184,7 +210,11 @@ export function StubContexts({ changes, threads, projects, open, agents, skills,
                                 <OpenThreadActionsContext value={openThread}>
                                   <ThreadChangesContext value={threadChanges}>
                                     <ThreadChangesActionsContext value={threadChanges}>
-                                      <LineCommentsProvider>{children}</LineCommentsProvider>
+                                      <ThreadPullRequestsContext value={threadPullRequests}>
+                                        <ThreadPullRequestsActionsContext value={threadPullRequests}>
+                                          <LineCommentsProvider>{children}</LineCommentsProvider>
+                                        </ThreadPullRequestsActionsContext>
+                                      </ThreadPullRequestsContext>
                                     </ThreadChangesActionsContext>
                                   </ThreadChangesContext>
                                 </OpenThreadActionsContext>

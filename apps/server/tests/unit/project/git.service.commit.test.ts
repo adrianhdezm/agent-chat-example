@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -106,6 +106,25 @@ describe('git.service: a commit in a worktree', () => {
       { id: first.id, subject: 'First' }
     ]);
     expect(changes).toMatchObject({ fileCount: 3, uncommittedCount: 2 });
+  });
+
+  it('has a file that was written again right after a commit, as long as it was', async () => {
+    // git goes by seconds, and by whether the index was written later. These are all of one second.
+    git(root, 'config', 'core.trustctime', 'false');
+    const second = 1_700_000_000;
+    write('a.txt', '1\n');
+    utimesSync(path.join(folder, 'a.txt'), second, second);
+    await service.commit(root, { folder, branch, message: 'One' });
+    write('a.txt', '2\n');
+    utimesSync(path.join(folder, 'a.txt'), second, second);
+    utimesSync(path.join(known(), 'index'), second, second);
+
+    const { files } = await service.changesIn(root, { folder, commit: branch });
+    const { fileCount } = await service.commit(root, { folder, branch, message: 'Two' });
+
+    expect(files).toMatchObject([{ path: 'a.txt' }]);
+    expect(fileCount).toBe(1);
+    expect(git(root, 'show', `${branch}:a.txt`)).toBe('2');
   });
 
   it('runs no hook and asks for no signature', async () => {

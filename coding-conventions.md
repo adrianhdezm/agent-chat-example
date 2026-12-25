@@ -445,6 +445,9 @@ Boundaries, enforced in the package's `eslint.config.js`:
   shown. `components/changes-panel.tsx` shows it beside the messages, or in a `Sheet` where there is no room. The lines are drawn by
   [`@pierre/diffs`](https://diffs.com), at an exact version, in `components/file-diff.tsx` alone, which is imported lazily, as it is big. It
   is given the hunks with a made-up name, and the real one apart: an agent names the files.
+- **The pull requests of the open thread are the `thread-pull-requests` slice**, read at the same times, as their list is opened and as the user comes
+  back to the page, as they may have merged one. It is apart from the changes, which do not wait for GitHub. `components/pull-requests-button.tsx` is
+  all there is of them: one button, which opens the first with a click and then has the list.
 - **Comments on what changed are the `line-comments` slice** until they are sent, all as one message like any other: `toMessage` in `helpers/line-comment.helper.ts`
   puts them in words, with the lines they are of, so neither the server nor the agent knows of comments. One is shown under its lines
   only while the diff still has them as they were, and always in `components/line-comments-bar.tsx`: the diff is read again after each turn.
@@ -692,11 +695,20 @@ Boundaries, enforced in the package's `eslint.config.js`:
   within the folder. A `.gitattributes` of the agent's can still have a filter run that the user has set up, as Git LFS. How a diff is written is set in full, `DIFF_COMMAND`,
   as the user's settings change it, and how much is sent has limits, in `project.constants.ts`. It is compared with
   `thread_worktrees.start_commit`, so with commits made since too.
-- **An agent commits through `GitService.commit`, and never by itself**: it asks with the tool of `GIT_TOOLS`, an MCP server that is Cortex's
+- **An agent commits through `GitService.commit`, and never by itself**: it asks with the `commit` tool of `GIT_TOOLS`, an MCP server that is Cortex's
   own, `GitToolsController`, in each thread that has a worktree. The pass of the session says which thread, so an agent names only the repository.
   The commit is made with the plumbing, `update-index`, `write-tree`, `commit-tree` and `update-ref`, by the same rules as `changesIn`:
   `git add` and `git commit` would look into a repository within the folder. It is made in `index.lock`, which keeps any other git out, and that
-  becomes the index at the end, so one that fails changes nothing. It is refused on any branch but the thread's. No hook runs and nothing is signed.
+  becomes the index at the end, so one that fails changes nothing. The copy is as old as the index, `copy-with-times.ts`, as git tells by that which files it has
+  to read. It is refused on any branch but the thread's. No hook runs and nothing is signed.
+- **Only a request of the user's pushes or opens a pull request**, `PullRequestService`. An agent can propose what it says: the tool of `GIT_TOOLS` saves
+  that and changes nothing outside this computer. Without a proposal it says what the commits do, `pullRequestText`. The click names the pull request, or none,
+  and the last commit that was shown, and is refused when either is not the latest by now, so nothing leaves that the user has not seen. A push is of that commit to the thread's branch,
+  never forced. Before one is opened GitHub is asked for an open one of the branch, for a server that stopped in between.
+- **How far a pull request is only GitHub says**, so `GET /api/threads/:id/pull-requests` asks it each time for all that are not merged, and
+  saves the answer in `thread_pull_requests.state`, which is what is shown when it cannot be asked. Of a worktree at most one is proposed or open. The commits after
+  the last one that is open or merged can be pushed, `getPushedCommit`; those of a closed one can go in another.
+  An agent is never told of a push or a merge, so it is to look with the `pull_requests` tool before it speaks of one, and what a tool answers says only what that call did.
 - **A fetch takes nothing from the user's settings that would have it write more**, as `remote.origin.fetch` can: with `--refmap=` only the
   branch it names is written, and no submodule is fetched.
 - **A thread has begun once an agent has started in it**, `threads.has_begun`, and not once it has messages: a first message whose repositories

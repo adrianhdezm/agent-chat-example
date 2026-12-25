@@ -23,9 +23,7 @@ describe('git-tools API', () => {
     const { services, agents, baseUrl } = server;
     const project = services.projectService.create({ name: 'Webshop' });
     repositories.onGithub('acme/api');
-    const root = repositories.cloned('acme/api');
-    git(root, 'config', 'user.name', 'Ada');
-    git(root, 'config', 'user.email', 'ada@example.com');
+    const root = repositories.clonedFromGithub('acme/api');
     await services.repositoryService.connect(project.id, { from: 'folder', folder: root, setupCommand: '' });
     const { id: threadId } = services.threads.create({ projectId: project.id });
     const client = await TestClient.connect(server.wsUrl);
@@ -71,7 +69,13 @@ describe('git-tools API', () => {
     expect(told.status).toBe(202);
     expect(await listed.json()).toMatchObject({
       id: 3,
-      result: { tools: [{ name: 'commit', inputSchema: { type: 'object', required: ['repository', 'message'] } }] }
+      result: {
+        tools: [
+          { name: 'commit', inputSchema: { type: 'object', required: ['repository', 'message'] } },
+          { name: 'propose_pull_request', inputSchema: { type: 'object', required: ['repository', 'title', 'body'] } },
+          { name: 'pull_requests', inputSchema: { type: 'object' } }
+        ]
+      }
     });
   });
 
@@ -85,7 +89,10 @@ describe('git-tools API', () => {
     expect(answer).toEqual({
       jsonrpc: '2.0',
       id: 1,
-      result: { content: [{ type: 'text', text: `Committed 1 file in api as ${id.slice(0, 10)}. Nothing is pushed.` }], isError: false }
+      result: {
+        content: [{ type: 'text', text: `Committed 1 file in api as ${id.slice(0, 10)}. This commit is not pushed.` }],
+        isError: false
+      }
     });
     const response = await fetch(`${server.baseUrl}/api/threads/${threadId}/diff`);
     expect(await response.json()).toMatchObject([{ name: 'api', commits: [{ id, subject: 'Change the readme' }], uncommittedCount: 0 }]);
@@ -95,9 +102,9 @@ describe('git-tools API', () => {
     [
       'a repository the thread has not',
       { repository: '../api', message: 'x' },
-      'Not committed: There is no repository ../api in this thread. It has: api'
+      'Not done: There is no repository ../api in this thread. It has: api'
     ],
-    ['a repository without changes', { repository: 'api', message: 'x' }, 'Not committed: Nothing is changed in it'],
+    ['a repository without changes', { repository: 'api', message: 'x' }, 'Not done: Nothing is changed in it'],
     ['an empty message', { repository: 'api', message: ' ' }, 'message'],
     ['something it does not know', { repository: 'api', message: 'x', push: true }, 'push']
   ])('tells the agent why it does not commit %s', async (_what, args, text) => {
@@ -109,6 +116,40 @@ describe('git-tools API', () => {
     expect(answer).toMatchObject({ result: { isError: true } });
     expect(JSON.stringify(answer)).toContain(text);
     expect(git(root, 'rev-parse', branch)).toBe(before);
+  });
+
+  it('proposes a pull request, which it says is not open yet', async () => {
+    const { folder, send, commit } = await startSession();
+    writeFileSync(path.join(folder, 'README.md'), 'changed');
+    await commit({ repository: 'api', message: 'Change the readme' });
+
+    const answer = await send({
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'propose_pull_request', arguments: { repository: 'api', title: 'Change the readme', body: '' } }
+    });
+
+    const text =
+      'Proposed for main of acme/api. The proposal pushes and opens nothing: the user does that with the button for pull requests at the top of the thread.';
+    expect(await answer.json()).toMatchObject({ result: { isError: false, content: [{ text }] } });
+  });
+
+  it('says what the user pushed and merged since, of which the agent was not told', async () => {
+    const { threadId, folder, root, branch, send, commit } = await startSession();
+    const look = async (): Promise<unknown> => {
+      const response = await send({ id: 1, method: 'tools/call', params: { name: 'pull_requests', arguments: {} } });
+      return response.json();
+    };
+    writeFileSync(path.join(folder, 'README.md'), 'changed');
+    await commit({ repository: 'api', message: 'Change the readme' });
+    expect(JSON.stringify(await look())).toContain('none of its commits are pushed');
+
+    const { pullRequestService } = server.services;
+    await pullRequestService.push(threadId, { repository: 'api', pullRequestId: null, commit: git(root, 'rev-parse', branch) });
+    repositories.setPullRequest(7, { state: 'closed', merged_at: '2026-01-01T00:00:00Z' });
+
+    const text = 'api: #7 "Change the readme" is merged: https://github.com/acme/api/pull/7\nAll that is committed in api is pushed.';
+    expect(await look()).toMatchObject({ result: { isError: false, content: [{ text }] } });
   });
 
   it('answers nobody without the pass of a session that is there', async () => {

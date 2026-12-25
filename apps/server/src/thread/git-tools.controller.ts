@@ -8,8 +8,17 @@ import { AppError } from '../platform/errors/app.error.ts';
 import { logger } from '../platform/logger.ts';
 import type { Controller } from '../platform/transport/http/controller.interface.ts';
 import { MAX_BODY_BYTES } from '../platform/transport/transport.constants.ts';
-import { COMMIT_TOOL_TEXT, GIT_TOOLS, MCP_VERSIONS, UNKNOWN_METHOD_CODE } from './thread.constants.ts';
-import type { ThreadService } from './thread.service.ts';
+import { pullRequestsText } from './helpers/pull-requests-text.helper.ts';
+import type { PullRequestService } from './pull-request.service.ts';
+import {
+  COMMIT_TOOL_TEXT,
+  GIT_TOOLS,
+  MCP_VERSIONS,
+  PULL_REQUESTS_TOOL_TEXT,
+  PULL_REQUEST_TOOL_TEXT,
+  UNKNOWN_METHOD_CODE
+} from './thread.constants.ts';
+import type { WorktreeService } from './worktree.service.ts';
 
 /** A message of the Model Context Protocol, as a client sends one. One without an id wants no answer. */
 const messageSchema = z.object({
@@ -34,7 +43,25 @@ const commitSchema = z.strictObject({
     .describe('The files and folders to commit, by their paths from the top of the repository. All that is changed when left out.')
 });
 
-const callSchema = z.object({ name: z.literal('commit'), arguments: commitSchema });
+const pullRequestSchema = z.strictObject({
+  repository: z.string().describe('The name of its folder in yours'),
+  title: z
+    .string()
+    .trim()
+    .min(1)
+    .max(256)
+    .regex(/^[^\r\n]+$/)
+    .describe('The title, in one line'),
+  body: z.string().trim().max(60_000).describe('The description, in markdown: what it changes and why')
+});
+
+const nothingSchema = z.strictObject({});
+
+const callSchema = z.discriminatedUnion('name', [
+  z.object({ name: z.literal('commit'), arguments: commitSchema }),
+  z.object({ name: z.literal('propose_pull_request'), arguments: pullRequestSchema }),
+  z.object({ name: z.literal('pull_requests'), arguments: nothingSchema.default({}) })
+]);
 
 /**
  * The MCP server that Cortex itself is to an agent: what a thread's agent can have done in its repositories, where its sandbox lets it
@@ -42,11 +69,13 @@ const callSchema = z.object({ name: z.literal('commit'), arguments: commitSchema
  * each is answered at once, and there is nothing to listen to.
  */
 export class GitToolsController implements Controller {
-  readonly #threadService: ThreadService;
+  readonly #worktreeService: WorktreeService;
+  readonly #pullRequestService: PullRequestService;
   readonly #mcpRelayService: McpRelayService;
 
-  constructor(threadService: ThreadService, mcpRelayService: McpRelayService) {
-    this.#threadService = threadService;
+  constructor(worktreeService: WorktreeService, pullRequestService: PullRequestService, mcpRelayService: McpRelayService) {
+    this.#worktreeService = worktreeService;
+    this.#pullRequestService = pullRequestService;
     this.#mcpRelayService = mcpRelayService;
   }
 
@@ -89,7 +118,17 @@ export class GitToolsController implements Controller {
       case 'ping':
         return {};
       case 'tools/list':
-        return { tools: [{ name: 'commit', description: COMMIT_TOOL_TEXT, inputSchema: z.toJSONSchema(commitSchema, { io: 'input' }) }] };
+        return {
+          tools: [
+            { name: 'commit', description: COMMIT_TOOL_TEXT, inputSchema: z.toJSONSchema(commitSchema, { io: 'input' }) },
+            {
+              name: 'propose_pull_request',
+              description: PULL_REQUEST_TOOL_TEXT,
+              inputSchema: z.toJSONSchema(pullRequestSchema, { io: 'input' })
+            },
+            { name: 'pull_requests', description: PULL_REQUESTS_TOOL_TEXT, inputSchema: z.toJSONSchema(nothingSchema, { io: 'input' }) }
+          ]
+        };
       case 'tools/call':
         return this.#call(threadId, params);
       default:
@@ -103,17 +142,39 @@ export class GitToolsController implements Controller {
     if (!call.success) {
       return { content: [{ type: 'text', text: z.prettifyError(call.error) }], isError: true };
     }
-    const { repository, message, files } = call.data.arguments;
     try {
-      const { id, fileCount } = await this.#threadService.commit(threadId, { repository, message, files });
-      const text = `Committed ${String(fileCount)} ${fileCount === 1 ? 'file' : 'files'} in ${repository} as ${id.slice(0, 10)}. Nothing is pushed.`;
+      const text = await this.#textOf(threadId, call.data);
       return { content: [{ type: 'text', text }], isError: false };
     } catch (err) {
       if (!(err instanceof AppError)) {
         throw err;
       }
-      logger.warn({ err, threadId, repository }, 'not committed');
-      return { content: [{ type: 'text', text: `Not committed: ${err.clientMessage}` }], isError: true };
+      logger.warn({ err, threadId, tool: call.data.name }, 'tool not done');
+      return { content: [{ type: 'text', text: `Not done: ${err.clientMessage}` }], isError: true };
     }
+  }
+
+  /** Does it, and says what came of it. */
+  async #textOf(threadId: string, call: z.infer<typeof callSchema>): Promise<string> {
+    switch (call.name) {
+      case 'commit':
+        return this.#commit(threadId, call.arguments);
+      case 'propose_pull_request':
+        return this.#propose(threadId, call.arguments);
+      case 'pull_requests': {
+        const pullRequests = await this.#pullRequestService.listOf(threadId);
+        return pullRequestsText(pullRequests);
+      }
+    }
+  }
+
+  async #commit(threadId: string, { repository, message, files }: z.infer<typeof commitSchema>): Promise<string> {
+    const { id, fileCount } = await this.#worktreeService.commit(threadId, { repository, message, files });
+    return `Committed ${String(fileCount)} ${fileCount === 1 ? 'file' : 'files'} in ${repository} as ${id.slice(0, 10)}. This commit is not pushed.`;
+  }
+
+  async #propose(threadId: string, proposal: z.infer<typeof pullRequestSchema>): Promise<string> {
+    const { githubName, base } = await this.#pullRequestService.propose(threadId, proposal);
+    return `Proposed for ${base} of ${githubName}. The proposal pushes and opens nothing: the user does that with the button for pull requests at the top of the thread.`;
   }
 }

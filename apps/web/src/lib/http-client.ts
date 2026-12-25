@@ -70,6 +70,11 @@ export const httpClient = {
     return read(response, schema);
   },
 
+  /** For what is answered with nothing. */
+  async send(method: string, url: string, body?: object): Promise<void> {
+    await send(method, url, toJson(body));
+  },
+
   async delete(url: string): Promise<void> {
     await send('DELETE', url);
   }

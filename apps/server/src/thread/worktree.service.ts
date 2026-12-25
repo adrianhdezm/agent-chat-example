@@ -74,6 +74,17 @@ export class WorktreeService {
     return this.#worktreeDao.listByThread({ threadId }).filter(({ isReady }) => isReady);
   }
 
+  /** The one of a thread by the name of its repository. Throws `ConflictError`, which says which there are, when it has none of that name. */
+  get(threadId: string, repository: string): ThreadWorktreeModel {
+    const worktrees = this.listOf(threadId);
+    const worktree = worktrees.find(({ name }) => name === repository);
+    if (!worktree) {
+      const names = worktrees.map(({ name }) => name).join(', ');
+      throw new ConflictError(`There is no repository ${repository} in this thread. It has: ${names || 'none'}`);
+    }
+    return worktree;
+  }
+
   /** What a thread changed in each of its worktrees since it got them. One that cannot be read says why, and the others are there still. */
   diffOf(threadId: string): Promise<RepositoryDiff[]> {
     return Promise.all(
@@ -98,13 +109,7 @@ export class WorktreeService {
    */
   commit(threadId: string, { repository, message, files }: CommitRequest): Promise<MadeCommit> {
     const committing = this.#forThread.run(threadId, async () => {
-      const worktrees = this.listOf(threadId);
-      const worktree = worktrees.find(({ name }) => name === repository);
-      if (!worktree) {
-        const names = worktrees.map(({ name }) => name).join(', ');
-        throw new ConflictError(`There is no repository ${repository} in this thread. It has: ${names || 'none'}`);
-      }
-      const { repositoryFolder, folder, branch } = worktree;
+      const { repositoryFolder, folder, branch } = this.get(threadId, repository);
       return this.#gitService.commit(repositoryFolder, { folder, branch, message, files });
     });
     // Whoever asked for it hears how it ends.

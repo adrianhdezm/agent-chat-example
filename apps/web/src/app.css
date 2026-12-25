@@ -27,6 +27,7 @@
   --color-accent: var(--muted);
   --color-accent-foreground: var(--foreground);
   --color-success: var(--success);
+  --color-merged: var(--merged);
   --color-claude: var(--claude);
   --color-vs-code: var(--vs-code);
   --color-ink: var(--ink);
@@ -100,6 +101,7 @@
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
   --success: oklch(0.627 0.17 149);
+  --merged: oklch(0.55 0.2 300);
   /* Claude's own, the same on light and dark. */
   --claude: #d97757;
   /* That of VS Code, the same on both too. */
@@ -136,6 +138,7 @@
     --input: oklch(1 0 0 / 15%);
     --ring: oklch(0.556 0 0);
     --success: oklch(0.792 0.17 151);
+    --merged: oklch(0.74 0.15 300);
     --ink: oklch(0.93 0.03 262);
     --brain: oklch(0.48 0.13 264);
     --signal: oklch(0.7 0.15 262);

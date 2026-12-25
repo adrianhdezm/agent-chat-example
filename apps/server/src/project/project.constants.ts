@@ -10,6 +10,8 @@ export const UNATTENDED_VARIABLES = {
 
 /** How long git or `gh` may take for all but a clone, which has `CLONE_TIMEOUT_MS`. */
 export const COMMAND_TIMEOUT_MS = 10 * 60_000;
+/** How long GitHub's API has to answer: someone may be looking at a list that waits for it. */
+export const GITHUB_TIMEOUT_MS = 30_000;
 export const CLONE_TIMEOUT_MS = 3 * 60 * 60_000;
 
 /** What `gh` ends with when it has no login for what it is asked. */
@@ -67,6 +69,9 @@ export const LOG_COMMAND = [
   '--max-count=100',
   '--format=tformat:%H%x00%s'
 ];
+
+/** Writes what commits say, the first one first. */
+export const MESSAGES_COMMAND = ['log', '-z', '--reverse', '--first-parent', '--no-show-signature', '--no-color', '--format=tformat:%B'];
 
 /** What git has beside the index of a worktree while something is under way in it that ends in a commit of its own. */
 export const UNFINISHED_WORK = ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'rebase-merge', 'rebase-apply'];

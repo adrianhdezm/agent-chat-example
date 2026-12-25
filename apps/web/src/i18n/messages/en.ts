@@ -215,6 +215,24 @@ export const en = {
     unlisted_one: 'And {{count, number}} file more, which are not listed here.',
     unlisted_other: 'And {{count, number}} files more, which are not listed here.'
   },
+  pullRequests: {
+    create: 'Create PR',
+    createOf: 'Create PR: {{title}}',
+    pushes_one: 'Pushes {{count, number}} commit to {{name}}',
+    pushes_other: 'Pushes {{count, number}} commits to {{name}}',
+    pushTo_one: 'Push {{count, number}} commit to #{{number}}',
+    pushTo_other: 'Push {{count, number}} commits to #{{number}}',
+    several_one: '{{count, number}} PR',
+    several_other: '{{count, number}} PRs',
+    toPush: 'There are commits to push',
+    outdated: 'As they were last. {{error}}',
+    draft: 'Draft',
+    ready: 'Ready',
+    merged: 'Merged',
+    closed: 'Closed',
+    loadError: 'Could not read the pull requests',
+    pushError: 'Could not push the pull request'
+  },
   comments: {
     title: 'Comments',
     on: 'Comment on {{place}}',
@@ -631,6 +649,8 @@ export const en = {
   tools: {
     files: 'Files',
     commit: 'Commit',
+    pullRequest: 'Pull request',
+    pullRequests: 'Pull requests',
     added: 'added {{path}}',
     updated: 'edited {{path}}',
     deleted: 'deleted {{path}}',

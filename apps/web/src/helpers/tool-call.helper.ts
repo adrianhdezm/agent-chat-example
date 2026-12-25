@@ -4,8 +4,10 @@ import { t } from '~/i18n/i18n';
 
 const INPUT_LENGTH = 50;
 
-/** Cortex's own tool for the repositories of a thread, as both harnesses name it. */
+/** Cortex's own tools for the repositories of a thread, as both harnesses name them. */
 const COMMIT_TOOL = 'cortex_git: commit';
+const PULL_REQUESTS_TOOL = 'cortex_git: pull_requests';
+const PULL_REQUEST_TOOL = 'cortex_git: propose_pull_request';
 
 /** What the screen calls a tool that has a common name, and no word for it in each language; any other goes by the harness's own. */
 const TOOL_LABEL: Record<Exclude<CommonToolName, 'fileChange'>, string> = {
@@ -31,13 +33,20 @@ const SUMMARY_FIELD: Partial<Record<string, string>> = {
   webSearch: 'query',
   WebFetch: 'url',
   Skill: 'skill',
-  [COMMIT_TOOL]: 'message'
+  [COMMIT_TOOL]: 'message',
+  [PULL_REQUEST_TOOL]: 'title'
 };
 
 /** What the screen calls the tool: `toolName` is its common name, or the harness's own when it has none. */
 export function toolLabel(toolName: string): string {
   if (toolName === COMMIT_TOOL) {
     return t('tools.commit');
+  }
+  if (toolName === PULL_REQUESTS_TOOL) {
+    return t('tools.pullRequests');
+  }
+  if (toolName === PULL_REQUEST_TOOL) {
+    return t('tools.pullRequest');
   }
   const common = commonToolNameSchema.safeParse(toolName);
   if (!common.success) {
@@ -68,7 +77,7 @@ export function toolSummary(toolName: string, toolInput: ToolInput): string {
   const field = SUMMARY_FIELD[toolName];
   const value = field === undefined ? undefined : toolInput[field];
   if (typeof value !== 'string') {
-    return JSON.stringify(toolInput).slice(0, INPUT_LENGTH);
+    return Object.keys(toolInput).length === 0 ? '' : JSON.stringify(toolInput).slice(0, INPUT_LENGTH);
   }
   if (toolName === 'bash') {
     return shortCommand(value);
@@ -77,7 +86,7 @@ export function toolSummary(toolName: string, toolInput: ToolInput): string {
     // Claude names a skill for where it comes from too, as `cortex:release-notes`, which is the same for all of them.
     return value.replace(/^[^:]+:/, '');
   }
-  if (toolName === COMMIT_TOOL) {
+  if (field === 'message') {
     return value.split('\n', 1)[0] ?? '';
   }
   return field === 'file_path' ? shortPath(value) : value;

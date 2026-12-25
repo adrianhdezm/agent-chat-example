@@ -217,6 +217,24 @@ export const es: Messages = {
     unlisted_one: 'Y {{count, number}} archivo más, que no aparece aquí.',
     unlisted_other: 'Y {{count, number}} archivos más, que no aparecen aquí.'
   },
+  pullRequests: {
+    create: 'Crear PR',
+    createOf: 'Crear PR: {{title}}',
+    pushes_one: 'Sube {{count, number}} commit a {{name}}',
+    pushes_other: 'Sube {{count, number}} commits a {{name}}',
+    pushTo_one: 'Subir {{count, number}} commit a #{{number}}',
+    pushTo_other: 'Subir {{count, number}} commits a #{{number}}',
+    several_one: '{{count, number}} PR',
+    several_other: '{{count, number}} PR',
+    toPush: 'Hay commits por subir',
+    outdated: 'Como estaban la última vez. {{error}}',
+    draft: 'Borrador',
+    ready: 'Lista',
+    merged: 'Fusionada',
+    closed: 'Cerrada',
+    loadError: 'No se pudieron leer las pull requests',
+    pushError: 'No se pudo subir la pull request'
+  },
   comments: {
     title: 'Comentarios',
     on: 'Comentar: {{place}}',
@@ -642,6 +660,8 @@ export const es: Messages = {
   tools: {
     files: 'Archivos',
     commit: 'Commit',
+    pullRequest: 'Pull request',
+    pullRequests: 'Pull requests',
     added: 'se añadió {{path}}',
     updated: 'se editó {{path}}',
     deleted: 'se eliminó {{path}}',

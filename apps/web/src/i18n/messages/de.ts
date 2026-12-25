@@ -218,6 +218,24 @@ export const de: Messages = {
     unlisted_one: 'Und {{count, number}} weitere Datei, die hier nicht aufgeführt ist.',
     unlisted_other: 'Und {{count, number}} weitere Dateien, die hier nicht aufgeführt sind.'
   },
+  pullRequests: {
+    create: 'PR erstellen',
+    createOf: 'PR erstellen: {{title}}',
+    pushes_one: 'Pusht {{count, number}} Commit zu {{name}}',
+    pushes_other: 'Pusht {{count, number}} Commits zu {{name}}',
+    pushTo_one: '{{count, number}} Commit zu #{{number}} pushen',
+    pushTo_other: '{{count, number}} Commits zu #{{number}} pushen',
+    several_one: '{{count, number}} PR',
+    several_other: '{{count, number}} PRs',
+    toPush: 'Es gibt Commits zum Pushen',
+    outdated: 'Auf dem letzten bekannten Stand. {{error}}',
+    draft: 'Entwurf',
+    ready: 'Bereit',
+    merged: 'Gemergt',
+    closed: 'Geschlossen',
+    loadError: 'Die Pull Requests konnten nicht gelesen werden',
+    pushError: 'Der Pull Request konnte nicht gepusht werden'
+  },
   comments: {
     title: 'Kommentare',
     on: 'Kommentar zu {{place}}',
@@ -645,6 +663,8 @@ export const de: Messages = {
   tools: {
     files: 'Dateien',
     commit: 'Commit',
+    pullRequest: 'Pull Request',
+    pullRequests: 'Pull Requests',
     added: '{{path}} hinzugefügt',
     updated: '{{path}} bearbeitet',
     deleted: '{{path}} gelöscht',

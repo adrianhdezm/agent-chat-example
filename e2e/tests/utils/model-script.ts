@@ -22,7 +22,7 @@ export interface Asked {
 const COMMAND = /^(run|leave running): (.+)$/;
 /** A file that goes with a message, as the agent is told of it. */
 const FILE = /^- (\/.+) \(.+, \d+ bytes\)$/gm;
-const CALL = /^call: (\S+) (\S+)(?: (\{.+\}))?$/;
+const CALL = /^call: (\S+) (\S+)(?: (\{.*\}))?$/;
 
 /** What a message that says one of these words is answered with. */
 const FACTS: Readonly<Record<string, (asked: Asked) => string>> = {
